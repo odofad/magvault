@@ -17,6 +17,7 @@ use ratatui::text::Line;
 pub enum Row {
     Label,
     Folders,
+    Pulls,
     Limit,
     PublicKey,
 }
@@ -32,8 +33,8 @@ pub enum For {
 impl For {
     fn rows(self) -> &'static [Row] {
         match self {
-            For::New => &[Row::Label, Row::Folders, Row::Limit, Row::PublicKey],
-            For::Change => &[Row::Folders, Row::Limit],
+            For::New => &[Row::Label, Row::Folders, Row::Pulls, Row::Limit, Row::PublicKey],
+            For::Change => &[Row::Folders, Row::Pulls, Row::Limit],
         }
     }
 }
@@ -45,6 +46,8 @@ pub struct Program {
     pub chosen: Vec<Part>,
     /// The folder the cursor is on.
     pub at: usize,
+    /// May it ask for cold mags?
+    pub pulls: bool,
     pub kbps: TextInput,
     pub key: TextInput,
     pub row: Row,
@@ -68,6 +71,7 @@ impl Program {
             label: TextInput::new("", 32),
             chosen: vec![Part::Catalogue],
             at: 0,
+            pulls: false,
             kbps: TextInput::new("", 9),
             key: TextInput::new("", TEXT_MAX),
             row: Row::Label,
@@ -78,7 +82,8 @@ impl Program {
     pub fn change(k: &Key) -> Option<Program> {
         let reads = k.reads.clone()?;
         let (label, kbps) = (TextInput::new(&k.label, 32), TextInput::new(&reads.limit(), 9));
-        Some(Program { what: For::Change, label, chosen: reads.parts, kbps, row: Row::Folders, ..Program::blank() })
+        let (chosen, pulls) = (reads.parts, reads.pulls);
+        Some(Program { what: For::Change, label, chosen, pulls, kbps, row: Row::Folders, ..Program::blank() })
     }
 
     pub fn key(&mut self, k: KeyEvent, list: &[Key]) -> Next {
@@ -89,6 +94,8 @@ impl Program {
             KeyCode::Enter => return self.done(list).unwrap_or_else(|e| Next::Say(e.into_msg())),
             _ => match self.row {
                 Row::Folders => self.folder_key(k.code),
+                Row::Pulls if k.code == KeyCode::Char(' ') => self.pulls = !self.pulls,
+                Row::Pulls => {}
                 Row::Label => {
                     self.label.key(&k);
                 }
@@ -126,7 +133,7 @@ impl Program {
             keys::check_new_label(list, label)?;
         }
         let words: Vec<&str> = self.chosen.iter().map(|p| p.as_str()).collect();
-        let reads = Reads::parse(&words.join(","), self.kbps.text())?;
+        let reads = Reads { pulls: self.pulls, ..Reads::parse(&words.join(","), self.kbps.text())? };
         if self.what == For::Change {
             let said = format!("{label} may read {reads}: sent to serve");
             return Ok(Next::Send(Request::reader_key_set(label, reads)?, said));
@@ -169,6 +176,9 @@ impl Program {
             let cursor = sel(self.row == Row::Folders && i == self.at);
             l.push(Line::raw(cut(&format!(" {cursor}{on} {:<17}{}", part.as_str(), part.about()), w)));
         }
+        let on = if self.pulls { "[x]" } else { "[ ]" };
+        let cursor = sel(self.row == Row::Pulls);
+        l.push(Line::raw(cut(&format!(" {cursor}{on} may ask for cold mags"), w)));
         l.push(Line::raw(" at most, KiB per second"));
         l.extend(text_box(&shown(&self.kbps, Row::Limit), "no limit", w, focus(Row::Limit)));
         if self.what == For::New {
@@ -192,6 +202,9 @@ pub fn selected(reads: &Reads, w: usize) -> Vec<Line<'static>> {
     }
     let limit = reads.kbps.map_or_else(|| "no speed limit".to_string(), |n| format!("at most {n} KiB/s"));
     l.push(Line::raw(format!("   {limit}, one copy at a time")));
+    if reads.pulls {
+        l.push(Line::raw(cut(" It may ask for cold mags", w)));
+    }
     l.push(Line::raw(""));
     let how = format!(" rsync {}@<server>:<folder>/…", keys::reader::READER_USER);
     l.push(Line::styled(cut(&how, w), dim()));
@@ -234,12 +247,20 @@ mod tests {
         let (s, mut a) = screen_on("tui-keys-program");
         press(&mut a, &[ch('n'), ch('m')]);
         typed(&mut a, "cuda");
-        press(&mut a, &[key(KeyCode::Tab), key(KeyCode::Down), key(KeyCode::Down), ch(' '), key(KeyCode::Tab)]);
+        press(&mut a, &[key(KeyCode::Tab), key(KeyCode::Down), key(KeyCode::Down), ch(' ')]);
+        press(&mut a, &[key(KeyCode::Tab), ch(' '), key(KeyCode::Tab)]);
         typed(&mut a, "5000");
         for size in [(120, 36), (150, 42)] {
             let t = screen(&a, size.0, size.1);
-            for want in ["cuda", "[x] catalogue ", "[ ] catalogue-people", "[x] mags", "5000▏", "names of people too"]
-            {
+            for want in [
+                "cuda",
+                "[x] catalogue ",
+                "[ ] catalogue-people",
+                "[x] mags",
+                "5000▏",
+                "[x] may ask for cold mags",
+                "names of people too",
+            ] {
                 assert!(t.contains(want), "{size:?} {want}\n{t}");
             }
             assert!(t.contains("empty: a key pair is made here") && t.contains("Enter  Done"), "{size:?}\n{t}");
@@ -251,7 +272,7 @@ mod tests {
         let b = r.keys().unwrap();
         let reads = b.reads.clone().unwrap();
         assert_eq!((r.action, b.label.as_str()), (RequestAction::ReaderKeyAdd, "cuda"));
-        assert_eq!(reads.to_string(), "catalogue, mags, at most 5000 KiB/s");
+        assert_eq!(reads.to_string(), "catalogue, mags, at most 5000 KiB/s, may ask for cold mags");
         // serve adds it; the list shows it below the clients' keys.
         keys::reader::add(&s.cfg.dir, "cuda", &b.public_key, &reads).unwrap();
         perform(&s.cfg, &mut a, KeyAct::Load);
@@ -265,6 +286,7 @@ mod tests {
                 "programs on other machines",
                 "▶ cuda",
                 "catalogue, mags ≤5000 KiB/s",
+                "It may ask for cold mags",
                 "at most 5000 KiB/s, one copy at a time",
                 "label (program)  cuda",
                 "rsync magvaultreader@<server>:<folder>/…",
@@ -281,7 +303,10 @@ mod tests {
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         let r = sent(&acts);
         assert_eq!(r.action, RequestAction::ReaderKeySet);
-        assert_eq!(r.keys().unwrap().reads.as_ref().unwrap().to_string(), "mags, at most 5000 KiB/s");
+        assert_eq!(
+            r.keys().unwrap().reads.as_ref().unwrap().to_string(),
+            "mags, at most 5000 KiB/s, may ask for cold mags"
+        );
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

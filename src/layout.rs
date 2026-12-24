@@ -194,6 +194,9 @@ pub fn reader_mailbox(cfg: &Config) -> Option<PathBuf> {
 
 /// A file serve's group reads: answers, lists, events, the keys file.
 pub const SHARED_FILE: u32 = 0o640;
+/// serve's answer to a reader key: in the key's own folder, which no other account enters,
+/// and whose account is not in serve's group.
+pub const READER_ANSWER: u32 = 0o644;
 /// A request file: every producer account writes the spool.
 pub const REQUEST_FILE: u32 = 0o660;
 /// The health file: anyone may read it (outside monitors).

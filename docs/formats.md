@@ -57,6 +57,8 @@ D42). An install without one has them under the incoming root as `.producer/`, `
 | `inbox/admin/<id>.req` | server TUI / CLI as the account serve runs as (the admin) | `serve` | no (same account; the folder is 0700) | `format: magvault-request/1`; the only place admin-only actions (encoder, settings, keys, zmag) are taken from | `project_manager::admin_only_requests_come_only_from_the_admins_spool…` | no (applied and removed) |
 | `answers/producer/<id>.result`, `answers/admin/<id>.result` | `serve` | CLI / server TUI | no | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
 | `inbox/<label>/<id>.req` | gate (for the client) | `serve` | yes (client → gate) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
+| `inbox/<account>/<id>.req` | a program on the server that may ask for cold mags (D36) | `serve` | **yes** | `format: magvault-request/1`, `action: mag-pull` only; answered in `answers/<account>/<id>.result`, which stays 7 days | `askers::a_programs_folder_is_its_own_…` | no (applied and removed) |
+| `inbox/.reader-keys/<label>/<id>.req` | gate (for a reader key: `pull`) | `serve` | yes (gate → serve) | the same; answered beside it, `<id>.result` | `askers::a_reader_key_asks_…` | no (applied and removed) |
 | `inbox/<sender>/seq` | the request writer (`projects::next_request_seq`) | the request writer | no | `format: magvault-seq/1`, then the last number given out | `request::a_spools_sequence_numbers_grow_…` | yes |
 | `.clients/<label>/.<folder>.ready` | gate | `serve` | yes | exempt (empty marker) | — | no |
 | `.clients/<label>/.client-log` | gate (client lines) | `serve` (drained every 2 s) | yes | exempt (transient queue: `<epoch> <LEVEL> <message>` per line) | `serve::client_lines_rate_limited_and_debug_filtered`, `gate::client_lines_…` | no |
@@ -165,17 +167,18 @@ is written only where the admin chooses (`magvault-client.key` by default, a new
 
 **Reader keys** (PLAN.md D36; `docs/sop/reader-keys.md`). `reader-key-add` carries `name:`,
 `public_key:`, `folders:` (words with commas: `catalogue`, `catalogue-people`, `mags`,
-`proxies`, `exports`, `events`) and, for a limit, `kbps:` (KiB per second);
-`reader-key-set` the same without the key; `key-revoke` takes a reader key too. Admin only.
+`proxies`, `exports`, `events`), for a limit `kbps:` (KiB per second), and `pulls: yes` when it
+may ask for cold mags; `reader-key-set` the same without the key (what is left out is taken away); `key-revoke` takes a reader key too. Admin only.
 serve writes `<config>/reader-keys.txt`: `format: magvault-reader-keys/1`, then
-`<label> <type> <base64> folders=<a>,<b> [kbps=<n>]` per key, mode 0640. A word or an option
+`<label> <type> <base64> folders=<a>,<b> [kbps=<n>] [pulls=yes]` per key, mode 0640. A word or an option
 a build does not know gives nothing. No label and no key is in both keys files.
 `magvault authorized-keys magvaultreader` prints
-`restrict,command="… gate --reader <label> --mailbox <dir> --read <folder>=<path>,… [--kbps <n>]" <type> <base64> magvault:<label>`
+`restrict,command="… gate --reader <label> --mailbox <dir> --read <folder>=<path>,… [--kbps <n>] [--pulls yes]" <type> <base64> magvault:<label>`
 per key. Through that line a program may run `rsync` from `<folder>/…`, and `folders`, which
 answers `format: magvault-reader-folders/1`, a `folder: <word>` line for each (`closed: <word>` for one
-the account cannot enter yet), and `kbps: <n>`
-when there is a limit. Exit status: rsync's own; 1 failed or busy; 3 refused.
+the account cannot enter yet), `kbps: <n>`
+when there is a limit, and `pulls: yes` when the key may ask for cold mags. `pull <mag folder> [reason]`
+asks for one (`mag-pull` below): `ok <what happens next>`, or the reason on stderr. Exit status: rsync's own; 1 failed or busy; 3 refused.
 
 **Zmag requests.** `zmag-copy` (admin only, from the Zmag manager) carries the mag in
 `mag:` and the zmag in `name:` (`zmag-NN`); `zmag-auto` carries `on` or `off` in `name:`

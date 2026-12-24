@@ -5,6 +5,8 @@
 //! Allowed commands (`SSH_ORIGINAL_COMMAND`), nothing else:
 //!   rsync --server --sender …   a copy of something the key may read. The path starts with
 //!                               the folder's word: `mags/<folder>/`, `catalogue/share.txt`
+//!   pull <mag folder> [reason]  asks serve for a cold mag, with a key that may (`--pulls yes`):
+//!                               the answer is `ok <what happens next>`, or why not
 //!   folders                     what the key may read ([`FOLDERS_FORMAT`])
 //!
 //! The gate finds the folder the paths are in, takes its word off, adds the key's speed
@@ -21,11 +23,14 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 /// The answer to `folders`: `folder: <word>` lines, `closed: <word>` for a folder the key names
-/// and the account cannot enter, and `kbps: <n>` when there is a limit.
+/// and the account cannot enter, `kbps: <n>` when there is a limit, and `pulls: yes`
+/// when the key may ask for cold mags.
 pub const FOLDERS_FORMAT: &str = "magvault-reader-folders/1";
 /// Seconds without a byte before rsync gives up: a program that went away must not keep its
 /// key's one transfer. A shorter `--timeout` of the program's own stays.
 const TIMEOUT: u32 = 1800;
+/// How long the gate waits for serve's answer to a `pull`.
+const ANSWER_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 /// rsync's status when some of the files could not be read.
 const PARTIAL: u8 = 23;
 const OWN_PARTS: &str = "Magvault: a mag's .magvault/ and the folders in mags/ that start with a dot are closed; \
@@ -42,6 +47,8 @@ pub struct ReaderGate {
     /// Each folder the key may read, with where it is here.
     pub read: Vec<(Part, PathBuf)>,
     pub kbps: Option<u32>,
+    /// It may ask for cold mags.
+    pub pulls: bool,
     pub rrsync: PathBuf,
 }
 
@@ -221,7 +228,39 @@ impl ReaderGate {
         if let Some(n) = self.kbps {
             out.push_str(&format!("kbps: {n}\n"));
         }
+        if self.pulls {
+            out.push_str("pulls: yes\n");
+        }
         out
+    }
+
+    /// `pull <mag folder> [reason]`: the request goes into this key's folder in the mailbox,
+    /// where serve takes it and leaves its answer.
+    fn pull(&self, mine: &Path, asked: &str) -> Result<Ended> {
+        let refused = |why: &str| Error::with(ErrorKind::Refused, format!("{REFUSED}: {why}"));
+        if !self.pulls {
+            return Err(refused(super::reader::NO_PULLS));
+        }
+        let asked = asked.trim();
+        let (mag, reason) = asked.split_once(char::is_whitespace).unwrap_or((asked, ""));
+        let r = crate::projects::Request::mag_pull(mag, reason.trim())?;
+        // Checked as serve checks it, before it is sent.
+        crate::projects::Request::parse(&r.render()).map_err(|e| refused(&e.to_string()))?;
+        let out = mine.join(format!("{}.result", r.id));
+        let o = crate::projects::jobcard::queue_and_wait(mine, &out, &r, Instant::now() + ANSWER_WAIT)?;
+        // Read: serve clears one that stays.
+        let _ = std::fs::remove_file(&out);
+        match o.into_result() {
+            Ok(o) => {
+                reply(&format!("ok {}\n", o.message))?;
+                Ok(Ended::default())
+            }
+            // serve has logged why.
+            Err(e) => {
+                let code = if e.kind() == ErrorKind::Refused { crate::gate::REFUSED_EXIT } else { 1 };
+                Ok(Ended { code, hint: Some(e.into_msg()) })
+            }
+        }
     }
 
     /// This key's own folder in the mailbox. Its group (serve's) comes from the mailbox.
@@ -271,7 +310,7 @@ impl ReaderGate {
             line.push_str(&format!(" (command: {})", t.command));
         }
         queue_lines(mine, &[(Level::Warn, line)]);
-        let hint = (code == PARTIAL && t.part == Part::Mags).then_some(OWN_PARTS);
+        let hint = (code == PARTIAL && t.part == Part::Mags).then(|| OWN_PARTS.to_string());
         Ok(Ended { code, hint })
     }
 }
@@ -282,7 +321,7 @@ pub struct Ended {
     /// rsync's own exit status for a transfer.
     pub code: u8,
     /// What the program is told on stderr besides.
-    pub hint: Option<&'static str>,
+    pub hint: Option<String>,
 }
 
 /// The forced command.
@@ -312,6 +351,10 @@ fn answer(g: &ReaderGate, mine: &Path, command: &str) -> Result<Ended> {
         reply(&g.folders())?;
         return Ok(Ended::default());
     }
+    let asked = command.trim().strip_prefix("pull");
+    if let Some(asked) = asked.filter(|a| a.is_empty() || a.starts_with(' ')) {
+        return g.pull(mine, asked);
+    }
     let t = g.transfer(command)?;
     ReaderGate::look(&t)?;
     g.copy(mine, &t)
@@ -327,6 +370,7 @@ mod tests {
             mailbox: "/x".into(),
             read: parse_read("mags=/srv/m,catalogue=/srv/ef/readers").unwrap(),
             kbps,
+            pulls: false,
             rrsync: "/usr/bin/rrsync".into(),
         }
     }
@@ -390,9 +434,44 @@ mod tests {
         let root = crate::testkit::scratch("reader-gate-folders");
         std::fs::create_dir_all(root.join("mags")).unwrap();
         let read = parse_read(&format!("mags={0}/mags,catalogue-people={0}/no", root.display())).unwrap();
-        let want = "format: magvault-reader-folders/1\nfolder: mags\nclosed: catalogue-people\nkbps: 7\n";
-        assert_eq!(ReaderGate { read, ..gate(Some(7)) }.folders(), want);
+        let want = "format: magvault-reader-folders/1\nfolder: mags\nclosed: catalogue-people\nkbps: 7\npulls: yes\n";
+        assert_eq!(ReaderGate { read, pulls: true, ..gate(Some(7)) }.folders(), want);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_pull_is_asked_of_serve_by_a_key_that_may_and_its_answer_is_passed_on() {
+        let mine = crate::testkit::scratch("reader-gate-pull");
+        let may = ReaderGate { pulls: true, ..gate(None) };
+        let e = answer(&gate(None), &mine, "pull 20261201_x run").unwrap_err();
+        assert!(e.kind() == ErrorKind::Refused && e.msg().contains("may not ask for cold mags"), "{}", e.msg());
+        for bad in ["pull", "pull ../db", "pull  "] {
+            assert_eq!(answer(&may, &mine, bad).unwrap_err().kind(), ErrorKind::Refused, "{bad:?}");
+        }
+        assert!(answer(&may, &mine, "pullx").unwrap_err().msg().contains("only copies"));
+        // serve's side: the request it finds, answered as refused.
+        let serve = std::thread::spawn({
+            let mine = mine.clone();
+            move || loop {
+                let all = std::fs::read_dir(&mine).unwrap().flatten().map(|e| e.path());
+                if let Some(req) = all.into_iter().find(|p| p.extension().is_some_and(|x| x == "req")) {
+                    let text = std::fs::read_to_string(&req).unwrap();
+                    let said = "format: magvault-outcome/1\nstatus: refused\nmessage: it is online already\n";
+                    crate::textfile::atomic_write_mode(&req.with_extension("result"), said.as_bytes(), 0o644).unwrap();
+                    return text;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+        });
+        let end = answer(&may, &mine, "pull 20261201_x species run 7").unwrap();
+        assert_eq!(end.code, crate::gate::REFUSED_EXIT);
+        assert!(end.hint.unwrap().contains("it is online already"));
+        let text = serve.join().unwrap();
+        assert!(text.contains("mag: 20261201_x\nreason: species run 7\n"), "{text}");
+        let left =
+            |x: &str| std::fs::read_dir(&mine).unwrap().flatten().any(|e| e.path().extension().is_some_and(|y| y == x));
+        assert!(!left("result"), "read and removed");
+        let _ = std::fs::remove_dir_all(mine);
     }
 
     #[test]

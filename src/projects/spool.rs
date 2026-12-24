@@ -9,13 +9,14 @@
 //! file's owner; never from the request's content (PLAN D42).
 
 use super::action::RequestAction;
+use super::askers::Asker;
 use super::request::{render_outcome, Outcome, Request, Status};
 use super::{is_admin, own_uid, user_name};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::ErrorKind;
 use crate::layout::{
-    ClientRequests, Folder, ADMIN_ANSWERS, ADMIN_SPOOL, CLIENT_SPOOL, PRODUCER_ANSWERS, PRODUCER_SPOOL,
+    ClientRequests, Folder, ADMIN_ANSWERS, ADMIN_SPOOL, CLIENT_SPOOL, PRODUCER_ANSWERS, PRODUCER_SPOOL, SHARED_FILE,
 };
 use crate::log::Log;
 use crate::textfile::atomic_write_mode;
@@ -34,6 +35,10 @@ pub enum Sender {
     Producer { uid: u32, name: String },
     /// A client key, from its folder.
     Client { label: String },
+    /// A program on this server, from its own folder in the inbox (D36).
+    Program { uid: u32, name: String },
+    /// A program on another machine, from its reader key's folder in the mailbox (D36).
+    Reader { label: String },
 }
 
 impl Sender {
@@ -41,38 +46,72 @@ impl Sender {
     /// account renamed, or missing from `/etc/passwd`, keeps its id.
     pub fn id(&self) -> String {
         match self {
-            Sender::Admin { uid, .. } | Sender::Producer { uid, .. } => format!("uid:{uid}"),
-            Sender::Client { label } => format!("key:{label}"),
+            Sender::Admin { uid, .. } | Sender::Producer { uid, .. } | Sender::Program { uid, .. } => {
+                format!("uid:{uid}")
+            }
+            // No label is both a client's and a reader's.
+            Sender::Client { label } | Sender::Reader { label } => format!("key:{label}"),
         }
     }
 }
 
 /// As the log and the database's `created_by` show it: the account's name (`uid <n>` when
-/// it has none), or `client key <label>`.
+/// it has none), `client key <label>`, `program <account>` or `reader key <label>`.
 impl std::fmt::Display for Sender {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Sender::Admin { name, .. } | Sender::Producer { name, .. } => f.write_str(name),
             Sender::Client { label } => write!(f, "client key {label}"),
+            Sender::Program { name, .. } => write!(f, "program {name}"),
+            Sender::Reader { label } => write!(f, "reader key {label}"),
         }
     }
 }
 
 /// A queue serve reads, which decides what its sender may ask and where the answer goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Queue {
+enum Queue<'a> {
     Admin,
     Producer,
     /// A client key's Job card requests: `requirements`, from a producer key. A client key
     /// has no other queue: its Library requests went with D35, and a `library/` folder a
     /// client uploads is never read.
-    JobCard,
+    JobCard(&'a str),
+    /// A program's requests for cold mags (`mag-pull`), and nothing else.
+    Pulls(&'a Asker),
 }
 
-impl Queue {
+/// The most of a program's requests taken in one pass: more wait for the next.
+const PROGRAM_TURN: usize = 40;
+
+impl Queue<'_> {
     /// The log module of a request that cannot even be read.
     fn module(self) -> &'static str {
-        "project"
+        match self {
+            Queue::Pulls(_) => "zmag",
+            _ => "project",
+        }
+    }
+
+    /// How many of its requests one pass takes.
+    fn turn(self) -> usize {
+        match self {
+            Queue::Pulls(_) => PROGRAM_TURN,
+            _ => usize::MAX,
+        }
+    }
+
+    /// Who sent the request file `owner` owns.
+    fn sender(self, owner: u32) -> std::result::Result<Sender, String> {
+        match self {
+            Queue::JobCard(label) => Ok(Sender::Client { label: label.into() }),
+            Queue::Pulls(Asker { sender: Sender::Program { uid, name }, .. }) if *uid != owner => {
+                Err(format!("the request file is not {name}'s own"))
+            }
+            Queue::Pulls(asker) => Ok(asker.sender.clone()),
+            Queue::Admin if is_admin(owner, own_uid()) => Ok(Sender::Admin { uid: owner, name: user_name(owner) }),
+            Queue::Admin | Queue::Producer => Ok(Sender::Producer { uid: owner, name: user_name(owner) }),
+        }
     }
 }
 
@@ -91,26 +130,35 @@ fn allowed(queue: Queue, sender: &Sender, r: &Request, producers: &[String]) -> 
             Err(Refusal { message: why.into(), log: Some(format!("{} by {sender} refused: {why}", r.action)) })
         }
         Queue::Admin | Queue::Producer => Ok(()),
-        Queue::JobCard if r.action != RequestAction::Requirements => {
+        Queue::Pulls(asker) => {
+            let other = "a program asks for cold mags (mag-pull) and nothing else".to_string();
+            let no = if r.action == RequestAction::MagPull { asker.refused.clone() } else { Some(other) };
+            match no {
+                Some(why) => {
+                    Err(Refusal { log: Some(format!("{} by {sender} refused: {why}", r.action)), message: why })
+                }
+                None => Ok(()),
+            }
+        }
+        Queue::JobCard(_) if r.action != RequestAction::Requirements => {
             Err(Refusal { message: "the Job card only changes requirements".into(), log: None })
         }
-        Queue::JobCard => match sender {
+        Queue::JobCard(_) => match sender {
             Sender::Client { label } if producers.contains(label) => Ok(()),
             Sender::Client { label } => Err(Refusal {
                 message: format!("the key {label} is not a producer key; the Job card is read-only for it"),
                 log: Some(format!("Job card by {sender} refused: not a producer key")),
             }),
-            Sender::Admin { .. } | Sender::Producer { .. } => {
-                Err(Refusal { message: "the Job card comes from a client key".into(), log: None })
-            }
+            _ => Err(Refusal { message: "the Job card comes from a client key".into(), log: None }),
         },
     }
 }
 
-/// Where a queue's answers go: `<answers>/<id>.result` for the admin and the producers,
-/// the key's folder in `<answers>` for a client key, where the gate waits.
+/// Where a queue's answers go: `<answers>/<id>.result`, with a mode, for the admin, the
+/// producers and the programs; the key's folder in `<answers>` for a client key, where the
+/// gate waits.
 enum Answers<'a> {
-    Local(&'a Path),
+    Local(&'a Path, u32),
     Client { requests: &'a ClientRequests, results: &'a Path, label: &'a str },
 }
 
@@ -119,22 +167,25 @@ impl Answers<'_> {
         if !crate::util::uuid_ok(stem) {
             return;
         }
-        let path = match self {
-            Answers::Local(dir) => dir.join(format!("{stem}.result")),
+        let (path, mode) = match self {
+            Answers::Local(dir, mode) => (dir.join(format!("{stem}.result")), *mode),
             Answers::Client { requests, results, label } => {
                 let dir = results.join(label);
                 if let Err(e) = crate::event_folder::mkdir_mode(&dir, crate::layout::CLIENT_ANSWERS_MODE) {
                     log.error("project", &format!("no answer to {stem}: {}", e.msg()), &[]);
                     return;
                 }
-                dir.join(requests.answer_name(stem))
+                (dir.join(requests.answer_name(stem)), SHARED_FILE)
             }
         };
-        if let Err(e) = atomic_write_mode(&path, render_outcome(outcome).as_bytes(), crate::layout::SHARED_FILE) {
+        if let Err(e) = atomic_write_mode(&path, render_outcome(outcome).as_bytes(), mode) {
             log.error("project", &format!("cannot write the answer to request {stem}: {}", e.msg()), &[]);
         }
     }
 }
+
+/// The largest request file read; the longest list of clips is far below it.
+const REQUEST_MAX: u64 = 4 << 20;
 
 /// A request file read safely: a plain file with one link (not a symlink, not a hard link
 /// to someone else's file), its owner from the file that was opened. The reason is kept
@@ -145,14 +196,17 @@ fn read_request(path: &Path) -> std::result::Result<(u32, String), String> {
     if !named.file_type().is_file() {
         return Err("not a plain request file (a link or a folder); refused".into());
     }
-    let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let f = std::fs::File::open(path).map_err(|e| e.to_string())?;
     let open = f.metadata().map_err(|e| e.to_string())?;
     let same = (named.dev(), named.ino()) == (open.dev(), open.ino());
     if !same || open.nlink() != 1 {
         return Err("not a plain request file (a link); refused".into());
     }
+    if open.len() > REQUEST_MAX {
+        return Err("larger than a request can be; refused".into());
+    }
     let mut text = String::new();
-    f.read_to_string(&mut text).map_err(|e| format!("cannot read it: {e}"))?;
+    f.take(REQUEST_MAX).read_to_string(&mut text).map_err(|e| format!("cannot read it: {e}"))?;
     Ok((open.uid(), text))
 }
 
@@ -209,13 +263,14 @@ struct Queued {
 }
 
 /// A queue's request files, each read once, in the order serve applies them: by `seq:`
-/// (D2), then those without one, oldest first, then by name.
-fn queued(dir: &Path) -> Vec<Queued> {
+/// (D2), then those without one, oldest first, then by name. `most`: how many are read.
+fn queued(dir: &Path, most: usize) -> Vec<Queued> {
     let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut out: Vec<Queued> = rd
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|x| x == "req"))
+        .take(most)
         .map(|path| {
             let read = read_request(&path);
             let seq = read.as_ref().ok().and_then(|(_, t)| Request::parse(t).ok()).and_then(|r| r.seq);
@@ -254,13 +309,13 @@ impl Pass<'_> {
 
     /// Every request of one queue: read, checked, applied, logged, answered, removed. One
     /// that waits for a busy database stays, and so do the ones after it (D2's order).
-    fn run(&self, dir: &Path, queue: Queue, client: Option<&str>, answers: &Answers) -> usize {
+    fn run(&self, dir: &Path, queue: Queue, answers: &Answers) -> usize {
         let mut n = 0;
-        for q in queued(dir) {
+        for q in queued(dir, queue.turn()) {
             if self.busy.get() {
                 break;
             }
-            let Some(outcome) = self.one(&q, queue, client) else {
+            let Some(outcome) = self.one(&q, queue) else {
                 self.busy.set(true);
                 break;
             };
@@ -274,29 +329,15 @@ impl Pass<'_> {
     }
 
     /// The answer to one request; `None` while it waits for a busy database.
-    fn one(&self, q: &Queued, queue: Queue, client: Option<&str>) -> Option<Outcome> {
-        self.decide(q, queue, client, Instant::now(), HOLD_AT_MOST)
+    fn one(&self, q: &Queued, queue: Queue) -> Option<Outcome> {
+        self.decide(q, queue, Instant::now(), HOLD_AT_MOST)
     }
 
-    fn decide(&self, q: &Queued, queue: Queue, client: Option<&str>, now: Instant, limit: Duration) -> Option<Outcome> {
+    fn decide(&self, q: &Queued, queue: Queue, now: Instant, limit: Duration) -> Option<Outcome> {
         let refused = |message: String, project: &str| Outcome::refused(message, project.into());
-        let text = match &q.read {
-            Ok((_, text)) => text,
-            Err(why) => {
-                self.log.warn(queue.module(), &format!("request {} refused: {why}", q.stem));
-                return Some(refused(why.clone(), ""));
-            }
-        };
-        let r = match Request::parse(text) {
-            Err(e) => return Some(refused(format!("bad request: {e}"), "")),
-            Ok(r) if r.id != q.stem => return Some(refused("request_id does not match the file name".into(), "")),
-            Ok(r) => r,
-        };
-        let owner = q.read.as_ref().map(|(uid, _)| *uid).unwrap_or(u32::MAX);
-        let sender = match (queue, client) {
-            (Queue::JobCard, Some(label)) => Sender::Client { label: label.into() },
-            (Queue::Admin, _) if is_admin(owner, own_uid()) => Sender::Admin { uid: owner, name: user_name(owner) },
-            _ => Sender::Producer { uid: owner, name: user_name(owner) },
+        let (r, sender) = match self.read(q, queue) {
+            Ok(read) => read,
+            Err(why) => return Some(refused(why, "")),
         };
         let producers = match self.producers(queue, &sender, &r) {
             Ok(p) => p,
@@ -309,7 +350,7 @@ impl Pass<'_> {
             return Some(refused(no.message, r.project_id()));
         }
         // The Job card says so in its lines; the others name their action.
-        let head = if queue == Queue::JobCard { "Job card".to_string() } else { r.action.to_string() };
+        let head = if matches!(queue, Queue::JobCard(_)) { "Job card".to_string() } else { r.action.to_string() };
         match super::apply(self.cfg, self.db, self.log, &r, &sender.to_string()) {
             Ok((message, project)) => {
                 let line = format!("{head} by {sender}: {message}");
@@ -338,12 +379,32 @@ impl Pass<'_> {
         }
     }
 
+    /// The request and who sent it, or why it is refused unread.
+    fn read(&self, q: &Queued, queue: Queue) -> std::result::Result<(Request, Sender), String> {
+        let warn = |why: &str| self.log.warn(queue.module(), &format!("request {} refused: {why}", q.stem));
+        let (owner, text) = q.read.as_ref().map_err(|why| {
+            warn(why);
+            why.clone()
+        })?;
+        let read = Request::parse(text).map_err(|e| format!("bad request: {e}")).and_then(|r| {
+            if r.id != q.stem {
+                return Err("request_id does not match the file name".into());
+            }
+            Ok((r, queue.sender(*owner)?))
+        });
+        // A program's every refusal is in the log (docs/app-access.md §10b).
+        if let (Err(why), Queue::Pulls(asker)) = (&read, queue) {
+            warn(&format!("{why} (from {})", asker.sender));
+        }
+        read
+    }
+
     /// The producer keys, for the Job card's rule. When magvault.conf cannot be read, a Job
     /// card request is answered as failed (not the sender's fault; it can be sent again).
     fn producers(&self, queue: Queue, sender: &Sender, r: &Request) -> std::result::Result<&[String], Outcome> {
         match (&self.producers, queue) {
             (Ok(p), _) => Ok(p.as_slice()),
-            (Err(e), Queue::JobCard) => {
+            (Err(e), Queue::JobCard(_)) => {
                 let why = format!("the producer keys cannot be read: {}", e.msg());
                 self.log.error(r.action.module(), &format!("Job card by {sender} failed: {why}"), &[]);
                 Err(Outcome { status: Status::Failed, message: why, project: r.project_id().into() })
@@ -384,15 +445,16 @@ impl Pass<'_> {
 }
 
 /// The local queues, in the order they are applied, with where each is answered.
-const LOCAL: [(Folder, Queue, Folder); 2] =
+const LOCAL: [(Folder, Queue<'static>, Folder); 2] =
     [(ADMIN_SPOOL, Queue::Admin, ADMIN_ANSWERS), (PRODUCER_SPOOL, Queue::Producer, PRODUCER_ANSWERS)];
 
 /// `serve`: the admin's spool, then the producers', each in order. Returns how many were
 /// handled.
 pub fn apply_local(cfg: &Config, db: &Db, log: &Log, held: &mut Held) -> usize {
     let pass = Pass::new(cfg, db, log, Ok(Vec::new()), held);
-    let run =
-        |(from, queue, to): (Folder, Queue, Folder)| pass.run(&from.at(cfg), queue, None, &Answers::Local(&to.at(cfg)));
+    let run = |(from, queue, to): (Folder, Queue, Folder)| {
+        pass.run(&from.at(cfg), queue, &Answers::Local(&to.at(cfg), SHARED_FILE))
+    };
     LOCAL.into_iter().map(run).sum()
 }
 
@@ -409,16 +471,34 @@ pub fn apply_clients(
     let mut n = 0;
     for c in clients.flatten() {
         let label = c.file_name().to_string_lossy().into_owned();
-        if !crate::gate::client_label(&label) {
+        // In the inbox a program's own folder may stand beside the clients' (D36).
+        let programs = matches!(requests, ClientRequests::Inbox(_)) && super::askers::is_programs(&c.path());
+        if !crate::gate::client_label(&label) || programs {
             continue;
         }
         let answers = Answers::Client { requests, results, label: &label };
-        n += pass.run(&requests.folder(&label), Queue::JobCard, Some(&label), &answers);
+        n += pass.run(&requests.folder(&label), Queue::JobCard(&label), &answers);
         if pass.busy.get() {
             break;
         }
     }
     n
+}
+
+/// `serve`: what programs ask for (D36), each program's in its own folder.
+pub fn apply_programs(cfg: &Config, db: &Db, log: &Log, held: &mut Held) -> usize {
+    let (askers, unread) = super::askers::asking(cfg);
+    let file = crate::keys::reader::path(&cfg.dir);
+    match unread {
+        // Said once, as for a busy database.
+        Some(e) if held.busy(&file, Instant::now(), Duration::MAX) == Wait::First => {
+            log.warn("zmag", &format!("the reader keys' requests wait: {}", e.msg()));
+        }
+        Some(_) => {}
+        None => held.done(&file),
+    }
+    let pass = Pass::new(cfg, db, log, Ok(Vec::new()), held);
+    askers.iter().map(|a| pass.run(&a.inbox, Queue::Pulls(a), &Answers::Local(&a.answers, a.mode))).sum()
 }
 
 /// `serve`, once, as the event folder takes over (PLAN D42): what still waits in the old
@@ -431,7 +511,7 @@ pub fn apply_left_behind(cfg: &Config, db: &Db, log: &Log) -> usize {
         let pass = Pass::new(cfg, db, log, Ok(Vec::new()), &mut held);
         for (from, queue, to) in LOCAL {
             if let Some(old) = from.before(cfg) {
-                n += pass.run(&old, queue, None, &Answers::Local(&to.at(cfg)));
+                n += pass.run(&old, queue, &Answers::Local(&to.at(cfg), SHARED_FILE));
             }
         }
     }
@@ -477,7 +557,7 @@ mod tests {
         write("d", Some(1));
         write("e", Some(2));
         std::fs::write(d.join("f.req"), "not a request\n").unwrap();
-        let names: Vec<String> = queued(&d).into_iter().map(|q| q.stem).collect();
+        let names: Vec<String> = queued(&d, usize::MAX).into_iter().map(|q| q.stem).collect();
         assert_eq!(&names[..4], ["c", "d", "e", "b"]);
         let mut rest = names[4..].to_vec();
         rest.sort();

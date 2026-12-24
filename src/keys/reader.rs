@@ -4,7 +4,7 @@
 //! [`READER_USER`], and each runs only the gate in reader mode ([`super::reader_gate`]).
 //!
 //! The file, `<config>/reader-keys.txt`: a version line, then
-//! `<label> <type> <base64> folders=<a>,<b> [kbps=<n>]` per key. An option or a folder this
+//! `<label> <type> <base64> folders=<a>,<b> [kbps=<n>] [pulls=yes]` per key. An option or a folder this
 //! build does not know gives nothing.
 
 use super::Key;
@@ -16,6 +16,8 @@ pub use crate::shared::reader_access::READER_USER;
 
 pub const FILE: &str = "reader-keys.txt";
 pub const FORMAT: &str = "magvault-reader-keys/1";
+/// What a key without the right to ask for cold mags is told.
+pub const NO_PULLS: &str = "this key may not ask for cold mags; the admin allows it in the Key module";
 /// The highest limit that means anything (KiB/s): 100 GiB/s.
 const KBPS_MAX: u32 = 100 * 1024 * 1024;
 
@@ -69,6 +71,8 @@ pub struct Reads {
     pub parts: Vec<Part>,
     /// KiB/s; `None`: no limit.
     pub kbps: Option<u32>,
+    /// It may ask for a cold mag to be brought back (`mag-pull`); a yes of its own.
+    pub pulls: bool,
 }
 
 impl Reads {
@@ -96,13 +100,36 @@ impl Reads {
                 _ => crate::bail!("the limit is a number of KiB per second (0: none), not {:?}", crate::util::esc(n)),
             },
         };
-        Ok(Reads { parts, kbps })
+        Ok(Reads { parts, kbps, pulls: false })
+    }
+
+    /// The same with the right to ask for cold mags: `yes`, or `no` or nothing.
+    ///
+    /// # Errors
+    /// Another word.
+    pub fn with_pulls(self, word: &str) -> Result<Reads> {
+        let pulls = match word {
+            "yes" => true,
+            "no" | "" => false,
+            _ => crate::bail!("pulls is yes or no, not {:?}", crate::util::esc(word)),
+        };
+        Ok(Reads { pulls, ..self })
+    }
+
+    /// `yes`, or nothing: as the file and the request have it.
+    pub fn pulls_word(&self) -> String {
+        if self.pulls {
+            "yes".into()
+        } else {
+            String::new()
+        }
     }
 
     /// `mags, proxies ≤5000 KiB/s`: for a row of a list.
     pub fn short(&self) -> String {
         let limit = self.kbps.map(|n| format!(" ≤{n} KiB/s")).unwrap_or_default();
-        format!("{}{limit}", self.folders().replace(',', ", "))
+        let pulls = if self.pulls { " + cold mags" } else { "" };
+        format!("{}{limit}{pulls}", self.folders().replace(',', ", "))
     }
 
     /// `mags,proxies`: as the file, the request and the CLI have it.
@@ -116,14 +143,14 @@ impl Reads {
     }
 }
 
-/// `mags, proxies, at most 5000 KiB/s`.
+/// `mags, proxies, at most 5000 KiB/s, may ask for cold mags`.
 impl std::fmt::Display for Reads {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.folders().replace(',', ", "))?;
-        match self.kbps {
-            Some(n) => write!(f, ", at most {n} KiB/s"),
-            None => Ok(()),
+        if let Some(n) = self.kbps {
+            write!(f, ", at most {n} KiB/s")?;
         }
+        f.write_str(if self.pulls { ", may ask for cold mags" } else { "" })
     }
 }
 
@@ -154,6 +181,7 @@ fn parse_line(line: &str) -> Option<Key> {
             }
             // A limit that cannot be read is the lowest one, never none.
             Some(("kbps", v)) => reads.kbps = Some(v.parse().ok().filter(|n| *n > 0).unwrap_or(1)),
+            Some(("pulls", v)) => reads.pulls = v == "yes",
             _ => {}
         }
     }
@@ -180,7 +208,8 @@ pub(super) fn write(config: &Path, keys: &[Key]) -> Result<()> {
     let line = |k: &Key| {
         let reads = k.reads.clone().unwrap_or_default();
         let limit = reads.kbps.map(|n| format!(" kbps={n}")).unwrap_or_default();
-        format!("{} {} folders={}{limit}\n", k.label, k.public(), reads.folders())
+        let pulls = if reads.pulls { " pulls=yes" } else { "" };
+        format!("{} {} folders={}{limit}{pulls}\n", k.label, k.public(), reads.folders())
     };
     let text: String = std::iter::once(version_line(FORMAT)).chain(keys.iter().map(line)).collect();
     // Read by sshd's AuthorizedKeysCommand user (the admin's group).
@@ -222,11 +251,16 @@ pub fn tidy_mailbox(config: &Path, mailbox: &Path) {
         if lock.is_ok_and(|l| l.try_lock().is_err()) {
             continue;
         }
-        // Only what the gate makes is removed; a folder with anything else in it stays.
-        if std::fs::remove_file(dir.join(READER_LOCK)).is_ok() {
-            // Not empty: it stays, as said above.
-            let _ = std::fs::remove_dir(&dir);
+        // Only what the gate and serve make is removed: a folder with anything else stays.
+        let ours = |n: &str| n == READER_LOCK || n.ends_with(".result") || n.ends_with(".tmp");
+        for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            if ours(&e.file_name().to_string_lossy()) {
+                // What stays keeps the folder: tried again on the next pass.
+                let _ = std::fs::remove_file(e.path());
+            }
         }
+        // Not empty: it stays, as said above.
+        let _ = std::fs::remove_dir(&dir);
     }
 }
 
@@ -272,8 +306,9 @@ pub(super) fn authorized_lines(cfg: &crate::config::Config, exe: &Path) -> Resul
             roots.push(format!("{part}={dir}"));
         }
         let limit = reads.kbps.map(|n| format!(" --kbps {n}")).unwrap_or_default();
+        let pulls = if reads.pulls { " --pulls yes" } else { "" };
         out.push_str(&format!(
-            "restrict,command=\"{exe} gate --reader {label} --mailbox {mailbox} --read {}{limit}\" {} magvault:{label}\n",
+            "restrict,command=\"{exe} gate --reader {label} --mailbox {mailbox} --read {}{limit}{pulls}\" {} magvault:{label}\n",
             // Nothing to read is said, not left out: the gate then refuses everything.
             if roots.is_empty() { "-".to_string() } else { roots.join(",") },
             k.public(),
@@ -351,8 +386,8 @@ mod tests {
 
     #[test]
     fn a_newer_or_broken_line_gives_less_never_more() {
-        let k = parse_line(&format!("cuda {ED_B} folders=mags,mars kbps=x imports=yes")).unwrap();
-        assert_eq!(k.reads, Some(Reads { parts: vec![Part::Mags], kbps: Some(1) }));
+        let k = parse_line(&format!("cuda {ED_B} folders=mags,mars kbps=x pulls=maybe imports=yes")).unwrap();
+        assert_eq!(k.reads, Some(Reads { parts: vec![Part::Mags], kbps: Some(1), pulls: false }));
         let none = parse_line(&format!("cuda {ED_B}")).unwrap();
         assert!(none.reads.unwrap().parts.is_empty());
         assert_eq!(parse_line(&format!("admin {ED_B} folders=mags")), None);

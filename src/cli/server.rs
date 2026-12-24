@@ -166,9 +166,10 @@ fn reader_gate(cli: &mut Cli, label: String) -> Result<ExitCode> {
         None => None,
     };
     let rrsync = cli.take("--rrsync").unwrap_or_else(|| "/usr/bin/rrsync".into()).into();
+    let pulls = cli.take("--pulls").is_some_and(|v| v == "yes");
     cli.reject_unknown(&[])?;
     let read = keys::reader_gate::parse_read(&read)?;
-    let g = keys::reader_gate::ReaderGate { label, mailbox: mailbox.into(), read, kbps, rrsync };
+    let g = keys::reader_gate::ReaderGate { label, mailbox: mailbox.into(), read, kbps, pulls, rrsync };
     match keys::reader_gate::run(&g) {
         Ok(end) => {
             end.hint.iter().for_each(|h| eprintln!("{h}"));

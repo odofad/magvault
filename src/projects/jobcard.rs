@@ -89,17 +89,24 @@ fn gate_request(
         }
     }
     r.seq = Some(super::request::next_request_seq(&dir)?);
+    queue_and_wait(&dir, &results.join(client).join(requests.answer_name(&r.id)), &r, end)
+}
+
+/// Gate side: write `r` into `dir` and wait for serve's answer, the file `out`.
+///
+/// # Errors
+/// The request cannot be written, or serve does not answer by `end` (it stays queued).
+pub fn queue_and_wait(dir: &Path, out: &Path, r: &Request, end: std::time::Instant) -> Result<Outcome> {
     let tmp = dir.join(format!("{}.tmp", r.id));
     std::fs::write(&tmp, r.render()).map_err(|e| Error::new(format!("cannot write the request: {e}")))?;
     std::fs::rename(&tmp, dir.join(format!("{}.req", r.id)))
         .map_err(|e| Error::new(format!("cannot queue the request: {e}")))?;
-    let out = results.join(client).join(requests.answer_name(&r.id));
     loop {
-        if let Ok(t) = std::fs::read_to_string(&out) {
+        if let Ok(t) = std::fs::read_to_string(out) {
             return Ok(parse_outcome(&t));
         }
         if std::time::Instant::now() > end {
-            crate::bail!("no answer from serve within {} s; the request stays queued", timeout.as_secs());
+            crate::bail!("no answer from serve in time; the request stays queued");
         }
         std::thread::sleep(POLL);
     }

@@ -141,8 +141,8 @@ impl RequestAction {
             MagRemove => &[K::Mag, K::Project],
             SettingsSave => &[K::Setting],
             KeyAdd => &[K::Name, K::PublicKey],
-            ReaderKeyAdd => &[K::Name, K::PublicKey, K::Folders, K::Limit],
-            ReaderKeySet => &[K::Name, K::Folders, K::Limit],
+            ReaderKeyAdd => &[K::Name, K::PublicKey, K::Folders, K::Limit, K::Pulls],
+            ReaderKeySet => &[K::Name, K::Folders, K::Limit, K::Pulls],
             KeyRevoke | ZmagAuto | ZmagForget => &[K::Name],
             ZmagCopy => &[K::Mag, K::Name],
             MagEvict | MagUnevict | MagPurge => &[K::Mag],
@@ -212,6 +212,8 @@ pub enum Slot {
     Folders,
     /// `kbps: <n>`: a reader key's speed limit; left out for none.
     Limit,
+    /// `pulls: yes`: a reader key may ask for cold mags; left out for no.
+    Pulls,
     Clip,
     /// A clip's whole logging (`log-clip`): its fields' lines.
     Log,
@@ -249,6 +251,7 @@ impl Slot {
             Slot::PublicKey => &["public_key"],
             Slot::Folders => &["folders"],
             Slot::Limit => &["kbps"],
+            Slot::Pulls => &["pulls"],
             Slot::Clip => &["clip"],
             Slot::Kind => &["kind"],
             Slot::New => &["new"],

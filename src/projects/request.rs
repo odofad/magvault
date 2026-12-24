@@ -676,6 +676,7 @@ mod tests {
                 Slot::PublicKey => format!("public_key: {}", crate::keys::fixtures::ED_B),
                 Slot::Folders => "folders: mags,proxies".into(),
                 Slot::Limit => "kbps: 5000".into(),
+                Slot::Pulls => "pulls: yes".into(),
                 Slot::Reason => "reason: species run".into(),
                 Slot::Pull => format!("pull: {U}"),
                 Slot::Clip => format!("clip: {U}"),

@@ -27,7 +27,7 @@ use crate::log::Log;
 use crate::magcard::{self, MagCard};
 use crate::probe;
 use crate::profiles;
-use crate::projects::spool::{apply_clients, apply_local, Held};
+use crate::projects::spool::{apply_clients, apply_local, apply_programs, Held};
 use crate::published;
 use crate::textfile::{atomic_write, version_line};
 use crate::time;
@@ -225,11 +225,11 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     loop {
         if retained.elapsed() >= RETENTION_EVERY {
             retention();
+            crate::projects::askers::tidy(cfg, std::time::SystemTime::now());
             retained = std::time::Instant::now();
         }
         // The one spool pass; a request the database is busy for waits in `held`.
-        let answered =
-            apply_local(cfg, &db, &log, &mut held) + apply_clients(cfg, &db, &log, (&requests, &results), &mut held);
+        let answered = answer_requests(cfg, &db, &log, (&requests, &results), &mut held);
         if answered > 0 {
             beat.set("idle");
         }
@@ -274,6 +274,12 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         log.info("system", "serve stopped");
     }
     Ok(())
+}
+
+/// Every request waiting now, each queue in its order; how many were answered.
+fn answer_requests(cfg: &Config, db: &Db, log: &Log, clients: (&ClientRequests, &Path), held: &mut Held) -> usize {
+    let (local, theirs) = (apply_local(cfg, db, log, held), apply_clients(cfg, db, log, clients, held));
+    local + theirs + apply_programs(cfg, db, log, held)
 }
 
 /// The encoder worker (its own thread and database connection), after saying which backend
@@ -376,7 +382,7 @@ fn wait_for_work(cfg: &Config, spool: &Path) {
 }
 
 /// Every request file and commit marker waiting for serve: the admin's and the producers'
-/// requests, each client key's Job card requests and its `.ready` markers.
+/// requests, each client key's Job card requests and its `.ready` markers, and the programs'.
 fn arrivals(cfg: &Config, spool: &Path) -> std::collections::BTreeSet<PathBuf> {
     use crate::layout::{ADMIN_SPOOL, PRODUCER_SPOOL};
     let requests = |dir: &Path| -> Vec<PathBuf> {
@@ -388,6 +394,7 @@ fn arrivals(cfg: &Config, spool: &Path) -> std::collections::BTreeSet<PathBuf> {
     for (client, folder) in ready_requests(spool) {
         out.insert(spool.join(&client).join(format!(".{folder}.ready")));
     }
+    out.extend(crate::projects::askers::waiting(cfg));
     let theirs = ClientRequests::of(cfg);
     let Ok(clients) = std::fs::read_dir(theirs.root()) else { return out };
     let labels = clients.flatten().map(|c| c.file_name().to_string_lossy().into_owned());

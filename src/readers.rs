@@ -68,9 +68,14 @@ impl KeysState {
     }
 }
 
+/// Has `account` read access?
+pub fn reads(account: &str) -> bool {
+    group(READERS_GROUP).is_some_and(|(_, members)| members.iter().any(|m| m == account))
+}
+
 /// Has the reader keys' account read access? Without it no reader key logs in.
 pub fn reader_keys_let_in() -> bool {
-    group(READERS_GROUP).is_some_and(|(_, members)| members.iter().any(|m| m == READER_USER))
+    reads(READER_USER)
 }
 
 /// What else ends when this account's access is taken away, for the question before it.

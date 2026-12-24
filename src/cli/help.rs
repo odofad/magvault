@@ -201,7 +201,8 @@ FLAGS
   --rrsync <path>    rrsync to run for uploads (default /usr/bin/rrsync)
   --reader <label>   a reader key instead (a program on another machine): only rsync from
                      the folders in --read <folder>=<path>,…, and `folders`, which lists
-                     them; --mailbox <dir> its log lines, --kbps <n> its limit
+                     them; --mailbox <dir> its log lines, --kbps <n> its limit,
+                     --pulls yes: it may ask for a cold mag (`pull <mag folder> [reason]`)
 
 EXAMPLE
   restrict,command=\"/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/event_folder/answers --client dit-a\" ssh-ed25519 AAAA… dit-a

@@ -60,6 +60,7 @@ pub(super) const VALUE_OPTIONS: &[&str] = &[
     "--location",
     "--mailbox",
     "--mode",
+    "--pulls",
     "--model",
     "--module",
     "--name",

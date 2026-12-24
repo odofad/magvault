@@ -76,15 +76,23 @@ pub struct KeyBody {
     /// `key-add`, `reader-key-add`: the public key line, `<type> <base64>`. Never a private
     /// key.
     pub public_key: String,
-    /// `reader-key-add`, `reader-key-set`: what the key may read (file: `folders:`, `kbps:`).
+    /// `reader-key-add`, `reader-key-set`: what the key may read (file: `folders:`, `kbps:`,
+    /// `pulls:`).
     pub reads: Option<crate::keys::reader::Reads>,
 }
 
 impl KeyBody {
     /// Its lines in the file; an empty one is left out.
-    fn fields(&self) -> [(&'static str, String); 4] {
-        let (folders, kbps) = self.reads.as_ref().map(|r| (r.folders(), r.limit())).unwrap_or_default();
-        [("name", self.label.clone()), ("public_key", self.public_key.clone()), ("folders", folders), ("kbps", kbps)]
+    fn fields(&self) -> [(&'static str, String); 5] {
+        let reads = self.reads.as_ref();
+        let (folders, kbps, pulls) = reads.map(|r| (r.folders(), r.limit(), r.pulls_word())).unwrap_or_default();
+        [
+            ("name", self.label.clone()),
+            ("public_key", self.public_key.clone()),
+            ("folders", folders),
+            ("kbps", kbps),
+            ("pulls", pulls),
+        ]
     }
 }
 
@@ -262,7 +270,7 @@ impl Body {
             Group::Settings => Body::Settings(SettingsBody { roots: parse_settings(kv) }),
             Group::Keys => {
                 let reads = if action.keys().contains(&super::Slot::Folders) {
-                    Some(crate::keys::reader::Reads::parse(&get("folders"), &get("kbps"))?)
+                    Some(crate::keys::reader::Reads::parse(&get("folders"), &get("kbps"))?.with_pulls(&get("pulls"))?)
                 } else {
                     None
                 };

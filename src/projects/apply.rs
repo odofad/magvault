@@ -59,6 +59,12 @@ fn key_apply(cfg: &Config, r: &Request) -> Result<String> {
     use crate::keys::{self, reader};
     let b = r.keys()?;
     let (dir, label) = (&cfg.dir, &b.label);
+    if matches!(r.action, RequestAction::KeyAdd | RequestAction::ReaderKeyAdd) {
+        let inbox = cfg.paths.event_folder.as_ref().map(|e| e.join(crate::layout::INBOX).join(label));
+        if inbox.is_some_and(|dir| super::askers::is_programs(&dir)) {
+            crate::bail!("{label} is a program on this server that asks for mags; choose another label");
+        }
+    }
     let reads = || b.reads.as_ref().ok_or_else(|| crate::error::Error::new(format!("{} names no folders", r.action)));
     match r.action {
         RequestAction::KeyAdd => {

@@ -422,7 +422,8 @@ FLAGS
   --rrsync <path>    rrsync to run for uploads (default /usr/bin/rrsync)
   --reader <label>   a reader key instead (a program on another machine): only rsync from
                      the folders in --read <folder>=<path>,…, and `folders`, which lists
-                     them; --mailbox <dir> its log lines, --kbps <n> its limit
+                     them; --mailbox <dir> its log lines, --kbps <n> its limit,
+                     --pulls yes: it may ask for a cold mag (`pull <mag folder> [reason]`)
 
 EXAMPLE
   restrict,command="/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/event_folder/answers --client dit-a" ssh-ed25519 AAAA… dit-a
@@ -554,13 +555,15 @@ USAGE
                                           file only its owner can read. Never kept on the
                                           server: not handed over, it is discarded and its
                                           public key revoked
-  magvault keys set <label> [--folders <a,b>] [--kbps <n>]
-                                          change what a reader key may read, or its limit
+  magvault keys set <label> [--folders <a,b>] [--kbps <n>] [--pulls yes|no]
+                                          change what a reader key may read, its limit, or
+                                          whether it may ask for cold mags
   magvault keys revoke <label> [--yes]    that key can no longer log in (asks first)
   --folders <a,b>       (add, generate) makes it a reader key for these: catalogue,
                         catalogue-people (with the names of people), mags, proxies,
                         exports, events
   --kbps <n>            at most n KiB per second for a reader key (0: no limit)
+  --pulls yes|no        may a reader key ask for a cold mag to be brought back (default no)
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE

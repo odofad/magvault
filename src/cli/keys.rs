@@ -41,13 +41,15 @@ USAGE
                                           file only its owner can read. Never kept on the
                                           server: not handed over, it is discarded and its
                                           public key revoked
-  magvault keys set <label> [--folders <a,b>] [--kbps <n>]
-                                          change what a reader key may read, or its limit
+  magvault keys set <label> [--folders <a,b>] [--kbps <n>] [--pulls yes|no]
+                                          change what a reader key may read, its limit, or
+                                          whether it may ask for cold mags
   magvault keys revoke <label> [--yes]    that key can no longer log in (asks first)
   --folders <a,b>       (add, generate) makes it a reader key for these: catalogue,
                         catalogue-people (with the names of people), mags, proxies,
                         exports, events
   --kbps <n>            at most n KiB per second for a reader key (0: no limit)
+  --pulls yes|no        may a reader key ask for a cold mag to be brought back (default no)
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE
@@ -59,7 +61,7 @@ EXAMPLE
 pub(super) fn server_keys(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let wait = cli.wait()?;
     let out = cli.take("--out").map(PathBuf::from);
-    let (folders, kbps) = (cli.take("--folders"), cli.take("--kbps"));
+    let asked = Asked { folders: cli.take("--folders"), kbps: cli.take("--kbps"), pulls: cli.take("--pulls") };
     let yes = cli.yes();
     cli.reject_unknown(&["--yes", "-y"])?;
     super::common::require_admin(cfg, projects::NOT_ADMIN_KEYS)?;
@@ -68,7 +70,7 @@ pub(super) fn server_keys(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     let args = &pos[pos.len().min(1)..];
     for (given, fits, says) in [
         (out.is_some(), &["generate"][..], "--out is for `keys generate`"),
-        (folders.is_some() || kbps.is_some(), &["add", "generate", "set"], "--folders and --kbps: not here"),
+        (asked != Asked::default(), &["add", "generate", "set"], "--folders, --kbps and --pulls: not here"),
     ] {
         if given && !fits.contains(&sub) {
             bail!("{says} (see `magvault keys --help`)");
@@ -87,14 +89,14 @@ pub(super) fn server_keys(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         }
         ("add", [label, rest @ ..]) if !rest.is_empty() => {
             let public = if rest == ["-"] { stdin_line()? } else { rest.join(" ") };
-            let r = add_request(&list, label, &public, reads(folders, kbps)?)?;
+            let r = add_request(&list, label, &public, asked.reads()?)?;
             send(cfg, &r, wait)
         }
         ("generate", [label]) => {
             keys::check_new_label(&list, label)?;
-            generate(cfg, label, reads(folders, kbps)?, out.as_deref(), wait)
+            generate(cfg, label, asked.reads()?, out.as_deref(), wait)
         }
-        ("set", [label]) => send(cfg, &set_request(&list, label, folders, kbps)?, wait),
+        ("set", [label]) => send(cfg, &set_request(&list, label, asked)?, wait),
         ("revoke", [label]) => {
             if !list.iter().any(|k| k.label == *label) {
                 bail!("there is no key labelled {:?} (see `magvault keys`)", util::esc(label));
@@ -109,25 +111,39 @@ pub(super) fn server_keys(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     }
 }
 
-/// What a reader key may read; `None` without `--folders`: the key is a client's.
-fn reads(folders: Option<String>, kbps: Option<String>) -> Result<Option<Reads>> {
-    match (folders, kbps) {
-        (Some(f), k) => Reads::parse(&f, &k.unwrap_or_default()).map(Some),
-        (None, Some(_)) => bail!("--kbps goes with --folders: only a reader key has a limit"),
-        (None, None) => Ok(None),
+/// What was said of a reader key on the command line.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Asked {
+    folders: Option<String>,
+    kbps: Option<String>,
+    pulls: Option<String>,
+}
+
+impl Asked {
+    /// What a new key may do; `None` without `--folders`: the key is a client's.
+    fn reads(self) -> Result<Option<Reads>> {
+        let Some(folders) = &self.folders else {
+            if self != Asked::default() {
+                bail!("--kbps and --pulls go with --folders: only a reader key has them");
+            }
+            return Ok(None);
+        };
+        let reads = Reads::parse(folders, &self.kbps.unwrap_or_default())?;
+        reads.with_pulls(&self.pulls.unwrap_or_default()).map(Some)
     }
 }
 
-/// `set`: a reader key's folders or its limit; the one not given stays.
-fn set_request(list: &[keys::Key], label: &str, folders: Option<String>, kbps: Option<String>) -> Result<Request> {
+/// `set`: what a reader key may do; what is not given stays.
+fn set_request(list: &[keys::Key], label: &str, asked: Asked) -> Result<Request> {
     let Some(now) = list.iter().find(|k| k.label == label).and_then(|k| k.reads.as_ref()) else {
         return Err(keys::reader::not_a_reader(list, label));
     };
-    if folders.is_none() && kbps.is_none() {
-        bail!("say what changes: --folders, --kbps or both");
+    if asked == Asked::default() {
+        bail!("say what changes: --folders, --kbps or --pulls");
     }
-    let r = Reads::parse(&folders.unwrap_or_else(|| now.folders()), &kbps.unwrap_or_else(|| now.limit()))?;
-    Request::reader_key_set(label, r)
+    let folders = asked.folders.unwrap_or_else(|| now.folders());
+    let r = Reads::parse(&folders, &asked.kbps.unwrap_or_else(|| now.limit()))?;
+    Request::reader_key_set(label, r.with_pulls(&asked.pulls.unwrap_or_else(|| now.pulls_word()))?)
 }
 
 /// One line per key: label, type, fingerprint; under a reader key what it may read.
@@ -280,17 +296,21 @@ mod tests {
             .msg()
             .contains("dit-cart-a's already"));
         assert!(add_request(&list, "cart-b", "not a key", None).is_err());
-        let mags = reads(Some("mags".into()), None).unwrap();
+        let asked = |f: Option<&str>, k: Option<&str>, p: Option<&str>| {
+            let own = |w: Option<&str>| w.map(String::from);
+            Asked { folders: own(f), kbps: own(k), pulls: own(p) }
+        };
+        let mags = asked(Some("mags"), None, None).reads().unwrap();
         let list = [k.clone(), keys::Key { label: "cuda".into(), reads: mags, ..k }];
         assert_eq!(list_lines(&list)[3], "  a program's key, reads: mags");
-        let set = |label: &str, f: Option<&str>, k: Option<&str>| {
-            set_request(&list, label, f.map(String::from), k.map(String::from))
-        };
+        let set = |label: &str, f: Option<&str>, k: Option<&str>| set_request(&list, label, asked(f, k, None));
         let r = set("cuda", None, Some("900")).unwrap();
         assert_eq!(r.keys().unwrap().reads.as_ref().unwrap().to_string(), "mags, at most 900 KiB/s", "folders stay");
         assert!(set("cuda", None, None).unwrap_err().msg().contains("say what changes"));
         assert!(set("dit-cart-a", Some("mags"), None).unwrap_err().msg().contains("is a client key"));
-        assert!(reads(None, Some("9".into())).unwrap_err().msg().contains("goes with --folders"));
+        assert!(asked(Some("mags"), None, Some("yes")).reads().unwrap().unwrap().pulls);
+        assert!(asked(Some("mags"), None, Some("maybe")).reads().is_err());
+        assert!(asked(None, Some("9"), None).reads().unwrap_err().msg().contains("go with --folders"));
         let r = revoke_request("dit-cart-a").unwrap();
         assert_eq!((r.action, r.keys().unwrap().label.as_str()), (RequestAction::KeyRevoke, "dit-cart-a"));
     }
