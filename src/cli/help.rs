@@ -511,7 +511,7 @@ Status: warm, cold (a mag comes back from a zmag first), copying, done, failed.
 USAGE
   magvault bins [list]            each export: name, project, card date, status, mag counts
   magvault bins show <export>     its card, each mag with its status, and the folder on disk
-  magvault bins grant             let the group magvault-bins read and delete exports (D38)
+  magvault bins grant             let the group magvault-bins read and delete exports
 
 EXAMPLE
   magvault bins show Bamba-cuts
@@ -522,7 +522,7 @@ magvault logging — clip logging (server)
 
 What the Logging screen does. Each change is a request that serve applies and logs, and the
 mag card is written with it. A mag is named by its display name, folder or UUID, a clip by
-its path in the mag. Phase 8 adds the new fields (D9) and `logging picks|species|values` (D10a).
+its path in the mag.
 
 USAGE
   magvault logging [list]                 mags: project, clips logged, complete
@@ -547,7 +547,7 @@ pub(super) const MAGS: &str = "\
 magvault mags — the Library's mags (server or client)
 
 The Library's mags; a client reads them through the gate. Mags and projects are named by
-name or UUID. move, copy and remove are the server admin's (D7); a mag whose last project
+name or UUID. move, copy and remove are the server admin's; a mag whose last project
 goes returns to Unassigned, and a closed project keeps its mags and takes none.
 
 USAGE
@@ -565,7 +565,7 @@ EXAMPLE
 pub(super) const EXPORTS: &str = "\
 magvault exports — exports of whole mags (server)
 
-An export is a folder in the bins holding whole mags, as ingested (PLAN.md D35); the
+An export is a folder in the bins holding whole mags, as ingested; the
 server admin's. Each change is a request to serve. Adding a mag queues its copy; a cold mag
 is pulled back from a zmag first. serve copies each mag into bins/, checks every file against
 its stored SHA-256 and shows the export once every mag is in; a mag added again is checked,

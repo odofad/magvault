@@ -194,7 +194,7 @@ fn stub(f: &mut Frame, area: Rect, app: &App, s: Stub) {
     let [head, body, foot] =
         Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     let (title, text) = match s {
-        Stub::Logging => ("Logging", "Logging comes in Phase 3 (PLAN.md roadmap)."),
+        Stub::Logging => ("Logging", "Logging on a client is not built yet."),
         Stub::ServerDashboard => {
             ("Server dashboard", "The server dashboard comes in Phase 2. It will open on the server over SSH (key h).")
         }

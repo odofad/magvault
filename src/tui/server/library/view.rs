@@ -49,7 +49,7 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  c   copy it to another project: it stays here too",
         "  u   remove it from this project, asking first; its last project",
         "      gone, it returns to Unassigned. Closed projects keep their mags",
-        "      and take none (D3). The mag card follows every change",
+        "      and take none. The mag card follows every change",
         "  z   send the project to a zmag (the Project manager's popup)",
         "  warm = online on the server · cold = on a zmag only",
         "  d details · r refresh · Esc dashboard",

@@ -499,7 +499,7 @@ mod tests {
         assert!(matches!(press(&mut app, &[ch('q')]).as_slice(), [Action::Quit]));
         // Enter on the menu opens the selected module; stubs return with Esc.
         press(&mut app, &[key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Enter)]);
-        assert!(screen(&app, 120, 36, "stub-logging").contains("Logging comes in Phase 3"));
+        assert!(screen(&app, 120, 36, "stub-logging").contains("Logging on a client is not built yet."));
         press(&mut app, &[key(KeyCode::Esc)]);
         assert_eq!(app.screen, Screen::Dashboard);
     }

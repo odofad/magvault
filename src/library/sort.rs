@@ -36,7 +36,7 @@ pub fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
 fn target(db: &Db, id: &str) -> Result<Project> {
     let p = projects::get(db, id)?;
     if !p.open {
-        crate::bail!("{} is closed: a closed project takes no mags (PLAN.md D3)", p.label());
+        crate::bail!("{} is closed: a closed project takes no mags", p.label());
     }
     if p.kind == Kind::Temp {
         crate::bail!("{} is a temp project: approve or merge it in the Project manager first", p.label());
@@ -51,7 +51,7 @@ fn source(db: &Db, m: &Mag, name: &str, id: &str) -> Result<Project> {
         crate::bail!("{name} is not in {}", p.label());
     }
     if !p.open {
-        crate::bail!("{} is closed: a closed project keeps its mags (PLAN.md D3)", p.label());
+        crate::bail!("{} is closed: a closed project keeps its mags", p.label());
     }
     Ok(p)
 }

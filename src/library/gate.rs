@@ -57,7 +57,7 @@ pub fn gate_verb(words: &[&str], cfg: &dyn Fn() -> Result<Config>) -> Option<Res
     let action = first.parse::<RequestAction>().ok().filter(|a| a.group() == crate::projects::Group::Library)?;
     Some(Err(Error::with(
         crate::error::ErrorKind::Refused,
-        format!("{action}: exports are the server admin's (PLAN.md D35); nothing was sent"),
+        format!("{action}: exports are the server admin's; nothing was sent"),
     )))
 }
 

@@ -55,7 +55,7 @@ impl Lib for Client {
         &self.t
     }
     fn send(&self, r: &Request) -> Result<String> {
-        bail!("{}: exports and sorting are the server admin's (PLAN.md D35, D7); nothing was sent", r.action)
+        bail!("{}: exports and sorting are the server admin's; nothing was sent", r.action)
     }
     fn search(&self, _: &str) -> Result<Vec<crate::library::search::Hit>> {
         bail!("the search runs on the server: run `magvault mags search` there")
@@ -74,7 +74,7 @@ pub(super) fn client(cmd: &str, cc: &config::ClientConfig, cli: &mut Cli) -> Res
     let t = client::Transport::new(cc)
         .ok_or_else(|| Error::new("no server configured (server_host in path.conf)".into()))?;
     if cmd == "exports" {
-        bail!("exports are the server admin's (PLAN.md D35): run `magvault exports` on the server");
+        bail!("exports are the server admin's: run `magvault exports` on the server");
     }
     run(cmd, &Client { t }, cli)
 }

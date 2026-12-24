@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.89"
 license = "Apache-2.0"
-description = "Archive and retrieval system for camera media mags (Phases 0-1: ingest, client ingest, field backup sets, terminal UI)"
+description = "Archive and retrieval system for camera media mags"
 publish = false
 
 # One dependency: ratatui (with its crossterm backend) for the terminal UI (PLAN.md:

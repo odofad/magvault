@@ -137,7 +137,7 @@ const MARGIN: u64 = 16 << 20;
 
 pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> {
     let log = Log::new(&cc.logs);
-    ingest::require_tool("rsync", &["--version"], "rsync is required for every copy (PLAN.md \"Copy method\")")?;
+    ingest::require_tool("rsync", &["--version"], "rsync is required for every copy")?;
     config::check_not_tmp("staging", &cc.staging)?;
     if a.via == Via::Direct && a.mirror_set {
         a.via = Via::Set;

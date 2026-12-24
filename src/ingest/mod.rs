@@ -233,7 +233,7 @@ pub struct Outcome {
 
 pub fn run(cfg: &Config, a: Args, ui: &dyn Ui) -> Result<Outcome> {
     let log = Log::new(&cfg.paths.logs);
-    require_tool("rsync", &["--version"], "rsync is required for every copy (PLAN.md \"Copy method\")")?;
+    require_tool("rsync", &["--version"], "rsync is required for every copy")?;
     config::ensure_roots(&cfg.paths)?;
     config::check_incoming(&cfg.paths)?;
     let db = Db::open_existing(&cfg.paths.db_file())?;
