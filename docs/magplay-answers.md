@@ -213,4 +213,11 @@ Two points for the owner: whether `proxy-check.py` comes into Magvault's own tes
 3. **A keyframe every second in HQ too.** One rule for every profile, and HQ frames are the slowest to decode, so a short run matters most there.
 4. **Built now,** ahead of the rest of Phase 8: every mag encoded before the change must be encoded again (D53).
 
+**Built the same day** (`5e172ef`, `src/encoder/args.rs`). Checked with FFmpeg 6.1.1 and 9.0.2 on the CPU; the GPU's lines are tested on serval next (`docs/tests/plans/proxies-serval-20261224.md`). Until that has passed, do not count on them. More that MagPlay may want to know:
+- `tests/proxy-check.py` here has `--source FILE`: rules S1 (the displayed shape), S2 (the number of channels) and S3 (the timecode).
+- For a phone's uneven rate the proxy gets the usual rate nearest its average (29.97 for one of about 30).
+- A picture that is shown turned (a phone held upright) is turned in the proxy: 180x320.
+- Chapters are left out (`-map_chapters -1`): in an MP4 they become a text stream, which C3 does not allow.
+- An old proxy stays in place until its new one is whole, so MagPlay meets both kinds while an archive is encoded again.
+
 *Blocks on MagPlay's side:* the seek target on real proxies (its M3.8); on ours, every 320p proxy's re-encode (D53).
