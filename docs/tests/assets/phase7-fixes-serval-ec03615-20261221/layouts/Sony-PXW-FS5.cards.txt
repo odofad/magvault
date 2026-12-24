@@ -1,9 +1,0 @@
-# magvault cards --details --scan-root <scratch>/cards (ec03615), entry for Sony-PXW-FS5
- 6  <scratch>/cards/Sony-PXW-FS5  ·  Sony XDCAM (PRIVATE/XDROOT) + AVCHD (PRIVATE/AVCHD)  ·  Sony PXW-FS5 [sony-pxw-fs5] (model hint: PXW-FS5 (clip sidecar XML))  ·  24 files · 232.0 MB  ·  - directory
-    dump: not dumped [red]
-    shoot date  01/01/2015  02:03 – 02:04
-    clips       4
-    total size  232.0 MB
-    frame rate  50 fps  mixed
-    resolution  HD  mixed
-    GOP         long-GOP

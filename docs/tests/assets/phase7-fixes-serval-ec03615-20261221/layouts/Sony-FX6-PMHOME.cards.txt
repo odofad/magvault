@@ -1,2 +1,0 @@
-# magvault cards --details --scan-root <scratch>/cards (ec03615), entry for Sony-FX6-PMHOME
-(not listed: Magvault detected no camera layout on this card)

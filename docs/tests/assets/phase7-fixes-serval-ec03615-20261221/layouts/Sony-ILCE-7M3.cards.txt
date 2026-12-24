@@ -1,9 +1,0 @@
-# magvault cards --details --scan-root <scratch>/cards (ec03615), entry for Sony-ILCE-7M3
- 4  <scratch>/cards/Sony-ILCE-7M3  ·  Sony XAVC (PRIVATE/M4ROOT)  ·  Sony A7 III [sony-ilce-7m3] (model hint: ILCE-7M3 (clip sidecar XML))  ·  12 files · 97.6 MB  ·  - directory
-    dump: not dumped [red]
-    shoot date  27/11/2026  16:09 – 16:09
-    clips       1
-    total size  97.6 MB
-    frame rate  50 fps
-    resolution  HD
-    GOP         long-GOP
