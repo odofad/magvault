@@ -169,3 +169,23 @@ To MagPlay's `docs/magvault-questions.md` section H (H1–H6, MagPlay at `2d236f
 - The report is a request to serve, which records a problem event, so the admin can re-encode that clip. Its kind is named when Phase 8 builds it (`docs/formats.md`).
 
 **H6. The About page.** Agreed. Debian's default FFmpeg packages, which Ubuntu takes, are built with `--enable-gpl` and are GPL-2+ (Debian's `debian/copyright`); only the `-extra` flavour is GPL-3+. `magvault about` now lists FFmpeg as "GPL-2.0+ (Ubuntu)".
+
+## I. Fifth round (24 December 2026): the proxy sheet, to answer
+
+From MagPlay's `docs/magvault-questions.md` section J (Q23, MagPlay at `57d8a45`). Not answered yet.
+
+**Q23. Will Magvault's Phase 8 proxies follow MagPlay's `docs/proxy-spec.md`?**
+
+MagPlay's M4 hardware test (its `docs/tests/2026-12-m4-stick.md`) found the real 320p proxies keep a keyframe every ten seconds: x264's default, since Q1's keyframe every second is Phase 8's and not built yet. A seek inside a GOP decodes up to 250 frames, 130 to 185 ms on the test machine against MagPlay's 100 ms target. The owner decided on 24 December 2026 that Magvault adjusts its proxies. MagPlay's side is the sheet `docs/proxy-spec.md` in `odofad/MagPlay`: a rule for the container, the picture, the keyframes, the sound and the timecode, each with its reason and how it is checked, and the ffmpeg lines in our profiles' terms (`default-320p`, `default-320p-gpu`, `hevc-hq`). `tests/proxy-check.py FILE` there checks a file against the rules with ffprobe alone (Python 3, no other need), so the encoder's tests can run it on one proxy of each profile.
+
+Beyond what Q1 and D54 already plan, the sheet asks for:
+- closed GOPs in HEVC: x265's default is open (`-x265-params open-gop=0:keyint=N`), and a seek that lands on an open-GOP keyframe decodes the frames after it wrong;
+- a constant frame rate said outright (`-fps_mode cfr`), and the MP4 timescale left to ffmpeg, so frame *N* is at *N*/fps exactly;
+- square pixels (`setsar=1` after the scale);
+- the source's start timecode carried on purpose (`-timecode` from ffprobe's `timecode` tag), not only when ffmpeg happens to.
+
+One thing MagPlay found writing the sheet's line, for D54's code: `channelsplit`'s outputs are labelled `FL`, `FR`, and the AAC encoder refuses a one-channel stream so labelled; each output needs `aformat=channel_layouts=mono` before it.
+
+Two points for the owner: whether `proxy-check.py` comes into Magvault's own tests, and whether the HQ profile keeps a keyframe every second or every two.
+
+*Blocks on MagPlay's side:* the seek target on real proxies (its M3.8); on ours, every 320p proxy's re-encode (D53).
