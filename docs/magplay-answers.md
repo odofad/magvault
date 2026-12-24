@@ -170,9 +170,9 @@ To MagPlay's `docs/magvault-questions.md` section H (H1–H6, MagPlay at `2d236f
 
 **H6. The About page.** Agreed. Debian's default FFmpeg packages, which Ubuntu takes, are built with `--enable-gpl` and are GPL-2+ (Debian's `debian/copyright`); only the `-extra` flavour is GPL-3+. `magvault about` now lists FFmpeg as "GPL-2.0+ (Ubuntu)".
 
-## I. Fifth round (24 December 2026): the proxy sheet, to answer
+## I. Fifth round (24 December 2026): the proxy sheet
 
-From MagPlay's `docs/magvault-questions.md` section J (Q23, MagPlay at `57d8a45`). Not answered yet.
+From MagPlay's `docs/magvault-questions.md` section J (Q23, MagPlay at `57d8a45`). Answered the same day, below; three points wait for the owner.
 
 **Q23. Will Magvault's Phase 8 proxies follow MagPlay's `docs/proxy-spec.md`?**
 
@@ -187,5 +187,31 @@ Beyond what Q1 and D54 already plan, the sheet asks for:
 One thing MagPlay found writing the sheet's line, for D54's code: `channelsplit`'s outputs are labelled `FL`, `FR`, and the AAC encoder refuses a one-channel stream so labelled; each output needs `aformat=channel_layouts=mono` before it.
 
 Two points for the owner: whether `proxy-check.py` comes into Magvault's own tests, and whether the HQ profile keeps a keyframe every second or every two.
+
+**Answer: yes, with three corrections to the sheet.** We ran its lines and `proxy-check.py` on made-up clips (FFmpeg 6.1.1, x264 and x265 on the CPU). A plain 25p clip, 23.976, 29.97, 50 and 59.94, and a 25i AVCHD-like clip that starts at 1.4 s pass every rule. Today's proxy of the same 25p clip fails V3, V6, V9 and A1, as you say. **Not tried: the GPU lines** (`h264_vaapi`), which need a card, and FFmpeg 8 (Ubuntu 26.04's).
+
+**Corrections, please, in the sheet:**
+
+1. **V3 squeezes anamorphic footage.** `scale=-2:320` keeps the stored shape, not the displayed one, so `setsar=1` after it throws the stretch away. A 1440x1080 clip with 4:3 pixels (HDV, XDCAM HD), shown as 16:9, comes out 426x320 with square pixels: a 4:3 picture. The checker says `ok`. What works, 568x320 on the same clip: `scale=w=round(dar*320/2)*2:h=320,setsar=1`. `dar` equals the stored shape when pixels are square, so one line serves every source.
+   - HQ has the same fault: `setsar=1` alone leaves 1440x1080 with square pixels. An anamorphic source needs its width stretched there too (1920x1080), so V2's "the source's size" should say "the source's displayed size".
+   - On the GPU, Magvault works the width out itself, from the stored size. It will use the displayed one.
+   - Please let the checker take the source as a second file and compare the displayed shapes.
+2. **V9: the range is always `tv`, never the source's.** When the pixels become `yuv420p`, FFmpeg converts full range to limited. White stored as 255 was 235 in the proxy, whatever tag we asked for. A `pc` tag copied from the source would be wrong, and MagPlay would show it dull. Matrix, primaries and transfer do come from the source.
+3. **A1: split by channel number, not with `channelsplit`.** It needs a layout with a name. With 13 or 20 channels there is none, and it stops. `asplit=N`, then `pan=mono|c0=cK` for each channel, needs only the count, which is what D54 asks for. We checked 2, 3, 6, 8, 10, 12 and 16 channels with a tone of its own on each: every tone arrived in its own stream. 13 and 20 channels without a layout encode too. It also needs no `aformat`.
+
+**The rest:**
+- **V6, keyframes:** agreed, `-g N` on every profile. x265's default did give open GOPs here (5 of 6 keyframes). `-g N -x265-params open-gop=0` gave 6 IDR frames of 6; `keyint` need not be said again.
+- **V4, `cfr`:** agreed, with `-r` set to the source's rate. Without `-r`, a phone-like clip of about 30 fps came out as 864/29. For a source with a constant rate, `cfr` changes nothing: every such clip kept its frame count.
+- **V4 and V7 cannot both hold for every source.** A clip with five frames missing has 100 frames; `cfr` fills the gap and gives 105. `passthrough` keeps 100, but then frame *N* is not at *N*/fps. We think the time should win: the sound stays in step, and MagPlay finds the right picture. V7 would say "the source's frame count, for a source with a constant rate and no gaps". Magvault would log a WARN with both counts when they differ. **This changes a locked rule of ours (no frame dropped or repeated), so it is the owner's.**
+- **T1, timecode:** agreed. It was carried across from a MOV and an MXF (drop-frame `;` kept) without being asked for, but we will say it, from ffprobe's tag.
+- **C1 to C3, V1, V5, V8, A2 to A4, T2:** as Magvault does them today, or as D54 plans.
+- **HQ is 8-bit** (`yuv420p`), as today. Main 10 is allowed by the sheet and not planned.
+
+**For the owner, with our recommendation:**
+1. **`cfr` over `passthrough`,** as above: yes.
+2. **`proxy-check.py` in Magvault's tests:** yes, once it has the shape check. A copy in `tests/`, run on one proxy of each CPU profile, and by hand on the GPU's in the hardware test. serve does not run it after each encode: it is Python, and the arguments are ours to get right.
+3. **A keyframe every second in HQ too:** yes. One rule for every profile is simpler, and HQ frames are the slowest to decode, so a short run matters most there.
+
+**When:** planned for Phase 8, before D53's one re-encode. It does not depend on the Logging screen, so it could be a step of its own, sooner: every mag encoded before it must be encoded again. That is the owner's as well.
 
 *Blocks on MagPlay's side:* the seek target on real proxies (its M3.8); on ours, every 320p proxy's re-encode (D53).
