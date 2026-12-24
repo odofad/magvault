@@ -239,6 +239,7 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 | `a`, `a` | give an account read access (its name, the names of people yes / no, the sudo password) | `magvault readers add <account> [--people]` | same |
 | `a`, `m` | set up the account of the reader keys (`magvaultreader`; the names of people yes / no, the sudo password) | `magvault readers add magvaultreader [--people]` | same |
 | `a`, `p` | give or take the names of people | `magvault readers add <account>` with or without `--people` | same |
+| `a`, `c` | may a program ask for cold mags, yes or no (D36) | `magvault readers pulls <account> yes\|no` | same |
 | `a`, `x` | take the read access away (asks) | `magvault readers remove <account> [--yes]` | same |
 | `a`, `s` | set the access on the folders again | `magvault readers setup` | same |
 | `r`, Esc, F1, `d` | read again, dashboard (both ask if unsaved), help, details | — | n/a |

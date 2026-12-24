@@ -1,7 +1,8 @@
 //! Settings → Apps with read access (PLAN.md D36): the accounts of other programs that may
 //! read the archive. A popup over Settings, opened with `a`: `a` adds an account and asks
 //! whether it may see the names of people, `m` sets up the account of the reader keys
-//! (programs on other machines), `p` changes the names, `x` takes the access away (asks),
+//! (programs on other machines), `p` changes the names, `c` whether it may ask for cold
+//! mags, `x` takes the access away (asks),
 //! `s` sets the access on the archive again. Each is a root helper action with the sudo
 //! password, as `magvault readers`.
 
@@ -10,7 +11,7 @@ use super::*;
 use crate::config::Config;
 use crate::readers::Access;
 use crate::tui::widgets::{good, wrap_line, Note};
-use crate::zmag::helper::{Give, Op};
+use crate::zmag::helper::{Give, May, Op};
 
 /// What the popup is doing.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -63,7 +64,7 @@ impl App {
             },
             Step::Account(text) => account_key(&mut r, text, k),
             Step::People(account) => people_key(&mut r, account, k),
-            Step::Remove(account) if k.code == KeyCode::Char('y') => check(Op::ReadersRemove(account)),
+            Step::Remove(account) if k.code == KeyCode::Char('y') => check(r.access.remove(account)),
             Step::Remove(account) => {
                 r.error = Some(format!("{account} keeps its access; nothing was run"));
                 None
@@ -99,6 +100,10 @@ fn rest_key(r: &mut Readers, k: KeyEvent) -> Option<Action> {
         KeyCode::Char('p') => {
             let x = at?;
             return check(r.access.give(x.account, if x.people { Give::General } else { Give::WithPeople }));
+        }
+        KeyCode::Char('c') => {
+            let x = at?;
+            return check(r.access.pulls(x.account, if x.pulls { May::No } else { May::Yes }));
         }
         KeyCode::Char('s') => {
             return check(Op::ReadersSetup(r.access.folders.clone()));
@@ -227,6 +232,9 @@ pub(in crate::tui::server) fn panel(r: &Readers) -> super::view::Panel {
     for (i, x) in r.access.readers.iter().enumerate() {
         let what = if x.people { crate::readers::WITH_PEOPLE } else { crate::readers::GENERAL };
         l.push(Line::raw(format!("  {}{:<24}{what}", sel(i == r.sel), x.account)));
+        if x.pulls {
+            l.push(Line::raw(format!("  {:<26}{}", "", crate::readers::PULLS.trim_start_matches(" · "))));
+        }
     }
     if r.access.readers.is_empty() {
         l.push(Line::styled("  none yet: a adds one", dim()));
@@ -263,7 +271,8 @@ fn step_lines(r: &Readers) -> Vec<Line<'static>> {
         Step::Rest => {
             vec![
                 keys("  a add a program · x remove it (asks) · p names of people yes / no"),
-                keys("  m let reader keys in (programs on other machines) · s set the access again"),
+                keys("  c may it ask for cold mags yes / no · s set the access again"),
+                keys("  m let reader keys in (programs on other machines)"),
                 keys("  ↑↓ select · Esc close"),
             ]
         }
@@ -304,7 +313,7 @@ mod tests {
         a.screen = Screen::Settings;
         assert_eq!(press(&mut a, &[ch('a')]), [Action::Readers(ReadAct::Load)]);
         let Some(Popup::Readers(r)) = &mut a.popup else { panic!("{:?}", a.popup) };
-        let who = |n: &str, people| Reader { account: n.into(), people };
+        let who = |n: &str, people| Reader { account: n.into(), people, pulls: people };
         r.access.readers = vec![who("mvlibrary", true), who("speciesnet", false)];
         r.access.folders = vec!["/m".into()];
         a
@@ -355,7 +364,19 @@ mod tests {
         assert!(press(&mut a, &[ch('n')]).is_empty());
         assert!(screen(&a, 120, 36).contains("speciesnet keeps its access; nothing was run"));
         let acts = press(&mut a, &[ch('x'), ch('y')]);
-        assert_eq!(op(&acts), Op::ReadersRemove("speciesnet".into()));
+        assert_eq!(op(&acts), Op::ReadersRemove { account: "speciesnet".into(), event_folder: "/m".into() });
+    }
+
+    #[test]
+    fn the_right_to_ask_for_cold_mags_is_shown_and_changed() {
+        let mut a = open();
+        let s = screen(&a, 120, 36);
+        assert_eq!(s.matches("may ask for cold mags").count(), 1, "mvlibrary alone\n{s}");
+        assert!(s.contains("c may it ask for cold mags yes / no"), "{s}");
+        let acts = press(&mut a, &[ch('c')]);
+        assert_eq!(op(&acts).what(), "Take the right to ask for cold mags from mvlibrary");
+        let acts = press(&mut a, &[key(KeyCode::Down), ch('c')]);
+        assert_eq!(op(&acts).what(), "Let speciesnet ask for cold mags");
     }
 
     #[test]
@@ -417,7 +438,7 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("Give speciesnet this file: /ef/readers/share.txt"));
         let Some(Popup::Readers(r)) = &mut a.popup else { panic!() };
         let mut now = r.access.clone();
-        now.readers.insert(0, Reader { account: "another".into(), people: false });
+        now.readers.insert(0, Reader { account: "another".into(), people: false, pulls: false });
         r.take(now);
         assert_eq!(r.sel, 2, "still speciesnet");
         r.take(Access::default());

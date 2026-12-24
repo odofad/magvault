@@ -14,7 +14,7 @@ How another program on the server (the Library sister project, SpeciesNet's scri
 ## 2. Who may read
 
 - An app reads under **its own system account**, for example `mvlibrary` or `speciesnet`. The account is in the group **`magvault-readers`**, and that group gives read access to the mags, the proxies, the exports and the general catalogue. A program that needs the catalogue with the names of people (the Library) is also in **`magvault-library`**: a yes of its own for each program (owner, 23 December 2026).
-- **The admin grants access**: Settings → `a`, **Apps with read access**. `a` asks for the account name, whether it may read the names of people, and the sudo password. `p` gives or takes the names later, `x` removes an account after asking, `s` sets the access again. The CLI is `magvault readers`, `magvault readers add <account> [--people]`, `magvault readers remove <account>` and `magvault readers setup`. Each change is logged at INFO (`readers`). The root helper makes the groups and the changes (`readers-add`, `readers-remove`, `readers-setup`), so every change needs the sudo password, as with all root work.
+- **The admin grants access**: Settings → `a`, **Apps with read access**. `a` asks for the account name, whether it may read the names of people, and the sudo password. `p` gives or takes the names later, `x` removes an account after asking, `c` lets it ask for cold mags or no more (§10b), `s` sets the access again. The CLI is `magvault readers`, `magvault readers add <account> [--people]`, `magvault readers remove <account>`, `magvault readers pulls <account> yes|no` and `magvault readers setup`. Each change is logged at INFO (`readers`). The root helper makes the groups and the changes (`readers-add`, `readers-remove`, `readers-pulls`, `readers-setup`), so every change needs the sudo password, as with all root work.
 - **The helper refuses** these accounts:
   - root;
   - the account serve runs as;
@@ -217,23 +217,28 @@ The owner's decisions on 18 December 2026. **The archive is never shared over Sa
 - The gate looks first whether what was asked for is there and open, and says so in its own words. Every refusal is in the log with its reason and the command.
 - serve removes a revoked key's mailbox folder when its last copy has ended.
 - A copy that already runs goes on to its end after the key is revoked. `sudo pkill -u magvaultreader` stops it.
-- Rights to write (imports, pull requests) come with D31 and §10b.
+- The right to ask for cold mags is §10b; imports come with D31.
 
 ## 10b. Pull requests for cold mags (decided 18 December 2026)
 
-The owner's decision on 18 December 2026: an app may ask for a cold mag to be pulled back itself.
+The owner's decision on 18 December 2026: an app may ask for a cold mag to be pulled back itself. **Built 24 December 2026.** The event folder (D42) came after the decision, so the request goes into the program's own folder in the inbox and is a request like any other (`magvault-request/1`); the earlier `requests/` folder and `magvault-pull-request/1` were never made.
 
-- **The request is a file** (`magvault-pull-request/1`) that the app writes into `event_folder/requests/`, in its own sandbox (requests are applied by rule; `imports/` holds suggestions a person applies): one per mag, naming the mag folder and an optional reason. Who asked is taken from the file's owner (a local account) or the key that sent it, never from its content.
-- **The right is per account or key**, off by default: Settings → Apps with read access for a local account, the reader key's settings for a remote one.
-- **serve checks** each request: the mag exists and is cold, the asker has the right, the asker has at most **20** requests waiting, and the pool has room for the mag. A refused request is logged and its file deleted, with the reason.
-- **Accepted requests are queued** as the admin's own cold pulls are. The Zmag manager and the dashboard show them with who asked and **which zmag to dock**. When that zmag is docked, the pull runs like any cold pull, verified against the MHL. The admin can cancel a request.
+- **The request is a file**, one per mag: `action: mag-pull`, `mag:` (the mag's folder) and, if the app wants, `reason:`. Who asked is taken from the folder and the file's owner (a local account) or from the key, never from its content.
+  - A local program writes it into `event_folder/inbox/<account>/` and reads the answer in `answers/<account>/`. `docs/sop/read-access.md` has the commands.
+  - A program on another machine says `ssh magvaultreader@<server> pull <mag folder> [reason]`. The gate writes the request into the key's folder in the mailbox, waits up to 30 seconds and passes the answer on.
+- **The right is per account or key**, off by default: Settings → `a` → `c` for a local account, a tick in the Key module for a key.
+  - A local account's right **is its folder in the inbox**. Only the root helper can make it (`readers-pulls`), as `inbox/` is closed to every other account. The account must still have read access when it asks.
+  - A key's right is `pulls=yes` in `reader-keys.txt`. The gate looks, and serve looks again.
+- **serve checks** each request: the mag is known and not online, a zmag holds a whole copy, the asker has fewer than **20** requests waiting, and the server has room for the mag beside the others already asked for. A refused request is answered and logged with the reason, and its file goes. Asking twice for one mag is one request. serve takes nothing but `mag-pull` from a program.
+- **Accepted requests are queued** as an export's cold pulls are. The Zmag manager and the Dashboard show them with who asked and **which zmag to dock**. When that zmag is docked, the pull runs like any cold pull, each file checked against its SHA-256. The admin can cancel a request (Zmag manager, `u`; `magvault zmags cancel`).
 - A request waiting more than **7 days** expires (logged).
-- **The asker learns** from the catalogue (`state`: `pulling`, then `online`) and from the event `mag-pulled` (new, D29) with the mag folder. Pulled mags go cold again by the usual rules.
+- **The asker learns** from the catalogue (`state`: `pulling` while it is copied back, then `online`) and from the event `mag-pulled` (D29) with the mag folder and everyone who asked. Pulled mags go cold again by the usual rules.
+- Answers stay for 7 days: a program cannot remove serve's files.
+- When the right is taken away, what the program asked for already stays in the queue.
 
 ## 11. What Magvault builds
 
-- Pull requests and their queue (§10b); the event `mag-pulled`.
-
+- **Built:** pull requests and their queue (§10b); the event `mag-pulled`.
 - **Built:** `share.txt` and its copy in `/run/magvault`; the catalogue builder in serve (schema `/1`) and the `catalogue not updating` health problem.
 - **Built:** the groups `magvault-readers` and `magvault-library` (made with the first reader); helper verbs `readers-add`, `readers-remove` and `readers-setup`; ACL entries and default entries; serve's check at commit; Settings → Apps with read access, and `magvault readers`.
 - **Built:** reader keys, the `magvaultreader` account and the gate's reader mode (§10a).

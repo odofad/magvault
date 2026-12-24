@@ -2,7 +2,7 @@
 
 **Who this is for:** the server's admin, who lets a program such as SpeciesNet or the Library read the archive (PLAN.md D36, `docs/app-access.md`).
 
-Status: 23 December 2026. Tested on serval (2be32cc).
+Status: 24 December 2026. Tested on serval (2be32cc), but for asking for cold mags.
 
 ## Before the first one
 
@@ -29,13 +29,34 @@ sudo -u speciesnet cat /srv/magvault/event_folder/readers/share.txt
 
 A program on **another machine** gets a reader key instead: `docs/sop/reader-keys.md`.
 
+## Let it ask for cold mags
+
+A mag that is only on a zmag is `cold` in the catalogue. A program may ask for one, if you allow it: Settings, `a`, the account, `c`, the sudo password. Or `magvault readers pulls speciesnet yes`. It is off until then. `c` again takes it away.
+
+The program then has two folders of its own in the event folder: `inbox/<account>/` for its requests and `answers/<account>/` for the answers. It writes one file for each mag:
+
+```sh
+# as the program's account
+ef=/srv/magvault/event_folder; me=$(id -un); id=$(cat /proc/sys/kernel/random/uuid)
+printf 'format: magvault-request/1\nrequest_id: %s\naction: mag-pull\nmag: %s\nreason: %s\n' \
+  "$id" "<mag folder>" "species run" > "$ef/inbox/$me/$id.tmp"
+mv "$ef/inbox/$me/$id.tmp" "$ef/inbox/$me/$id.req"
+sleep 3; cat "$ef/answers/$me/$id.result"
+```
+
+- The file must be readable for its group (`umask 022` or `027`), and it is renamed to `.req` only when it is whole.
+- `status: ok` names the zmag that must be docked. `status: refused` says why: the mag is online already, no zmag holds it whole, there is no room for it, or 20 of the program's requests wait.
+- The Zmag manager and the Dashboard show the request, who asked, and which zmag to dock. Dock it, and serve copies the mag back and checks it.
+- The program learns that the mag is back from the catalogue (`state` is `online`) or from the event file `mag-pulled`.
+- A request that waited 7 days ends. The program may ask again.
+
 ## A mag may have a closed folder
 
 A mag whose card was changed keeps the old card in `.magvault/`, which is closed to other programs. A program that copies whole mag folders leaves it out (rsync: `--exclude=.magvault`), or passes over the error.
 
 ## Take it away
 
-Settings, `a`, the account, `x`. Or `magvault readers remove speciesnet`. A program that is running keeps its access until it stops, so stop it. The groups and the entries stay for the other programs.
+Settings, `a`, the account, `x`. Or `magvault readers remove speciesnet`. A program that is running keeps its access until it stops, so stop it. The groups and the entries stay for the other programs. Its right to ask for cold mags goes too; what it asked for already stays asked (Zmag manager, `u`).
 
 ## When something is amber
 

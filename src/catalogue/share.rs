@@ -26,6 +26,11 @@ pub fn render(cfg: &Config, dir: &Path) -> String {
     if let Some(events) = &p.events {
         line("events", events);
     }
+    // Where a program that may ask for cold mags (D36) has its own folder, and its answers.
+    if let Some(root) = &p.event_folder {
+        line("inbox", &root.join(crate::layout::INBOX));
+        line("answers", &crate::layout::CLIENT_ANSWERS.at(cfg));
+    }
     line("health", &health);
     out
 }
@@ -57,7 +62,7 @@ mod tests {
         let text = render(&s.cfg, &to.library);
         let kv = crate::textfile::parse_config(&text);
         let keys: Vec<&str> = kv.iter().map(|(k, _)| k.as_str()).collect();
-        assert_eq!(keys, ["format", "catalogue", "mags", "proxies", "bins", "events", "health"]);
+        assert_eq!(keys, ["format", "catalogue", "mags", "proxies", "bins", "events", "inbox", "answers", "health"]);
         assert_eq!(kv[1].1, to.library.join("catalogue-1.sqlite").display().to_string());
         assert!(!text.contains("db_dir") && !text.contains(&s.cfg.dir.display().to_string()), "{text}");
     }

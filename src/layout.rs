@@ -103,8 +103,8 @@ pub const EVENT_FOLDER_MODE: u32 = 0o755;
 /// put a folder of its own where the admin's is (S2). Any account passes through to its own.
 pub const INBOX: &str = "inbox";
 pub const INBOX_MODE: u32 = 0o751;
-/// The senders that are roles, not client keys: no client key takes these names.
-pub const ROLES: [&str; 2] = ["admin", "producer"];
+/// The senders that are roles, not client keys.
+pub use crate::shared::reader_access::ROLES;
 
 /// Where client keys' requests are and how each is answered: serve reads them, the gate
 /// writes them. One rule for both.

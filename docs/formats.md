@@ -271,7 +271,8 @@ and follow it, and what each table holds; `src/catalogue/tables.sql` is the sche
   and nothing changes its meaning.
 
 **`share.txt` (`magvault-share/1`).** `key: value` lines: `catalogue` (the one beside it), `mags`,
-`proxies`, `bins`, `events`, `health`. Absolute paths. A reader ignores keys it does not know.
+`proxies`, `bins`, `events`, `inbox` and `answers` (a program that may ask for cold mags has
+`<account>/` in each), `health`. Absolute paths. A reader ignores keys it does not know.
 
 **Event files (PLAN.md D29).** One file per event, for scripts outside Magvault. The name is
 `<UTC time YYYYMMDDTHHMMSSZ>-<seq, 8 digits>-<event>.txt`, so names sort in order; `seq`

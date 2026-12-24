@@ -381,7 +381,10 @@ impl Pass<'_> {
 
     /// The request and who sent it, or why it is refused unread.
     fn read(&self, q: &Queued, queue: Queue) -> std::result::Result<(Request, Sender), String> {
-        let warn = |why: &str| self.log.warn(queue.module(), &format!("request {} refused: {why}", q.stem));
+        let warn = |why: &str| {
+            let from = if let Queue::Pulls(asker) = queue { format!(" from {}", asker.sender) } else { String::new() };
+            self.log.warn(queue.module(), &format!("request {}{from} refused: {why}", q.stem));
+        };
         let (owner, text) = q.read.as_ref().map_err(|why| {
             warn(why);
             why.clone()
@@ -393,8 +396,8 @@ impl Pass<'_> {
             Ok((r, queue.sender(*owner)?))
         });
         // A program's every refusal is in the log (docs/app-access.md §10b).
-        if let (Err(why), Queue::Pulls(asker)) = (&read, queue) {
-            warn(&format!("{why} (from {})", asker.sender));
+        if let (Err(why), Queue::Pulls(_)) = (&read, queue) {
+            warn(why);
         }
         read
     }

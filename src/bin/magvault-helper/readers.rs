@@ -6,7 +6,9 @@
 //!       everything `readers-setup` does, then the account into the group magvault-readers;
 //!       with `people` also into magvault-library (the catalogue with the names of people),
 //!       with `general` out of it. An account that writes anything of Magvault's is refused.
-//!   readers-remove <account>                out of both groups
+//!   readers-remove <account> <event folder>|-
+//!       out of both groups, and without the right to ask for cold mags
+//!   readers-pulls …                         that right: see `pull_rights.rs`
 //!   readers-setup <folders>
 //!       makes the two groups, and lets them read what is there: an ACL entry on every mag,
 //!       proxy and export, and its default for what is made later. The uploads,
@@ -29,7 +31,7 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 /// A tool's output; `None` when it says no (an account or a group that is not there).
-fn ask(name: &str, args: &[&str]) -> Option<String> {
+pub(super) fn ask(name: &str, args: &[&str]) -> Option<String> {
     let out = Cmd::new(tool(name))
         .args(args)
         .clear_env()
@@ -53,7 +55,7 @@ fn id_field(line: &str, n: usize) -> Option<u32> {
     line.split(':').nth(n)?.parse().ok()
 }
 
-fn uid_of(account: &str) -> Option<u32> {
+pub(super) fn uid_of(account: &str) -> Option<u32> {
     id_field(&ask("getent", &["passwd", account])?, 2)
 }
 
@@ -69,11 +71,11 @@ fn group(name: &str) -> u32 {
 }
 
 /// serve's account: the one that called sudo.
-fn caller() -> u32 {
+pub(super) fn caller() -> u32 {
     std::env::var("SUDO_UID").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
 }
 
-fn caller_group() -> u32 {
+pub(super) fn caller_group() -> u32 {
     std::env::var("SUDO_GID").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
 }
 
@@ -229,7 +231,7 @@ fn shut_above(path: &Path) -> Option<PathBuf> {
     above.into_iter().rev().find(|p| std::fs::metadata(p).is_ok_and(|m| m.mode() & 0o001 == 0)).map(Path::to_path_buf)
 }
 
-fn is_member(account: &str, group: &str) -> bool {
+pub(super) fn is_member(account: &str, group: &str) -> bool {
     ask("getent", &["group", group])
         .is_some_and(|l| l.split(':').nth(3).is_some_and(|m| m.split(',').any(|a| a == account)))
 }
@@ -341,12 +343,18 @@ fn mailbox(event_folder: &File, uid: u32) -> std::io::Result<()> {
 }
 
 fn remove(args: &[String]) {
-    let [account] = args else { die("usage: readers-remove <account>") };
+    let [account, event_folder] = args else { die("usage: readers-remove <account> <event folder>|-") };
     if !valid_account(account) {
         die(&format!("{account:?} is not an account name"));
     }
     if ![READERS_GROUP, LIBRARY_GROUP].iter().any(|g| is_member(account, g)) {
         die(&format!("{account} has no read access"));
+    }
+    if event_folder != "-" {
+        let (dir, _) = own_folder(event_folder);
+        if let Err(e) = super::pull_rights::take(&dir, account, caller()) {
+            die(&format!("the right to ask for cold mags was not taken from {account}: {e}; nothing else was done"));
+        }
     }
     leave(account, LIBRARY_GROUP);
     leave(account, READERS_GROUP);
@@ -364,6 +372,7 @@ pub fn dispatch(verb: &str, args: &[String]) -> bool {
     match verb {
         "readers-add" => add(args),
         "readers-remove" => remove(args),
+        "readers-pulls" => super::pull_rights::pulls(args),
         "readers-setup" => setup(&roots(args)),
         _ => return false,
     }

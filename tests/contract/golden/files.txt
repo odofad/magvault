@@ -1561,6 +1561,8 @@ mags: <W>/srv/mags
 proxies: <W>/srv/proxies
 bins: <W>/srv/bins
 events: <W>/srv/event_folder/events
+inbox: <W>/srv/event_folder/inbox
+answers: <W>/srv/event_folder/answers
 health: <W>/run/health
 
 === <W>/srv/event_folder/readers/share.txt  (1 file(s))
@@ -1570,6 +1572,8 @@ mags: <W>/srv/mags
 proxies: <W>/srv/proxies
 bins: <W>/srv/bins
 events: <W>/srv/event_folder/events
+inbox: <W>/srv/event_folder/inbox
+answers: <W>/srv/event_folder/answers
 health: <W>/run/health
 
 === <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))

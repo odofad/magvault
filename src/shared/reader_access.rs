@@ -19,6 +19,9 @@ use std::path::Path;
 pub const READERS_GROUP: &str = "magvault-readers";
 /// Readers that also read the catalogue with the names of people.
 pub const LIBRARY_GROUP: &str = "magvault-library";
+/// The senders in the event folder's inbox that are roles (PLAN.md D42): no program and no
+/// client key takes these names.
+pub const ROLES: [&str; 2] = ["admin", "producer"];
 /// Groups that write something of Magvault's: their members are never readers.
 const WRITING: [&str; 5] =
     ["magvault-spool", "magvault-producer", "magvault-producers", "magvault-admins", "magvault-bins"];

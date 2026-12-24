@@ -10,7 +10,9 @@ FROM live.projects WHERE merged_into IS NULL ORDER BY id;
 INSERT INTO mags
 SELECT m.id, m.folder, COALESCE(p.name, f.name, ''), m.shoot_date, m.location, COALESCE(m.camera_profile_id, ''),
        m.kind, m.file_format, m.gamma, m.gamut,
-       CASE WHEN m.status = 'cold' AND h.folder IS NOT NULL THEN 'hot_and_cold' ELSE m.status END,
+       CASE WHEN m.status = 'cold' AND EXISTS
+              (SELECT 1 FROM live.cold_pull_requests c WHERE c.mag_id = m.id AND c.status = 'pulling') THEN 'pulling'
+            WHEN m.status = 'cold' AND h.folder IS NOT NULL THEN 'hot_and_cold' ELSE m.status END,
        m.size_bytes, m.file_count, m.logging_complete, m.ingested_at, COALESCE(m.primary_project_id, ''), ''
 FROM live.mags m
 LEFT JOIN temp.names p ON p.mag = m.id AND p.project = m.primary_project_id

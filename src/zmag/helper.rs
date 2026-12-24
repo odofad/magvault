@@ -43,7 +43,17 @@ pub enum Op {
         /// The archive's folders, as the helper takes them ([`crate::readers::folders`]).
         folders: Vec<String>,
     },
-    ReadersRemove(String),
+    ReadersRemove {
+        account: String,
+        /// `-` without one.
+        event_folder: String,
+    },
+    /// May this program ask for cold mags (D36)?
+    ReadersPulls {
+        account: String,
+        may: May,
+        event_folder: String,
+    },
     ReadersSetup(Vec<String>),
     /// Take a snapshot of these folders every night (D36).
     SnapshotsSetup {
@@ -66,6 +76,13 @@ pub enum Give {
     WithPeople,
     PeopleToo,
     PeopleNoMore,
+}
+
+/// The answer to a question of right.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum May {
+    Yes,
+    No,
 }
 
 impl Op {
@@ -98,7 +115,13 @@ impl Op {
                 a.extend(folders.iter().cloned());
                 a
             }
-            Op::ReadersRemove(account) => one("readers-remove", account),
+            Op::ReadersRemove { account, event_folder } => {
+                vec!["readers-remove".to_string(), account.clone(), event_folder.clone()]
+            }
+            Op::ReadersPulls { account, may, event_folder } => {
+                let word = if *may == May::Yes { "yes" } else { "no" };
+                vec!["readers-pulls".to_string(), account.clone(), word.to_string(), event_folder.clone()]
+            }
             Op::ReadersSetup(folders) => {
                 let mut a = vec!["readers-setup".to_string()];
                 a.extend(folders.iter().cloned());
@@ -118,7 +141,9 @@ impl Op {
     /// The log's module.
     fn module(&self) -> &'static str {
         match self {
-            Op::ReadersAdd { .. } | Op::ReadersRemove(_) | Op::ReadersSetup(_) => "readers",
+            Op::ReadersAdd { .. } | Op::ReadersRemove { .. } | Op::ReadersPulls { .. } | Op::ReadersSetup(_) => {
+                "readers"
+            }
             Op::SnapshotsSetup { .. } | Op::SnapshotsClear { .. } => "snapshots",
             _ => "zmag",
         }
@@ -146,7 +171,9 @@ impl Op {
                 Give::PeopleToo => format!("Let {account} read the names of people"),
                 Give::PeopleNoMore => format!("Take the names of people from {account}"),
             },
-            Op::ReadersRemove(account) => format!("Take read access from {account}"),
+            Op::ReadersRemove { account, .. } => format!("Take read access from {account}"),
+            Op::ReadersPulls { account, may: May::Yes, .. } => format!("Let {account} ask for cold mags"),
+            Op::ReadersPulls { account, .. } => format!("Take the right to ask for cold mags from {account}"),
             Op::ReadersSetup(_) => "Set the readers' access on the archive".into(),
             Op::SnapshotsSetup { .. } => "Set up the daily snapshots".into(),
             Op::SnapshotsClear { what, .. } => format!("Free snapshot space ({what})"),
@@ -187,7 +214,8 @@ impl Op {
             Op::Release(s) => format!("{s} released"),
             Op::Destroy(s) => format!("{s} destroyed"),
             Op::ReadersAdd { account, .. } => format!("{account} may read the archive"),
-            Op::ReadersRemove(account) => format!("{account} has no read access any more"),
+            Op::ReadersRemove { account, .. } => format!("{account} has no read access any more"),
+            Op::ReadersPulls { account, .. } => format!("the right of {account} to ask for cold mags is changed"),
             Op::ReadersSetup(_) => "the readers' access is set".into(),
             Op::SnapshotsSetup { .. } => "the daily snapshots are set up".into(),
             Op::SnapshotsClear { names, .. } => format!("{} daily snapshot(s) destroyed", names.len()),
@@ -393,7 +421,11 @@ mod tests {
         assert_eq!(add(Give::PeopleToo).what(), "Let speciesnet read the names of people");
         assert_eq!(add(Give::PeopleNoMore).what(), "Take the names of people from speciesnet");
         assert_eq!(Op::ReadersSetup(folders.clone()).args()[0], "readers-setup");
-        assert_eq!(Op::ReadersRemove("x".into()).args(), ["readers-remove", "x"]);
+        let (account, event_folder) = ("x".to_string(), "/ef".to_string());
+        let pulls = |may| Op::ReadersPulls { account: account.clone(), may, event_folder: event_folder.clone() };
+        assert_eq!(pulls(May::Yes).args(), ["readers-pulls", "x", "yes", "/ef"]);
+        assert_eq!(pulls(May::No).args(), ["readers-pulls", "x", "no", "/ef"]);
+        assert_eq!(Op::ReadersRemove { account, event_folder }.args(), ["readers-remove", "x", "/ef"]);
         assert!(add(Give::General).module() == "readers" && add(Give::General).says_itself());
         assert_eq!(Op::Import.module(), "zmag");
         let clear = Op::SnapshotsClear { names: vec!["t/m@a".into(), "t/p@a".into()], what: "all".into() };
@@ -404,7 +436,7 @@ mod tests {
         let snaps = include_str!("../bin/magvault-helper/snapshots.rs");
         assert!(snaps.contains("\"snapshots-setup\"") && snaps.contains("\"snapshots-clear\""));
         let helper = include_str!("../bin/magvault-helper/readers.rs");
-        for v in ["readers-add", "readers-remove", "readers-setup"] {
+        for v in ["readers-add", "readers-remove", "readers-pulls", "readers-setup"] {
             assert!(helper.contains(&format!("\"{v}\"")), "{v}");
         }
     }

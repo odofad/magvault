@@ -6,7 +6,7 @@ use super::args::{confirmed, Cli};
 use super::zmags_root::password;
 use crate::error::{Error, Result};
 use crate::readers::{self, Access, READER_USER};
-use crate::zmag::helper::{Give, Op};
+use crate::zmag::helper::{Give, May, Op};
 use crate::{config, util};
 
 /// `magvault readers --help`.
@@ -23,6 +23,9 @@ USAGE
   magvault readers add <account> [--people]
   magvault readers remove <account> [--yes]
   magvault readers setup
+  magvault readers pulls <account> yes|no
+                              may this program ask for a cold mag to be brought back
+                              (docs/sop/read-access.md); no until you say yes
   magvault readers add magvaultreader [--people]
                               for programs on other machines: `magvault keys --help`
 
@@ -62,11 +65,14 @@ pub(super) fn server_readers(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
             readers::access(cfg).give(name(account)?, if people { Give::WithPeople } else { Give::General })
         }
         ["remove", account] => {
-            let op = Op::ReadersRemove(name(account)?);
+            let op = readers::access(cfg).remove(name(account)?);
             refuse(&op)?;
             let keys = readers::also_ends(&readers::access(cfg), account).map(|t| format!("; {t}")).unwrap_or_default();
             confirmed(yes, &format!("{account} loses its read access{keys}"))?;
             op
+        }
+        ["pulls", account, word @ ("yes" | "no")] => {
+            readers::access(cfg).pulls(name(account)?, if *word == "yes" { May::Yes } else { May::No })
         }
         ["setup"] => Op::ReadersSetup(readers::folders(cfg)),
         _ => bail!("readers: wrong arguments (see `magvault readers --help`)"),
@@ -103,7 +109,8 @@ fn lines(a: &Access) -> Vec<String> {
         .map(|r| {
             let what = if r.people { readers::WITH_PEOPLE } else { readers::GENERAL };
             let who = if r.account == READER_USER { " (all reader keys)" } else { "" };
-            format!("{:<24}{what}{who}", r.account)
+            let pulls = if r.pulls { readers::PULLS } else { "" };
+            format!("{:<24}{what}{pulls}{who}", r.account)
         })
         .collect();
     if out.is_empty() {
@@ -127,7 +134,7 @@ mod tests {
 
     #[test]
     fn the_list_says_who_reads_what_and_what_is_missing() {
-        let r = |a: &str, people| Reader { account: a.into(), people };
+        let r = |a: &str, people| Reader { account: a.into(), people, pulls: !people };
         let a = Access {
             readers: vec![r("mvlibrary", true), r("speciesnet", false)],
             missing: vec!["proxies"],
@@ -138,7 +145,7 @@ mod tests {
         };
         let t = lines(&a);
         assert_eq!(t[0], "mvlibrary               archive, and the catalogue with the names of people");
-        assert_eq!(t[1], "speciesnet              archive and catalogue");
+        assert_eq!(t[1], "speciesnet              archive and catalogue · may ask for cold mags");
         assert_eq!(t[2], "WARNING: readers cannot read all of proxies; `magvault readers setup` mends it");
         assert_eq!(t[3], "WARNING: readers may still enter db; `magvault readers setup` mends it");
         assert!(t[4].ends_with("/ef/readers/share.txt") && t[5].ends_with("people: /ef/library/share.txt"));

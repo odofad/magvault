@@ -242,6 +242,9 @@ impl ReaderGate {
             return Err(refused(super::reader::NO_PULLS));
         }
         let asked = asked.trim();
+        if asked.is_empty() {
+            return Err(refused("say which mag: pull <mag folder> [reason]"));
+        }
         let (mag, reason) = asked.split_once(char::is_whitespace).unwrap_or((asked, ""));
         let r = crate::projects::Request::mag_pull(mag, reason.trim())?;
         // Checked as serve checks it, before it is sent.

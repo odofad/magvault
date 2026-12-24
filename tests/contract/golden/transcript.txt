@@ -786,6 +786,9 @@ USAGE
   magvault readers add <account> [--people]
   magvault readers remove <account> [--yes]
   magvault readers setup
+  magvault readers pulls <account> yes|no
+                              may this program ask for a cold mag to be brought back
+                              (docs/sop/read-access.md); no until you say yes
   magvault readers add magvaultreader [--people]
                               for programs on other machines: `magvault keys --help`
 

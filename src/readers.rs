@@ -11,7 +11,7 @@ use crate::shared::acl::{group_gives, Which};
 use crate::shared::reader_access::{refusal, Walk};
 pub use crate::shared::reader_access::{valid_account, LIBRARY_GROUP, READERS_GROUP, READER_USER};
 use crate::util::full_path;
-use crate::zmag::helper::{Give, Op};
+use crate::zmag::helper::{Give, May, Op};
 use std::path::{Path, PathBuf};
 
 /// One account that reads.
@@ -20,6 +20,8 @@ pub struct Reader {
     pub account: String,
     /// It also reads the catalogue with the names of people.
     pub people: bool,
+    /// It may ask for cold mags ([`crate::projects::askers`]).
+    pub pulls: bool,
 }
 
 /// Who reads, and what stands in the way.
@@ -117,6 +119,21 @@ impl Access {
         };
         Op::ReadersAdd { account, give, folders: self.folders.clone() }
     }
+
+    /// The event folder as the helper takes it, `-` without one.
+    fn event_folder(&self) -> String {
+        self.folders.last().cloned().unwrap_or_else(|| "-".into())
+    }
+
+    /// The action that takes the access of `account` away, with every other right.
+    pub fn remove(&self, account: String) -> Op {
+        Op::ReadersRemove { account, event_folder: self.event_folder() }
+    }
+
+    /// The action that lets `account` ask for cold mags, or no more.
+    pub fn pulls(&self, account: String, may: May) -> Op {
+        Op::ReadersPulls { account, may, event_folder: self.event_folder() }
+    }
 }
 
 /// Why the helper would refuse `op`, asked before the password: the same rules, looked up by
@@ -137,9 +154,16 @@ pub fn refused(op: &Op) -> Option<String> {
             let groups = ask("id", &["-nG", account])?;
             refusal(account, uid, &groups.split_whitespace().collect::<Vec<_>>(), crate::sys::own_ids().0)
         }
-        Op::ReadersRemove(account) => {
+        Op::ReadersRemove { account, .. } => {
             let reads = |g| group(g).is_some_and(|(_, m)| m.contains(account));
             (!reads(READERS_GROUP) && !reads(LIBRARY_GROUP)).then(|| format!("{account} has no read access"))
+        }
+        Op::ReadersPulls { account, .. } if account == READER_USER => Some(PULLS_PER_KEY.into()),
+        Op::ReadersPulls { event_folder, .. } if event_folder == "-" => {
+            Some("requests need an event folder: set event_folder in Settings first".into())
+        }
+        Op::ReadersPulls { account, may, .. } => {
+            (*may == May::Yes && !reads(account)).then(|| format!("{account} has no read access; give it that first"))
         }
         _ => None,
     }
@@ -150,8 +174,13 @@ pub fn account_refused(account: &str) -> Option<String> {
     refused(&Op::ReadersAdd { account: account.into(), give: Give::General, folders: Vec::new() })
 }
 
+/// Why the reader keys' account has no right of its own to ask for cold mags.
+const PULLS_PER_KEY: &str = "each reader key has its own right to ask for cold mags: Key module → e on the key, or \
+                             `magvault keys set <label> --pulls yes`";
+
 /// What a reader has, in the CLI's list and in Settings.
 pub const GENERAL: &str = "archive and catalogue";
+pub const PULLS: &str = " · may ask for cold mags";
 pub const WITH_PEOPLE: &str = "archive, and the catalogue with the names of people";
 
 /// What is not as it should be, each with what to do.
@@ -196,8 +225,13 @@ pub fn access(cfg: &Config) -> Access {
     };
     let Some((gid, members)) = group(READERS_GROUP) else { return nobody };
     let library = group(LIBRARY_GROUP).map(|(_, m)| m).unwrap_or_default();
-    let readers: Vec<Reader> =
-        members.into_iter().map(|account| Reader { people: library.contains(&account), account }).collect();
+    let readers: Vec<Reader> = members
+        .into_iter()
+        .map(|account| {
+            let pulls = crate::projects::askers::may_ask(cfg, &account);
+            Reader { people: library.contains(&account), pulls, account }
+        })
+        .collect();
     let p = &cfg.paths;
     let missing = [("mags", &p.mags), ("proxies", &p.proxies), ("bins", &p.bins)];
     let missing = missing.into_iter().filter(|(_, dir)| !lets_in(dir, gid)).map(|(name, _)| name).collect();
@@ -269,7 +303,7 @@ mod tests {
             blob: String::new(),
             reads: Reads::parse(folders, "").ok(),
         };
-        let account = |people| [Reader { account: READER_USER.into(), people }];
+        let account = |people| [Reader { account: READER_USER.into(), people, pulls: false }];
         let of = KeysState::of;
         assert_eq!(of(&[], &[]), KeysState::Fine, "no reader keys");
         assert_eq!(of(&[key("mags")], &[]), KeysState::NoAccount);
@@ -283,6 +317,12 @@ mod tests {
         };
         assert!(refused(&op("-")).is_some_and(|w| w.contains("event folder")));
         assert_eq!(refused(&op("/ef")), None, "the helper makes the account");
+        let a = Access { folders: vec!["/m".into(), "/ef".into()], ..Access::default() };
+        assert!(refused(&a.pulls(READER_USER.into(), May::Yes)).is_some_and(|w| w.contains("keys set")));
+        let none = "nosuchprogram".to_string();
+        assert!(refused(&a.pulls(none.clone(), May::Yes)).is_some_and(|w| w.contains("no read access")));
+        assert_eq!(refused(&a.pulls(none.clone(), May::No)), None);
+        assert!(refused(&Access::default().pulls(none, May::No)).is_some_and(|w| w.contains("event folder")));
     }
 
     #[test]

@@ -313,6 +313,25 @@ mod tests {
     }
 
     #[test]
+    fn a_cold_mag_is_pulling_only_while_it_is_copied_back() {
+        use crate::library::store::{ask_pull, set_pull, PullStatus};
+        let s = crate::testkit::server("cat-pulling");
+        crate::testkit::project(&s.db, P, "Night", Kind::Real, Some(25));
+        crate::testkit::mag(&s.db, COLD, P, &[("C2.MP4", b"two")]);
+        crate::mag::store::set_status(&s.db, COLD, crate::mag::store::MagStatus::Cold, NOW).unwrap();
+        ask_pull(&s.db, "r1", COLD, "program x", "", NOW).unwrap();
+        let to = places(&s);
+        let state = || {
+            run(&s, &to.live, &mut Proxies::default());
+            rows(&to.readers, "SELECT state FROM mags")
+        };
+        assert_eq!(state(), ["cold"], "asked for, not docked yet");
+        set_pull(&s.db, "r1", PullStatus::Pulling, None, None, NOW).unwrap();
+        assert_eq!(state(), ["pulling"]);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
     fn the_catalogue_holds_what_the_server_holds_and_people_only_in_the_fuller_one() {
         let s = crate::testkit::server("cat-build");
         crate::testkit::project(&s.db, P, "Night", Kind::Real, Some(25));

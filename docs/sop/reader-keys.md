@@ -64,9 +64,19 @@ rsync -a --exclude=.magvault magvaultreader@server:mags/<folder>/ ./<folder>/
 - A copy that was broken off frees the key within a few seconds. rsync keeps no half file: that file starts over. With `--partial` it goes on where it was.
 - A copy that gets no byte through for 30 minutes is ended.
 
+## Ask for a cold mag
+
+A key that may (Key module: tick *may ask for cold mags*; `magvault keys set cuda --pulls yes`) asks with:
+
+```sh
+ssh magvaultreader@server pull <mag folder> species run
+```
+
+The words after the folder are the reason, and may be left out. The answer is `ok …` with the zmag that must be docked, and exit status 0; or the reason why not, with status 3. Status 1 and `no answer from serve in time` mean that serve is not running: the request waits for it. When the mag is back, the catalogue says `online`, and there is an event file `mag-pulled` (a key with `events`). At most 20 requests of a key wait at a time, each for 7 days.
+
 ## Change or take away
 
-- `e` on the key changes its folders and its limit (`magvault keys set cuda --folders mags`). It holds from the next login.
+- `e` on the key changes its folders, its limit, and whether it may ask for cold mags (`magvault keys set cuda --folders mags`). It holds from the next login.
 - `x` revokes it (`magvault keys revoke cuda`). A copy that runs goes on to its end; `sudo pkill -u magvaultreader` stops it, and every other reader key's with it.
 - `magvault readers remove magvaultreader` shuts all reader keys out at once.
 

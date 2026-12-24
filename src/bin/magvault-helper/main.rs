@@ -62,6 +62,7 @@ mod time;
 #[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
 mod zmag_rules;
 // The zmag verbs (Phase 4), the readers' and the snapshots' (D36), beside this file.
+mod pull_rights;
 mod readers;
 mod snapshots;
 mod zmag;
@@ -394,7 +395,7 @@ fn main() {
         _ => die(
             "usage: magvault-helper usb-format <device> <fs-label> <blocks> | usb-clean <master-mount> <slave-mount> \
              | zmag-create|zmag-export|zmag-import|zmag-clear|zmag-scrub|zmag-replace|zmag-smart|zmag-selftest|zmag-hold|zmag-release|zmag-destroy … \
-             | readers-add|readers-remove|readers-setup … | snapshots-setup|snapshots-take|snapshots-clear …",
+             | readers-add|readers-remove|readers-pulls|readers-setup … | snapshots-setup|snapshots-take|snapshots-clear …",
         ),
     }
 }
