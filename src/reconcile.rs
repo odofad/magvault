@@ -303,21 +303,46 @@ fn read_card(card_path: &Path, rep: &mut Report) -> Result<Card> {
 /// database (PLAN.md "Assignment pull-back": previous card backed up, folder unchanged).
 /// Keys the database does not manage are kept, except the new-temp keys
 /// (`project_requirements`, `project_notes`) once the project is real. The camera profiles
-/// are read from `cfg` for the names on the card (D2).
+/// are read from `cfg` for the names on the card (D2). A card that says it all already stays
+/// as it is: no new backup in place of the one before.
 pub fn rewrite_from_db(cfg: &Config, dir: &Path, rec: &MagRecord) -> Result<()> {
     let card_path = dir.join(magcard::FILE_NAME);
     let text = std::fs::read_to_string(&card_path).ok();
     if let Some(named) = text.as_deref().and_then(magcard::newer) {
         crate::bail!("{}", crate::textfile::newer_refusal(&card_path.display().to_string(), &named, magcard::FORMAT));
     }
-    let mut old = text.and_then(|t| MagCard::parse(&t).ok());
+    let mut old = text.as_deref().and_then(|t| MagCard::parse(t).ok());
     if crate::projects::Kind::parse(&rec.project_kind) == Some(crate::projects::Kind::Real) {
         if let Some(o) = old.as_mut() {
             o.header.retain(|(k, _)| k != "project_requirements" && k != "project_notes");
         }
     }
     let cams = profiles::load_cameras(&cfg.paths.cameras).profiles;
-    write_card(dir, &card_path, rec, camera_of(rec, &cams), old.as_ref(), true)
+    let camera = camera_of(rec, &cams);
+    let undated = |t: &str| t.lines().filter(|l| !l.starts_with("updated_at:")).map(String::from).collect::<Vec<_>>();
+    if let Some(text) = &text {
+        if undated(text) == undated(&fresh_card(rec, camera, old.as_ref(), time::now_secs())?) {
+            return Ok(());
+        }
+    }
+    write_card(dir, &card_path, rec, camera, old.as_ref(), true)
+}
+
+/// The card's text from the database, with what `old` has that the database does not manage.
+fn fresh_card(rec: &MagRecord, camera: Option<&CameraProfile>, old: Option<&MagCard>, now: i64) -> Result<String> {
+    let mut card = card_from_record(rec, camera);
+    card.set("updated_at", time::iso_utc(now));
+    if let Some(old) = old {
+        if camera.is_none() {
+            card.set("camera_model", old.get("camera_model").unwrap_or(""));
+        }
+        for (k, v) in &old.header {
+            if !HEADER_KEYS.contains(&k.as_str()) {
+                card.set(k, v.clone());
+            }
+        }
+    }
+    card.render()
 }
 
 /// Back up the current card (if any) and write a fresh one from the database.
@@ -340,20 +365,7 @@ fn write_card(
     lock.lock().ctx("cannot lock magcard")?;
 
     let now = time::now_secs();
-    let mut card = card_from_record(rec, camera);
-    card.set("updated_at", time::iso_utc(now));
-    if let Some(old) = old {
-        if camera.is_none() {
-            card.set("camera_model", old.get("camera_model").unwrap_or(""));
-        }
-        for (k, v) in &old.header {
-            if !HEADER_KEYS.contains(&k.as_str()) {
-                card.set(k, v.clone());
-            }
-        }
-    }
-    let text = card.render()?;
-
+    let text = fresh_card(rec, camera, old, now)?;
     if backup && card_path.exists() {
         let name = format!("magcard.{}.backup", time::backup_stamp(now));
         let target = bdir.join(&name);
