@@ -67,6 +67,22 @@ fn job(m: &MagSize, zmag: &str, status: CopyJobStatus, done_gb: i64) -> CopyJob 
     }
 }
 
+/// An export's request for `m`, waiting for `zmag`.
+pub fn pull(m: &MagSize, zmag: &str) -> OpenPull {
+    OpenPull {
+        id: "pull-1".into(),
+        mag_id: m.id.clone(),
+        folder: m.folder.clone(),
+        export_id: "export-1".into(),
+        export_name: "Bamba_Cutaways".into(),
+        by: "magvault".into(),
+        reason: String::new(),
+        asked_at: "2026-12-20T10:00:00Z".into(),
+        zmag_id: zmag.into(),
+        status: PullStatus::Pending,
+    }
+}
+
 pub fn data() -> ZData {
     let mags = vec![
         mag("20250520", "a3f9c2", 84, ACME),
@@ -95,14 +111,7 @@ pub fn data() -> ZData {
         job(&mags[5], "zmag-02", CopyJobStatus::Queued, 0),
         job(&mags[4], "zmag-02", CopyJobStatus::Queued, 0),
     ];
-    let pulls = vec![OpenPull {
-        id: "pull-1".into(),
-        mag_id: mags[4].id.clone(),
-        folder: mags[4].folder.clone(),
-        export_name: "Bamba_Cutaways".into(),
-        zmag_id: "zmag-03".into(),
-        status: PullStatus::Pending,
-    }];
+    let pulls = vec![pull(&mags[4], "zmag-03")];
     ZData {
         names: names_of(&mags),
         all_mags: mags.clone(),

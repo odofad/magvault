@@ -9,6 +9,7 @@
 //! root helper with the sudo password every time (`helper`).
 
 pub mod apply;
+pub mod asks;
 pub mod copy;
 pub mod drives;
 pub mod helper;

@@ -15,7 +15,6 @@
 //! is closed to every account but serve's first, as at a commit (`ingest::seal`).
 //! A failed check leaves the mag cold.
 
-use super::store::{self, PlacementStatus};
 use super::zfs::Pool;
 use crate::config::Config;
 use crate::db::Db;
@@ -68,26 +67,19 @@ pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) {
 fn pass(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) -> Result<()> {
     let now = time::iso_utc(time::now_secs());
     let mags = crate::mag::store::sizes(db)?;
-    let placed = store::placements(db)?;
     let mounted: Vec<String> = pools.iter().filter(|p| p.mountpoint.is_some()).map(|p| p.name.clone()).collect();
-    // A request waits for the zmag seen most recently: the likeliest to still exist.
-    let seen: Vec<(String, String)> = store::zmags(db)?.into_iter().map(|z| (z.id, z.last_seen_at)).collect();
-    let last_seen = |z: &str| seen.iter().find(|(id, _)| id == z).map(|(_, t)| t.clone()).unwrap_or_default();
+    super::asks::expire(db, log, time::now_secs())?;
     for r in crate::library::store::open_pulls(db)?.into_iter().filter(|r| r.status != PullStatus::Pulling) {
         let Some(m) = mags.iter().find(|m| m.id == r.mag_id) else { continue };
-        let mut zmags: Vec<String> = placed
-            .iter()
-            .filter(|p| p.mag_id == m.id && p.status == PlacementStatus::Complete)
-            .map(|p| p.zmag_id.clone())
-            .collect();
-        zmags.sort_by_key(|z| std::cmp::Reverse(last_seen(z)));
+        // A request waits for the zmag seen most recently: the likeliest to still exist.
+        let zmags = super::asks::holders(db, &m.id)?;
         let folder = if cfg.paths.mags.join(&m.folder).is_dir() { Folder::OnServer } else { Folder::Gone };
         match step(m, folder, &zmags, &mounted) {
             Step::Done(why) => {
                 if m.status != MagStatus::Online {
                     crate::mag::store::set_status(db, &m.id, MagStatus::Online, &now)?;
                 }
-                complete_all(db, &m.id, &now)?;
+                complete_all(cfg, db, log, m, "", &now)?;
                 log.info("zmag", &format!("cold pull of {}: {why}", m.folder));
             }
             Step::Dock(z) if r.status != PullStatus::DockNeeded || (!z.is_empty() && r.zmag_id != z) => {
@@ -124,11 +116,25 @@ pub fn requeue_interrupted(db: &Db) -> Result<usize> {
     Ok(stuck.len())
 }
 
-/// Every open request for this mag is complete (several exports may have asked).
-fn complete_all(db: &Db, mag: &str, now: &str) -> Result<()> {
-    for r in crate::library::store::open_pulls(db)?.into_iter().filter(|r| r.mag_id == mag) {
+/// Every open request for this mag is complete (several exports and programs may have
+/// asked), and the event `mag-pulled` tells the programs. `zmag`: where it came from; empty
+/// when it was on the server still.
+fn complete_all(cfg: &Config, db: &Db, log: &Log, m: &MagSize, zmag: &str, now: &str) -> Result<()> {
+    let mut asked: Vec<String> = Vec::new();
+    for r in crate::library::store::open_pulls(db)?.into_iter().filter(|r| r.mag_id == m.id) {
         crate::library::store::set_pull(db, &r.id, PullStatus::Complete, None, None, now)?;
+        if !asked.contains(&r.by) {
+            asked.push(r.by);
+        }
     }
+    let fields = [
+        ("mag", m.folder.clone()),
+        ("mag_id", m.id.clone()),
+        ("mag_path", cfg.paths.mags.join(&m.folder).display().to_string()),
+        ("zmag", zmag.to_string()),
+        ("asked_by", asked.join(", ")),
+    ];
+    crate::events::record_or_warn(db, log, crate::events::Event::MagPulled, &fields);
     Ok(())
 }
 
@@ -145,7 +151,7 @@ fn run(cfg: &Config, db: &Db, log: &Log, r: &OpenPull, m: &MagSize, pool: &Pool)
     let staging = cfg.paths.incoming.join(format!(".pull-{}", m.folder));
     let ended = copy_back(cfg, db, m, pool, &staging).and_then(|()| {
         crate::mag::store::set_status(db, &m.id, MagStatus::Online, &now())?;
-        complete_all(db, &m.id, &now())
+        complete_all(cfg, db, log, m, &pool.name, &now())
     });
     match ended {
         Ok(()) => {
@@ -227,7 +233,7 @@ fn copy_back(cfg: &Config, db: &Db, m: &MagSize, pool: &Pool, staging: &std::pat
 const SIDE_FILES_MAX: u64 = 256 * 1024 * 1024;
 
 /// The space left on the file system holding `path` (`df`), when it can be read.
-fn free_bytes(path: &std::path::Path) -> Option<u64> {
+pub(super) fn free_bytes(path: &std::path::Path) -> Option<u64> {
     let out = crate::cmd::Cmd::new("df")
         .args(["-B1", "--output=avail"])
         .arg(path)
@@ -245,7 +251,7 @@ fn parse_df(text: &str) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::Role;
+    use super::super::{store, Role};
     use super::*;
     use crate::projects::Kind;
     use crate::testkit;
@@ -313,6 +319,8 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         export(&s.db);
         crate::library::store::request_pull(&s.db, "r1", M, E, "magvault", "t3").unwrap();
+        // So does a program, once the export has.
+        super::super::asks::ask(&s.cfg, &s.db, M, "", "program speciesnet", &time::iso_utc(time::now_secs())).unwrap();
         // An older copy on a zmag seen long ago (first by name): the request names zmag-01.
         store::seen(&s.db, "zmag-00", Role::Backup, "g0", 100, "2020-01-01T00:00:00Z").unwrap();
         store::placement_copying(&s.db, "p0", M, "zmag-00").unwrap();
@@ -333,6 +341,12 @@ mod tests {
         }
         assert_eq!(crate::mag::store::sizes(&s.db).unwrap()[0].status, MagStatus::Online);
         assert!(crate::library::store::open_pulls(&s.db).unwrap().is_empty());
+        let told = s.db.query_one("SELECT body FROM event_outbox WHERE event = 'mag-pulled'", &[]).unwrap();
+        let told = format!("{told:?}");
+        for want in ["zmag: zmag-01", "asked_by: program speciesnet, magvault", &format!("mag: {}", testkit::folder(M))]
+        {
+            assert!(told.contains(want), "{want}: {told}");
+        }
         assert!(!s.cfg.paths.incoming.join(".pull-".to_string() + &testkit::folder(M)).exists(), "staging moved");
         let logged =
             std::fs::read_to_string(s.cfg.paths.logs.join(format!("{}.log", time::utc_date(time::now_secs()))));

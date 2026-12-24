@@ -303,6 +303,19 @@ pub fn request_pull(db: &Db, id: &str, mag: &str, export: &str, by: &str, now: &
     .map(drop)
 }
 
+/// The same for a program (PLAN.md D36), with the reason it gave.
+///
+/// # Errors
+/// A database error.
+pub fn ask_pull(db: &Db, id: &str, mag: &str, by: &str, reason: &str, now: &str) -> Result<()> {
+    db.execute(
+        "INSERT INTO cold_pull_requests(id, mag_id, requested_by, status, created_at, notes)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        &[id.into(), mag.into(), by.into(), PullStatus::Pending.as_str().into(), now.into(), reason.into()],
+    )
+    .map(drop)
+}
+
 /// An export's cold-pull requests, oldest first.
 ///
 /// # Errors
@@ -320,10 +333,33 @@ pub struct OpenPull {
     pub id: String,
     pub mag_id: String,
     pub folder: String,
+    /// The export that asked; empty when a program did.
+    pub export_id: String,
     pub export_name: String,
+    /// Who asked (`program <account>`, `reader key <label>`; the export's maker).
+    pub by: String,
+    /// A program's reason (empty: none given).
+    pub reason: String,
+    pub asked_at: String,
     /// The zmag chosen for it (empty until one is).
     pub zmag_id: String,
     pub status: PullStatus,
+}
+
+impl OpenPull {
+    /// A program asked, not an export.
+    pub fn by_program(&self) -> bool {
+        self.export_id.is_empty()
+    }
+
+    /// `for the export Cuts`, `asked by program speciesnet`.
+    pub fn asked(&self) -> String {
+        if self.by_program() {
+            format!("asked by {}", self.by)
+        } else {
+            format!("for the export {}", self.export_name)
+        }
+    }
 }
 
 impl FromRow for OpenPull {
@@ -332,7 +368,11 @@ impl FromRow for OpenPull {
             id: r.text("id")?,
             mag_id: r.text("mag_id")?,
             folder: r.opt_text("folder")?.unwrap_or_default(),
+            export_id: r.opt_text("export_id")?.unwrap_or_default(),
             export_name: r.opt_text("name")?.unwrap_or_default(),
+            by: r.text("requested_by")?,
+            reason: r.opt_text("notes")?.unwrap_or_default(),
+            asked_at: r.text("created_at")?,
             zmag_id: r.opt_text("zmag_id")?.unwrap_or_default(),
             status: r.parse("status")?,
         })
@@ -346,7 +386,8 @@ impl FromRow for OpenPull {
 pub fn open_pulls(db: &Db) -> Result<Vec<OpenPull>> {
     let open: Vec<Value> = PullStatus::ALL.iter().filter(|s| s.open()).map(|s| s.as_str().into()).collect();
     db.query_as(
-        "SELECT p.id, p.mag_id, m.folder, e.name, p.zmag_id, p.status FROM cold_pull_requests p
+        "SELECT p.id, p.mag_id, m.folder, p.export_id, e.name, p.requested_by, p.notes, p.created_at, p.zmag_id,
+                p.status FROM cold_pull_requests p
          LEFT JOIN mags m ON m.id = p.mag_id LEFT JOIN exports e ON e.id = p.export_id
          WHERE p.status IN (?1, ?2, ?3) ORDER BY p.created_at, p.id",
         &open,

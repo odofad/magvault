@@ -239,6 +239,19 @@ mag: cce28b9f-0000-4000-8000-0000000000a1
 format: magvault-request/1
 seq: 7
 request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-pull
+mag: cce28b9f-0000-4000-8000-0000000000a1
+reason: species run
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: pull-cancel
+pull: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
 action: zmag-forget
 name: zmag-01
 ---

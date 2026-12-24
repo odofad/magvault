@@ -186,7 +186,13 @@ still on disk, clear its working copy from the server); `zmag-forget` carries th
 `name:` (its copies stop counting); `drive-failing` carries a drive's serial in `name:`
 (letters, digits, `-`, `_`, `.`; at most 40) and what the root helper said in `notes:` (one
 line, at most 300 bytes): serve remembers the drive as SMART failing (`failing_drives`,
-schema 4).
+schema 4). `pull-cancel` carries a waiting cold pull in `pull:` (its id).
+
+`mag-pull` asks for a cold mag (PLAN.md D36): the mag's folder name or id in `mag:`, and if
+the program wants a `reason:` (at most 200 bytes). The answer names the zmag to dock. It is
+refused for a mag that is online or not known, one no zmag holds whole, one the server has no
+room for, and when 20 of the asker's requests wait. Asking again for the same mag is answered
+ok and changes nothing. A request that waited 7 days expires.
 
 **Profile requests** (PLAN.md D51). `profile-save` and `profile-delete` (admin only, from
 the Profile Editor and `magvault profiles`) carry `kind:` (`camera` or `encoder`) and
@@ -277,6 +283,7 @@ magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not
 | `proxies-done` | `mag`, `mag_id`, `mag_path`, `job`, `job_kind` (320p or custom), `profile`, `proxies_path`, `clips`, `seconds`, `decoded_on_cpu`, `on_cpu_profile` |
 | `mag-logged` | `mag`, `mag_id`, `mag_path`, `by` |
 | `zmag-copy-done` | `mag`, `mag_id`, `zmag`, `zmag_path`, `copies` |
+| `mag-pulled` | `mag`, `mag_id`, `mag_path`, `zmag` (empty: it was on the server still), `asked_by` (every program and account that waited for it) |
 | `export-started` | `export`, `export_id`, `export_path`, `mag` (its folder), `clips` (that mag's), `cold_pulls` (`1` for a cold mag), `by`; one per mag added the first time (a mag added again is checked: no event, D35) |
 | `export-done` | `export`, `export_id`, `export_path`, `mags` (how many); when the last mag on the export is copied and checked (again after mags were added or copied again; a mag only checked, nothing copied, writes none unless it shows the export; D35) |
 | `problem` | `kind` (`encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`), `what`, and where it applies `mag`, `zmag`, `drive`, `serial` |

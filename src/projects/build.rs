@@ -99,6 +99,17 @@ impl Request {
         with(RequestAction::LogClip, Body::Logging(LogBody { clip: clip.into(), log, ..LogBody::default() }))
     }
 
+    /// `mag-pull`: a program asks for the cold mag `mag` (its folder or its id).
+    pub fn mag_pull(mag: &str, reason: &str) -> Result<Request> {
+        let b = ZmagBody { mag: mag.into(), reason: reason.into(), ..ZmagBody::default() };
+        with(RequestAction::MagPull, Body::Zmag(b))
+    }
+
+    /// `pull-cancel`: the waiting cold pull `id`.
+    pub fn pull_cancel(id: &str) -> Result<Request> {
+        with(RequestAction::PullCancel, Body::Zmag(ZmagBody { pull: id.into(), ..ZmagBody::default() }))
+    }
+
     /// An action on one mag, by its id: `log-card`, `log-complete`, `log-reopen`,
     /// `log-revert` (Logging); `mag-evict`, `mag-unevict`, `mag-purge` (Zmag manager).
     pub fn on_mag(action: RequestAction, mag_id: &str) -> Result<Request> {
@@ -269,6 +280,8 @@ mod tests {
             Request::job_new("20250410_11ab90", "320p", vec!["A/C1.MP4".into()], None).unwrap(),
             Request::log_clip(U, ClipLog { rating: Some(3), ..ClipLog::default() }).unwrap(),
             Request::on_mag(RequestAction::MagEvict, U).unwrap(),
+            Request::mag_pull("20261201_x", "species run").unwrap(),
+            Request::pull_cancel(U).unwrap(),
             Request::export_create(U, U, "night-select").unwrap(),
             Request::export_add(U, U).unwrap(),
             Request::settings_save(vec![("bins".into(), "/srv/bins".into())]).unwrap(),

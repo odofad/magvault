@@ -91,8 +91,13 @@ impl KeyBody {
 /// The Zmag manager (admin only).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ZmagBody {
-    /// `zmag-copy`, `mag-evict`, `mag-unevict`, `mag-purge`: the mag's id.
+    /// `zmag-copy`, `mag-evict`, `mag-unevict`, `mag-purge`: the mag's id; `mag-pull`: its
+    /// folder or its id.
     pub mag: String,
+    /// `mag-pull`: why the program asks.
+    pub reason: String,
+    /// `pull-cancel`: the waiting pull's id.
+    pub pull: String,
     /// `zmag-copy`, `zmag-forget`: the zmag (file: `name:`).
     pub zmag: String,
     /// `zmag-auto` (file: `name: on|off`).
@@ -227,6 +232,8 @@ impl Body {
                 line("name", b.name(action));
                 line("notes", &b.said);
                 line("mag", &b.mag);
+                line("reason", &b.reason);
+                line("pull", &b.pull);
             }
             Body::Profiles(b) => s.push_str(&render_profile(b)),
             Body::Lists(b) => [("person", &b.person), ("name", &b.name)].into_iter().for_each(|(k, v)| line(k, v)),
@@ -326,7 +333,9 @@ fn parse_zmag(action: RequestAction, kv: &[(String, String)]) -> Result<ZmagBody
     check_card_field("project name", &name)?;
     let said = value(kv, "notes");
     check_card_field("project notes", &said)?;
-    let mut b = ZmagBody { mag: value(kv, "mag"), said, ..ZmagBody::default() };
+    let (reason, pull) = (value(kv, "reason"), value(kv, "pull"));
+    check_card_field("reason", &reason)?;
+    let mut b = ZmagBody { mag: value(kv, "mag"), said, reason, pull, ..ZmagBody::default() };
     match action {
         RequestAction::ZmagAuto => {
             b.auto = Some(

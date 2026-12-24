@@ -45,6 +45,8 @@ crate::text_enum! {
         MagEvict = "mag-evict",
         MagUnevict = "mag-unevict",
         MagPurge = "mag-purge",
+        MagPull = "mag-pull",
+        PullCancel = "pull-cancel",
         ZmagForget = "zmag-forget",
         DriveFailing = "drive-failing",
         ProfileSave = "profile-save",
@@ -75,7 +77,8 @@ pub enum Group {
     /// The Key module (admin only): a client key or a reader key added or revoked, or what a
     /// reader key may read changed.
     Keys,
-    /// The Zmag manager (admin only): copies, auto-backup, evict, unevict, purge, forget,
+    /// The Zmag manager (admin only): copies, auto-backup, evict, unevict, purge, forget, a
+    /// cold pull asked for (`mag-pull`, which programs with the right may send too) or cancelled,
     /// and a drive SMART calls failing (`drive-failing`: its serial in `name`, what the
     /// helper said in `notes`).
     Zmag,
@@ -143,6 +146,8 @@ impl RequestAction {
             KeyRevoke | ZmagAuto | ZmagForget => &[K::Name],
             ZmagCopy => &[K::Mag, K::Name],
             MagEvict | MagUnevict | MagPurge => &[K::Mag],
+            MagPull => &[K::Mag, K::Reason],
+            PullCancel => &[K::Pull],
             DriveFailing => &[K::Name, K::Notes],
             ProfileSave => &[K::Kind, K::Profile, K::New, K::From, K::Value],
             ProfileDelete => &[K::Kind, K::Profile],
@@ -162,7 +167,8 @@ impl RequestAction {
             ExportCreate | ExportAdd | MagMove | MagCopy | MagRemove => Group::Library,
             SettingsSave => Group::Settings,
             KeyAdd | KeyRevoke | ReaderKeyAdd | ReaderKeySet => Group::Keys,
-            ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | ZmagForget | DriveFailing => Group::Zmag,
+            ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | MagPull | PullCancel | ZmagForget
+            | DriveFailing => Group::Zmag,
             ProfileSave | ProfileDelete => Group::Profiles,
             LocationAdd | LocationRetire | PersonAdd | PersonRename => Group::Lists,
         }
@@ -191,6 +197,10 @@ pub enum Slot {
     Job,
     Priority,
     Mag,
+    /// `reason: <text>`: why a program asks for a mag (`mag-pull`).
+    Reason,
+    /// `pull: <id>`: a waiting cold pull (`pull-cancel`).
+    Pull,
     Profile,
     /// `file:`, repeatable.
     File,
@@ -230,6 +240,8 @@ impl Slot {
             Slot::Job => &["job"],
             Slot::Priority => &["priority"],
             Slot::Mag => &["mag"],
+            Slot::Reason => &["reason"],
+            Slot::Pull => &["pull"],
             Slot::Profile => &["profile"],
             Slot::File => &["file"],
             Slot::Export => &["export"],
@@ -284,7 +296,7 @@ mod tests {
                 ("profiles", true, 2),
                 ("project", false, 7),
                 ("settings", true, 1),
-                ("zmag", true, 7),
+                ("zmag", true, 9),
             ]
         );
     }

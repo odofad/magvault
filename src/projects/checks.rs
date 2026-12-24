@@ -114,7 +114,7 @@ pub(super) fn check_logging(r: &Request) -> Result<()> {
 
 /// A Zmag manager request: `zmag-copy` names the mag and the zmag, `zmag-forget` the zmag,
 /// `drive-failing` the serial and what the helper said; `mag-evict`, `mag-unevict` and
-/// `mag-purge` name the mag. (`zmag-auto`'s on or off is checked as it is read.)
+/// `mag-purge` name the mag, `mag-pull` too, by folder or id; `pull-cancel` the pull. (`zmag-auto`'s on or off is checked as it is read.)
 pub(super) fn check_zmag(r: &Request) -> Result<()> {
     let b = r.zmag()?;
     let mag_ok = || if crate::util::uuid_ok(&b.mag) { Ok(()) } else { Err(Error::new("mag is not a mag UUID".into())) };
@@ -127,6 +127,14 @@ pub(super) fn check_zmag(r: &Request) -> Result<()> {
     };
     match r.action {
         RequestAction::MagEvict | RequestAction::MagUnevict | RequestAction::MagPurge => mag_ok(),
+        // A program names a mag as the catalogue does, by its folder, or by its id.
+        RequestAction::MagPull if b.mag.is_empty() || b.mag.contains('/') => {
+            crate::bail!("mag is not a mag's folder name")
+        }
+        RequestAction::MagPull if b.reason.len() > crate::zmag::asks::REASON_MAX => {
+            crate::bail!("the reason is longer than {} bytes", crate::zmag::asks::REASON_MAX)
+        }
+        RequestAction::PullCancel if !crate::util::uuid_ok(&b.pull) => crate::bail!("pull is not a pull's id"),
         RequestAction::ZmagForget => zmag_ok(),
         RequestAction::DriveFailing if !crate::zmag::valid_serial(&b.serial) => {
             crate::bail!("{:?} is not a drive serial", b.serial)

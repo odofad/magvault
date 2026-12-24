@@ -31,6 +31,8 @@ fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Stri
         RequestAction::MagEvict => return evict(cfg, db, &b.mag, now),
         RequestAction::MagUnevict => return unevict(cfg, db, &b.mag, now),
         RequestAction::MagPurge => return purge(cfg, db, &b.mag),
+        RequestAction::MagPull => return super::asks::ask(cfg, db, &b.mag, &b.reason, by, now),
+        RequestAction::PullCancel => return super::asks::cancel(db, &b.pull, by, now),
         RequestAction::ZmagForget => return forget(db, &b.zmag),
         RequestAction::DriveFailing => {
             store::mark_failing(db, &b.serial, &b.said, by, now)?;
