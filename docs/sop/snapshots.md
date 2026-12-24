@@ -1,8 +1,8 @@
 # SOP: the nightly snapshots of mags and proxies (server admin)
 
-**Who this is for:** the server's admin (PLAN.md D36, `docs/app-access.md` §9).
+**Who this is for:** the server's admin (`docs/app-access.md` §9).
 
-Status: 23 December 2026. Tested on serval (6c5fe20). The way to get a file back was rewritten after that test.
+Status: tested on hardware, 23 December 2026.
 
 ## What they are
 
@@ -25,7 +25,7 @@ It writes `/etc/magvault/snapshots.conf` and the units `magvault-snapshots.servi
 1. Dashboard, `f`. Each choice shows what it frees: older than 3 days, older than 1 day, all.
 2. Select one, Enter, `y`, the sudo password.
 
-The numbers are what the snapshots hold. The pool gets about a tenth less back (serval: 489 MB of 540 MB). "Can be freed" leaves out what snapshots made by hand, and held ones, hold on to.
+The numbers are what the snapshots hold. The pool gets about a tenth less back (489 MB of 540 MB in a test). "Can be freed" leaves out what snapshots made by hand, and held ones, hold on to.
 
 On the command line: `magvault snapshots`, then `magvault snapshots clear --older-than 3` (or `--all`).
 

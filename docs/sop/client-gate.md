@@ -2,7 +2,7 @@
 
 **Who this is for:** the server's admin. Clients reach the server only through SSH as the account `magvaultclient`, whose every key runs the gate (`magvault gate`) as a forced command. This SOP lists what that account must be able to read, and nothing more.
 
-Status: 19 December 2026, from the Phase 5 hardware test on serval (`docs/tests/phase5-serval-caa16e6-20261219.md`, findings 1 and 2).
+Status: tested on hardware, 19 December 2026.
 
 ## What the gate reads
 
@@ -19,7 +19,7 @@ The Library verbs (`magvault mags` and `mags show` on a client) need more. Their
 | the database folder (`db` in path.conf) | `x` | to open the database and to see a journal file. `rx` does no harm. |
 | `<db>/magvault.sqlite` | `r` | the gate opens it read-only |
 | the database folder, as a default entry | `r` | a journal file left by a crash is made with the database's mode. The gate must read it, or every read fails until serve opens the database again. |
-| `<proxies>/db` and `<bins>`, and the folders made in them later | `rX` | the proxy list and the export cards (the read-only proxy download stays for the client proxy cache of Phase 8, D41). Often already readable through `other`; check first. |
+| `<proxies>/db` and `<bins>`, and the folders made in them later | `rX` | the proxy list and the export cards (for the read-only proxy download). Often already readable through `other`; check first. |
 | `<mags>` | `x` | to see whether a mag folder is there (hot). The spool setup already gives this. |
 
 The gate reads nothing else from the config: not the settings, profiles, roots or client keys.
@@ -56,13 +56,13 @@ Then, from a client: `magvault mags` lists the projects' mags. A Library verb th
 
 ## Why this is acceptable
 
-The account can read the whole database file, not only what the verbs show. That is an accepted risk until Phase 8 (PLAN.md, Threat model):
+The account can read the whole database file, not only what the verbs show. That is an accepted risk for now:
 - `magvaultclient` cannot write any of it; the kernel refuses.
 - The database holds no secret: no password, no private key. The client keys are in the config, which stays closed.
-- Every client key already sees every project, mag, clip and export through the gate (S12, accepted). The file adds the logging notes and the request history.
+- Every client key already sees every project, mag, clip and export through the gate. The file adds the logging notes and the request history.
 - The account runs only the gate: every key is `restrict` with the gate as its forced command.
 
-From Phase 8 the gate answers from the published catalogue copy (D41), as readers do (D36), and this database grant is removed. From Phase 10 the client accounts are a group (D32), and the grants go to that group.
+Later the gate will answer from the published catalogue copy, as readers do, and this database grant is removed.
 
 ## sshd: the Key module is the only source of client keys
 
@@ -81,7 +81,7 @@ Match User magvaultclient
     AuthorizedKeysCommandUser magvault
 ```
 
-### Moving from hand-written lines (Phase 1) to the Key module
+### Moving from hand-written lines to the Key module
 
 Do it in this order, so no client is locked out and no key is left behind:
 

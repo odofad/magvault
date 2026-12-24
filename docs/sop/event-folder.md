@@ -1,8 +1,8 @@
 # SOP: the event folder on the server (server admin)
 
-**Who this is for:** the server's admin, when setting up a server or moving an older one to the event folder (PLAN.md D42, MagStudio's `docs/event-folder.md`).
+**Who this is for:** the server's admin, when setting up a server or moving an older one to the event folder (MagStudio's `docs/event-folder.md`).
 
-Status: 23 December 2026. Run on serval once; its findings are fixed.
+Status: tested on hardware, 23 December 2026.
 
 ## What is where
 
@@ -11,7 +11,7 @@ Status: 23 December 2026. Run on serval once; its findings are fixed.
 | Folder | What | Mode | Group |
 |---|---|---|---|
 | `event_folder/` | | 0755 | serve's own |
-| `events/` | event files for outside scripts (D29) | 2750 | `magvault-scripts` |
+| `events/` | event files for outside scripts | 2750 | `magvault-scripts` |
 | `inbox/` | only serve may make, rename or remove a folder in it | 0751 | serve's own |
 | `inbox/admin/` | the admin's requests | 0700 | serve's own |
 | `inbox/producer/` | the producers' requests | 3770 | `magvault-producer` |
@@ -20,7 +20,7 @@ Status: 23 December 2026. Run on serval once; its findings are fixed.
 | `answers/admin/` | serve's answers to the admin | 0700 | not used |
 | `answers/producer/` | serve's answers to the producers | 2750 | `magvault-producer` |
 | `answers/<label>/` | serve's answers to one client key | 2750 | as `answers/` |
-| `readers/` | the catalogue for other programs, `share.txt` (D36) | 2750 | `magvault-readers` |
+| `readers/` | the catalogue for other programs, `share.txt` | 2750 | `magvault-readers` |
 | `library/` | the catalogue with the names of people, `share.txt` | 2750 | `magvault-library` |
 
 Card uploads stay in `<mags>/.incoming/.clients/<label>/`. They must be on the mags dataset. An uploaded file is never read as a request.

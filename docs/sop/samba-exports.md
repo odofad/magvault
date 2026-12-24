@@ -1,8 +1,8 @@
 # SOP: the export drop folder on Samba (server admin)
 
-**Who this is for:** the server's admin, who sets up and runs Samba. Magvault does not configure Samba. It sets the permissions on its export folder for the group `magvault-bins` (`magvault bins grant`), and checks that the archive is not shared (PLAN D38).
+**Who this is for:** the server's admin, who sets up and runs Samba. Magvault does not configure Samba. It sets the permissions on its export folder for the group `magvault-bins` (`magvault bins grant`), and checks that the archive is not shared.
 
-Status: draft, 22 December 2026 (Phase 8a step 5). Test it on serval before relying on it.
+Status: draft, 22 December 2026. Try it on a test server before relying on it.
 
 ## The rule
 
@@ -18,7 +18,7 @@ The family's programs share **one** Samba share, "Exports", at `/srv/exports`, w
 /srv/exports/library    the Library's clip exports (the Library sister project)
 ```
 
-Phase 9's install makes these datasets and points Magvault's `bins` there. **Until Phase 9**, `bins` stays where `path.conf` says: share that folder the same way, with its own `path`.
+The installer, when it comes, will make these datasets and point Magvault's `bins` there. **Until then**, `bins` stays where `path.conf` says: share that folder the same way, with its own `path`.
 
 ## Accounts and the group
 
@@ -39,7 +39,7 @@ magvault bins grant
 It gives the group `magvault-bins` read and delete on the bins folder, with a default entry, so every export folder Magvault makes there inherits it (a POSIX ACL; it needs the `acl` package and a filesystem with ACLs, `acltype=posixacl` on ZFS). The exports already in the bins get it too: their folders read and delete, their files read only (and 0640). A folder without an export card Magvault reads (an old clip-list export) is named and left as it is. Files Magvault copies in later get the group's entry as read only too (not only through the ACL mask), so no later `chmod` or mask change gives the group write. It says what it did. When something is missing (the group, `setfacl`, ACLs on the filesystem) it says what to do and exits with an error. Run it again after that is fixed; running it twice changes nothing more.
 
 - Each person has their own system account, in `magvault-bins`, with a Samba password. Give it no login shell unless the person needs one for something else.
-- **Never** give Samba access to Magvault's own accounts: the account serve runs as, `magvaultclient`, or the `mg_*` users (from Phase 10).
+- **Never** give Samba access to Magvault's own accounts: the account serve runs as, `magvaultclient`.
 - Someone leaving: `smbpasswd -x <account>`, and remove them from `magvault-bins`.
 
 ## The share
@@ -67,7 +67,7 @@ In `/etc/samba/smb.conf`:
    fruit:veto_appledouble = yes
 ```
 
-Before Phase 9, point `path` at the `bins` folder from `path.conf` instead. When the Library's folder comes, add its group to `valid users` (`@magvault-bins @<library group>`); each program's folder carries only its own group's ACL, so people see only the folders they may use.
+Until then, point `path` at the `bins` folder from `path.conf` instead. When the Library's folder comes, add its group to `valid users` (`@magvault-bins @<library group>`); each program's folder carries only its own group's ACL, so people see only the folders they may use.
 
 Check it with `testparm`, then reload Samba (`systemctl reload smbd`).
 

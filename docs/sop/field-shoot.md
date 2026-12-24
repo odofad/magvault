@@ -4,7 +4,7 @@
 
 **Why it matters:** every card becomes a mag, and the mag's folder name is fixed for good. It carries the shoot day, the location, the camera and what the card holds: `20250520_Maasai-Mara_FX6_video_<uuid>`. A location can only be picked from the list the client brought from the server, so **the list must be right and synced before the team leaves**.
 
-Status: draft, 21 December 2026, for the owner's review. Matches Phase 7 as built (PLAN D37, D39, D40). Ships with the package from Phase 9 (D21).
+Status: draft, 21 December 2026.
 
 ## 1. Before heading out (at base, connected to the server)
 

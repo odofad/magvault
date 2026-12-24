@@ -66,7 +66,8 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D55 | The encoder is split out later, after Phase 8 | decided 20 December; the split's form open |
 | D56 | Logging and MagPlay: no close event; a decode failure is reported | decided 20 December; Phase 8 |
 | D57 | Half interlaced frame rates are read again at serve's start | decided and built 21 December |
-| D58 | Proxies follow MagPlay's proxy sheet; a gap is filled by repeating a frame | decided 24 December; built now, ahead of Phase 8 |
+| D58 | Proxies follow MagPlay's proxy sheet; a gap is filled by repeating a frame | decided 24 December; built 24 December, card test open |
+| D59 | `main` is for the public; work, tests and design documents are on `dev` | decided 24 December |
 
 ## Goal
 
@@ -2565,3 +2566,12 @@ The owner decided on 24 December 2026, from MagPlay's Q23 (`docs/proxy-spec.md` 
   - A timecode ffmpeg would refuse is mended (`;` at a rate without drop-frame) or left out: it would fail the whole encode.
   - Checked with FFmpeg 6.1.1 and 9.0.2 on the CPU. The GPU lines wait for the hardware test.
   - The shipped 320p profiles have 48k, now per channel. **A server set up before keeps its own files:** change `audio_bitrate` in the Profile Editor. 128k per channel is not wrong, only larger.
+
+### D59. `main` is for the public, work is done on `dev` (decided 2026-12-24)
+
+The owner decided on 24 December 2026:
+
+- **`dev` has everything:** the source, the tests, this plan, the design documents and the test reports. Every change is made and tested there.
+- **`main` has what the public needs:** the source, `share/`, the README, the licence and the documents for users. It is made from `dev` by `scripts/publish-main.sh`, one commit each time, and is never changed by hand.
+- **The documents that stay public** are the SOPs, `app-access.md`, `design-philosophy.md`, `formats.md` and `glossary.md`. They name no machine, no test report and no decision number, on `dev` too.
+- **Later:** development and testing move to a private git server. `dev` and the report branches then leave GitHub.

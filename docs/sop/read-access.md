@@ -1,8 +1,8 @@
 # SOP: read access for another program on the server (server admin)
 
-**Who this is for:** the server's admin, who lets a program such as SpeciesNet or the Library read the archive (PLAN.md D36, `docs/app-access.md`).
+**Who this is for:** the server's admin, who lets a program such as SpeciesNet or the Library read the archive (`docs/app-access.md`).
 
-Status: 24 December 2026. Tested on serval (2be32cc; asking for cold mags at b1b6f1a, `docs/tests/`).
+Status: tested on hardware, 24 December 2026.
 
 ## Before the first one
 

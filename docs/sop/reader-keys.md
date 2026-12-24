@@ -1,15 +1,15 @@
 # SOP: reader keys for programs on another machine (server admin)
 
-**Who this is for:** the server's admin, who lets a program on another machine copy from the archive: SpeciesNet on the CUDA machine, the Library's server side, a backup tool (PLAN.md D36, `docs/app-access.md` §10a). A program on the server itself needs no key: `docs/sop/read-access.md`.
+**Who this is for:** the server's admin, who lets a program on another machine copy from the archive: SpeciesNet on the CUDA machine, the Library's server side, a backup tool (`docs/app-access.md` §10a). A program on the server itself needs no key: `docs/sop/read-access.md`.
 
-Status: 24 December 2026. Tested on serval, on 24 December through serval's own sshd (the report of `61c51dd` in `docs/tests/`). **The sshd part (step 2) is done only when the owner says so:** serval has it; elever not yet.
+Status: tested on hardware, 24 December 2026. **Step 2 changes sshd:** do it only when a program on another machine is ready to use it.
 
 A reader key copies with rsync over SSH, from the folders you tick. It can do nothing else. It is for the local network or a VPN, never for the open internet.
 
 ## Before the first key
 
 1. **Set up the account.** Settings, `a`, then `m`. Say whether reader keys may be given the names of people at all (each key needs its own yes too). Type the sudo password. Or `magvault readers add magvaultreader`, with `--people` for the names. The root helper makes the account `magvaultreader`: no password, no home, read access as a local program has it.
-2. **Let sshd ask for the keys** (only on the owner's go). In a file of its own, `/etc/ssh/sshd_config.d/61-magvault-reader-keys.conf`:
+2. **Let sshd ask for the keys.** In a file of its own, `/etc/ssh/sshd_config.d/61-magvault-reader-keys.conf`:
 
    ```
    Match User magvaultreader

@@ -29,4 +29,6 @@ Living documents stay in this folder. Historical reviews, test reports and mocku
 
 The family's shared documents (server layout, event folder, design principles, the project list) are in `odofad/MagStudio`.
 
+`sop/`, `app-access.md`, `design-philosophy.md`, `formats.md` and `glossary.md` are public: they are on `main` too (`scripts/publish-main.sh`, PLAN.md D59). Everything else here is on `dev` only.
+
 PLAN.md at the repo root remains the behaviour and threat-model source of truth.
