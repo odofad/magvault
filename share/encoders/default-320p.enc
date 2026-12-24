@@ -19,6 +19,6 @@ audio_bitrate: 48k  # per channel
 # Container
 container: mp4
 
-notes: Library proxy. Queued for every committed mag, whatever its project (PLAN.md D5).
+notes: Library proxy. Queued for every committed mag, whatever its project.
 
 **HQ example**
