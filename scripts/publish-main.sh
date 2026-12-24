@@ -10,7 +10,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-DEV_ONLY='^(tests/|scripts/|CLAUDE\.md$|NOTES\.md$|PLAN\.md$)'
+DEV_ONLY='^(tests/|scripts/|CLAUDE\.md$|HANDOVER\.md$|NOTES\.md$|PLAN\.md$)'
 PUBLIC_DOCS='^docs/(sop/[^/]+\.md|app-access\.md|design-philosophy\.md|formats\.md|glossary\.md)$'
 
 branch="${1:-}"
