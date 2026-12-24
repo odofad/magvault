@@ -61,11 +61,12 @@ Every decision (D1–D44, in "Decisions 2026-12-12" below) and where it stands o
 | D50 | magvault.conf is checked whole when it is loaded | built 20 December |
 | D51 | Profile changes are requests serve applies | built 20 December |
 | D52 | The root helper refuses the other side's verbs (role file) | decided 20 December; Phase 9 |
-| D53 | One command and key requeue every 320p job | decided 20 December; with Phase 8's proxy changes |
-| D54 | Every audio channel becomes its own mono AAC stream | decided 20 December; with Phase 8's proxy changes |
+| D53 | One command and key requeue every 320p job | decided 20 December; built now, with D58 |
+| D54 | Every audio channel becomes its own mono AAC stream | decided 20 December; built now, with D58 |
 | D55 | The encoder is split out later, after Phase 8 | decided 20 December; the split's form open |
 | D56 | Logging and MagPlay: no close event; a decode failure is reported | decided 20 December; Phase 8 |
 | D57 | Half interlaced frame rates are read again at serve's start | decided and built 21 December |
+| D58 | Proxies follow MagPlay's proxy sheet; a gap is filled by repeating a frame | decided 24 December; built now, ahead of Phase 8 |
 
 ## Goal
 
@@ -974,7 +975,7 @@ Dashboard stays light (queue depth + active progress). Full management lives in 
 ### Proxy encoding rules (locked, all proxy types)
 
 - Resolution may change, but aspect ratio must be preserved.
-- Frame rate must match the source exactly. No conversion, no pulldown, no approximation.
+- Frame rate must match the source exactly. No conversion, no pulldown, no approximation. The proxy's rate is constant: where the source has a gap, the frame before it is repeated, so picture and sound stay in step (D58).
 - Interlaced sources (ffprobe `field_order`) are deinterlaced one frame per frame, so 1080i25 becomes a 25p proxy with the same frame count (`deinterlace_vaapi=mode=bob` on the card, which holds no reference frames back, `bwdif=mode=send_frame` on the CPU paths). Their frame rate is stored and shown as `25i` and meets a 25 fps requirement (serval retest 5a74744).
 - Audio channels must never be downmixed. Channel count and layout stay identical to source. Codec or container may change; channels may not be collapsed.
 
@@ -2538,3 +2539,15 @@ The owner decided on 21 December 2026, from the Phase 5 close run on serval (`82
 - **The fault.** Before `effbf98` the probe took an interlaced MXF's `avg_frame_rate` even when ffprobe gave half the rate there (a CX350's 50i stored as `25/2i`, shown 12.5i). New ingests read 25i; mags ingested before kept 12.5i.
 - **The fix.** At each start serve probes again every clip whose stored rate is interlaced and below 20 frames a second, from its file in the mags folder, and stores what ffprobe now reads (`mag::rerate`). Each changed mag is logged (INFO `frame rate read again in <folder>: <clip> 12.5i → 25i; …`). A clip whose mag is not on the server, or that ffprobe cannot read, keeps its rate, with one WARN that says how many; a later start tries again. A fixed clip is not read again, so this runs once in practice.
 - **What shows it.** `magvault mags show` has a `rate` line (the clips' rates); the gate's `library-clips` answer carries each clip's rate (`magvault-library-clips/2`, `/1` still read).
+
+### D58. Proxies follow MagPlay's proxy sheet; a gap is filled by repeating a frame (decided 2026-12-24)
+
+The owner decided on 24 December 2026, from MagPlay's Q23 (`docs/proxy-spec.md` in `odofad/MagPlay`; our answer is `docs/magplay-answers.md` section I):
+
+- **The sheet is followed by every encode** (320p, HQ and custom): a keyframe every second with closed groups, square pixels at the source's displayed shape, colour tags, one mono stream per channel (D54), and the source's start timecode.
+- **A constant frame rate (`-fps_mode cfr`), at the rate recorded for the clip.** Where the source has a gap (a dropout), the frame before it is repeated. The picture stays in step with the sound, and frame *N* stays at *N*/fps. This replaces "no frame dropped or repeated" for such clips. A clip with a constant rate and no gap keeps its frame count exactly.
+- **When the proxy's frame count differs from the source's,** serve logs a WARN with both counts.
+- **HQ keeps a keyframe every second too.**
+- **The range tag is always limited (`tv`),** because the pixels are converted to limited range. Matrix, primaries and transfer come from the source, and BT.709 when it has none.
+- **MagPlay's checker, `proxy-check.py`, goes into Magvault's tests,** with a check of the displayed shape added.
+- **When:** now, ahead of the rest of Phase 8, with D53 and D54. Every mag encoded before it is encoded again once.

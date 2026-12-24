@@ -172,7 +172,7 @@ To MagPlay's `docs/magvault-questions.md` section H (H1–H6, MagPlay at `2d236f
 
 ## I. Fifth round (24 December 2026): the proxy sheet
 
-From MagPlay's `docs/magvault-questions.md` section J (Q23, MagPlay at `57d8a45`). Answered the same day, below; three points wait for the owner.
+From MagPlay's `docs/magvault-questions.md` section J (Q23, MagPlay at `57d8a45`). Answered the same day, below; the owner decided the open points the same day (Magvault's PLAN D58).
 
 **Q23. Will Magvault's Phase 8 proxies follow MagPlay's `docs/proxy-spec.md`?**
 
@@ -202,16 +202,15 @@ Two points for the owner: whether `proxy-check.py` comes into Magvault's own tes
 **The rest:**
 - **V6, keyframes:** agreed, `-g N` on every profile. x265's default did give open GOPs here (5 of 6 keyframes). `-g N -x265-params open-gop=0` gave 6 IDR frames of 6; `keyint` need not be said again.
 - **V4, `cfr`:** agreed, with `-r` set to the source's rate. Without `-r`, a phone-like clip of about 30 fps came out as 864/29. For a source with a constant rate, `cfr` changes nothing: every such clip kept its frame count.
-- **V4 and V7 cannot both hold for every source.** A clip with five frames missing has 100 frames; `cfr` fills the gap and gives 105. `passthrough` keeps 100, but then frame *N* is not at *N*/fps. We think the time should win: the sound stays in step, and MagPlay finds the right picture. V7 would say "the source's frame count, for a source with a constant rate and no gaps". Magvault would log a WARN with both counts when they differ. **This changes a locked rule of ours (no frame dropped or repeated), so it is the owner's.**
+- **V4 and V7 cannot both hold for every source.** A clip with five frames missing has 100 frames; `cfr` fills the gap and gives 105. `passthrough` keeps 100, but then frame *N* is not at *N*/fps. We think the time should win: the sound stays in step, and MagPlay finds the right picture. V7 would say "the source's frame count, for a source with a constant rate and no gaps". Magvault would log a WARN with both counts when they differ. **The owner decided so** (24 December 2026): it keeps picture and sound in step after a dropout.
 - **T1, timecode:** agreed. It was carried across from a MOV and an MXF (drop-frame `;` kept) without being asked for, but we will say it, from ffprobe's tag.
 - **C1 to C3, V1, V5, V8, A2 to A4, T2:** as Magvault does them today, or as D54 plans.
 - **HQ is 8-bit** (`yuv420p`), as today. Main 10 is allowed by the sheet and not planned.
 
-**For the owner, with our recommendation:**
-1. **`cfr` over `passthrough`,** as above: yes.
-2. **`proxy-check.py` in Magvault's tests:** yes, once it has the shape check. A copy in `tests/`, run on one proxy of each CPU profile, and by hand on the GPU's in the hardware test. serve does not run it after each encode: it is Python, and the arguments are ours to get right.
-3. **A keyframe every second in HQ too:** yes. One rule for every profile is simpler, and HQ frames are the slowest to decode, so a short run matters most there.
-
-**When:** planned for Phase 8, before D53's one re-encode. It does not depend on the Logging screen, so it could be a step of its own, sooner: every mag encoded before it must be encoded again. That is the owner's as well.
+**Decided by the owner, 24 December 2026** (PLAN D58):
+1. **`cfr`, with a frame repeated where the source has a gap.**
+2. **`proxy-check.py` goes into Magvault's tests.** A copy in `tests/`, run on a proxy of each CPU profile, and by hand on the GPU's in the hardware test. Our copy adds the shape check of correction 1; please take it over into yours. serve does not run it after each encode.
+3. **A keyframe every second in HQ too.** One rule for every profile, and HQ frames are the slowest to decode, so a short run matters most there.
+4. **Built now,** ahead of the rest of Phase 8: every mag encoded before the change must be encoded again (D53).
 
 *Blocks on MagPlay's side:* the seek target on real proxies (its M3.8); on ours, every 320p proxy's re-encode (D53).
