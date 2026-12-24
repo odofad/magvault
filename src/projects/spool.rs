@@ -21,7 +21,7 @@ use crate::layout::{
 use crate::log::Log;
 use crate::textfile::atomic_write_mode;
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -229,18 +229,23 @@ enum Wait {
 /// request waits, in its place, rather than being refused and lost. serve keeps one from
 /// one pass to the next.
 #[derive(Debug, Default)]
-pub struct Held(BTreeMap<PathBuf, Instant>);
+pub struct Held {
+    busy: BTreeMap<PathBuf, Instant>,
+    /// Requests answered that could not be removed (a folder with something in it, a
+    /// program's folder closed to serve): never applied again, for as long as they stay.
+    stuck: BTreeSet<PathBuf>,
+}
 
 impl Held {
     fn busy(&mut self, path: &Path, now: Instant, limit: Duration) -> Wait {
-        match self.0.get(path) {
+        match self.busy.get(path) {
             None => {
-                self.0.insert(path.to_path_buf(), now);
+                self.busy.insert(path.to_path_buf(), now);
                 Wait::First
             }
             Some(first) if now.duration_since(*first) < limit => Wait::Again,
             Some(_) => {
-                self.0.remove(path);
+                self.busy.remove(path);
                 Wait::GiveUp
             }
         }
@@ -248,7 +253,22 @@ impl Held {
 
     /// The request was answered: it waits no longer.
     fn done(&mut self, path: &Path) {
-        self.0.remove(path);
+        self.busy.remove(path);
+    }
+
+    /// The answered request at `path` that is still there; `false` when that is known.
+    fn stays(&mut self, path: &Path) -> bool {
+        self.stuck.insert(path.to_path_buf())
+    }
+
+    /// Was it answered before?
+    fn answered(&self, path: &Path) -> bool {
+        self.stuck.contains(path)
+    }
+
+    /// Those removed by now: another of the same name is a new request.
+    fn forget_gone(&mut self) {
+        self.stuck.retain(|p| std::fs::symlink_metadata(p).is_ok());
     }
 }
 
@@ -311,9 +331,13 @@ impl Pass<'_> {
     /// that waits for a busy database stays, and so do the ones after it (D2's order).
     fn run(&self, dir: &Path, queue: Queue, answers: &Answers) -> usize {
         let mut n = 0;
+        self.held.borrow_mut().forget_gone();
         for q in queued(dir, queue.turn()) {
             if self.busy.get() {
                 break;
+            }
+            if self.held.borrow().answered(&q.path) {
+                continue;
             }
             let Some(outcome) = self.one(&q, queue) else {
                 self.busy.set(true);
@@ -321,8 +345,12 @@ impl Pass<'_> {
             };
             self.held.borrow_mut().done(&q.path);
             answers.write(&q.stem, &outcome, self.log);
-            // Answered; a leftover is answered again, the same. A folder in its place goes too.
-            let _ = std::fs::remove_file(&q.path).or_else(|_| std::fs::remove_dir(&q.path));
+            // A folder in its place goes too, when it is empty.
+            let gone = std::fs::remove_file(&q.path).or_else(|_| std::fs::remove_dir(&q.path));
+            if let (Err(e), true) = (gone, self.held.borrow_mut().stays(&q.path)) {
+                let shown = q.path.display();
+                self.log.warn(queue.module(), &format!("{shown} is answered and cannot be removed: {e}; remove it"));
+            }
             n += 1;
         }
         n
@@ -590,6 +618,27 @@ mod tests {
     }
 
     #[test]
+    fn a_request_that_cannot_be_removed_is_answered_and_logged_once() {
+        let s = crate::testkit::server("spool-stuck");
+        let (spool, results) = (s.root.join("gate/spool"), s.root.join("gate/results"));
+        let a = "cce28b9f-0000-4000-8000-0000000000f1";
+        let dir = spool.join("dit-a").join(crate::layout::JOBCARD).join(format!("{a}.req"));
+        std::fs::create_dir_all(dir.join("in it")).unwrap();
+        let mut held = Held::default();
+        let requests = ClientRequests::Spool(spool);
+        let mut pass = || apply_clients(&s.cfg, &s.db, &s.log, (&requests, &results), &mut held);
+        assert_eq!((pass(), pass(), pass()), (1, 0, 0));
+        let log = crate::testkit::log_text(&s.cfg.paths.logs);
+        assert_eq!(log.matches("cannot be removed").count(), 1, "{log}");
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(pass(), 0);
+        std::fs::create_dir(&dir).unwrap();
+        assert_eq!(pass(), 1, "a new one of that name is read");
+        assert!(!dir.exists());
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
     fn a_link_or_a_folder_in_a_client_queue_is_refused_with_its_reason_and_answered() {
         let s = crate::testkit::server("spool-client-links");
         let (spool, results) = (s.root.join("gate/spool"), s.root.join("gate/results"));
@@ -704,7 +753,7 @@ mod tests {
         assert_eq!(text.lines().filter(|l| l.contains("waits: ")).count(), 1, "one WARN, for the first: {text}");
         other.exec("ROLLBACK;").unwrap();
         assert_eq!(apply_local(&s.cfg, &s.db, &log, &mut held), 2, "both applied once the database is free");
-        assert!(held.0.is_empty(), "answered: no longer held");
+        assert!(held.busy.is_empty(), "answered: no longer held");
         for id in ids {
             let answer = std::fs::read_to_string(answers.join(format!("{id}.result"))).unwrap();
             assert!(answer.contains("status: ok"), "{answer}");
