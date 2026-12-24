@@ -343,6 +343,8 @@ pub struct OpenPull {
     pub asked_at: String,
     /// The zmag chosen for it (empty until one is).
     pub zmag_id: String,
+    /// Every zmag with a whole copy, the primary first: `zmag-02 or zmag-04`.
+    pub held_by: String,
     pub status: PullStatus,
 }
 
@@ -366,8 +368,9 @@ impl OpenPull {
     /// What brings it back: `dock zmag-03`.
     pub fn waits_for(&self) -> String {
         match self.status {
-            PullStatus::Pulling => format!("coming back from {}", self.zmag_id),
-            PullStatus::DockNeeded => format!("dock {}", self.zmag_id),
+            PullStatus::Pulling => format!("back from {}", self.zmag_id),
+            PullStatus::DockNeeded if self.held_by.is_empty() => format!("dock {}", self.zmag_id),
+            PullStatus::DockNeeded => format!("dock {}", self.held_by),
             _ => "serve looks for its zmag".into(),
         }
     }
@@ -385,6 +388,7 @@ impl FromRow for OpenPull {
             reason: r.opt_text("notes")?.unwrap_or_default(),
             asked_at: r.text("created_at")?,
             zmag_id: r.opt_text("zmag_id")?.unwrap_or_default(),
+            held_by: r.opt_text("held_by")?.unwrap_or_default(),
             status: r.parse("status")?,
         })
     }
@@ -398,7 +402,12 @@ pub fn open_pulls(db: &Db) -> Result<Vec<OpenPull>> {
     let open: Vec<Value> = PullStatus::ALL.iter().filter(|s| s.open()).map(|s| s.as_str().into()).collect();
     db.query_as(
         "SELECT p.id, p.mag_id, m.folder, p.export_id, e.name, p.requested_by, p.notes, p.created_at, p.zmag_id,
-                p.status FROM cold_pull_requests p
+                p.status,
+                (SELECT group_concat(id, ' or ') FROM
+                    (SELECT z.id FROM placements c JOIN zmags z ON z.id = c.zmag_id
+                     WHERE c.mag_id = p.mag_id AND c.status = 'complete'
+                     ORDER BY z.role = 'primary' DESC, z.last_seen_at DESC, z.id)) AS held_by
+         FROM cold_pull_requests p
          LEFT JOIN mags m ON m.id = p.mag_id LEFT JOIN exports e ON e.id = p.export_id
          WHERE p.status IN (?1, ?2, ?3) ORDER BY p.created_at, p.id",
         &open,

@@ -39,7 +39,7 @@ pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::A
     let (title, line) = match &z.sub {
         Sub::Main => ("two-pane", main_keys(body.width)),
         Sub::Bin(_) => ("recycle bin", super::bin::keys_line()),
-        Sub::Pulls(_) => ("cold pulls", super::pulls::keys_line()),
+        Sub::Pulls(_) => ("cold pulls", super::pulls::keys_line(&z.data)),
         Sub::Snaps(_) => ("snapshots", super::snaps::keys_line()),
         Sub::Health(_) => ("pool health", super::health::keys_line()),
         Sub::Create(_) => ("new zmag", super::create::keys_line()),
@@ -64,7 +64,7 @@ fn main_keys(w: u16) -> &'static str {
     if w >= 150 {
         " Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · u pulls · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard"
     } else {
-        " ←→ · c copy · e evict · b bin · u pulls · f proj · a auto · i import · x eject · n new · s snap · p health · F1 · Esc"
+        " Tab ↑↓ ←→ · c copy · e evict · b bin · u pulls · f proj · a auto · i/x in/out · n new · s snap · p health · F1 · Esc"
     }
 }
 

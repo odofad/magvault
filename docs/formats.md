@@ -233,6 +233,7 @@ Problems, most serious first:
 - `copy of <mag> on <zmag> suspect`;
 - `copy of <mag> to <zmag> failed` and `encode of <mag> failed`: the last 7 days, until tried again;
 - `catalogue not updating`: the catalogue for other programs could not be built for 10 minutes (D36).
+- `inbox of <account> closed to serve`: a program changed the mode of its folder in the inbox; `magvault readers setup` mends it (D36).
 
 A reader treats a file missing or older than 5 minutes as `serve not running`. The gate's `health` answers that case in the same format, so a reader on another machine needs one parser. With the unit below, systemd removes `/run/magvault` when serve stops, so the file is gone at once and readers say `serve not running` from the first second; the 5 minutes are for a serve that hangs while its file stays.
 
@@ -287,7 +288,7 @@ magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not
 | `proxies-done` | `mag`, `mag_id`, `mag_path`, `job`, `job_kind` (320p or custom), `profile`, `proxies_path`, `clips`, `seconds`, `decoded_on_cpu`, `on_cpu_profile` |
 | `mag-logged` | `mag`, `mag_id`, `mag_path`, `by` |
 | `zmag-copy-done` | `mag`, `mag_id`, `zmag`, `zmag_path`, `copies` |
-| `mag-pulled` | `mag`, `mag_id`, `mag_path`, `zmag` (empty: it was on the server still), `asked_by` (every program and account that waited for it) |
+| `mag-pulled` | `mag`, `mag_id`, `mag_path`, `zmag` (empty: it was on the server still), `asked_by` (everyone who waited for it: `program <account>`, `reader key <label>`, `export <name>`) |
 | `export-started` | `export`, `export_id`, `export_path`, `mag` (its folder), `clips` (that mag's), `cold_pulls` (`1` for a cold mag), `by`; one per mag added the first time (a mag added again is checked: no event, D35) |
 | `export-done` | `export`, `export_id`, `export_path`, `mags` (how many); when the last mag on the export is copied and checked (again after mags were added or copied again; a mag only checked, nothing copied, writes none unless it shows the export; D35) |
 | `problem` | `kind` (`encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`), `what`, and where it applies `mag`, `zmag`, `drive`, `serial` |

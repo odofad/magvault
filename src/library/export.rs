@@ -10,7 +10,7 @@
 //! bins folder's default ACL entry for `magvault-bins` (D38, [`super::grant`]) gives that
 //! group read and delete.
 
-use super::store::{self, Export, ExportState, Waiting};
+use super::store::{self, Export, ExportState, PullStatus, Waiting};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, ErrorKind, Result};
@@ -189,7 +189,8 @@ pub fn drain(cfg: &Config, db: &Db, log: &Log) {
 /// A mag not online: queued, it gets a cold pull (once); pulling, with no pull open any
 /// more, it failed.
 fn wait_for_pull(cfg: &Config, db: &Db, log: &Log, w: &Waiting) -> Result<()> {
-    let open = store::pulls_of(db, &w.export_id)?.into_iter().any(|p| p.mag_id == w.mag_id && p.status.open());
+    let pulls: Vec<_> = store::pulls_of(db, &w.export_id)?.into_iter().filter(|p| p.mag_id == w.mag_id).collect();
+    let open = pulls.iter().any(|p| p.status.open());
     let t = now();
     match w.state {
         ExportState::Queued if w.mag_status == MagStatus::Cold => {
@@ -201,9 +202,16 @@ fn wait_for_pull(cfg: &Config, db: &Db, log: &Log, w: &Waiting) -> Result<()> {
             log.info("export", &format!("{} is cold: a pull request for the Zmag manager first", w.folder));
         }
         ExportState::Pulling if !open && w.mag_status == MagStatus::Cold => {
-            let why = "its cold pull ended without bringing it back (failed or cancelled); add it again to retry";
-            store::set_state(db, &w.export_id, &w.mag_id, ExportState::Failed, Some(why), &t)?;
-            log.error("export", &format!("{}: {why}", w.folder), &[]);
+            // Cancelled is the admin's own choice: no error.
+            if pulls.last().is_some_and(|p| p.status == PullStatus::Cancelled) {
+                let why = "its cold pull was cancelled; add it again to retry";
+                store::set_state(db, &w.export_id, &w.mag_id, ExportState::Failed, Some(why), &t)?;
+                log.warn("export", &format!("{}: {why}", w.folder));
+            } else {
+                let why = "its cold pull failed; add it again to retry";
+                store::set_state(db, &w.export_id, &w.mag_id, ExportState::Failed, Some(why), &t)?;
+                log.error("export", &format!("{}: {why}", w.folder), &[]);
+            }
         }
         _ => return Ok(()),
     }

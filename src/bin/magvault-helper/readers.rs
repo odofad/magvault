@@ -157,6 +157,11 @@ fn setup(r: &Roots) {
             }
         }
     }
+    if let Some((dir, shown)) = &r.event_folder {
+        if let Err(e) = super::pull_rights::mend(dir, serve, caller_group()) {
+            die(&format!("the programs' folders in {}/inbox were not set: {e}", shown.display()));
+        }
+    }
     let Walked { seen, set, left } = &walk.walked;
     println!("{seen} folder(s) and file(s) of the archive looked at, {set} ACL entry(ies) set");
     if let Some(first) = left.first() {

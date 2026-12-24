@@ -128,7 +128,7 @@ impl Reads {
     /// `mags, proxies ≤5000 KiB/s`: for a row of a list.
     pub fn short(&self) -> String {
         let limit = self.kbps.map(|n| format!(" ≤{n} KiB/s")).unwrap_or_default();
-        let pulls = if self.pulls { " + cold mags" } else { "" };
+        let pulls = if self.pulls { " · may ask" } else { "" };
         format!("{}{limit}{pulls}", self.folders().replace(',', ", "))
     }
 

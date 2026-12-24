@@ -60,8 +60,8 @@ fn roots_pane(f: &mut Frame, area: Rect, s: &Settings) {
         Line::styled(" ✓ exists   + can be created   ✖ error", dim()),
         Line::raw(""),
         Line::raw(" magvault.conf (non-path settings)"),
-        Line::raw("   none defined"),
-        Line::styled("   Future settings appear here when a module needs them.", dim()),
+        Line::raw("   changed in the file itself, not here (docs/formats.md)"),
+        Line::styled("   for example debug, the display formats, producer_keys", dim()),
     ]);
     let foot = [
         Line::styled(" Ctrl+S writes the files · r reload from disk", dim()),
@@ -123,7 +123,7 @@ fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
     lines.push(Line::raw(""));
     lines.push(Line::raw(" Writes"));
     lines.push(Line::raw("   path.conf (through serve)"));
-    lines.push(Line::raw("   magvault.conf (nothing yet)"));
+    lines.push(Line::raw("   not magvault.conf"));
     lines.push(Line::styled(" Moves no data. Restart serve", dim()));
     lines.push(Line::styled(" after a save.", dim()));
     let room = area.height.saturating_sub(2) as usize;
@@ -164,10 +164,12 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  path.conf and creates what is missing. Save is blocked while any root has",
         "  an error. A save moves no data: restart serve to use the new roots.",
         "  r reads path.conf again · Esc dashboard (both ask if something is unsaved)",
-        "  magvault.conf has no settings yet.",
+        "  magvault.conf (debug, the display formats, producer_keys) is changed in the",
+        "  file itself; serve reads it at its start.",
         "  Ctrl+L the locations and people lists ingest picks from (also l in the",
-        "  Project manager) · a the programs that may read the archive,",
-        "  here and (m) on other machines with a reader key.",
+        "  Project manager)",
+        "  a the programs that may read the archive: here and (m) on other machines with",
+        "  a reader key, p with the names of people, c may ask for cold mags",
         "",
     ];
     ("Help · Settings".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)
@@ -200,13 +202,13 @@ mod tests {
                 "✓ exists",
                 "encoders",
                 "magvault.conf (non-path settings)",
-                "none defined",
+                "changed in the file itself, not here",
                 "Ctrl+S writes the files · r reload from disk",
                 "on disk   /srv/magvault/logs",
                 "edited    /var/log/magvault",
                 "Save is blocked while any root",
                 "8 ✓ exist or can be created",
-                "magvault.conf (nothing yet)",
+                "not magvault.conf",
                 "↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · a apps · F1 · Esc dashboard",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");

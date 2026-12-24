@@ -22,20 +22,21 @@ pub const WAIT_DAYS: i64 = 7;
 /// The longest reason a program may give, in bytes.
 pub const REASON_MAX: usize = 200;
 
-/// The zmags with a complete copy of `mag`, the one seen last first: the likeliest to be at
-/// hand.
+/// The zmags with a complete copy of `mag`: the primary first, then the one seen last, the
+/// likeliest to be at hand.
 ///
 /// # Errors
 /// A database error.
 pub fn holders(db: &Db, mag: &str) -> Result<Vec<String>> {
-    let seen: Vec<(String, String)> = store::zmags(db)?.into_iter().map(|z| (z.id, z.last_seen_at)).collect();
-    let last_seen = |z: &str| seen.iter().find(|(id, _)| id == z).map(|(_, t)| t.clone()).unwrap_or_default();
+    let known = store::zmags(db)?;
+    let rank =
+        |id: &str| known.iter().find(|z| z.id == id).map(|z| (z.role == super::Role::Primary, z.last_seen_at.clone()));
     let mut zmags: Vec<String> = store::placements(db)?
         .into_iter()
         .filter(|p| p.mag_id == mag && p.status == PlacementStatus::Complete)
         .map(|p| p.zmag_id)
         .collect();
-    zmags.sort_by_key(|z| std::cmp::Reverse(last_seen(z)));
+    zmags.sort_by_key(|z| std::cmp::Reverse(rank(z)));
     Ok(zmags)
 }
 
@@ -70,11 +71,10 @@ pub fn ask(cfg: &Config, db: &Db, mag: &str, reason: &str, by: &str, now: &str) 
         room(cfg, m, &sizes, &open)?;
     }
     crate::library::store::ask_pull(db, &crate::util::uuid_v4()?, &m.id, by, reason, now)?;
-    Ok(match zmags.first() {
-        _ if here => format!("{} is still on the server; it is online again in a moment", m.folder),
-        Some(z) => format!("{} is asked for; it comes back once {z} is docked", m.folder),
-        None => format!("{} is asked for", m.folder),
-    })
+    if here {
+        return Ok(format!("{} is still on the server; it is online again in a moment", m.folder));
+    }
+    Ok(format!("{} is asked for; it comes back once {} is docked", m.folder, zmags.join(" or ")))
 }
 
 /// Is there room for `m` beside the mags already waiting to come back?
@@ -84,8 +84,11 @@ fn room(cfg: &Config, m: &MagSize, sizes: &[MagSize], open: &[OpenPull]) -> Resu
     let waiting: u64 = sizes.iter().filter(waits).map(|s| s.size).sum();
     if free < m.size.saturating_add(waiting) {
         let (size, free) = (crate::util::human(m.size), crate::util::human(free));
-        let waiting = crate::util::human(waiting);
-        crate::bail!("no room for {} ({size}): {free} free, {waiting} of it for mags already asked for", m.folder);
+        let beside = match waiting {
+            0 => String::new(),
+            n => format!(" beside the mags asked for already ({})", crate::util::human(n)),
+        };
+        crate::bail!("no room for {} ({size}){beside}: {free} free", m.folder);
     }
     Ok(())
 }

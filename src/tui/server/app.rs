@@ -422,6 +422,11 @@ impl App {
             None if ok => Note::good(text),
             None => Note::warn(text),
         });
+        // The Key module's own note said "sent to serve": the answer takes its place.
+        let keys = &mut self.clientkeys;
+        if self.screen == super::Screen::Keys && !ok && matches!(keys.flow, super::clientkeys::Flow::List) {
+            keys.note = self.status.clone();
+        }
         if self.profiles.pending.is_some() {
             return Action::Profiles(super::profiles::ProfAct::Answered { ok });
         }

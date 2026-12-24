@@ -38,6 +38,12 @@ impl App {
                 _ => {}
             }
         }
+        // The reader key's form has rows to explain, and F1 is no text.
+        let form = matches!(self.clientkeys.flow, super::clientkeys::Flow::Program(_));
+        if k.code == KeyCode::F(1) && self.screen == Screen::Keys && form {
+            self.popup = Some(Popup::Help);
+            return None;
+        }
         match self.screen {
             Screen::Dashboard => self.dashboard_key(k),
             Screen::Projects => self.projects_key(k),
@@ -172,6 +178,12 @@ impl App {
             Popup::Merge { temp, into, sel } => self.merge_key(temp, into, sel, k),
             Popup::ToZmag(t) => self.zmag_popup_key(t, k),
             Popup::Lists(l) => self.lists_key(l, k),
+            // The popup's own help, in its place.
+            Popup::Readers(mut r) if k.code == KeyCode::F(1) && r.step == super::readers::Step::Rest => {
+                r.step = super::readers::Step::Help;
+                self.popup = Some(Popup::Readers(r));
+                None
+            }
             Popup::Readers(r) => self.readers_key(r, k),
             Popup::Snapshots(s) => self.snapshots_key(s, k),
             Popup::Discard(f) => {

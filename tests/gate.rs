@@ -281,7 +281,7 @@ fn a_reader_key_copies_its_folders_only_one_at_a_time_and_leaves_its_lines() {
     for want in [
         "INFO read mags/Mag18/ (0 s)",
         "WARN reading mags/broken ended with status 23",
-        "WARN reading mags/option ended with status 1 after 0 s (command: rsync --server",
+        "WARN reading mags/option refused by rrsync, an option it does not allow (command: rsync --server",
         "WARN command refused by",
         "WARN mags/Mag99 is not on the server (command:",
         "one transfer at a time, try again later (command:",

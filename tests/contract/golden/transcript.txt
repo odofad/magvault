@@ -2072,7 +2072,7 @@ error: server_user: a user name (lower-case letters, digits, _ -); nothing was s
 ### zmags (list)
 $ ms zmags
 --- stdout
-zmag      role     where                             health    used / size           copies
+zmag      role     where            health    used / size           copies
 no zmags yet (`magvault zmags drives`, then `zmags new`)
 
 auto-backup  off

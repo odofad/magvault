@@ -20,6 +20,8 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
 const INBOX: &str = "inbox";
 const ANSWERS: &str = "answers";
+/// A program's folder in the inbox: serve's group takes the requests out.
+const ASKS_MODE: u32 = 0o2770;
 
 /// Who owns one of the two folders, and its mode (`layout::CLIENT_FOLDER_MODE`,
 /// `CLIENT_ANSWERS_MODE`).
@@ -66,7 +68,7 @@ fn below(event_folder: &File, name: &str) -> Result<File> {
 /// Both folders, the inbox last: it is the right itself.
 fn give(event_folder: &File, account: &str, (uid, gid): (u32, u32), (serve, group): (u32, u32)) -> Result<()> {
     let (inbox, answers) = (below(event_folder, INBOX)?, below(event_folder, ANSWERS)?);
-    let asks = Own { uid, gid: group, mode: 0o2770 };
+    let asks = Own { uid, gid: group, mode: ASKS_MODE };
     let told = Own { uid: serve, gid, mode: 0o2750 };
     free(&inbox, account, asks)?;
     free(&answers, account, told)?;
@@ -92,6 +94,22 @@ pub(super) fn take(event_folder: &File, account: &str, serve: u32) -> Result<boo
         std::fs::remove_dir_all(sys::path_of(&answers).join(account))?;
     }
     Ok(true)
+}
+
+/// `readers-setup`: a program owns its folder in the inbox, so it can close it to serve; its
+/// group and mode are set again. A folder that is not the account's it is named after is
+/// left alone.
+pub(super) fn mend(event_folder: &File, serve: u32, group: u32) -> Result<()> {
+    let Some(inbox) = open_below(event_folder, INBOX)? else { return Ok(()) };
+    for name in names(&inbox)? {
+        let Some(f) = open_below(&inbox, &name)? else { continue };
+        let m = f.metadata()?;
+        if m.is_dir() && m.uid() != serve && valid_account(&name) && uid_of(&name) == Some(m.uid()) {
+            std::os::unix::fs::fchown(&f, None, Some(group))?;
+            f.set_permissions(std::fs::Permissions::from_mode(ASKS_MODE))?;
+        }
+    }
+    Ok(())
 }
 
 /// `readers-pulls`.

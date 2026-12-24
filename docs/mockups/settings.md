@@ -26,9 +26,9 @@ Behaviour source of truth is `PLAN.md` ("Settings module"). Settings is admin-on
 ║ ✓ exists   + can be created   ✖ error                                                                ║│ Other roots                                │
 ║                                                                                                      ║│   9 ✓ exist or can be created              │
 ║ magvault.conf (non-path settings)                                                                    ║│                                            │
-║   none defined                                                                                       ║│ Writes                                     │
-║   Future settings appear here when a module needs them.                                              ║│   path.conf                                │
-║                                                                                                      ║│   magvault.conf (nothing yet)              │
+║   changed in the file                                                                                ║│ Writes                                     │
+║   for example debug, the display formats, producer_keys                                              ║│   path.conf                                │
+║                                                                                                      ║│   not magvault.conf                        │
 ║                                                                                                      ║│                                            │
 ║                                                                                                      ║│                                            │
 ║                                                                                                      ║│                                            │
@@ -73,9 +73,9 @@ Behaviour source of truth is `PLAN.md` ("Settings module"). Settings is admin-on
 ║ ✓ exists   + can be created   ✖ error                                            ║│ Other roots                      │
 ║                                                                                  ║│   9 ✓ exist or can be created    │
 ║ magvault.conf (non-path settings)                                                ║│                                  │
-║   none defined                                                                   ║│ Writes                           │
-║   Future settings appear here when a module needs them.                          ║│   path.conf                      │
-║                                                                                  ║│   magvault.conf (nothing yet)    │
+║   changed in the file                                                            ║│ Writes                           │
+║   for example debug, the display formats, producer_keys                          ║│   path.conf                      │
+║                                                                                  ║│   not magvault.conf              │
 ║                                                                                  ║│                                  │
 ║                                                                                  ║│                                  │
 ║                                                                                  ║│                                  │
@@ -191,7 +191,7 @@ A single list of `setting = value` rows with inline edit on the left, and the se
 - `path.conf` roots listed with their current values as editable text fields: mags, proxies, bins, db, logs, cameras, encoders, custom_encode, telemetry_live, telemetry_disk. (`PLAN.md` says "etc."; the list follows the roots named there.)
 - Each row shows a validation result: path exists, can be created, or error. The selected setting shows the same check in more detail.
 - **Save writes the files** (`path.conf`, and `magvault.conf` once it has content). Save is blocked while any root has an error.
-- `magvault.conf` section: **none defined** today. Future non-path settings appear here when a module needs them.
+- `magvault.conf` section: changed in the file itself, not here.
 - The sample screens show one root being edited with an error (`logs`, not writable) and one root that will be created (`custom_encode`).
 
 ## Client
@@ -221,7 +221,7 @@ Server (admin only):
 - A changed value is marked `*`; the header says `unsaved changes`.
 - Ctrl+S sends the changed roots to serve in one `settings-save` request; serve checks them again, writes only those lines of `path.conf` (comments and other keys kept), creates missing folders, logs it and answers. A save moves no data; serve is restarted to use the new roots (the answer says so).
 - Ctrl+S with an error says why in the status line, with nothing changed it says `nothing to save`. `r` and Esc ask "Discard changes?" (y / n) when something is unsaved.
-- No Tab: the right pane only shows. The title is `Settings (admin)`; the account and serve state are in the usual header. `magvault.conf` shows `none defined`.
+- No Tab: the right pane only shows. The title is `Settings (admin)`; the account and serve state are in the usual header. `magvault.conf` says that it is changed in the file itself.
 
 Client:
 - Rows: proxy cache, server host, server user. Host and user are "limited edit": a host name or address only (never starting with `-`, as it goes on ssh's command line; empty = no server, offline only) and a Unix user name. The SSH key and the transport are not changed here. With the local test transport the host and user are not shown.

@@ -40,6 +40,19 @@ pub fn may_ask(cfg: &Config, account: &str) -> bool {
     is_programs(&dir) && std::fs::metadata(&dir).is_ok_and(|m| user_name(m.uid()) == account)
 }
 
+/// The programs that closed their folder in the inbox to serve: it is theirs, so they can,
+/// and only root can open it again (`magvault readers setup`).
+pub fn closed_to_serve(cfg: &Config) -> Vec<String> {
+    let group = crate::sys::own_ids().1;
+    let shut = |p: &Place| std::fs::symlink_metadata(&p.dir).is_ok_and(|m| !serve_gets_in(m.mode(), m.gid(), group));
+    programs(cfg).into_iter().filter(shut).map(|p| p.name).collect()
+}
+
+/// serve's `group` reads and removes what is there, and what is made there is its group's.
+fn serve_gets_in(mode: u32, gid: u32, group: u32) -> bool {
+    gid == group && mode & 0o2070 == 0o2070
+}
+
 /// A program's folder of requests.
 struct Place {
     /// The account's name, or the reader key's label.
@@ -102,8 +115,11 @@ pub fn asking(cfg: &Config) -> (Vec<Asker>, Option<crate::error::Error>) {
         Err(e) => return (out, Some(e)),
     };
     out.extend(remote.into_iter().map(|Place { name: label, dir, .. }| {
-        let may = keys.iter().filter(|k| k.label == label).filter_map(|k| k.reads.as_ref()).any(|r| r.pulls);
-        let refused = (!may).then(|| crate::keys::reader::NO_PULLS.to_string());
+        let refused = match keys.iter().find(|k| k.label == label).map(|k| k.reads.as_ref().is_some_and(|r| r.pulls)) {
+            Some(true) => None,
+            Some(false) => Some(crate::keys::reader::NO_PULLS.to_string()),
+            None => Some(format!("there is no reader key {label}")),
+        };
         Asker { sender: Sender::Reader { label }, refused, inbox: dir.clone(), answers: dir, mode: READER_ANSWER }
     }));
     (out, None)
@@ -195,6 +211,13 @@ mod tests {
     }
 
     #[test]
+    fn serve_needs_the_folders_group_and_its_setgid_bit() {
+        assert!(serve_gets_in(0o42770, 7, 7));
+        assert!(!serve_gets_in(0o40770, 7, 7), "what is made there has another group");
+        assert!(!serve_gets_in(0o42750, 7, 7) && !serve_gets_in(0o42770, 8, 7));
+    }
+
+    #[test]
     fn a_programs_folder_is_its_own_and_a_client_keys_is_serves() {
         let s = testkit::server("askers-program");
         crate::event_folder::make_folders(&s.cfg, &s.log).unwrap();
@@ -209,6 +232,7 @@ mod tests {
             return;
         }
         assert!(may_ask(&s.cfg, "daemon") && !may_ask(&s.cfg, "dit-a") && !may_ask(&s.cfg, "nobody"));
+        assert_eq!(closed_to_serve(&s.cfg), ["daemon"], "made without the setgid bit");
         std::fs::create_dir(CLIENT_ANSWERS.at(&s.cfg).join("daemon")).unwrap();
         let r = Request::mag_pull("20261201_x", "").unwrap();
         send(&inbox.join("daemon"), &r);

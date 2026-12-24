@@ -25,7 +25,23 @@ pub enum Step {
     /// Take the access of this account away?
     Remove(String),
     Password(Op, Pw),
+    /// F1.
+    Help,
 }
+
+/// F1 in the popup.
+const HELP: &[&str] = &[
+    "A program that reads the archive runs as an account of its own on this server. Read access lets it read \
+     mags, proxies, exports and the catalogue, and nothing else; it can change nothing.",
+    "a gives an account read access; p lets it read the names of people too, or no more.",
+    "c lets it ask for a cold mag: it gets a folder in the inbox for its requests and one for the answers. \
+     The Zmag manager (u) and the Dashboard then say which zmag to dock. c again takes the right away.",
+    "x takes everything away: what it reads, the names and the right to ask. What it asked for already stays asked, \
+     and adding it again does not give the right back.",
+    "m lets reader keys in: programs on other machines, which copy with a key from the Key module. All of them log \
+     in as magvaultreader; what each may do is set on its key.",
+    "s sets the access on the whole archive again, and the folders of the programs that may ask.",
+];
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Readers {
@@ -70,6 +86,7 @@ impl App {
                 None
             }
             Step::Password(op, text) => self.readers_password(&mut r, op, text, k),
+            Step::Help => None,
         };
         self.popup = Some(Popup::Readers(r));
         act
@@ -223,6 +240,16 @@ const WIDTH: u16 = 90;
 
 /// The popup's lines.
 pub(in crate::tui::server) fn panel(r: &Readers) -> super::view::Panel {
+    let wrapped = |text: &str, style| wrap_line(&Line::styled(format!("  {text}"), style), WIDTH as usize - 4);
+    if r.step == Step::Help {
+        let mut l = vec![Line::raw("")];
+        for t in HELP {
+            l.extend(wrapped(t, ratatui::style::Style::default()));
+            l.push(Line::raw(""));
+        }
+        l.push(crate::tui::widgets::closes());
+        return ("Help · Apps with read access".into(), l, WIDTH);
+    }
     let mut l = vec![
         Line::raw(""),
         Line::raw("  Programs on this server that read mags, proxies, exports and the catalogue."),
@@ -240,7 +267,7 @@ pub(in crate::tui::server) fn panel(r: &Readers) -> super::view::Panel {
         l.push(Line::styled("  none yet: a adds one", dim()));
     }
     l.push(Line::raw(""));
-    l.extend(crate::readers::problems(&r.access).into_iter().map(|p| Line::styled(format!("  {p}"), warn())));
+    l.extend(crate::readers::problems(&r.access).iter().flat_map(|p| wrapped(p, warn())));
     let file = match r.access.readers.get(r.sel) {
         Some(x) if x.account == crate::readers::READER_USER => {
             l.push(Line::styled("  Its programs copy catalogue/share.txt with their reader keys (Key module)", dim()));
@@ -256,7 +283,7 @@ pub(in crate::tui::server) fn panel(r: &Readers) -> super::view::Panel {
     // The helper's sentences, one a row; a long one goes on in the next, clear of the border.
     let said = r.done.iter().flat_map(|d| d.split("; ")).map(|d| (d, good()));
     for (text, style) in said.chain(r.error.iter().map(|e| (e.as_str(), warn()))) {
-        l.extend(wrap_line(&Line::styled(format!("  {text}"), style), WIDTH as usize - 4));
+        l.extend(wrapped(text, style));
     }
     if r.done.is_some() || r.error.is_some() {
         l.push(Line::raw(""));
@@ -273,7 +300,7 @@ fn step_lines(r: &Readers) -> Vec<Line<'static>> {
                 keys("  a add a program · x remove it (asks) · p names of people yes / no"),
                 keys("  c may it ask for cold mags yes / no · s set the access again"),
                 keys("  m let reader keys in (programs on other machines)"),
-                keys("  ↑↓ select · Esc close"),
+                keys("  ↑↓ select · F1 · Esc close"),
             ]
         }
         Step::Account(text) => vec![
@@ -281,9 +308,12 @@ fn step_lines(r: &Readers) -> Vec<Line<'static>> {
             keys("  Enter next · Esc cancel"),
         ],
         Step::People(account) if account == crate::readers::READER_USER => vec![
-            Line::raw(match r.access.readers.iter().any(|x| x.account == *account) {
-                true => format!("  {account} is set up already; an answer here sets it up again."),
-                false => format!("  All reader keys log in as {account}, which is made now."),
+            Line::raw(if r.access.readers.iter().any(|x| x.account == *account) {
+                format!("  {account} is set up already; an answer here sets it up again.")
+            } else if r.access.keys_account {
+                format!("  All reader keys log in as {account}, which exists and gets its access back.")
+            } else {
+                format!("  All reader keys log in as {account}, which is made now.")
             }),
             Line::raw("  May reader keys be given the names of people?"),
             Line::raw("  Each key still needs its own yes: catalogue-people, in the Key module."),
@@ -299,6 +329,8 @@ fn step_lines(r: &Readers) -> Vec<Line<'static>> {
             keys("  y take it · n / Esc keep it"),
         ],
         Step::Password(op, text) => super::zmag::password_lines(op, text),
+        // The help has the whole popup.
+        Step::Help => Vec::new(),
     }
 }
 
@@ -365,6 +397,22 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("speciesnet keeps its access; nothing was run"));
         let acts = press(&mut a, &[ch('x'), ch('y')]);
         assert_eq!(op(&acts), Op::ReadersRemove { account: "speciesnet".into(), event_folder: "/m".into() });
+    }
+
+    #[test]
+    fn f1_explains_the_keys_and_goes_back_to_the_list() {
+        let mut a = open();
+        press(&mut a, &[key(KeyCode::F(1))]);
+        for (w, h) in [(120, 36), (150, 42)] {
+            let s = screen(&a, w, h);
+            for want in ["Help · Apps with read access", "c lets it ask for a cold mag", "any key closes"] {
+                assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+            }
+        }
+        press(&mut a, &[key(KeyCode::Esc)]);
+        assert_eq!(*step(&a), Step::Rest);
+        press(&mut a, &[ch('x')]);
+        assert!(screen(&a, 120, 36).contains("its right to ask for cold mags goes too; what it asked for stays asked"));
     }
 
     #[test]

@@ -50,7 +50,8 @@ Readers cannot see:
 
 **How it is enforced.** The access rules:
 - `mags/`, `proxies/` and `bins/` carry a POSIX ACL entry `group:magvault-readers:r-x`, and a matching default entry that new files and folders inherit;
-- A mag that was pulled back from a zmag has a `.magvault/` folder: its card was written again, and the old card is kept there, as after any change to a card.
+- A mag has a `.magvault/` folder once its card was changed: the card before the last change is kept there, one only. A mag that is pulled back comes with what its zmag copy has. Its card is written again only if something in the database changed since the copy was made.
+- A mag that a client uploaded keeps files of the upload account in it (`2770`/`660`). One that was pulled back is serve's own throughout (`750`/`640`), as if it was ingested on the server. Readers read both, by the ACL.
 - `mags/.incoming`, its `.clients` and each client's upload folder there have the default entry too (`getfacl` shows it). It is what makes a new mag readable the moment it is committed. It opens no upload: `mags/.incoming` itself is shut to readers, so nothing below it can be reached;
 - `mags/.incoming`, `db/`, the logs, the config folder and each mag's `.magvault/` carry an entry that gives the group **nothing**. It keeps readers out even where the folder's mode lets everyone in;
 - `event_folder/readers/` is owned by serve's account with group `magvault-readers`, and `event_folder/library/` with group `magvault-library`: folders 2750, files 0640.

@@ -23,20 +23,24 @@ pub struct Pulls {
 
 pub const HELP: &[&str] = &[
     "",
-    "  Mags asked back from a zmag, the oldest first. An export asks for the cold mags on it;",
-    "  a program asks when the admin lets it (Settings, a, then c; the Key module for a",
-    "  program on another machine).",
+    "  Mags asked back from a zmag, the oldest first. An export asks for the cold",
+    "  mags on it. A program asks when the admin lets it: Settings, a, then c; the",
+    "  Key module for a program on another machine.",
     "",
-    "  Dock the zmag named here: serve copies the mag back, checks every file, and the mag is",
-    "  online again. A program's request ends after 7 days; an export's waits.",
+    "  Dock one of the zmags named: serve copies the mag back, checks every file,",
+    "  and the mag is online again. A program's request ends after 7 days; an",
+    "  export's waits.",
     "",
-    "  x cancels the selected request (asks). An export's mag is then marked failed: add it to",
-    "  the export again to retry. One being copied back now goes on to its end.",
+    "  x cancels the selected request (asks). An export's mag is then marked failed:",
+    "  add it to the export again to retry. One being copied back now goes on.",
     "",
     "  Esc back to the zmag manager",
 ];
 
-pub fn keys_line() -> &'static str {
+pub fn keys_line(d: &ZData) -> &'static str {
+    if d.pulls.is_empty() {
+        return " r read again · F1 · Esc back";
+    }
     " ↑↓ move · x cancel the request (asks) · r read again · F1 · Esc back"
 }
 
@@ -80,13 +84,27 @@ impl App {
     }
 }
 
+/// ` 2 mag(s) asked back from a zmag, by 3 requests`.
+fn count(pulls: &[OpenPull]) -> String {
+    let mags: std::collections::BTreeSet<&str> = pulls.iter().map(|p| p.mag_id.as_str()).collect();
+    let by = if mags.len() < pulls.len() { format!(", by {} requests", pulls.len()) } else { String::new() };
+    format!(" {} mag(s) asked back from a zmag{by}", mags.len())
+}
+
+/// `at` (as stored, UTC) and `days` later, in local time to the minute.
+fn minute(at: &str, days: i64) -> String {
+    let Some(secs) = crate::time::parse_iso(at) else { return at.to_string() };
+    let (y, m, d, h, min, _) = crate::time::local(secs + days * 86_400);
+    format!("{y:04}-{m:02}-{d:02} {h:02}:{min:02}")
+}
+
 pub fn draw(f: &mut Frame, area: Rect, p: &Pulls, d: &ZData) {
     let w = area.width.saturating_sub(2) as usize;
     let mag = |x: &OpenPull| super::view::short(&d.names, &x.folder);
-    let row = |a: &str, b: &str, c: &str, e: &str| format!("{a:<28}{b:<36}{c:<30}{e}");
+    let row = |a: &str, b: &str, c: &str, e: &str| format!("{a:<26}{b:<36}{c:<30}{e}");
     let mut l = vec![
         Line::raw(""),
-        Line::raw(format!(" {} mag(s) asked back from a zmag", d.pulls.len())),
+        Line::raw(count(&d.pulls)),
         Line::raw(""),
         Line::styled(cut(&format!("   {}", row("mag", "asked", "what it waits for", "since")), w), dim()),
     ];
@@ -94,8 +112,8 @@ pub fn draw(f: &mut Frame, area: Rect, p: &Pulls, d: &ZData) {
     // Above the rows: the head; below them: the selected one's lines.
     let room = (area.height as usize).saturating_sub(2 + l.len() + 5).max(1);
     for (i, x) in d.pulls.iter().enumerate().skip((at + 1).saturating_sub(room)).take(room) {
-        let day = x.asked_at.get(..10).unwrap_or_default();
-        l.push(Line::raw(cut(&format!(" {}{}", sel(i == at), row(&mag(x), &x.asked(), &x.waits_for(), day)), w)));
+        let since = minute(&x.asked_at, 0);
+        l.push(Line::raw(cut(&format!(" {}{}", sel(i == at), row(&mag(x), &x.asked(), &x.waits_for(), &since)), w)));
     }
     if d.pulls.is_empty() {
         l.push(Line::styled("   none: no mag is asked for", dim()));
@@ -104,7 +122,8 @@ pub fn draw(f: &mut Frame, area: Rect, p: &Pulls, d: &ZData) {
     if let Some(x) = d.pulls.get(at) {
         if x.by_program() {
             let why = if x.reason.is_empty() { "no reason given" } else { &x.reason };
-            let text = format!(" {}: {} · ends {WAIT_DAYS} days after it was asked", mag(x), crate::util::esc(why));
+            let ends = minute(&x.asked_at, WAIT_DAYS);
+            let text = format!(" {}: ends {ends} · {}", mag(x), crate::util::esc(why));
             l.push(Line::styled(cut(&text, w), dim()));
         }
         if p.sure.as_ref() == Some(&x.id) {
@@ -154,14 +173,14 @@ mod tests {
                 "for the export Bamba_Cutaways",
                 "dock zmag-03",
                 "asked by program speciesnet",
-                "coming back from zmag-02",
+                "back from zmag-02",
                 "2026-12-20",
             ] {
                 assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
             }
         }
         press(&mut a, &[key(KeyCode::Down)]);
-        assert!(screen(&a, 120, 36).contains("species run · ends 7 days after it was asked"));
+        assert!(screen(&a, 120, 36).contains("ends 2026-12-27 ") && screen(&a, 120, 36).contains(" · species run"));
         press(&mut a, &[ch('x')]);
         assert!(screen(&a, 120, 36).contains("asked by program speciesnet?"));
         assert!(press(&mut a, &[ch('n')]).is_empty());
@@ -179,6 +198,8 @@ mod tests {
         let mut a = with_pulls();
         press(&mut a, &[ch('u'), key(KeyCode::Down)]);
         let mut d = a.zmag.data.clone();
+        d.pulls[1].mag_id = d.pulls[0].mag_id.clone();
+        assert_eq!(count(&d.pulls), " 1 mag(s) asked back from a zmag, by 2 requests");
         d.pulls.remove(0);
         a.zmag.set_data(d.clone());
         press(&mut a, &[ch('x')]);
@@ -187,6 +208,9 @@ mod tests {
         a.zmag.set_data(d);
         press(&mut a, &[ch('n'), ch('x')]);
         let s = screen(&a, 120, 36);
-        assert!(s.contains("no request waits") && s.contains("none: no mag is asked for"), "{s}");
+        assert!(
+            s.contains("no request waits") && !s.contains("x cancel") && s.contains("none: no mag is asked for"),
+            "{s}"
+        );
     }
 }

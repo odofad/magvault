@@ -42,10 +42,10 @@ pub fn keys_line(k: &KeyScreen) -> &'static str {
         Flow::Choose => " g generate on server · p paste a public key · m a program on another machine · Esc back",
         Flow::Add { mode: AddMode::Generate, .. } => " Enter generate · Esc cancel (back to list)",
         Flow::Add { .. } => " Tab field · Enter add key · Esc cancel (back to list)",
-        Flow::Program(p) if p.row == Row::Folders => {
-            " Tab field · ↑↓ folder · Space tick · Enter done · Esc cancel (back to list)"
+        Flow::Program(p) if matches!(p.row, Row::Folders | Row::Pulls) => {
+            " Tab field · ↑↓ move · Space tick · F1 · Enter done · Esc cancel (back to list)"
         }
-        Flow::Program(_) => " Tab field · Enter done · Esc cancel (back to list)",
+        Flow::Program(_) => " Tab field · F1 · Enter done · Esc cancel (back to list)",
         Flow::Shown => {
             " w write to file · u write to USB drive · Esc cancel (private key discarded, public key revoked)"
         }
@@ -74,6 +74,8 @@ pub fn help() -> (String, Vec<Line<'static>>, u16) {
         "  p  paste a client's own public key (ssh-ed25519 …) with its label",
         "  m  a reader key: a program on another machine copies the folders you tick with",
         "     rsync, read-only, one copy at a time · e  change them on the selected key",
+        "     With \"may ask for cold mags\" it may also ask for a mag that is only on a zmag;",
+        "     the Zmag manager (u) then says what to dock. The list has \"may ask\" for such a key",
         "  x  revoke the selected key (asks first) · n new key (g, p or m)",
         "",
         "  Keys live in client-keys.txt and reader-keys.txt in the config folder; sshd reads",
@@ -87,7 +89,7 @@ fn list_pane(f: &mut Frame, area: Rect, k: &KeyScreen, focus: Focus) {
     let w = area.width.saturating_sub(2) as usize;
     // A strip (a private key is shown beside it): labels only.
     let strip = w < 40;
-    let head = if strip { "   label (client)".to_string() } else { format!("   {:<20}fingerprint", "label (client)") };
+    let head = if strip { "   clients".to_string() } else { format!("   {:<20}fingerprint", "clients") };
     let mut lines = vec![Line::raw(""), Line::styled(head, dim())];
     let clients = k.list.iter().filter(|key| key.reads.is_none()).count();
     for (i, key) in k.list.iter().enumerate() {
@@ -430,7 +432,7 @@ mod tests {
             has(&t, &[
                 "Key module  ·  server (admin)",
                 "1 Keys",
-                "label (client)      fingerprint",
+                "clients             fingerprint",
                 "▶ dit-cart-a          SHA256:Vq/4Hc7",
                 "  edit-suite-02       SHA256:a6x2kub",
                 "2 keys in client-keys.txt",

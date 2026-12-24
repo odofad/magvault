@@ -50,6 +50,8 @@ pub enum Rank {
     CopyFailed,
     EncodeFailed,
     Catalogue,
+    /// A program closed its folder in the inbox to serve.
+    Inbox,
 }
 
 /// One problem: its rank and its line.
@@ -192,6 +194,9 @@ fn judge(cfg: &Config, db: &Db, now: i64) -> Vec<Problem> {
         for z in pools.zmags.iter().filter(|z| z.health != "ONLINE") {
             p.push(Problem::new(Rank::Pool, &format!("{} pool {}", z.name, z.health)));
         }
+    }
+    for name in crate::projects::askers::closed_to_serve(cfg) {
+        p.push(Problem::new(Rank::Inbox, &format!("inbox of {name} closed to serve")));
     }
     p.extend(from_db(db, &time::iso_utc(now - FAILED_DAYS * 86_400)));
     p

@@ -33,6 +33,8 @@ const TIMEOUT: u32 = 1800;
 const ANSWER_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 /// rsync's status when some of the files could not be read.
 const PARTIAL: u8 = 23;
+/// rsync's status when no byte came for `--timeout` seconds.
+const STALLED: u8 = 30;
 const OWN_PARTS: &str = "Magvault: a mag's .magvault/ and the folders in mags/ that start with a dot are closed; \
                          leave them out with --exclude=.magvault --exclude='/.*'";
 /// What rrsync takes: a sender, said exactly like this.
@@ -154,7 +156,14 @@ impl ReaderGate {
         };
         let mut options = words(rest);
         let Some(dot) = options.iter().position(|w| w == ".") else {
-            return Err(refused("no path was asked for".into()));
+            // With -s (--secluded-args, --protect-args) rsync sends the paths later, unseen here.
+            let hidden = options.iter().any(|w| w.starts_with('-') && !w.starts_with("--") && w.contains('s'));
+            let why = if hidden {
+                "rsync's -s (--secluded-args) is not taken; leave it out"
+            } else {
+                "no path was asked for"
+            };
+            return Err(refused(why.into()));
         };
         let paths = options.split_off(dot).split_off(1);
         let mut found: Option<&(Part, PathBuf)> = None;
@@ -246,7 +255,7 @@ impl ReaderGate {
             return Err(refused("say which mag: pull <mag folder> [reason]"));
         }
         let (mag, reason) = asked.split_once(char::is_whitespace).unwrap_or((asked, ""));
-        let r = crate::projects::Request::mag_pull(mag, reason.trim())?;
+        let r = crate::projects::Request::mag_pull(mag, reason.trim()).map_err(|e| refused(e.msg()))?;
         // Checked as serve checks it, before it is sent.
         crate::projects::Request::parse(&r.render()).map_err(|e| refused(&e.to_string()))?;
         let out = mine.join(format!("{}.result", r.id));
@@ -307,11 +316,13 @@ impl ReaderGate {
             return Ok(Ended::default());
         }
         let code = status.code().and_then(|c| u8::try_from(c).ok()).unwrap_or(1);
-        let mut line = format!("reading {what} ended with status {code} after {secs} s");
-        if code == 1 {
-            // rrsync's own refusal of an option: the program saw which, the log has them all.
-            line.push_str(&format!(" (command: {})", t.command));
-        }
+        let line = match code {
+            // rrsync's own refusal: the program saw which option, the log has them all.
+            1 if secs == 0 => format!("reading {what} refused by rrsync, an option it does not allow (command: {})", t.command),
+            1 => format!("reading {what} ended with status 1 after {secs} s (command: {})", t.command),
+            STALLED => format!("reading {what} ended after {secs} s: no byte went through for the time allowed (30 minutes, or the program's own --timeout)"),
+            _ => format!("reading {what} ended with status {code} after {secs} s"),
+        };
         queue_lines(mine, &[(Level::Warn, line)]);
         let hint = (code == PARTIAL && t.part == Part::Mags).then(|| OWN_PARTS.to_string());
         Ok(Ended { code, hint })
@@ -448,9 +459,11 @@ mod tests {
         let may = ReaderGate { pulls: true, ..gate(None) };
         let e = answer(&gate(None), &mine, "pull 20261201_x run").unwrap_err();
         assert!(e.kind() == ErrorKind::Refused && e.msg().contains("may not ask for cold mags"), "{}", e.msg());
-        for bad in ["pull", "pull ../db", "pull  "] {
+        for bad in ["pull", "pull ../db", "pull  ", "pull m a\nb", "pull m a\naction: mag-purge"] {
             assert_eq!(answer(&may, &mine, bad).unwrap_err().kind(), ErrorKind::Refused, "{bad:?}");
         }
+        let e = answer(&may, &mine, "rsync --server --sender -logDtpsre.iLsfxCIvu").unwrap_err();
+        assert!(e.msg().contains("-s (--secluded-args) is not taken"), "{}", e.msg());
         assert!(answer(&may, &mine, "pullx").unwrap_err().msg().contains("only copies"));
         // serve's side: the request it finds, answered as refused.
         let serve = std::thread::spawn({

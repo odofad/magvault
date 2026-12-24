@@ -10,6 +10,8 @@
 
 use super::action::RequestAction;
 use super::askers::Asker;
+pub use super::held::{Held, HOLD_AT_MOST};
+use super::held::{Say, Wait, REFUSALS_LOGGED};
 use super::request::{render_outcome, Outcome, Request, Status};
 use super::{is_admin, own_uid, user_name};
 use crate::config::Config;
@@ -21,7 +23,6 @@ use crate::layout::{
 use crate::log::Log;
 use crate::textfile::atomic_write_mode;
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -210,68 +211,6 @@ fn read_request(path: &Path) -> std::result::Result<(u32, String), String> {
     Ok((open.uid(), text))
 }
 
-/// How long a request waits in its spool for a busy database before it is answered.
-pub const HOLD_AT_MOST: Duration = Duration::from_secs(600);
-
-/// What to do with a request the database was too busy to apply.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Wait {
-    /// Held for the first time: leave it, and say so once.
-    First,
-    /// Held before, within [`HOLD_AT_MOST`]: leave it, quietly.
-    Again,
-    /// Busy for longer than that: answer it.
-    GiveUp,
-}
-
-/// The requests left in their spool because the database was busy, with when each was
-/// first held. A busy database is not the sender's fault: the
-/// request waits, in its place, rather than being refused and lost. serve keeps one from
-/// one pass to the next.
-#[derive(Debug, Default)]
-pub struct Held {
-    busy: BTreeMap<PathBuf, Instant>,
-    /// Requests answered that could not be removed (a folder with something in it, a
-    /// program's folder closed to serve): never applied again, for as long as they stay.
-    stuck: BTreeSet<PathBuf>,
-}
-
-impl Held {
-    fn busy(&mut self, path: &Path, now: Instant, limit: Duration) -> Wait {
-        match self.busy.get(path) {
-            None => {
-                self.busy.insert(path.to_path_buf(), now);
-                Wait::First
-            }
-            Some(first) if now.duration_since(*first) < limit => Wait::Again,
-            Some(_) => {
-                self.busy.remove(path);
-                Wait::GiveUp
-            }
-        }
-    }
-
-    /// The request was answered: it waits no longer.
-    fn done(&mut self, path: &Path) {
-        self.busy.remove(path);
-    }
-
-    /// The answered request at `path` that is still there; `false` when that is known.
-    fn stays(&mut self, path: &Path) -> bool {
-        self.stuck.insert(path.to_path_buf())
-    }
-
-    /// Was it answered before?
-    fn answered(&self, path: &Path) -> bool {
-        self.stuck.contains(path)
-    }
-
-    /// Those removed by now: another of the same name is a new request.
-    fn forget_gone(&mut self) {
-        self.stuck.retain(|p| std::fs::symlink_metadata(p).is_ok());
-    }
-}
-
 /// One request file, read once.
 struct Queued {
     path: PathBuf,
@@ -373,7 +312,7 @@ impl Pass<'_> {
         };
         if let Err(no) = allowed(queue, &sender, &r, producers) {
             if let Some(line) = &no.log {
-                self.log.warn(r.action.module(), line);
+                self.say_refused(queue, r.action.module(), line);
             }
             return Some(refused(no.message, r.project_id()));
         }
@@ -400,10 +339,23 @@ impl Pass<'_> {
                 if o.status == Status::Failed {
                     self.log.error(r.action.module(), &line, &[]);
                 } else {
-                    self.log.warn(r.action.module(), &line);
+                    self.say_refused(queue, r.action.module(), &line);
                 }
                 Some(o)
             }
+        }
+    }
+
+    /// A refusal, in the log: every one but a program's that sends too many of them.
+    fn say_refused(&self, queue: Queue, module: &'static str, line: &str) {
+        let Queue::Pulls(asker) = queue else { return self.log.warn(module, line) };
+        let say = self.held.borrow_mut().refusal(asker.sender.id(), Instant::now());
+        if say != Say::No {
+            self.log.warn(module, line);
+        }
+        if say == Say::Last {
+            let much = format!("{REFUSALS_LOGGED} refusals in a minute: more of them are not logged");
+            self.log.warn(module, &format!("{}: {much}", asker.sender));
         }
     }
 
@@ -411,7 +363,7 @@ impl Pass<'_> {
     fn read(&self, q: &Queued, queue: Queue) -> std::result::Result<(Request, Sender), String> {
         let warn = |why: &str| {
             let from = if let Queue::Pulls(asker) = queue { format!(" from {}", asker.sender) } else { String::new() };
-            self.log.warn(queue.module(), &format!("request {}{from} refused: {why}", q.stem));
+            self.say_refused(queue, queue.module(), &format!("request {}{from} refused: {why}", q.stem));
         };
         let (owner, text) = q.read.as_ref().map_err(|why| {
             warn(why);
@@ -671,21 +623,6 @@ mod tests {
     }
 
     #[test]
-    fn a_held_request_waits_quietly_until_the_limit_then_is_answered() {
-        let mut held = Held::default();
-        let (a, b) = (Path::new("/s/a.req"), Path::new("/s/b.req"));
-        let t = Instant::now();
-        let limit = Duration::from_secs(600);
-        assert_eq!(held.busy(a, t, limit), Wait::First);
-        assert_eq!(held.busy(a, t + Duration::from_secs(599), limit), Wait::Again);
-        assert_eq!(held.busy(b, t + Duration::from_secs(599), limit), Wait::First, "each request its own clock");
-        assert_eq!(held.busy(a, t + limit, limit), Wait::GiveUp);
-        assert_eq!(held.busy(a, t + limit, limit), Wait::First, "given up: a new start");
-        held.done(b);
-        assert_eq!(held.busy(b, t + limit, limit), Wait::First, "answered: forgotten");
-    }
-
-    #[test]
     fn a_request_busy_past_the_limit_is_answered_failed_with_an_error_line() {
         let s = crate::testkit::server("spool-give-up");
         let logs = s.root.join("logs");
@@ -753,7 +690,7 @@ mod tests {
         assert_eq!(text.lines().filter(|l| l.contains("waits: ")).count(), 1, "one WARN, for the first: {text}");
         other.exec("ROLLBACK;").unwrap();
         assert_eq!(apply_local(&s.cfg, &s.db, &log, &mut held), 2, "both applied once the database is free");
-        assert!(held.busy.is_empty(), "answered: no longer held");
+        assert!(held.is_empty(), "answered: no longer held");
         for id in ids {
             let answer = std::fs::read_to_string(answers.join(format!("{id}.result"))).unwrap();
             assert!(answer.contains("status: ok"), "{answer}");

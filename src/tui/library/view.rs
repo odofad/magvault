@@ -191,8 +191,8 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     for i in window(l.mags.len(), l.msel, rows) {
         let m = &l.mags[i];
         let (word, style) = mag_word(l, &m.id, m.status);
-        // A longer word goes up to the border, so that the name keeps its camera.
-        let w = if word.len() > "warm".len() { w + 2 } else { w };
+        // A longer word goes nearly up to the border, so that the name keeps its camera.
+        let w = if word.len() > "warm".len() { w + 1 } else { w };
         // d: the folder name, fixed for good, without its UUID and cut at its end (the
         // Details pane shows it whole); else the display name without the project, cut in its
         // middle, keeping the mag number.

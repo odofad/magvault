@@ -273,10 +273,14 @@ fn pull_lines(d: &ZData) -> Vec<String> {
     if d.pulls.is_empty() {
         return vec!["no mag is asked for".into()];
     }
+    let wide = |f: &dyn Fn(&crate::library::store::OpenPull) -> String| {
+        d.pulls.iter().map(|p| f(p).chars().count()).max().unwrap_or(0)
+    };
+    let (mags, waits) = (wide(&|p| d.name(&p.folder).to_string()), wide(&|p| p.waits_for()));
     let line = |p: &crate::library::store::OpenPull| {
         let why = if p.reason.is_empty() { String::new() } else { format!(" · {}", util::esc(&p.reason)) };
         let day = p.asked_at.get(..10).unwrap_or_default();
-        format!("{:<44}{:<20}{} since {day}{why}", d.name(&p.folder), p.waits_for(), p.asked())
+        format!("{:<mags$}  {:<waits$}  {}  since {day}{why}", d.name(&p.folder), p.waits_for(), p.asked())
     };
     d.pulls.iter().map(line).collect()
 }
@@ -308,8 +312,9 @@ fn copies_on(d: &ZData, zmag: &str) -> usize {
 
 /// The main view as text: each zmag, then auto-backup, copies, pulls and the bin.
 fn list_lines(d: &ZData) -> Vec<String> {
+    let wide = d.tabs.iter().map(|t| place(t).chars().count()).max().unwrap_or(0).max(15) + 2;
     let mut out =
-        vec![format!("{:<10}{:<9}{:<34}{:<10}{:<22}copies", "zmag", "role", "where", "health", "used / size")];
+        vec![format!("{:<10}{:<9}{:<wide$}{:<10}{:<22}copies", "zmag", "role", "where", "health", "used / size")];
     for t in &d.tabs {
         let role = t.role.map(|r| r.as_str()).unwrap_or("?");
         let size = match (t.place == Place::Local { mounted: true }, t.size) {
@@ -317,7 +322,7 @@ fn list_lines(d: &ZData) -> Vec<String> {
             (false, 0) => String::new(),
             (false, s) => util::human(s),
         };
-        out.push(format!("{:<10}{role:<9}{:<34}{:<10}{size:<22}{}", t.id, place(t), t.health, copies_on(d, &t.id)));
+        out.push(format!("{:<10}{role:<9}{:<wide$}{:<10}{size:<22}{}", t.id, place(t), t.health, copies_on(d, &t.id)));
     }
     if d.tabs.is_empty() {
         out.push("no zmags yet (`magvault zmags drives`, then `zmags new`)".into());
@@ -504,6 +509,7 @@ mod tests {
             reason: "run 7".into(),
             asked_at: "2026-12-24T10:00:00Z".into(),
             zmag_id: "zmag-02".into(),
+            held_by: "zmag-01 or zmag-02".into(),
             status: crate::library::store::PullStatus::DockNeeded,
         };
         let mut d = fixture();
@@ -511,8 +517,8 @@ mod tests {
         assert!(cancel_requests(&d, B).unwrap_err().msg().contains("is not asked for"));
         d.pulls = vec![pull(A, "program speciesnet", ""), pull(B, "magvault", "Cuts")];
         let l = pull_lines(&d);
-        assert!(l[0].starts_with("20261202_b") && l[0].contains("dock zmag-02"), "{l:?}");
-        assert!(l[0].ends_with("asked by program speciesnet since 2026-12-24 · run 7"), "{l:?}");
+        assert!(l[0].starts_with("20261202_b") && l[0].contains("dock zmag-01 or zmag-02"), "{l:?}");
+        assert!(l[0].ends_with("asked by program speciesnet  since 2026-12-24 · run 7"), "{l:?}");
         assert!(l[1].contains("for the export Cuts"), "{l:?}");
         let r = cancel_requests(&d, "20261202_b").unwrap();
         assert_eq!(r.iter().map(|r| r.zmag().unwrap().pull.as_str()).collect::<Vec<_>>(), [A, B]);

@@ -12,6 +12,7 @@ use crate::error::{Error, Result};
 use crate::library::gate::LibProject;
 use crate::library::gate::{LibClip, LibMag};
 use crate::library::source::{Database, Source};
+use crate::library::store::PullStatus;
 use crate::library::ExportName;
 use crate::projects::Request;
 use crate::{client, config, projects, util};
@@ -288,6 +289,17 @@ fn find_export(lib: &dyn Lib, name: &str) -> Result<ExportName> {
         .ok_or_else(|| Error::new(format!("no export {name:?} (see `magvault exports`)")))
 }
 
+/// Where a cold pull stands, in words.
+fn pull_word(s: PullStatus) -> &'static str {
+    match s {
+        PullStatus::Pending => "serve looks for its zmag",
+        PullStatus::DockNeeded => "its zmag must be docked (`magvault zmags pulls` on the server names it)",
+        PullStatus::Pulling => "coming back now",
+        PullStatus::Complete => "back on the server",
+        PullStatus::Failed | PullStatus::Cancelled => s.as_str(),
+    }
+}
+
 /// An export as the screen shows it: its mags with where each copy stands, and the cold
 /// pulls it asked for.
 fn export_show(lib: &dyn Lib, e: &ExportName) -> Result<Vec<String>> {
@@ -308,7 +320,8 @@ fn export_show(lib: &dyn Lib, e: &ExportName) -> Result<Vec<String>> {
     }
     if !v.pulls.is_empty() {
         out.push("cold pulls".into());
-        out.extend(v.pulls.iter().map(|p| format!("  {}  {}", p.mag_id, p.status)));
+        let folder = |id: &str| v.mags.iter().find(|m| m.mag_id == id).map_or(id.to_string(), |m| m.folder.clone());
+        out.extend(v.pulls.iter().map(|p| format!("  {}  {}", folder(&p.mag_id), pull_word(p.status))));
     }
     Ok(out)
 }

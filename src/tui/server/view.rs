@@ -134,6 +134,8 @@ fn dashboard_help(app: &App) -> Panel {
     for line in [
         "",
         "  ↑↓ and Enter open the selected module, as its letter does.",
+        "  Cold pulls: mags asked back from a zmag, by an export or a program, and the",
+        "  zmags to dock one of (admin; z, then u, has them all).",
         "  f the snapshots of mags and proxies, and their space (admin)",
         "  r refresh · d details · q quit",
         "",
@@ -144,15 +146,17 @@ fn dashboard_help(app: &App) -> Panel {
 }
 
 /// The mags asked back from a zmag: the admin docks the zmag named.
-fn pull_lines(pulls: &[String]) -> Vec<Line<'static>> {
-    let label = |i: usize| if i == 0 { "Cold pulls" } else { "" };
-    let first = pulls.iter().take(3).enumerate();
-    let mut l: Vec<Line> =
-        first.map(|(i, p)| Line::styled(format!("  {:<13}{}", label(i), crate::util::esc(p)), warn())).collect();
-    if pulls.len() > l.len() {
-        l.push(Line::styled(format!("  {:<13}and {} more: z, then u", "", pulls.len() - l.len()), warn()));
+fn pull_lines(pulls: &[String], w: usize) -> Vec<Line<'static>> {
+    const SHOWN: usize = 3;
+    // Wrapped here, so that a long one goes on under its own text.
+    let shown = pulls.iter().take(SHOWN);
+    let mut text: Vec<String> =
+        shown.flat_map(|p| crate::tui::widgets::wrap(&crate::util::esc(p), w.saturating_sub(15))).collect();
+    if pulls.len() > SHOWN {
+        text.push(format!("and {} more: z, then u", pulls.len() - SHOWN));
     }
-    l
+    let label = |i: usize| if i == 0 { "Cold pulls" } else { "" };
+    text.into_iter().enumerate().map(|(i, t)| Line::styled(format!("  {:<13}{t}", label(i)), warn())).collect()
 }
 
 fn dashboard(f: &mut Frame, area: Rect, app: &App) {
@@ -199,7 +203,7 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     )));
     l.extend(health_lines(app.data.health.as_ref()));
     if !app.producer {
-        l.extend(pull_lines(&app.data.pulls));
+        l.extend(pull_lines(&app.data.pulls, right.width.saturating_sub(2) as usize));
         l.extend(super::snapshots::dashboard_lines(&app.data.snapshots, crate::time::now_secs()));
     }
     if let Some(e) = &app.data.error {
@@ -327,6 +331,11 @@ mod tests {
         let s = screen(&a, 120, 36);
         assert!(s.contains("Cold pulls   Mag01 asked by program speciesnet: dock zmag-01"), "{s}");
         assert!(s.contains("and 2 more: z, then u"), "{s}");
+        let long = "2026_11_27_ServalTest_A7III_Mag23 asked by program mvtestask: dock zmag-02 or zmag-04";
+        a.data.pulls = vec![long.into()];
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("│               "), "{s}");
+        assert!(!s.contains("│zmag") && s.contains("or zmag-04"), "{s}");
         a.producer = true;
         assert!(!screen(&a, 120, 36).contains("Cold pulls"), "the Zmag manager is the admin's");
     }

@@ -128,7 +128,8 @@ pub(super) fn check_zmag(r: &Request) -> Result<()> {
     match r.action {
         RequestAction::MagEvict | RequestAction::MagUnevict | RequestAction::MagPurge => mag_ok(),
         // A program names a mag as the catalogue does, by its folder, or by its id.
-        RequestAction::MagPull if b.mag.is_empty() || b.mag.contains('/') => {
+        RequestAction::MagPull if b.mag.is_empty() => crate::bail!("the request has no mag: line"),
+        RequestAction::MagPull if b.mag.contains('/') => {
             crate::bail!("mag is not a mag's folder name")
         }
         RequestAction::MagPull if b.reason.len() > crate::zmag::asks::REASON_MAX => {

@@ -101,6 +101,9 @@ impl Request {
 
     /// `mag-pull`: a program asks for the cold mag `mag` (its folder or its id).
     pub fn mag_pull(mag: &str, reason: &str) -> Result<Request> {
+        // A line break would end the value: refused here, before the text is made.
+        crate::textfile::check_card_field("mag", mag)?;
+        crate::textfile::check_card_field("the reason", reason)?;
         let b = ZmagBody { mag: mag.into(), reason: reason.into(), ..ZmagBody::default() };
         with(RequestAction::MagPull, Body::Zmag(b))
     }

@@ -71,7 +71,7 @@ pub fn queue_copy(cfg: &Config, db: &Db, mag: &str, zmag: &str, by: &str, now: &
         crate::bail!("no mag {mag}");
     };
     if m.status != MagStatus::Online {
-        crate::bail!("{} is not online on the server ({}); only online mags are copied", m.folder, m.status);
+        crate::bail!("{} is not online on the server ({}); only online mags are copied", m.folder, state_of(cfg, &m));
     }
     if !cfg.paths.mags.join(&m.folder).is_dir() {
         crate::bail!("{} is not in the mags folder on the server; nothing to copy", m.folder);
@@ -125,11 +125,19 @@ fn two_copies(db: &Db, m: &crate::mag::store::MagSize) -> Result<Vec<String>> {
     Ok(z)
 }
 
+/// The mag's state as the screens have it: an evicted one still on the server is `hot & cold`.
+fn state_of(cfg: &Config, m: &crate::mag::store::MagSize) -> String {
+    if m.status == MagStatus::Cold && cfg.paths.mags.join(&m.folder).is_dir() {
+        return "hot & cold".into();
+    }
+    m.status.to_string()
+}
+
 /// `mag-evict`: online, on disk, two copies → cold (the folder stays).
 fn evict(cfg: &Config, db: &Db, mag: &str, now: &str) -> Result<String> {
     let m = mag_of(db, mag)?;
     if m.status != MagStatus::Online || !cfg.paths.mags.join(&m.folder).is_dir() {
-        crate::bail!("{} is not online on the server ({}); only an online mag is evicted", m.folder, m.status);
+        crate::bail!("{} is not online on the server ({}); only an online mag is evicted", m.folder, state_of(cfg, &m));
     }
     let z = two_copies(db, &m)?;
     crate::mag::store::set_status(db, mag, MagStatus::Cold, now)?;

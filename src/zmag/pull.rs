@@ -123,8 +123,9 @@ fn complete_all(cfg: &Config, db: &Db, log: &Log, m: &MagSize, zmag: &str, now: 
     let mut asked: Vec<String> = Vec::new();
     for r in crate::library::store::open_pulls(db)?.into_iter().filter(|r| r.mag_id == m.id) {
         crate::library::store::set_pull(db, &r.id, PullStatus::Complete, None, None, now)?;
-        if !asked.contains(&r.by) {
-            asked.push(r.by);
+        let who = if r.by_program() { r.by } else { format!("export {}", r.export_name) };
+        if !asked.contains(&who) {
+            asked.push(who);
         }
     }
     let fields = [
@@ -299,6 +300,10 @@ mod tests {
         testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
         let dir = testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one"), ("A/C1.XML", b"<x/>")]);
         let log = Log::new(&s.cfg.paths.logs);
+        // The card with its camera's names, as ingest writes it.
+        let rec = crate::catalog::load_record(&s.db, M).unwrap().unwrap();
+        crate::reconcile::rewrite_from_db(&s.cfg, &dir, &rec).unwrap();
+        std::fs::remove_dir_all(dir.join(crate::reconcile::BACKUP_DIR)).unwrap();
         // zmag-01 holds a verified copy (as serve's copy leaves it).
         let mount = s.root.join("zmags/zmag-01");
         let pool = Pool {
@@ -329,10 +334,15 @@ mod tests {
         tick(&s.cfg, &s.db, &log, &[]);
         let r = &crate::library::store::open_pulls(&s.db).unwrap()[0];
         assert_eq!((r.status, r.zmag_id.as_str()), (PullStatus::DockNeeded, "zmag-01"));
-        // Docked: copied back, checked, online; the request complete; the magcard rewritten.
+        assert_eq!(r.waits_for(), "dock zmag-01 or zmag-00", "either brings it back, the primary first");
+        // Docked: copied back, checked, online; the request complete.
         tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool));
         assert_eq!(std::fs::read(dir.join("A/C1.MP4")).unwrap(), b"one");
         assert!(dir.join(crate::magcard::FILE_NAME).is_file());
+        assert!(
+            !dir.join(crate::reconcile::BACKUP_DIR).exists(),
+            "its card says what the database says: not written again"
+        );
         // Sealed like a committed mag: serve's own, closed to the upload account.
         {
             use std::os::unix::fs::MetadataExt;
@@ -343,7 +353,8 @@ mod tests {
         assert!(crate::library::store::open_pulls(&s.db).unwrap().is_empty());
         let told = s.db.query_one("SELECT body FROM event_outbox WHERE event = 'mag-pulled'", &[]).unwrap();
         let told = format!("{told:?}");
-        for want in ["zmag: zmag-01", "asked_by: program speciesnet, magvault", &format!("mag: {}", testkit::folder(M))]
+        for want in
+            ["zmag: zmag-01", "asked_by: program speciesnet, export Cutaways", &format!("mag: {}", testkit::folder(M))]
         {
             assert!(told.contains(want), "{want}: {told}");
         }

@@ -2,7 +2,7 @@
 
 **Who this is for:** the server's admin, who lets a program on another machine copy from the archive: SpeciesNet on the CUDA machine, the Library's server side, a backup tool (PLAN.md D36, `docs/app-access.md` §10a). A program on the server itself needs no key: `docs/sop/read-access.md`.
 
-Status: 24 December 2026. Tested on serval on 23 December with an sshd of its own (`docs/tests/`, the report of `2638d60`). **The sshd part (step 2) is done only when the owner says so,** and was not tested there.
+Status: 24 December 2026. Tested on serval on 23 and 24 December with an sshd of its own (`docs/tests/`, the reports of `2638d60` and `b1b6f1a`). **The sshd part (step 2) is done only when the owner says so,** and was not tested there.
 
 A reader key copies with rsync over SSH, from the folders you tick. It can do nothing else. It is for the local network or a VPN, never for the open internet.
 
@@ -62,17 +62,18 @@ rsync -a --exclude=.magvault magvaultreader@server:mags/<folder>/ ./<folder>/
 - Copy mag by mag. For all of `mags/` at once, add `--exclude='/.*'`: uploads and other folders of Magvault's own are closed too.
 - Check every copy against `files.sha256` in the catalogue.
 - A copy that was broken off frees the key within a few seconds. rsync keeps no half file: that file starts over. With `--partial` it goes on where it was.
-- A copy that gets no byte through for 30 minutes is ended.
+- A copy that gets no byte through for 30 minutes is ended. The log says `no byte went through for the time allowed`.
+- rsync's `-s` (`--secluded-args`, `--protect-args`) is not taken: it hides the path from the gate. Leave it out; some builds of rsync have it on by default, and `--no-s` turns it off.
 
 ## Ask for a cold mag
 
-A key that may (Key module: tick *may ask for cold mags*; `magvault keys set cuda --pulls yes`) asks with:
+A key that may (Key module, `e`: tick *may ask for cold mags*, below the folders; `magvault keys set cuda --pulls yes`) asks with:
 
 ```sh
 ssh magvaultreader@server pull <mag folder> species run
 ```
 
-The words after the folder are the reason, and may be left out. The answer is `ok …` with the zmag that must be docked, and exit status 0; or the reason why not, with status 3. Status 1 and `no answer from serve in time` mean that serve is not running: the request waits for it. When the mag is back, the catalogue says `online`, and there is an event file `mag-pulled` (a key with `events`). At most 20 requests of a key wait at a time, each for 7 days.
+The words after the folder are the reason, one line, and may be left out. The answer is `ok …` with the zmags that hold the mag, any one of which must be docked, and exit status 0; or the reason why not, with status 3. Status 1 and `no answer from serve in time` mean that serve is not running: the request waits for it. When the mag is back, the catalogue says `online`, and there is an event file `mag-pulled` (a key with `events`). At most 20 requests of a key wait at a time, each for 7 days.
 
 ## Change or take away
 

@@ -33,6 +33,10 @@ pub struct Access {
     pub missing: Vec<&'static str>,
     /// Folders readers must not enter and still could (`db`, `logs`, `config`).
     pub open: Vec<&'static str>,
+    /// The programs that closed their folder in the inbox to serve.
+    pub shut: Vec<String>,
+    /// The reader keys' account is on this machine, with access or without.
+    pub keys_account: bool,
     /// The file that tells a reader where everything is; none without an event folder.
     pub share: Option<PathBuf>,
     /// The same for a reader with the names of people.
@@ -70,6 +74,12 @@ impl KeysState {
     }
 }
 
+/// Is there an account of this name on this machine?
+fn exists(account: &str) -> bool {
+    let passwd = Cmd::new("getent").args(["passwd", account]).c_locale().timeout(crate::cmd::QUICK).run();
+    passwd.is_ok_and(|line| !line.trim().is_empty())
+}
+
 /// Has `account` read access?
 pub fn reads(account: &str) -> bool {
     group(READERS_GROUP).is_some_and(|(_, members)| members.iter().any(|m| m == account))
@@ -82,10 +92,14 @@ pub fn reader_keys_let_in() -> bool {
 
 /// What else ends when this account's access is taken away, for the question before it.
 pub fn also_ends(a: &Access, account: &str) -> Option<String> {
-    (account == READER_USER).then(|| match a.key_labels.as_slice() {
-        [] => "no reader key can log in after that".into(),
-        l => format!("these reader keys cannot log in after that: {}", l.join(", ")),
-    })
+    if account == READER_USER {
+        return Some(match a.key_labels.as_slice() {
+            [] => "no reader key can log in after that".into(),
+            l => format!("these reader keys cannot log in after that: {}", l.join(", ")),
+        });
+    }
+    let pulls = a.readers.iter().any(|r| r.account == account && r.pulls);
+    pulls.then(|| "its right to ask for cold mags goes too; what it asked for stays asked".into())
 }
 
 /// What to do about the reader keys' account; `None` when it is ready.
@@ -162,9 +176,13 @@ pub fn refused(op: &Op) -> Option<String> {
         Op::ReadersPulls { event_folder, .. } if event_folder == "-" => {
             Some("requests need an event folder: set event_folder in Settings first".into())
         }
-        Op::ReadersPulls { account, may, .. } => {
-            (*may == May::Yes && !reads(account)).then(|| format!("{account} has no read access; give it that first"))
+        Op::ReadersPulls { account, .. } if crate::layout::ROLES.contains(&account.as_str()) => {
+            Some(format!("{account} is a sender of Magvault's own, not a program"))
         }
+        Op::ReadersPulls { account, may, .. } => (*may == May::Yes && !reads(account)).then(|| {
+            // One that can never read (Magvault's own accounts, root) is refused as such.
+            account_refused(account).unwrap_or_else(|| format!("{account} has no read access; give it that first"))
+        }),
         _ => None,
     }
 }
@@ -192,6 +210,10 @@ pub fn problems(a: &Access) -> Vec<String> {
     }
     if !a.open.is_empty() {
         out.push(format!("readers may still enter {}; {mend}", a.open.join(", ")));
+    }
+    if !a.shut.is_empty() {
+        let who = a.shut.join(", ");
+        out.push(format!("{who} closed its folder in the inbox, so serve cannot read its requests; {mend}"));
     }
     out.extend(keys_problem(a));
     out
@@ -221,6 +243,7 @@ pub fn access(cfg: &Config) -> Access {
         folders: folders(cfg),
         keys: KeysState::of(&keys, &[]),
         key_labels: keys.iter().map(|k| k.label.clone()).collect(),
+        keys_account: exists(READER_USER),
         ..Access::default()
     };
     let Some((gid, members)) = group(READERS_GROUP) else { return nobody };
@@ -237,7 +260,8 @@ pub fn access(cfg: &Config) -> Access {
     let missing = missing.into_iter().filter(|(_, dir)| !lets_in(dir, gid)).map(|(name, _)| name).collect();
     let open = [("db", &p.db_dir), ("logs", &p.logs), ("config", &cfg.dir)];
     let open = open.into_iter().filter(|(_, dir)| !keeps_out(dir, gid)).map(|(name, _)| name).collect();
-    Access { keys: KeysState::of(&keys, &readers), readers, missing, open, ..nobody }
+    let shut = crate::projects::askers::closed_to_serve(cfg);
+    Access { keys: KeysState::of(&keys, &readers), readers, missing, open, shut, ..nobody }
 }
 
 /// Does `dir` let the group read, and pass that on to what is made in it?
@@ -320,7 +344,8 @@ mod tests {
         let a = Access { folders: vec!["/m".into(), "/ef".into()], ..Access::default() };
         assert!(refused(&a.pulls(READER_USER.into(), May::Yes)).is_some_and(|w| w.contains("keys set")));
         let none = "nosuchprogram".to_string();
-        assert!(refused(&a.pulls(none.clone(), May::Yes)).is_some_and(|w| w.contains("no read access")));
+        assert!(refused(&a.pulls(none.clone(), May::Yes)).is_some_and(|w| w.contains("no account nosuchprogram")));
+        assert!(refused(&a.pulls("admin".into(), May::Yes)).is_some_and(|w| w.contains("Magvault's own")));
         assert_eq!(refused(&a.pulls(none.clone(), May::No)), None);
         assert!(refused(&Access::default().pulls(none, May::No)).is_some_and(|w| w.contains("event folder")));
     }

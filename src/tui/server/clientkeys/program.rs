@@ -94,8 +94,11 @@ impl Program {
             KeyCode::Enter => return self.done(list).unwrap_or_else(|e| Next::Say(e.into_msg())),
             _ => match self.row {
                 Row::Folders => self.folder_key(k.code),
-                Row::Pulls if k.code == KeyCode::Char(' ') => self.pulls = !self.pulls,
-                Row::Pulls => {}
+                Row::Pulls => match k.code {
+                    KeyCode::Char(' ') => self.pulls = !self.pulls,
+                    KeyCode::Up => self.row = Row::Folders,
+                    _ => {}
+                },
                 Row::Label => {
                     self.label.key(&k);
                 }
@@ -113,6 +116,8 @@ impl Program {
     fn folder_key(&mut self, code: KeyCode) {
         match code {
             KeyCode::Up => self.at = self.at.saturating_sub(1),
+            // The list goes on to the right to ask for cold mags, below the folders.
+            KeyCode::Down if self.at + 1 == Part::ALL.len() => self.row = Row::Pulls,
             KeyCode::Down => self.at = (self.at + 1).min(Part::ALL.len() - 1),
             KeyCode::Char(' ') => {
                 let part = Part::ALL[self.at];
@@ -285,7 +290,7 @@ mod tests {
             for want in [
                 "programs on other machines",
                 "▶ cuda",
-                "catalogue, mags ≤5000 KiB/s",
+                "catalogue, mags ≤5000 KiB/s · may ask",
                 "It may ask for cold mags",
                 "at most 5000 KiB/s, one copy at a time",
                 "label (program)  cuda",
@@ -298,7 +303,14 @@ mod tests {
                 assert!(t.contains(want), "{size:?} {want}\n{t}");
             }
         }
-        press(&mut a, &[ch('e'), ch(' ')]);
+        press(&mut a, &[ch('e'), key(KeyCode::F(1))]);
+        assert!(screen(&a, 120, 36).contains("Help · Key module"));
+        let down = vec![key(KeyCode::Down); Part::ALL.len()];
+        press(&mut a, &[vec![key(KeyCode::Esc)], down].concat());
+        assert!(screen(&a, 120, 36).contains("▶ [x] may ask for cold mags"), "{}", screen(&a, 120, 36));
+        assert!(screen(&a, 120, 36).contains("↑↓ move · Space tick"));
+        press(&mut a, &vec![key(KeyCode::Up); Part::ALL.len()]);
+        press(&mut a, &[ch(' ')]);
         assert!(screen(&a, 120, 36).contains("[ ] catalogue "));
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         let r = sent(&acts);

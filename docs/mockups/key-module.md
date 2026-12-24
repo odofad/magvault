@@ -37,7 +37,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                                                       running as magvault
 ╔═ 1 Client keys ════════════════════════════════════════════════════════════════════════╗┌─ 2 Selected key ─────────────────────────────────────────┐
 ║                                                                                        ║│                                                          │
-║   label (client)      fingerprint                                                      ║│ label (client)  dit-cart-a                               │
+║   clients             fingerprint                                                      ║│ label (client)  dit-cart-a                               │
 ║   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV5tA               ║│                                                          │
 ║ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6xDE               ║│ fingerprint                                              │
 ║   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw2Cu               ║│   SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6xDE     │
@@ -84,7 +84,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                                                       running as magvault
 ┌─ 1 Client keys ────────────────────────────────────────────────────────────────────────┐╔═ 2 New key · generate on server ═════════════════════════╗
 │                                                                                        │║                                                          ║
-│   label (client)      fingerprint                                                      │║ Step 2 of 2  ·  copy the private key now                 ║
+│   clients             fingerprint                                                      │║ Step 2 of 2  ·  copy the private key now                 ║
 │   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV5tA               │║ label (client)  wrangler-tablet                          ║
 │ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6xDE               │║ fingerprint                                              ║
 │   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw2Cu               │║   SHA256:Hy4Lw9CnT2eQk7RaZu0VbXdJ5sMfOgP1iNtE8oYqA3c     ║
@@ -131,7 +131,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                                                       running as magvault
 ┌─ 1 Client keys ────────────────────────────────────────────────────────────────────────┐╔═ 2 New key · write to file ══════════════════════════════╗
 │                                                                                        │║                                                          ║
-│   label (client)      fingerprint                                                      │║ Write the private key to a file                          ║
+│   clients             fingerprint                                                      │║ Write the private key to a file                          ║
 │   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV5tA               │║ label (client)  wrangler-tablet                          ║
 │ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6xDE               │║ fingerprint                                              ║
 │   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw2Cu               │║   SHA256:Hy4Lw9CnT2eQk7RaZu0VbXdJ5sMfOgP1iNtE8oYqA3c     ║
@@ -178,7 +178,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                                                       running as magvault
 ┌─ 1 Client keys ────────────────────────────────────────────────────────────────────────┐╔═ 2 New key · write to USB ═══════════════════════════════╗
 │                                                                                        │║                                                          ║
-│   label (client)      fingerprint                                                      │║ Write the private key to a USB drive                     ║
+│   clients             fingerprint                                                      │║ Write the private key to a USB drive                     ║
 │   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV5tA               │║ label (client)  wrangler-tablet                          ║
 │ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6xDE               │║ fingerprint                                              ║
 │   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw2Cu               │║   SHA256:Hy4Lw9CnT2eQk7RaZu0VbXdJ5sMfOgP1iNtE8oYqA3c     ║
@@ -225,7 +225,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                                                       running as magvault
 ┌─ 1 Client keys ────────────────────────────────────────────────────────────────────────┐╔═ 2 New key · done ═══════════════════════════════════════╗
 │                                                                                        │║                                                          ║
-│   label (client)      fingerprint                                                      │║ Private key written                                      ║
+│   clients             fingerprint                                                      │║ Private key written                                      ║
 │   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV5tA               │║ label (client)  wrangler-tablet                          ║
 │ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6xDE               │║ fingerprint                                              ║
 │   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw2Cu               │║   SHA256:Hy4Lw9CnT2eQk7RaZu0VbXdJ5sMfOgP1iNtE8oYqA3c     ║
@@ -272,7 +272,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                                                       running as magvault
 ┌─ 1 Client keys ────────────────────────────────────────────────────────────────────────┐╔═ 2 New key · paste public key ═══════════════════════════╗
 │                                                                                        │║                                                          ║
-│   label (client)      fingerprint                                                      │║ Step 2 of 2  ·  paste the client public key              ║
+│   clients             fingerprint                                                      │║ Step 2 of 2  ·  paste the client public key              ║
 │   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV5tA               │║                                                          ║
 │ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6xDE               │║ label (client name)                                      ║
 │   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw2Cu               │║  wrangler-tablet▏                                        ║
@@ -319,7 +319,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                                                       running as magvault
 ╔═ 1 Client keys ════════════════════════════════════════════════════════════════════════╗┌─ 2 Revoke key ───────────────────────────────────────────┐
 ║                                                                                        ║│                                                          │
-║   label (client)      fingerprint                                                      ║│ label (client)  dit-cart-a                               │
+║   clients             fingerprint                                                      ║│ label (client)  dit-cart-a                               │
 ║   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV5tA               ║│ fingerprint                                              │
 ║ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6xDE               ║│   SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6xDE     │
 ║   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw2Cu               ║│                                                          │
@@ -366,7 +366,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                         running as magvault
 ╔═ 1 Client keys ════════════════════════════════════════════════════════╗┌─ 2 Selected key ───────────────────────────┐
 ║                                                                        ║│                                            │
-║   label (client)      fingerprint                                      ║│ label (client)  dit-cart-a                 │
+║   clients             fingerprint                                      ║│ label (client)  dit-cart-a                 │
 ║   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV… ║│                                            │
 ║ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6… ║│ fingerprint                                │
 ║   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw… ║│   SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAi │
@@ -407,7 +407,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                         running as magvault
 ┌─ 1 Client keys ────────────────────────────────────────────────────────┐╔═ 2 New key · generate ═════════════════════╗
 │                                                                        │║                                            ║
-│   label (client)      fingerprint                                      │║ Step 2 of 2  ·  copy the private key now   ║
+│   clients             fingerprint                                      │║ Step 2 of 2  ·  copy the private key now   ║
 │   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV… │║ label (client)  wrangler-tablet            ║
 │ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6… │║ fingerprint                                ║
 │   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw… │║   SHA256:Hy4Lw9CnT2eQk7RaZu0VbXdJ5sMfOgP1i ║
@@ -448,7 +448,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                         running as magvault
 ┌─ 1 Client keys ────────────────────────────────────────────────────────┐╔═ 2 New key · to file ══════════════════════╗
 │                                                                        │║                                            ║
-│   label (client)      fingerprint                                      │║ Write the private key to a file            ║
+│   clients             fingerprint                                      │║ Write the private key to a file            ║
 │   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV… │║ label (client)  wrangler-tablet            ║
 │ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6… │║ fingerprint                                ║
 │   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw… │║   SHA256:Hy4Lw9CnT2eQk7RaZu0VbXdJ5sMfOgP1i ║
@@ -489,7 +489,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                         running as magvault
 ┌─ 1 Client keys ────────────────────────────────────────────────────────┐╔═ 2 New key · to USB ═══════════════════════╗
 │                                                                        │║                                            ║
-│   label (client)      fingerprint                                      │║ Write the private key to a USB drive       ║
+│   clients             fingerprint                                      │║ Write the private key to a USB drive       ║
 │   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV… │║ label (client)  wrangler-tablet            ║
 │ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6… │║ fingerprint                                ║
 │   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw… │║   SHA256:Hy4Lw9CnT2eQk7RaZu0VbXdJ5sMfOgP1i ║
@@ -530,7 +530,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                         running as magvault
 ┌─ 1 Client keys ────────────────────────────────────────────────────────┐╔═ 2 New key · done ═════════════════════════╗
 │                                                                        │║                                            ║
-│   label (client)      fingerprint                                      │║ Private key written                        ║
+│   clients             fingerprint                                      │║ Private key written                        ║
 │   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV… │║ label (client)  wrangler-tablet            ║
 │ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6… │║ fingerprint                                ║
 │   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw… │║   SHA256:Hy4Lw9CnT2eQk7RaZu0VbXdJ5sMfOgP1i ║
@@ -571,7 +571,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                         running as magvault
 ┌─ 1 Client keys ────────────────────────────────────────────────────────┐╔═ 2 New key · paste pubkey ═════════════════╗
 │                                                                        │║                                            ║
-│   label (client)      fingerprint                                      │║ Step 2 of 2  ·  paste the client public ke ║
+│   clients             fingerprint                                      │║ Step 2 of 2  ·  paste the client public ke ║
 │   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV… │║                                            ║
 │ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6… │║ label (client name)                        ║
 │   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw… │║  wrangler-tablet▏                          ║
@@ -612,7 +612,7 @@ Panes: 1 Client keys (list), 2 right pane (selected key and actions, or the add 
  MAGVAULT  ·  Key module  ·  server (admin)                                                         running as magvault
 ╔═ 1 Client keys ════════════════════════════════════════════════════════╗┌─ 2 Revoke key ─────────────────────────────┐
 ║                                                                        ║│                                            │
-║   label (client)      fingerprint                                      ║│ label (client)  dit-cart-a                 │
+║   clients             fingerprint                                      ║│ label (client)  dit-cart-a                 │
 ║   lab-laptop-01       SHA256:Zk3pQ8v1mYc0Tn7fLd2uHs9RaXbE4wGjNiK6oPqV… ║│ fingerprint                                │
 ║ ▶ dit-cart-a          SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAiT3yQmN6… ║│   SHA256:b1Jx7WnC4dRz9sUe0LqMhYt2VfKo8GpAi │
 ║   edit-suite-02       SHA256:Qe5aHr8UyL1cNvZk3TgW0sOdXjB7mFiP4tYn9ARw… ║│   T3yQmN6xDE                               │

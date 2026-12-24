@@ -2,7 +2,7 @@
 
 **Who this is for:** the server's admin, who lets a program such as SpeciesNet or the Library read the archive (PLAN.md D36, `docs/app-access.md`).
 
-Status: 24 December 2026. Tested on serval (2be32cc), but for asking for cold mags.
+Status: 24 December 2026. Tested on serval (2be32cc; asking for cold mags at b1b6f1a, `docs/tests/`).
 
 ## Before the first one
 
@@ -45,10 +45,15 @@ sleep 3; cat "$ef/answers/$me/$id.result"
 ```
 
 - The file must be readable for its group (`umask 022` or `027`), and it is renamed to `.req` only when it is whole.
-- `status: ok` names the zmag that must be docked. `status: refused` says why: the mag is online already, no zmag holds it whole, there is no room for it, or 20 of the program's requests wait.
-- The Zmag manager and the Dashboard show the request, who asked, and which zmag to dock. Dock it, and serve copies the mag back and checks it.
+- The reason is one line, at most 200 bytes, and may be left out.
+- `status: ok` names the zmags that hold the mag (`zmag-02 or zmag-04`): any one of them brings it back. A mag that was evicted but is still on the server (`hot & cold`) is online again at once.
+- `status: refused` says why, for example: there is no such mag, it is online already, no zmag holds it whole, there is no room for it, 20 of the program's requests wait, or the program may not ask (any more). A program asks for cold mags and for nothing else. The answer has a `project:` line as every answer of serve; here it is empty.
+- A program that is refused more than 20 times in a minute is still answered, but the log has only the first 20.
+- **The program leaves its folder's mode as it is.** It owns `inbox/<account>/`, so it can close it, and then serve cannot read its requests. The health file says `inbox of <account> closed to serve`, and so does Settings, `a`. `s` there (or `magvault readers setup`) mends it. Requests sent meanwhile are refused: send them again.
+- The Zmag manager and the Dashboard show the request, who asked, and which zmags to dock one of. Dock one, and serve copies the mag back and checks it.
 - The program learns that the mag is back from the catalogue (`state` is `online`) or from the event file `mag-pulled`.
 - A request that waited 7 days ends. The program may ask again.
+- `x` (all read access) takes this right too. Adding the account again does not give it back.
 
 ## A mag may have a closed folder
 

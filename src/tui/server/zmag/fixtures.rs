@@ -79,6 +79,7 @@ pub fn pull(m: &MagSize, zmag: &str) -> OpenPull {
         reason: String::new(),
         asked_at: "2026-12-20T10:00:00Z".into(),
         zmag_id: zmag.into(),
+        held_by: zmag.into(),
         status: PullStatus::DockNeeded,
     }
 }
