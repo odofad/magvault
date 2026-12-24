@@ -2,7 +2,7 @@
 
 **Who this is for:** the server's admin, who lets a program on another machine copy from the archive: SpeciesNet on the CUDA machine, the Library's server side, a backup tool (PLAN.md D36, `docs/app-access.md` §10a). A program on the server itself needs no key: `docs/sop/read-access.md`.
 
-Status: 24 December 2026. Tested on serval on 23 and 24 December with an sshd of its own (`docs/tests/`, the reports of `2638d60` and `b1b6f1a`). **The sshd part (step 2) is done only when the owner says so,** and was not tested there.
+Status: 24 December 2026. Tested on serval on 23 and 24 December with an sshd of its own (`docs/tests/`, the reports of `2638d60` and `b1b6f1a`). **The sshd part (step 2) is done only when the owner says so:** for serval he did on 24 December 2026, and it is tested next; on elever not yet.
 
 A reader key copies with rsync over SSH, from the folders you tick. It can do nothing else. It is for the local network or a VPN, never for the open internet.
 
