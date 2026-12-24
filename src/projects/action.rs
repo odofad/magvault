@@ -23,6 +23,7 @@ crate::text_enum! {
         JobRetry = "job-retry",
         JobCancel = "job-cancel",
         JobRequeue = "job-requeue",
+        JobRequeueAll = "job-requeue-320p",
         JobPriority = "job-priority",
         JobNew = "job-new",
         LogClip = "log-clip",
@@ -128,7 +129,7 @@ impl RequestAction {
             Approve | Rename => &[K::Project, K::Name],
             Requirements => &[K::Project, K::Requirements],
             Close | Reopen => &[K::Project],
-            EncoderOpen | EncoderPause | EncoderResume => &[],
+            EncoderOpen | EncoderPause | EncoderResume | JobRequeueAll => &[],
             JobRetry | JobCancel | JobRequeue => &[K::Job],
             JobPriority => &[K::Job, K::Priority],
             JobNew => &[K::Mag, K::Profile, K::File, K::Priority],
@@ -160,9 +161,8 @@ impl RequestAction {
         use RequestAction::*;
         match self {
             Create | Merge | Approve | Rename | Requirements | Close | Reopen => Group::Project,
-            EncoderOpen | EncoderPause | EncoderResume | JobRetry | JobCancel | JobRequeue | JobPriority | JobNew => {
-                Group::Encoder
-            }
+            EncoderOpen | EncoderPause | EncoderResume | JobRetry | JobCancel | JobRequeue | JobRequeueAll
+            | JobPriority | JobNew => Group::Encoder,
             LogClip | LogCard | LogComplete | LogReopen | LogRevert => Group::Logging,
             ExportCreate | ExportAdd | MagMove | MagCopy | MagRemove => Group::Library,
             SettingsSave => Group::Settings,
@@ -291,7 +291,7 @@ mod tests {
         assert_eq!(
             by_group,
             [
-                ("encoder", true, 8),
+                ("encoder", true, 9),
                 ("keys", true, 4),
                 ("library", true, 5),
                 ("lists", false, 4),

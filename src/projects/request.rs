@@ -504,6 +504,7 @@ mod tests {
                 "job-retry",
                 "job-cancel",
                 "job-requeue",
+                "job-requeue-320p",
                 "job-priority",
                 "job-new",
                 "log-clip",
@@ -540,7 +541,7 @@ mod tests {
         );
         let encoder: Vec<&str> =
             RequestAction::ALL.iter().filter(|a| a.group() == Group::Encoder).map(|a| a.as_str()).collect();
-        assert_eq!(encoder.len(), 8);
+        assert_eq!(encoder.len(), 9);
         assert!(encoder.iter().all(|a| a.starts_with("encoder-") || a.starts_with("job-")));
     }
 

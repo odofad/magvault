@@ -145,6 +145,13 @@ wait_job "$JC" done; wait_job "$JA" done
 grep -q "320p job ${J320:0:8} for $EF re-queued" <<<"$(ms encoder requeue "${J320:0:8}")" || fail "requeue done 320p"
 wait_job "$J320" done
 [ "$(sql "select attempts from encoder_jobs where id='$J320'")" = 2 ] || fail "requeued job attempts"
+# Every mag's 320p job again (PLAN.md D53): asked first, then all of them, a proxy at a time.
+expect_fail "requeue --all-320p without a yes" "add --yes to go ahead" ms encoder requeue --all-320p
+expect_fail "requeue: a job and --all-320p" "not both" ms encoder requeue "${J320:0:8}" --all-320p --yes
+grep -qE "^[0-9]+ 320p job\(s\), [0-9]+ clip\(s\) queued again, after every other job" <<<"$(ms encoder requeue --all-320p --yes)" || fail "requeue --all-320p"
+wait_idle
+[ "$(job_status "$J320")" = done ] && [ "$(sql "select attempts from encoder_jobs where id='$J320'")" = 3 ] || fail "requeue --all-320p: $J320 encoded again"
+[ -f "$P/C0001.MP4.mp4" ] || fail "requeue --all-320p: the proxy is there"
 wait_idle
 pass "queue: priority orders waiting jobs, cancel a waiting job, re-queue cancelled / done jobs, clear refusals"
 

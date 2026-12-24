@@ -74,6 +74,8 @@ pub struct ProjectMagRow {
 pub struct Data {
     /// Encoder queue: running, waiting, failed, last done.
     pub jobs: Vec<crate::encoder::queue::Job>,
+    /// What `U` would queue again.
+    pub every_320p: crate::encoder::queue::Every320p,
     pub paused: bool,
     /// "GPU · default-320p-gpu · /dev/dri/renderD128", or CPU and why.
     pub backend: String,

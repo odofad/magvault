@@ -364,6 +364,9 @@ USAGE
   magvault encoder retry <job>            a failed or cancelled job (done clips are kept)
   magvault encoder cancel <job>           a waiting job, or the running one (its clip stops)
   magvault encoder requeue <job>          a finished job again, every clip
+  magvault encoder requeue --all-320p     every mag's 320p proxies again, after every other
+                                          job; asks first (--yes: does not). Mags not on the
+                                          server are left
   magvault encoder priority <job> <n>     -9 to 9 (0 normal); higher runs first
   magvault encoder new <mag> --profile <id> [--file <relative path>]...
                                           ad-hoc job: the whole mag or some clips, to

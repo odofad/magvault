@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 mod links;
 mod logging;
+mod proxies;
 mod rates;
 mod search;
 pub use links::{link_mag, mag_number, named_links, projects_of, unlink_mag, MagProject, NamedLink};
@@ -17,6 +18,7 @@ pub use logging::{
     clip_log, clip_place, log_mags, mag_logs, mark_logging, people_of, person_names, project_mags, save_clip_log,
     tag_names, tags_of, ClipPlace, LogMag, ProjectMag,
 };
+pub use proxies::{proxies_wanted, set_mag_proxy_status, set_proxy_status, set_proxy_statuses};
 pub use rates::{half_rates, set_fps, HalfRate};
 pub use search::{search_clips, search_mags, SearchClip, SearchMag};
 
@@ -519,41 +521,6 @@ pub fn insert_clip(db: &Db, c: &NewClip) -> Result<()> {
             s(c.proxy_status),
             c.now.into(),
         ],
-    )
-    .map(drop)
-}
-
-/// One clip's 320p proxy state.
-///
-/// # Errors
-/// A database error.
-pub fn set_proxy_status(db: &Db, clip: &str, status: ProxyStatus, now: &str) -> Result<()> {
-    db.execute(
-        "UPDATE clips SET proxy_status = ?2, updated_at = ?3 WHERE id = ?1",
-        &[clip.into(), s(status), now.into()],
-    )
-    .map(drop)
-}
-
-/// The 320p proxy state of these clips.
-///
-/// # Errors
-/// A database error.
-pub fn set_proxy_statuses(db: &Db, clips: &[String], status: ProxyStatus, now: &str) -> Result<()> {
-    for c in clips {
-        set_proxy_status(db, c, status, now)?;
-    }
-    Ok(())
-}
-
-/// The 320p proxy state of every clip of a mag.
-///
-/// # Errors
-/// A database error.
-pub fn set_mag_proxy_status(db: &Db, mag: &str, status: ProxyStatus, now: &str) -> Result<()> {
-    db.execute(
-        "UPDATE clips SET proxy_status = ?2, updated_at = ?3 WHERE mag_id = ?1",
-        &[mag.into(), s(status), now.into()],
     )
     .map(drop)
 }

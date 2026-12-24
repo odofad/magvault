@@ -194,7 +194,7 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     encoder_screen(f, body, app);
     f.render_widget(
         Paragraph::new(Line::styled(
-            " ↑↓ job · n new job · p pause/resume · R retry · c cancel · u re-queue · +/- priority · e profiles · r · Esc",
+            " ↑↓ job · n new job · p pause · R retry · c cancel · u re-queue · U all 320p · +/- priority · e profiles · r · Esc",
             dim(),
         )),
         keys,
@@ -206,15 +206,17 @@ pub(in crate::tui::server) fn help() -> Panel {
     let lines = [
         "",
         "  serve runs one job at a time: highest priority first, then oldest.",
-        "  320p proxies: height 320, aspect kept, exact fps, every audio stream",
-        "  kept as is. GPU (VAAPI) when the device works, else CPU; a GPU failure",
-        "  is redone on CPU (WARN in the log). Every key is a request to serve.",
+        "  320p proxies: height 320, aspect kept, exact fps, a keyframe every second,",
+        "  every audio channel a stream of its own. A frame is repeated only where the",
+        "  source has a gap (WARN in the log). GPU (VAAPI) when the device works, else",
+        "  CPU; a GPU failure is redone on CPU (WARN). Every key is a request to serve.",
         "",
         "  p   pause / resume the queue (a running clip finishes first)",
         "  R   retry a failed or cancelled job (asks first; clips already done",
         "      are kept) · r refresh",
         "  c   cancel a waiting or running job",
         "  u   re-queue a finished job: every clip is encoded again",
+        "  U   every mag's 320p proxies again, after every other job (asks first)",
         "  +/- priority of a waiting or running job (-9 … 9)",
         "  n   new ad-hoc job: mag → whole or files → profile; the output goes",
         "      to custom_encode/<mag>/<profile>/ and is not a proxy",

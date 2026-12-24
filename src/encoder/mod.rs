@@ -115,6 +115,14 @@ fn apply(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &st
             queue::requeue(db, &b.job, kind, now)?;
             Ok(format!("{kind} job {} for {folder} re-queued (every clip is encoded again)", short(&b.job)))
         }
+        A::JobRequeueAll => {
+            let every = queue::every_320p(db)?;
+            if every.jobs.is_empty() {
+                crate::bail!("there is no 320p job to queue again{}", with_left(&every));
+            }
+            queue::requeue_every_320p(db, &every, now)?;
+            Ok(format!("{} queued again, after every other job{}", every.count(), with_left(&every)))
+        }
         A::JobPriority => {
             let queue::JobRef { status: st, kind, folder } = queue::job_ref(db, &b.job)?;
             if !matches!(st, JobStatus::Queued | JobStatus::Running) {
@@ -130,6 +138,11 @@ fn apply(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &st
         A::JobNew => job_new(cfg, db, r, by, now),
         a => Err(Error::new(format!("unknown encoder action {:?}", a.as_str()))),
     }
+}
+
+/// `; ` and what [`queue::Every320p`] leaves as it is.
+fn with_left(e: &queue::Every320p) -> String {
+    e.left().into_iter().map(|l| format!("; {l}")).collect()
 }
 
 /// Cancel a job: a waiting one at once, the running one at its next clip.

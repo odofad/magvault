@@ -2501,6 +2501,11 @@ The owner decided on 20 December 2026, from MagPlay's Q20, that re-encoding ever
 
 - **`magvault encoder requeue --all-320p`** and a key on the Encoder screen requeue every 320p job, admin only, after a confirmation that names how many jobs and clips.
 - **When:** with Phase 8's changes to the 320p proxies (a keyframe each second, colour tags, and the audio rule of D54), which every existing proxy needs once.
+- **Built 24 December 2026:** the key is `U`, the command asks unless `--yes`. Choices made while building:
+  - Each mag's latest 320p job is queued again, with every clip, a cancelled or failed one too.
+  - The jobs get the lowest priority (-9), so a mag that comes in meanwhile does not wait for the whole archive.
+  - A proxy that is there stays `ready`. It is whole, and the new one replaces it in one step.
+  - A mag that is not on the server (cold, or being pulled back) keeps its old proxies, and the question says how many there are. Its job is re-queued when it is back.
 
 ### D54. Every audio channel becomes its own mono AAC stream (decided 2026-12-20)
 

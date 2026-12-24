@@ -52,9 +52,30 @@ impl App {
             // `r` refreshes, as on every screen; retry is `R` and asks first (owner, 21
             // December 2026: `r` here once re-queued a job a tester meant to refresh).
             KeyCode::Char('r') => Some(Action::Refresh),
+            KeyCode::Char('U') => {
+                self.ask_every_320p();
+                None
+            }
             KeyCode::Char(c @ ('R' | 'c' | 'u' | '+' | '-')) => self.job_key(c),
             _ => None,
         }
+    }
+
+    /// `U`: every mag's 320p proxies again (PLAN.md D53), after a question with the counts.
+    fn ask_every_320p(&mut self) {
+        let every = &self.data.every_320p;
+        let mut text = vec![
+            format!("Encode every 320p proxy again: {}?", every.count()),
+            "They run after every other job. A proxy is replaced when its new one is whole.".into(),
+        ];
+        if every.jobs.is_empty() {
+            text = vec!["There is no 320p job to queue again.".into()];
+        }
+        text.extend(every.left().into_iter().map(|l| format!("{l}.")));
+        self.popup = Some(match Request::bare(RequestAction::JobRequeueAll) {
+            Ok(r) if !every.jobs.is_empty() => Popup::Confirm { text, reqs: vec![r] },
+            _ => Popup::Message(text),
+        });
     }
 
     /// A key on the selected job: `R` retry, `c` cancel, `u` re-queue (each asks first), `+`
@@ -211,6 +232,21 @@ mod tests {
             ("job-new", "2026-12-02_A001", "prores-lt")
         );
         assert_eq!(reqs[0].encoder().unwrap().files, vec!["A001/C002.mov".to_string()]);
+    }
+
+    #[test]
+    fn every_320p_proxy_is_encoded_again_after_a_question_with_the_counts() {
+        let mut a = admin();
+        press(&mut a, &[ch('t'), ch('U')]);
+        assert!(screen(&a, 120, 36).contains("There is no 320p job to queue again."));
+        press(&mut a, &[key(KeyCode::Esc)]);
+        a.data.every_320p =
+            crate::encoder::queue::Every320p { jobs: vec!["j1".into(), "j2".into()], clips: 41, away: 3, running: 0 };
+        assert!(press(&mut a, &[ch('U')]).is_empty(), "asks first");
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("2 320p job(s), 41 clip(s)?") && s.contains("3 mag(s) not on the server"), "{s}");
+        let acts = press(&mut a, &[ch('y')]);
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::JobRequeueAll));
     }
 
     #[test]

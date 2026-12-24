@@ -21,6 +21,7 @@ pub(super) const FLAGS: &[&str] = &[
     "--yes",
     "-y",
     "--all",
+    "--all-320p",
     "--verify-hashes",
     "--write-pointer",
     "--help",

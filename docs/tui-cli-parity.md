@@ -255,6 +255,7 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 | `R` | retry (asks first; `r` refreshes) | `encoder retry <job>` | same |
 | `c` | cancel (confirm) | `encoder cancel <job>` | same |
 | `u` | re-queue (confirm) | `encoder requeue <job>` | same |
+| `U` | every mag's 320p proxies again (confirm, with the counts) | `encoder requeue --all-320p` | same |
 | `+` / `-` | priority | `encoder priority <job> <n>` | same |
 | `n` | new ad-hoc job: mag → whole or files → profile | `encoder clips <mag>`, then `encoder new <mag> --profile <id> [--file <rel>]…` | same (G6 closed in wave 5) |
 | `e` | open the Profile Editor on the encoder profiles | `magvault profiles --type encoder` | see Profile Editor screen |

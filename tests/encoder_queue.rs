@@ -125,6 +125,41 @@ fn retry_is_for_failed_or_cancelled_jobs_and_requeue_for_finished_ones() {
 }
 
 #[test]
+fn every_320p_job_is_queued_again_last_and_its_proxies_stay_ready() {
+    use magvault::mag::store::{self, MagStatus, ProxyStatus};
+    let s = install("eq-every");
+    let all = || apply(&s, &request(A::JobRequeueAll, |_| ()));
+    assert!(!all().ok(), "no job yet");
+    let old = proxy_job_at(&s, "2026-12-01T10:00:00Z");
+    let done = proxy_job_at(&s, "2026-12-01T10:05:00Z");
+    for job in [&old, &done] {
+        queue::mark_running(&s.db, job, NOW, 0, 0, "default-320p").unwrap();
+        queue::mark_done(&s.db, job, 2, NOW).unwrap();
+    }
+    let clips = store::clips_of(&s.db, &uuid(11)).unwrap();
+    store::set_proxy_status(&s.db, &clips[0].id, ProxyStatus::Ready, NOW).unwrap();
+    store::set_proxy_status(&s.db, &clips[1].id, ProxyStatus::Failed, NOW).unwrap();
+    let every = queue::every_320p(&s.db).unwrap();
+    assert_eq!((every.jobs.as_slice(), every.clips), ([done.clone()].as_slice(), 2), "the mag's latest job only");
+    let o = all();
+    assert!(o.ok() && o.message.starts_with("1 320p job(s), 2 clip(s) queued again, after every other job"), "{o:?}");
+    let j = queue::jobs(&s.db, 10).unwrap().into_iter().find(|j| j.id == done).unwrap();
+    assert_eq!((j.status, j.clips_done, j.priority), (JobStatus::Queued, 0, -9));
+    assert_eq!(status(&s, &old), JobStatus::Done);
+    assert_eq!(queue::clips_to_do(&s.db, &done).unwrap().len(), 2, "every clip");
+    let states: Vec<ProxyStatus> = store::clips_of(&s.db, &uuid(11)).unwrap().iter().map(|c| c.proxy_status).collect();
+    assert_eq!(states, [ProxyStatus::Ready, ProxyStatus::Pending], "a whole proxy stays ready until it is replaced");
+    // A running job goes on, and a mag that is not here keeps what it has.
+    queue::mark_running(&s.db, &done, NOW, 0, 0, "default-320p").unwrap();
+    let o = all();
+    assert!(!o.ok() && o.message.contains("1 job(s) running now go on"), "{o:?}");
+    queue::mark_done(&s.db, &done, 2, NOW).unwrap();
+    store::set_status(&s.db, &uuid(11), MagStatus::Cold, NOW).unwrap();
+    let o = all();
+    assert!(!o.ok() && o.message.contains("1 mag(s) not on the server keep the proxies they have"), "{o:?}");
+}
+
+#[test]
 fn priority_orders_the_waiting_jobs_within_its_bounds() {
     let s = install("eq-priority");
     let (older, newer) = (proxy_job_at(&s, "2026-12-01T10:00:00Z"), proxy_job_at(&s, "2026-12-01T10:05:00Z"));

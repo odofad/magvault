@@ -59,6 +59,7 @@ pub fn gather(cfg: &Config) -> Data {
         }
         d.jobs = crate::encoder::queue::jobs(&db, 8)?;
         crate::encoder::name_jobs(cfg, &db, &mut d.jobs)?;
+        d.every_320p = crate::encoder::queue::every_320p(&db)?;
         let cams = crate::profiles::load_cameras(&cfg.paths.cameras).profiles;
         let names = crate::mag::names::Names::load(&db, &cams)?;
         d.pulls = pulls(&db, &names)?;

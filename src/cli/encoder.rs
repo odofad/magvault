@@ -1,6 +1,6 @@
 //! `magvault encoder …` on the server (PLAN.md "Encoder module").
 
-use super::args::Cli;
+use super::args::{confirmed, Cli};
 use crate::error::{Error, Result};
 use crate::{config, db, encoder, mag, projects, util};
 
@@ -84,7 +84,14 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
         pos.get(i).cloned().ok_or_else(|| Error::new(format!("encoder {sub} needs {what}")))
     };
     use projects::Request;
+    let every = sub == "requeue" && cli.flag(&["--all-320p"]);
     let req = match sub {
+        "requeue" if every => {
+            if pos.len() > 1 {
+                bail!("encoder requeue takes a job or --all-320p, not both");
+            }
+            requeue_every_320p(&db()?, cli)?
+        }
         "retry" | "cancel" | "requeue" => {
             Request::on_job(action, &encoder::queue::find_job(&db()?, &arg(1, "a job")?)?)?
         }
@@ -112,10 +119,20 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
     {
         bail!("encoder {sub}: too many arguments");
     }
-    cli.reject_unknown(&[])?;
+    cli.reject_unknown(if every { &["--all-320p", "--yes", "-y"] } else { &[] })?;
     let o = projects::run(cfg, &req, wait)?;
     println!("{}", util::esc(&o.message));
     Ok(())
+}
+
+/// `encoder requeue --all-320p` (PLAN.md D53): asks first, with how many jobs and clips.
+fn requeue_every_320p(db: &db::Db, cli: &Cli) -> Result<projects::Request> {
+    let every = encoder::queue::every_320p(db)?;
+    let left: String = every.left().into_iter().map(|l| format!("; {l}")).collect();
+    if !every.jobs.is_empty() {
+        confirmed(cli.yes(), &format!("{}: every proxy is encoded again{left}", every.count()))?;
+    }
+    projects::Request::bare(projects::RequestAction::JobRequeueAll)
 }
 
 /// The one argument of `encoder show` / `encoder clips`.

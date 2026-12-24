@@ -379,6 +379,8 @@ pub fn job_ref(db: &Db, id: &str) -> Result<JobRef> {
 
 mod create;
 pub use create::{create, create_proxy_job, NewJob};
+mod again;
+pub use again::{every_320p, requeue_every_320p, Every320p};
 
 // ---- the worker -------------------------------------------------------------------------------
 

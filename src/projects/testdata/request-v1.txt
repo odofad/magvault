@@ -82,6 +82,11 @@ job: cce28b9f-0000-4000-8000-0000000000a1
 format: magvault-request/1
 seq: 7
 request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: job-requeue-320p
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
 action: job-priority
 job: cce28b9f-0000-4000-8000-0000000000a1
 priority: 2

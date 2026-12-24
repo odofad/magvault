@@ -67,7 +67,8 @@ impl Request {
 
     // ---- Encoder -----------------------------------------------------------------------
 
-    /// An action with no fields: `encoder-open`, `encoder-pause`, `encoder-resume`.
+    /// An action with no fields: `encoder-open`, `encoder-pause`, `encoder-resume`,
+    /// `job-requeue-320p`.
     pub fn bare(action: RequestAction) -> Result<Request> {
         of(action, &[])
     }
