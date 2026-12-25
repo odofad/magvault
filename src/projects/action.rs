@@ -33,6 +33,7 @@ crate::text_enum! {
         LogRevert = "log-revert",
         ExportCreate = "export-create",
         ExportAdd = "export-add",
+        ExportCheck = "export-check",
         MagMove = "mag-move",
         MagCopy = "mag-copy",
         MagRemove = "mag-remove",
@@ -49,6 +50,8 @@ crate::text_enum! {
         MagPull = "mag-pull",
         PullCancel = "pull-cancel",
         ZmagForget = "zmag-forget",
+        ZmagCheck = "zmag-check",
+        ZmagCheckStop = "zmag-check-stop",
         DriveFailing = "drive-failing",
         ProfileSave = "profile-save",
         ProfileDelete = "profile-delete",
@@ -78,7 +81,7 @@ pub enum Group {
     /// The Key module (admin only): a client key or a reader key added or revoked, or what a
     /// reader key may read changed.
     Keys,
-    /// The Zmag manager (admin only): copies, auto-backup, evict, unevict, purge, forget, a
+    /// The Zmag manager (admin only): copies and their checks, auto-backup, evict, unevict, purge, forget, a
     /// cold pull asked for (`mag-pull`, which programs with the right may send too) or cancelled,
     /// and a drive SMART calls failing (`drive-failing`: its serial in `name`, what the
     /// helper said in `notes`).
@@ -137,6 +140,7 @@ impl RequestAction {
             LogCard | LogComplete | LogReopen | LogRevert => &[K::Mag],
             ExportCreate => &[K::Export, K::Project, K::Name],
             ExportAdd => &[K::Export, K::Mag],
+            ExportCheck => &[K::Export],
             MagMove => &[K::Mag, K::Project, K::Target],
             MagCopy => &[K::Mag, K::Target],
             MagRemove => &[K::Mag, K::Project],
@@ -144,8 +148,8 @@ impl RequestAction {
             KeyAdd => &[K::Name, K::PublicKey],
             ReaderKeyAdd => &[K::Name, K::PublicKey, K::Folders, K::Limit, K::Pulls],
             ReaderKeySet => &[K::Name, K::Folders, K::Limit, K::Pulls],
-            KeyRevoke | ZmagAuto | ZmagForget => &[K::Name],
-            ZmagCopy => &[K::Mag, K::Name],
+            KeyRevoke | ZmagAuto | ZmagForget | ZmagCheckStop => &[K::Name],
+            ZmagCopy | ZmagCheck => &[K::Mag, K::Name],
             MagEvict | MagUnevict | MagPurge => &[K::Mag],
             MagPull => &[K::Mag, K::Reason],
             PullCancel => &[K::Pull],
@@ -164,11 +168,11 @@ impl RequestAction {
             EncoderOpen | EncoderPause | EncoderResume | JobRetry | JobCancel | JobRequeue | JobRequeueAll
             | JobPriority | JobNew => Group::Encoder,
             LogClip | LogCard | LogComplete | LogReopen | LogRevert => Group::Logging,
-            ExportCreate | ExportAdd | MagMove | MagCopy | MagRemove => Group::Library,
+            ExportCreate | ExportAdd | ExportCheck | MagMove | MagCopy | MagRemove => Group::Library,
             SettingsSave => Group::Settings,
             KeyAdd | KeyRevoke | ReaderKeyAdd | ReaderKeySet => Group::Keys,
-            ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | MagPull | PullCancel | ZmagForget
-            | DriveFailing => Group::Zmag,
+            ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | MagPull | PullCancel | ZmagForget | ZmagCheck
+            | ZmagCheckStop | DriveFailing => Group::Zmag,
             ProfileSave | ProfileDelete => Group::Profiles,
             LocationAdd | LocationRetire | PersonAdd | PersonRename => Group::Lists,
         }
@@ -293,13 +297,13 @@ mod tests {
             [
                 ("encoder", true, 9),
                 ("keys", true, 4),
-                ("library", true, 5),
+                ("library", true, 6),
                 ("lists", false, 4),
                 ("logging", false, 5),
                 ("profiles", true, 2),
                 ("project", false, 7),
                 ("settings", true, 1),
-                ("zmag", true, 9),
+                ("zmag", true, 11),
             ]
         );
     }

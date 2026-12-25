@@ -1,14 +1,15 @@
 //! The server's Export bins browser (PLAN.md "Export bins browser";
 //! docs/mockups/export-bins.md): the exports found under `bins/`, the selected one's card
-//! and its folder on disk. Read-only: no key here writes or sends anything. `e` / `l` open
-//! the export in the Library, where it is edited.
+//! and its folder on disk. No key here changes an export: `e` / `l` open it in the Library,
+//! where it is edited; `v` asks serve for a full check of its files (the admin's, D38).
 //!
 //! Files: this one (the state, its keys and the read), `view`.
 
 use super::{Action, App, Screen};
 use crate::config::Config;
 use crate::db::Db;
-use crate::library::bins::{self, Bin, DiskLine};
+use crate::library::bins::{self, Bin, BinStatus, DiskLine};
+use crate::projects::Request;
 use crate::tui::input::cycle_in;
 use crate::tui::library::{Library, Pane as LibPane, Selected};
 use crate::tui::widgets::Note;
@@ -118,8 +119,33 @@ impl App {
             }
             KeyCode::Char('r') => Some(Action::BinsRefresh),
             KeyCode::Char('e' | 'l') => self.edit_in_library(),
+            KeyCode::Char('v') => self.ask_full_check(),
             _ => None,
         }
+    }
+
+    /// `v`: ask before serve reads every file of the export (PLAN.md D38).
+    fn ask_full_check(&mut self) -> Option<Action> {
+        if self.producer {
+            self.bins.note = Some("admin only: the full check is a request to serve".into());
+            return None;
+        }
+        if self.busy() {
+            return None;
+        }
+        let b = self.bins.selected()?;
+        let copied = b.mags.iter().filter(|m| matches!(m.status, BinStatus::Done | BinStatus::Changed)).count();
+        let Some(id) = b.export_id.as_ref().filter(|_| copied > 0 && !b.building) else {
+            self.bins.note = Some(format!("{} has no copied mag to check", b.name));
+            return None;
+        };
+        let text = vec![
+            format!("Read every file of {} ({copied} mag(s)) and check its hash?", b.name),
+            "It can take long; copies go first. The result shows here and in the log.".into(),
+        ];
+        let reqs = vec![Request::export_check(id).ok()?];
+        self.popup = Some(super::Popup::Confirm { text, reqs });
+        None
     }
 
     /// `e` / `l`: the Library on this export's project.
@@ -148,7 +174,7 @@ pub(super) mod fixtures {
     //! The browser on the mockup's sample, for this module's tests and the drawing's.
     use super::super::tests::{app, ch, press};
     use super::*;
-    use crate::library::bins::{BinMag, BinStatus};
+    use crate::library::bins::BinMag;
     use crate::library::card::{CardMag, ExportCard};
 
     pub const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";
@@ -175,6 +201,7 @@ pub(super) mod fixtures {
             card: Some(card),
             problem: None,
             building: false,
+            to_check: 0,
             export_id: Some(X.into()),
             mags,
         }
@@ -205,6 +232,7 @@ pub(super) mod fixtures {
                 card: None,
                 problem: Some("no exportcard.txt in this folder".into()),
                 building: false,
+                to_check: 0,
                 export_id: None,
                 mags: Vec::new(),
             },
@@ -297,6 +325,27 @@ mod tests {
     }
 
     #[test]
+    fn v_asks_before_a_full_check_and_is_the_admins() {
+        use crate::tui::server::Popup;
+        let mut a = browser();
+        a.producer = true;
+        assert!(press(&mut a, &[ch('v')]).is_empty() && a.popup.is_none());
+        assert!(a.bins.note.as_deref().unwrap().contains("admin only"));
+        a.producer = false;
+        press(&mut a, &[ch('v')]);
+        assert!(matches!(&a.popup, Some(Popup::Confirm { text, .. }) if text[0].contains("Bamba-Cutaways (1 mag(s))")));
+        let acts = press(&mut a, &[ch('y')]);
+        assert!(
+            matches!(acts.as_slice(), [Action::Submit(r)] if r[0] == Request { id: r[0].id.clone(), ..Request::export_check(X).unwrap() })
+        );
+        let mut a = browser();
+        a.producer = false;
+        a.bins.sel = 2;
+        assert!(press(&mut a, &[ch('v')]).is_empty() && a.popup.is_none());
+        assert!(a.bins.note.as_deref().unwrap().contains("no copied mag to check"));
+    }
+
+    #[test]
     fn load_reads_the_bins_and_keeps_the_selection() {
         let s = crate::testkit::server("tui-bins-load");
         for n in ["A-first", "B-second"] {
@@ -315,7 +364,6 @@ mod tests {
 
     #[test]
     fn the_jump_opens_the_export_and_its_project_in_the_library() {
-        use crate::projects::Request;
         let s = crate::testkit::server("tui-bins-jump");
         let other = "cce28b9f-0000-4000-8000-0000000000a0";
         crate::testkit::project(&s.db, other, "Aardvark", crate::projects::Kind::Real, Some(25));

@@ -81,7 +81,9 @@ What the settings do:
 ## Using it
 
 - An export appears only when Magvault has copied every mag on it and checked every file against its SHA-256. Until then it is hidden (`.exporting-<name>`); Export bins and `magvault bins` show it as being built.
-- People copy an export to their machine, then may delete it, or a mag in it, from the share when done.
+- People copy an export to their machine, then may delete it, or a mag in it, from the share when done. Magvault looks every 10 minutes: a deleted export is listed as `removed`, one with a mag missing or a file altered as `changed`.
+- Exporting under the name of a removed export brings it back, with the mags exported then.
+- The look compares names, sizes and dates. To have every file's hash checked, press `v` in Export bins or run `magvault exports check <export>`.
 - Don't put your own files in the share. It is a drop folder, not storage, and Magvault ignores anything that isn't an export.
 - To export more, the admin uses the Library (`e`, `E`) or `magvault exports`. A mag exported again is checked, and copied again if it was deleted or changed. Nobody exports by copying files into the share.
 

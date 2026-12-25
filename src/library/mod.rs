@@ -6,7 +6,7 @@
 //!
 //! An export is a folder `bins/<name>/` holding `exportcard.txt` (the record, [`card`]) and
 //! a copy of each of its mags; the database indexes it ([`store`]). serve's worker copies
-//! the mags in ([`export`]).
+//! the mags in ([`export`]), and notices what people deleted or changed there ([`watch`]).
 
 pub mod apply;
 pub mod bins;
@@ -18,6 +18,7 @@ pub mod search;
 pub mod sort;
 pub mod source;
 pub mod store;
+pub mod watch;
 
 /// An export as the Library screens show it: its header, its mags with their copy state and
 /// its cold pulls.
@@ -37,6 +38,9 @@ pub struct ExportName {
     pub name: String,
     /// Empty when its project was removed.
     pub project_id: String,
+    /// Its folder was deleted from the bins (D38); exporting under its name brings it back.
+    /// Known on the server only.
+    pub removed: bool,
 }
 
 /// The longest export name, in characters.

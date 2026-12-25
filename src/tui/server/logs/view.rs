@@ -33,14 +33,30 @@ fn level_style(l: Level) -> Style {
 }
 
 /// A filter row: its label, then each choice; the chosen one stands out, and in the
-/// focused row it is marked.
-fn choices(label: &str, items: &[String], at: usize, focus: Focus) -> Line<'static> {
+/// focused row it is marked. A row wider than `w` starts later, so that the chosen one is on
+/// the screen, and says with … where there are more.
+fn choices(label: &str, items: &[String], at: usize, focus: Focus, w: usize) -> Line<'static> {
+    let room = w.saturating_sub(9);
+    // What a stretch takes: two spaces between choices, the brackets, a … where it is cut.
+    let wide = |r: std::ops::Range<usize>| {
+        let cut = 3 * (usize::from(r.start > 0) + usize::from(r.end < items.len()));
+        let marks = if focus == Focus::On { 2 } else { 0 };
+        items[r].iter().map(|i| i.chars().count() + 2).sum::<usize>().saturating_sub(2) + marks + cut
+    };
+    let start = (0..=at).find(|s| wide(*s..at + 1) <= room).unwrap_or(at);
+    let end = (at + 1..=items.len()).rev().find(|e| wide(start..*e) <= room).unwrap_or(at + 1);
     let mut spans = vec![Span::raw(format!(" {label:<8}"))];
-    for (i, it) in items.iter().enumerate() {
+    if start > 0 {
+        spans.push(Span::styled("…  ", dim()));
+    }
+    for (i, it) in items.iter().enumerate().take(end).skip(start) {
         let style = if i == at { Style::default().add_modifier(Modifier::REVERSED) } else { dim() };
         let text = if i == at && focus == Focus::On { format!("[{it}]") } else { it.clone() };
         spans.push(Span::styled(text, style));
         spans.push(Span::raw("  "));
+    }
+    if end < items.len() {
+        spans.push(Span::styled("…", dim()));
     }
     Line::from(spans)
 }
@@ -49,10 +65,11 @@ fn filter_pane(f: &mut Frame, area: Rect, l: &Logs) {
     let modules: Vec<String> = std::iter::once("all".to_string()).chain(l.modules.iter().cloned()).collect();
     let levels: Vec<String> = LEVELS.iter().map(|v| v.map_or("all", Level::as_str).to_string()).collect();
     let on = l.pane == Pane::Filter;
+    let w = area.width.saturating_sub(2) as usize;
     let focus = |r: FilterRow| if on && l.row == r { Focus::On } else { Focus::Off };
     let lines = vec![
-        choices("module", &modules, l.mi, focus(FilterRow::Module)),
-        choices("level", &levels, l.li, focus(FilterRow::Level)),
+        choices("module", &modules, l.mi, focus(FilterRow::Module), w),
+        choices("level", &levels, l.li, focus(FilterRow::Level), w),
     ];
     f.render_widget(Paragraph::new(lines).block(pane("1 Filter", on)), area);
 }
@@ -231,5 +248,22 @@ mod tests {
         press(&mut a, &[key(KeyCode::F(1))]);
         assert!(screen(&a, 120, 36).contains("Help · Logs"));
         let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_filter_row_wider_than_the_pane_keeps_the_chosen_one_in_sight() {
+        let items: Vec<String> = (0..12).map(|i| format!("module{i:02}")).collect();
+        let row = |at| {
+            let l = super::choices("module", &items, at, super::Focus::On, 60);
+            l.spans.iter().map(|s| s.content.to_string()).collect::<String>()
+        };
+        for (at, chosen) in items.iter().enumerate() {
+            let r = row(at);
+            assert!(r.contains(&format!("[{chosen}]")) && r.trim_end().chars().count() <= 60, "{at}: {r}");
+            assert_eq!(r.trim_end().ends_with('…'), !r.contains("module11"), "{r}");
+            assert_eq!(r.contains("module   …") || r.contains("module  …"), !r.contains("module00"), "{r}");
+        }
+        let all = super::choices("level", &items[..3], 1, super::Focus::Off, 60);
+        assert!(!all.spans.iter().any(|s| s.content.contains('…')), "a short row is whole");
     }
 }

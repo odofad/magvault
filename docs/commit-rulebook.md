@@ -61,8 +61,8 @@ Examples:
 
 ## 8. Push
 
-- Push to `dev` only when the full suite has passed (Phase 1 as root included) or the change is docs-only.
-- Do not force-push `dev` or `main`. `main` is made from `dev` by `scripts/publish-main.sh` (PLAN.md D59).
+- Push to `dev2` only when the full suite has passed (Phase 1 as root included) or the change is docs-only.
+- Do not force-push `dev2`, `dev` or `main`. `main` is made from `dev` by `scripts/publish-main.sh` (PLAN.md D59).
 - A hardware retest is required before the next feature slice when the commit touched ingest, serve, the encoder or the root helper.
 
 ## 9. Message examples

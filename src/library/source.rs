@@ -103,10 +103,19 @@ impl Source for Database<'_> {
         Ok(lg::parse_clips(&lg::clips_text(&self.db, &self.cfg.paths.proxies, mag)?))
     }
     fn exports(&self) -> Result<Vec<ExportName>> {
-        Ok(lg::parse_exports(&lg::exports_text(&self.db)?))
+        super::watch::names(self.cfg, &self.db)
     }
     fn export(&self, id: &str) -> Result<Option<ExportView>> {
-        Ok(lg::parse_export(&lg::export_text(&self.db, id)?))
+        let mut v = lg::parse_export(&lg::export_text(&self.db, id)?);
+        // How each copy differs now (D38): a look at the bins, which the gate's text has not.
+        if let (Some(v), Some(e)) = (&mut v, super::store::get(&self.db, id)?) {
+            for now in super::watch::mags(self.cfg, &self.db, &e)? {
+                if let Some(m) = v.mags.iter_mut().find(|m| m.mag_id == now.mag_id) {
+                    m.changed = now.changed;
+                }
+            }
+        }
+        Ok(v)
     }
 }
 

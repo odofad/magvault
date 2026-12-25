@@ -36,6 +36,8 @@ fn placed(m: &MagSize, zmag: &str) -> Placement {
         status: PlacementStatus::Complete,
         copy_number: Some(1),
         copied_at: "2025-09-30T11:42:00Z".into(),
+        verified_at: String::new(),
+        check_asked: false,
         error: String::new(),
     }
 }

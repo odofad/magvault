@@ -101,7 +101,11 @@ export folder as it is: `exportcard.txt`, its backup, and the mag folders with t
 - **A mag's status:** `done` once copied and every file checked against its stored SHA-256;
   `copying` while it is; `failed` when its copy failed; otherwise `cold` when it is not online
   (cold, or being pulled back) and `warm` when it is.
-- **An export's status:** `failed` if any mag failed, then `cold` if any is cold, `done` when
+- **What people did in the bins (D38):** a copied mag is `changed` when it is missing or a file
+  has another size or date (`v` checks the hashes too); an export whose folder is gone is
+  `removed`, dim, and stays listed.
+- **An export's status:** `removed`, then `failed` if any mag failed, `changed` if any is
+  changed, then `cold` if any is cold, `done` when
   every mag is copied, `copying` while some are, `warm` otherwise (an empty card too).
 - **Being built:** an export is hidden from the share (`bins/.exporting-<name>/`) until every
   mag on it is in. The list shows it dim; its card's title says `(hidden: being built)`.

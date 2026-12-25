@@ -144,20 +144,22 @@ The server TUI (PLAN.md "Library module"); the client's is above. `magvault mags
 | — | the selected mag's details: camera, shoot day, location, kind, frame rates, clips, size, the exports it is on, its folder | `magvault mags show <mag>` (its exports: `magvault exports show <export>`) | done |
 | `e` | export the selected mag, whole, into a folder in the bins the admin names (a name prompt offering the mag's name; a name of one of the project's exports adds to it): `export-create` when new, `export-add`; a cold mag gets its cold-pull request | `magvault exports new <name> --project <p>`, `exports add <export> <mag>` | done |
 | `/` | the basic search (D35): words ANDed over the logging and the mags' names, folder, camera, location and projects; the mags found with their project and count of matching clips; Enter opens one | `magvault mags search <word>…` (server) | done |
-| `m` | move the selected mag to another project (a popup of open real projects and Unassigned, filtered as typed; asks first): `mag-move` | `magvault mags move <mag> --project <from> --into <project>` | done |
-| `c` | copy it to another project (it stays where it is): `mag-copy` | `magvault mags copy <mag> --into <project>` | done |
-| `u` | remove it from the project browsed, asking first (how many of the project's exports it is on); its last project gone, it is in Unassigned: `mag-remove` | `magvault mags remove <mag> --project <project>` | done |
-| `z` | send the project to a zmag (the Project manager's popup, D6) | `magvault zmags project <project> <zmag>` | done |
+| `Space`, `Shift+↑↓` | mark mags: `e`, `m`, `c`, `u` and `z` act on the marked ones; each as one request, all or none (D7) | several mags in one command (`mags move`, `copy`, `remove`, `exports add`) | done |
+| `m` | move the selected mag to another project (a popup of open real projects and Unassigned, filtered as typed; asks first): `mag-move` | `magvault mags move <mag>… --project <from> --into <project>` | done |
+| `c` | copy it to another project (it stays where it is): `mag-copy` | `magvault mags copy <mag>… --into <project>` | done |
+| `u` | remove it from the project browsed, asking first (how many of the project's exports it is on); its last project gone, it is in Unassigned: `mag-remove` | `magvault mags remove <mag>… --project <project>` | done |
+| `z` | send the marked mags, or the project, to a zmag (the Project manager's popup, D6) | `magvault zmags project <project> <zmag>`, `zmags copy <mag> <zmag>` | done |
 | `E` | export every mag of the project (the prompt offers the project's name) | `magvault exports new <name> --project <p>`, `exports add <export> --all` | done |
 | — | an export: its mags with their copy state, and its cold pulls | `magvault exports`, `exports show <export>` | done |
 
 ### Export bins screen
 
-Read-only (PLAN.md "Export bins browser"). `magvault bins` was added in Phase 5 (G9).
+No key changes an export (PLAN.md "Export bins browser"). `magvault bins` was added in Phase 5 (G9).
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | the exports under `bins/`: name, project, created date, status (warm / cold / copying / done) | `magvault bins` | done |
+| — | the exports under `bins/`: name, project, created date, status (warm / cold / copying / done / failed / changed / removed) | `magvault bins` | done |
+| `v` | a full check: serve reads every copied file and checks its hash, asking first (admin; D38) | `magvault exports check <export>` | done |
 | Enter | an export's card with each clip's status, and its folder on disk | `magvault bins show <export>` | done |
 | `e` / `l` | open the export's project in the Library | — | n/a (navigation) |
 | — | an export being built (hidden from the share until every mag is in): dim, its card titled `(hidden: being built)` | `magvault bins` (`hidden until every mag is in`) | done |
@@ -201,6 +203,7 @@ through sudo (the password asked every time) and are logged as the screen logs t
 |---|---|---|---|
 | — | online mags with their copies, a tab per zmag with its mags, the copy running and queued, open cold pulls | `magvault zmags`, `zmags mags [--project <p>]`, `zmags show <zmag>` | done |
 | `c` | copy the selected mag to the selected zmag (`zmag-copy` to serve: rsync, then the SHA-256 check) | `magvault zmags copy <mag> <zmag>` | done |
+| `v`, `V` | check the selected copy on the selected zmag again, or every copy on it (`zmag-check`); `V` while checks wait stops them (`zmag-check-stop`) | `magvault zmags check <zmag> [<mag>…]`, `zmags check <zmag> --stop` | done |
 | `e` | evict the selected mag to cold (`mag-evict`; needs copies on two zmags) | `magvault zmags evict <mag>` | done |
 | `b`: `u`, `d` | recycle bin: hot & cold mags; back online (`mag-unevict`); clear after a typed yes (`mag-purge`) | `magvault zmags bin`, `zmags unevict <mag>…`, `zmags purge <mag>… --yes` | done |
 | `i`, `x` | import the zmags on attached drives; eject the selected zmag | `magvault zmags import`, `zmags eject <zmag>` | done |

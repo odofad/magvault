@@ -12,7 +12,7 @@ use crate::error::{Error, Result};
 use crate::library::gate::LibProject;
 use crate::library::gate::{LibClip, LibMag};
 use crate::library::source::{Database, Source};
-use crate::library::store::{ColdPull, ExportMag, ExportState, PullStatus};
+use crate::library::store::{ColdPull, ExportMag, ExportState, PullStatus, Since};
 use crate::library::ExportName;
 use crate::projects::Request;
 use crate::{client, config, projects, util};
@@ -83,7 +83,7 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
     let project = cli.take("--project");
     let to = cli.take("--into");
     let all = cli.flag(&["--all"]);
-    cli.reject_unknown(&[])?;
+    cli.reject_unknown(&["--all"])?;
     let pos = cli.positional.clone();
     let sub = pos.first().map(String::as_str).unwrap_or("list");
     let args = &pos[pos.len().min(1)..];
@@ -91,16 +91,16 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
         ("mags", "list", []) => mag_list(lib, project.as_deref())?,
         ("mags", "show", [m]) => mag_show(lib, m)?,
         ("mags", "search", words) if !words.is_empty() => mag_search(lib, &words.join(" "))?,
-        ("mags", "move", [m]) => {
+        ("mags", "move", ms @ [_, ..]) => {
             let (from, to) =
                 (need(project, "mags move", "--project <from>")?, need(to, "mags move", "--into <project>")?);
-            vec![mag_sort(lib, m, Some(&from), Some(&to))?]
+            vec![mag_sort(lib, ms, Some(&from), Some(&to))?]
         }
-        ("mags", "copy", [m]) if project.is_none() => {
-            vec![mag_sort(lib, m, None, Some(&need(to, "mags copy", "--into <project>")?))?]
+        ("mags", "copy", ms @ [_, ..]) if project.is_none() => {
+            vec![mag_sort(lib, ms, None, Some(&need(to, "mags copy", "--into <project>")?))?]
         }
-        ("mags", "remove", [m]) if to.is_none() => {
-            vec![mag_sort(lib, m, Some(&need(project, "mags remove", "--project <project>")?), None)?]
+        ("mags", "remove", ms @ [_, ..]) if to.is_none() => {
+            vec![mag_sort(lib, ms, Some(&need(project, "mags remove", "--project <project>")?), None)?]
         }
         _ if to.is_some() => bail!("--into is for `mags move` and `mags copy`"),
         ("exports", "new", [name]) => {
@@ -112,9 +112,10 @@ fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {
         _ if all => bail!("--all is for `exports add <export> --all`"),
         ("exports", "list", []) => export_list(lib)?,
         ("exports", "show", [e]) => export_show(lib, &find_export(lib, e)?)?,
+        ("exports", "check", [e]) => vec![lib.send(&Request::export_check(&find_export(lib, e)?.id)?)?],
         ("exports", "add", [e, mags @ ..]) if !mags.is_empty() => export_add(lib, e, mags)?,
         ("mags", "list" | "show" | "search" | "move" | "copy" | "remove", _)
-        | ("exports", "list" | "show" | "new" | "add", _) => {
+        | ("exports", "list" | "show" | "new" | "add" | "check", _) => {
             bail!("{cmd} {sub}: wrong arguments (see `magvault {cmd} --help`)")
         }
         (_, other, _) => bail!("unknown {cmd} action {other:?} (see `magvault {cmd} --help`)"),
@@ -131,19 +132,21 @@ fn need(v: Option<String>, what: &str, opt: &str) -> Result<String> {
 }
 
 /// `mags move <mag> --project <from> --into <p>`, `mags copy <mag> --into <p>`, `mags remove <mag>
-/// --project <p>`: the Library's `m`, `c` and `u` (PLAN.md D7), one request each.
-fn mag_sort(lib: &dyn Lib, key: &str, from: Option<&str>, to: Option<&str>) -> Result<String> {
-    let (_, m) = find_mag(lib, key)?;
+/// --project <p>`: the Library's `m`, `c` and `u` (PLAN.md D7), one request each. Several mags
+/// go in the one request: all of them or none.
+fn mag_sort(lib: &dyn Lib, keys: &[String], from: Option<&str>, to: Option<&str>) -> Result<String> {
+    let ids: Vec<String> = keys.iter().map(|k| find_mag(lib, k).map(|(_, m)| m.mag.id)).collect::<Result<_>>()?;
+    let Some((mag, also)) = ids.split_first() else { bail!("a mag is needed") };
     let all = lib.read().projects()?;
     let from = from.map(|k| project(&all, k)).transpose()?;
     let to = to.map(|k| project(&all, k)).transpose()?;
     let r = match (from, to) {
-        (Some(f), Some(t)) => Request::mag_move(&m.mag.id, &f.id, &t.id)?,
-        (None, Some(t)) => Request::mag_copy(&m.mag.id, &t.id)?,
-        (Some(f), None) => Request::mag_remove(&m.mag.id, &f.id)?,
+        (Some(f), Some(t)) => Request::mag_move(mag, &f.id, &t.id)?,
+        (None, Some(t)) => Request::mag_copy(mag, &t.id)?,
+        (Some(f), None) => Request::mag_remove(mag, &f.id)?,
         (None, None) => bail!("a project to leave or to join is needed"),
     };
-    lib.send(&r)
+    lib.send(&r.with_mags(also))
 }
 
 /// A project by its name or UUID.
@@ -283,7 +286,8 @@ fn export_list(lib: &dyn Lib) -> Result<Vec<String>> {
     let mut out = vec![format!("{:<w$}project", "export")];
     for e in exports {
         let p = projects.iter().find(|p| p.id == e.project_id).map(LibProject::label).unwrap_or_else(|| "—".into());
-        out.push(format!("{:<w$}{p}", e.name));
+        let removed = if e.removed { "  (removed from the bins)" } else { "" };
+        out.push(format!("{:<w$}{p}{removed}", e.name));
     }
     if out.len() == 1 {
         out.push("no exports yet (`magvault exports new`)".into());
@@ -320,7 +324,8 @@ fn copy_word(m: &ExportMag, pulls: &[ColdPull]) -> &'static str {
     if m.state == ExportState::Pulling && !pulls.iter().any(coming) {
         return "waits";
     }
-    m.state.as_str()
+    let since = if m.changed.is_empty() { Since::Kept } else { Since::Changed };
+    since.word(m.state)
 }
 
 /// An export as the screen shows it: its mags with where each copy stands, and the cold
@@ -329,13 +334,18 @@ fn export_show(lib: &dyn Lib, e: &ExportName) -> Result<Vec<String>> {
     let v = lib.read().export(&e.id)?.ok_or_else(|| Error::new(format!("the server has no export {:?}", e.name)))?;
     let mut out = vec![
         format!("export   {}", v.name),
-        String::new(),
+        // An empty line, or what became of its folder (D38).
+        match e.removed {
+            true => "removed  its folder was deleted from the bins; adding a mag brings it back with that mag".into(),
+            false => String::new(),
+        },
         format!("mags ({}: copy, on the server, folder)", v.mags.len()),
     ];
     for m in &v.mags {
         out.push(format!("  {:<9}{:<9}{}", copy_word(m, &v.pulls), state_word(m.mag_status), m.folder));
-        if !m.error.is_empty() {
-            out.push(format!("           {}", crate::util::esc(&m.error)));
+        // Why its copy failed, or how the copy differs now (D38).
+        for why in [&m.error, &m.changed].into_iter().filter(|w| !w.is_empty()) {
+            out.push(format!("           {}", crate::util::esc(why)));
         }
     }
     if v.mags.is_empty() {
@@ -360,31 +370,40 @@ fn state_word(s: crate::mag::store::MagStatus) -> &'static str {
 /// `exports new <name> --project <p>`: a name the bins can take, not used yet.
 fn export_new(lib: &dyn Lib, name: &str, key: &str) -> Result<String> {
     crate::library::check_name(name).map_err(Error::new)?;
-    if lib.read().exports()?.iter().any(|e| e.name == name) {
+    if lib.read().exports()?.iter().any(|e| e.name == name && !e.removed) {
         bail!("there is an export named {name} already (`exports add` adds to it)");
     }
     let p = project(&lib.read().projects()?, key)?;
     lib.send(&Request::export_create(&util::uuid_v4()?, &p.id, name)?)
 }
 
-/// `exports add <export> <mag>…`: each whole mag (by name, folder or UUID) added in order.
+/// `exports add <export> <mag>…`: the whole mags (by name, folder or UUID) in one request.
 fn export_add(lib: &dyn Lib, export: &str, keys: &[String]) -> Result<Vec<String>> {
     let e = find_export(lib, export)?;
     let ids: Vec<String> = keys.iter().map(|k| find_mag(lib, k).map(|(_, m)| m.mag.id)).collect::<Result<_>>()?;
-    ids.iter().map(|m| lib.send(&Request::export_add(&e.id, m)?)).collect()
+    send_add(lib, &e.id, &ids)
 }
 
 /// `exports add <export> --all`: every mag of the export's project not on it yet.
 fn export_add_all(lib: &dyn Lib, export: &str) -> Result<Vec<String>> {
     let e = find_export(lib, export)?;
-    let on: Vec<String> =
-        lib.read().export(&e.id)?.map(|v| v.mags.into_iter().map(|m| m.mag_id).collect()).unwrap_or_default();
+    // A removed export comes back with the mags added now: none is on it.
+    let on: Vec<String> = match lib.read().export(&e.id)? {
+        Some(v) if !e.removed => v.mags.into_iter().map(|m| m.mag_id).collect(),
+        _ => Vec::new(),
+    };
     let left: Vec<String> =
         lib.read().mags(&e.project_id)?.into_iter().map(|m| m.mag.id).filter(|id| !on.contains(id)).collect();
     if left.is_empty() {
         bail!("every mag of the project is on {} already", e.name);
     }
-    left.iter().map(|m| lib.send(&Request::export_add(&e.id, m)?)).collect()
+    send_add(lib, &e.id, &left)
+}
+
+/// All of the mags onto the export, or none.
+fn send_add(lib: &dyn Lib, export: &str, mags: &[String]) -> Result<Vec<String>> {
+    let Some((first, also)) = mags.split_first() else { bail!("no mag to add") };
+    Ok(vec![lib.send(&Request::export_add(export, first)?.with_mags(also))?])
 }
 
 #[cfg(test)]
@@ -443,7 +462,7 @@ mod tests {
             ])
         }
         fn exports(&self) -> Result<Vec<ExportName>> {
-            Ok(vec![ExportName { id: X.into(), name: "Cuts".into(), project_id: P.into() }])
+            Ok(vec![ExportName { id: X.into(), name: "Cuts".into(), project_id: P.into(), removed: false }])
         }
         fn export(&self, _: &str) -> Result<Option<ExportView>> {
             Ok(Some(ExportView { id: X.into(), name: "Cuts".into(), project_id: P.into(), ..Default::default() }))
@@ -520,6 +539,9 @@ mod tests {
             error: String::new(),
             added_at: String::new(),
             done_at: String::new(),
+            changed: String::new(),
+            hash_error: String::new(),
+            check_asked: false,
         };
         let dock = pull(PullStatus::DockNeeded, "zmag-02 or zmag-05");
         assert_eq!(pull_word(&dock), "waits for zmag-02 or zmag-05");
@@ -529,7 +551,7 @@ mod tests {
     }
 
     #[test]
-    fn export_requests_are_checked_and_sent_in_order() {
+    fn export_requests_are_checked_and_sent() {
         let f = fake();
         assert!(export_new(&f, "Cuts", "Bamba").unwrap_err().msg().contains("already"));
         assert!(export_new(&f, ".hidden", "Bamba").is_err());
@@ -547,17 +569,25 @@ mod tests {
             (sent[1].action, sent[1].library().unwrap().export.as_str(), sent[1].library().unwrap().mag.as_str()),
             (RequestAction::ExportAdd, X, M)
         );
-        let all: Vec<&str> = sent[2..].iter().map(|r| r.library().unwrap().mag.as_str()).collect();
-        assert_eq!(all.len(), 2, "{all:?}");
+        assert_eq!(sent.len(), 3, "one request for all of them");
+        assert_eq!(sent[2].library().unwrap().mags().count(), 2);
     }
 
     #[test]
     fn a_mag_is_moved_copied_and_removed_by_its_name_and_the_projects() {
         let f = fake();
-        mag_sort(&f, "2026_12_01_Bamba_FX6_Mag01", Some("Bamba"), Some(P)).unwrap();
-        mag_sort(&f, "20261201_a", None, Some("bamba")).unwrap();
-        mag_sort(&f, M, Some("Bamba"), None).unwrap();
-        assert!(mag_sort(&f, M, Some("Nope"), None).is_err(), "no such project: nothing sent");
+        let key = |k: &str| [k.to_string()];
+        mag_sort(&f, &key("2026_12_01_Bamba_FX6_Mag01"), Some("Bamba"), Some(P)).unwrap();
+        mag_sort(&f, &key("20261201_a"), None, Some("bamba")).unwrap();
+        mag_sort(&f, &key(M), Some("Bamba"), None).unwrap();
+        assert!(mag_sort(&f, &key(M), Some("Nope"), None).is_err(), "no such project: nothing sent");
+        // Several mags are one request; one that is not found and nothing is sent.
+        let two = ["20261201_a".to_string(), "20261202_b".to_string()];
+        assert!(mag_sort(&f, &[two[0].clone(), "nope".into()], None, Some("Bamba")).is_err());
+        assert_eq!(f.sent.borrow().len(), 3);
+        mag_sort(&f, &two, None, Some("Bamba")).unwrap();
+        let last = f.sent.borrow_mut().pop().unwrap();
+        assert_eq!(last.library().unwrap().mags().collect::<Vec<_>>(), [M, "m2"]);
         let sent = f.sent.borrow();
         let got: Vec<(RequestAction, &str, &str, &str)> = sent
             .iter()

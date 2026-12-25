@@ -8,9 +8,14 @@
 //! not online (cold, or being pulled back) and `warm` when it is. An export is `failed` if
 //! any mag failed, then `cold` if any is cold, `done` when every mag is copied, `copying`
 //! while some are copied or being copied, and `warm` otherwise.
+//!
+//! What people did in the bins (D38, [`super::watch`]) is looked at in every read: a copied
+//! mag that is missing or not as it was copied is `changed`, and so is its export; an export
+//! whose folder is gone is `removed`, and stays listed from the database.
 
 use super::card::{self, ExportCard};
-use super::store::{self as exports, ExportState};
+use super::store::{self as exports, Export, ExportMag, ExportState};
+use super::watch;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::Result;
@@ -20,13 +25,15 @@ use std::path::{Path, PathBuf};
 
 crate::text_enum! {
     /// A mag's or an export's status in the browser (PLAN.md: warm / cold / copying / done,
-    /// and failed).
+    /// and failed; changed and removed, D38).
     pub enum BinStatus {
         Warm = "warm",
         Cold = "cold",
         Copying = "copying",
         Done = "done",
         Failed = "failed",
+        Changed = "changed",
+        Removed = "removed",
     }
 }
 
@@ -38,7 +45,7 @@ pub struct BinMag {
     /// the database does not know.
     pub name: String,
     pub status: BinStatus,
-    /// Why its copy failed (empty otherwise).
+    /// Why its copy failed, or how it is changed (empty otherwise).
     pub error: String,
 }
 
@@ -56,6 +63,8 @@ pub struct Bin {
     pub export_id: Option<String>,
     /// Still being built: hidden as `bins/.exporting-<name>/` until every mag is in (D35).
     pub building: bool,
+    /// How many of its mags still wait for the full check asked for.
+    pub to_check: usize,
     pub mags: Vec<BinMag>,
 }
 
@@ -65,8 +74,15 @@ impl Bin {
         self.card.as_ref().map(|_| export_status(&self.mags))
     }
 
-    /// Why the export failed: the first failed mag's reason, with what to do.
-    pub fn why_failed(&self) -> Option<String> {
+    /// Why the export failed or is changed: the first such mag's reason, with what to do.
+    pub fn why(&self) -> Option<String> {
+        if self.status() == Some(BinStatus::Removed) {
+            return Some("its folder was deleted from the bins; export under this name again to bring it back".into());
+        }
+        if self.status() == Some(BinStatus::Changed) {
+            let m = self.mags.iter().find(|m| m.status == BinStatus::Changed)?;
+            return Some(format!("{}: {}; export the mag again to put it right", m.name, m.error));
+        }
         let m = self.mags.iter().find(|m| m.status == BinStatus::Failed)?;
         // The reason of an export that cannot be shown says it itself.
         let next = if m.error.contains("add it again") { "" } else { "; add the mag again to retry" };
@@ -88,10 +104,12 @@ impl Bin {
         self.card.as_ref().map(|c| c.created.get(..10).unwrap_or(&c.created)).unwrap_or("")
     }
 
-    /// How many mags have each status, in the order done, copying, warm, cold, failed.
-    pub fn counts(&self) -> [(BinStatus, usize); 5] {
+    /// How many mags have each status, in the order done, copying, warm, cold, failed,
+    /// changed, removed.
+    pub fn counts(&self) -> [(BinStatus, usize); 7] {
+        use BinStatus::*;
         let n = |s: BinStatus| self.mags.iter().filter(|c| c.status == s).count();
-        [BinStatus::Done, BinStatus::Copying, BinStatus::Warm, BinStatus::Cold, BinStatus::Failed].map(|s| (s, n(s)))
+        [Done, Copying, Warm, Cold, Failed, Changed, Removed].map(|s| (s, n(s)))
     }
 }
 
@@ -111,8 +129,12 @@ pub fn mag_status(copy: ExportState, mag: Option<MagStatus>) -> BinStatus {
 /// An export's status from its mags' (PLAN.md "Status rules").
 pub fn export_status(mags: &[BinMag]) -> BinStatus {
     let any = |s: BinStatus| mags.iter().any(|c| c.status == s);
-    if any(BinStatus::Failed) {
+    if any(BinStatus::Removed) {
+        BinStatus::Removed
+    } else if any(BinStatus::Failed) {
         BinStatus::Failed
+    } else if any(BinStatus::Changed) {
+        BinStatus::Changed
     } else if any(BinStatus::Cold) {
         BinStatus::Cold
     } else if !mags.is_empty() && mags.iter().all(|c| c.status == BinStatus::Done) {
@@ -124,7 +146,8 @@ pub fn export_status(mags: &[BinMag]) -> BinStatus {
     }
 }
 
-/// Every folder under `bins/`, newest card first (folders without a card last, by name).
+/// Every folder under `bins/`, and the exports whose folder is gone, newest card first
+/// (folders without a card last, by name).
 ///
 /// # Errors
 /// The database cannot be read. An unreadable `bins/` is an empty list.
@@ -146,12 +169,17 @@ pub fn scan(cfg: &Config, db: &Db) -> Result<Vec<Bin>> {
         let building = name.strip_prefix(super::export::BUILDING).map(str::to_string);
         match building {
             Some(n) if exports::by_name(db, &n)?.is_some() => {
-                let mut b = bin(db, &states, &named, n, dir)?;
-                b.building = true;
-                out.push(b);
+                out.push(bin(cfg, db, &states, &named, (n, dir), true)?);
             }
             _ if name.starts_with('.') => {}
-            _ => out.push(bin(db, &states, &named, name, dir)?),
+            _ => out.push(bin(cfg, db, &states, &named, (name, dir), false)?),
+        }
+    }
+    for x in exports::names(db)? {
+        let Some(e) = exports::get(db, &x.id)? else { continue };
+        let mags = exports::mags(db, &e.id)?;
+        if watch::gone(cfg, &e, &mags) {
+            out.push(removed(cfg, db, &named, e, &mags)?);
         }
     }
     out.sort_by(|a, b| b.card.is_some().cmp(&a.card.is_some()).then(b.date().cmp(a.date())).then(a.name.cmp(&b.name)));
@@ -183,14 +211,44 @@ fn unread(file: &std::path::Path) -> String {
     }
 }
 
-fn bin(db: &Db, states: &BTreeMap<String, MagStatus>, named: &Named, name: String, dir: PathBuf) -> Result<Bin> {
+/// An export whose folder is gone: its card as the database has it.
+fn removed(cfg: &Config, db: &Db, named: &Named, e: Export, mags: &[ExportMag]) -> Result<Bin> {
+    let card = super::apply::card_of(db, &e, String::new())?;
+    let mags = mags.iter().map(|m| BinMag {
+        folder: m.folder.clone(),
+        name: named.name(&m.folder, &e.project_id),
+        status: BinStatus::Removed,
+        error: String::new(),
+    });
+    Ok(Bin {
+        dir: super::export::shown(cfg, &e.name),
+        card: Some(card),
+        problem: None,
+        building: false,
+        to_check: 0,
+        mags: mags.collect(),
+        name: e.name,
+        export_id: Some(e.id),
+    })
+}
+
+/// The folder `dir` of the export `name`, shown or still `building`.
+fn bin(
+    cfg: &Config,
+    db: &Db,
+    states: &BTreeMap<String, MagStatus>,
+    named: &Named,
+    (name, dir): (String, PathBuf),
+    building: bool,
+) -> Result<Bin> {
     let export = exports::by_name(db, &name)?;
     let mut b = Bin {
         name,
         card: None,
         problem: None,
         export_id: export.as_ref().map(|e| e.id.clone()),
-        building: false,
+        building,
+        to_check: 0,
         mags: Vec::new(),
         dir,
     };
@@ -203,22 +261,29 @@ fn bin(db: &Db, states: &BTreeMap<String, MagStatus>, named: &Named, name: Strin
         return Ok(b);
     };
     // Each mag's copy state from the database; for a folder it does not know, the card's.
-    let copies: BTreeMap<String, (ExportState, String)> = match &export {
-        Some(e) => exports::mags(db, &e.id)?.into_iter().map(|x| (x.folder, (x.state, x.error))).collect(),
-        None => BTreeMap::new(),
-    };
+    let mut copies: BTreeMap<String, (ExportState, String)> = BTreeMap::new();
+    // The copied mags that are not as they were copied, and how.
+    let mut changed: BTreeMap<String, String> = BTreeMap::new();
+    if let Some(e) = &export {
+        for m in watch::mags(cfg, db, e)? {
+            b.to_check += usize::from(m.check_asked);
+            if !m.changed.is_empty() {
+                changed.insert(m.folder.clone(), m.changed);
+            }
+            copies.insert(m.folder, (m.state, m.error));
+        }
+    }
     b.mags = c
         .mags
         .iter()
         .map(|k| {
             let on_card = || (k.state.parse().unwrap_or(ExportState::Queued), String::new());
             let (copy, error) = copies.get(&k.folder).cloned().unwrap_or_else(on_card);
-            BinMag {
-                folder: k.folder.clone(),
-                name: named.name(&k.folder, &c.project_uuid),
-                status: mag_status(copy, states.get(&k.folder).copied()),
-                error,
-            }
+            let (status, error) = match changed.remove(&k.folder) {
+                Some(how) => (BinStatus::Changed, how),
+                None => (mag_status(copy, states.get(&k.folder).copied()), error),
+            };
+            BinMag { folder: k.folder.clone(), name: named.name(&k.folder, &c.project_uuid), status, error }
         })
         .collect();
     b.card = Some(c);
@@ -240,6 +305,9 @@ pub struct DiskLine {
 pub fn on_disk(b: &Bin) -> Vec<DiskLine> {
     let line = |depth, name: String, note: &str| DiskLine { depth, name, note: note.into() };
     let shown = b.dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| b.name.clone());
+    if b.status() == Some(BinStatus::Removed) {
+        return vec![line(0, format!("bins/{shown}/"), "deleted")];
+    }
     let hidden = if b.building { b.hidden() } else { "" };
     let mut out = vec![line(0, format!("bins/{shown}/"), hidden)];
     let (mut files, mut dirs) = (Vec::new(), Vec::new());
@@ -275,7 +343,11 @@ pub fn on_disk(b: &Bin) -> Vec<DiskLine> {
         out.extend(inner.into_iter().map(|f| line(2, f, "")));
     }
     for m in b.mags.iter().filter(|m| !dirs.contains(&m.folder)) {
-        let note = if m.status == BinStatus::Copying { "copying" } else { "no files yet" };
+        let note = match m.status {
+            BinStatus::Copying => "copying",
+            BinStatus::Changed => "deleted",
+            _ => "no files yet",
+        };
         out.push(line(1, format!("{}/", m.folder), note));
     }
     out
@@ -321,6 +393,8 @@ mod tests {
         assert_eq!(e(&[Copying, Warm]), Copying);
         assert_eq!(e(&[Warm, Warm]), Warm);
         assert_eq!(e(&[]), Warm, "an empty card");
+        assert_eq!(e(&[Done, Changed, Cold]), Changed, "something to put right");
+        assert_eq!(e(&[Changed, Failed]), Failed);
     }
 
     const P: &str = "cce28b9f-0000-4000-8000-0000000000a1";
@@ -362,6 +436,33 @@ mod tests {
         assert_eq!(b.mags.len(), 1);
         let top = &on_disk(b)[0];
         assert_eq!((top.name.as_str(), top.note.as_str()), ("bins/.exporting-Cuts/", "hidden until every mag is in"));
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_changed_mag_and_a_removed_export_are_seen_as_soon_as_the_bins_are_read() {
+        let s = testkit::server("lib-bins-changed");
+        testkit::project(&s.db, P, "Bamba", crate::projects::Kind::Real, Some(25));
+        testkit::mag_on_disk(&s, WARM, P, &[("A/C1.MP4", b"one")]);
+        let log = crate::log::Log::new(&s.cfg.paths.logs);
+        for r in [Request::export_create(X, P, "Cuts").unwrap(), Request::export_add(X, WARM).unwrap()] {
+            crate::projects::apply(&s.cfg, &s.db, &log, &r, "op").unwrap();
+        }
+        super::super::export::drain(&s.cfg, &s.db, &log);
+        let read = || scan(&s.cfg, &s.db).unwrap().remove(0);
+        assert_eq!((read().status(), read().why()), (Some(BinStatus::Done), None));
+        let dir = s.cfg.paths.bins.join("Cuts");
+        std::fs::remove_file(dir.join(testkit::folder(WARM)).join("A/C1.MP4")).unwrap();
+        let b = read();
+        assert_eq!((b.status(), b.counts()[5]), (Some(BinStatus::Changed), (BinStatus::Changed, 1)));
+        assert!(b.why().unwrap().contains("A/C1.MP4 is missing; export the mag again"), "{:?}", b.why());
+        std::fs::remove_dir_all(dir.join(testkit::folder(WARM))).unwrap();
+        assert!(on_disk(&read()).iter().any(|l| l.note == "deleted"));
+        std::fs::remove_dir_all(&dir).unwrap();
+        let b = read();
+        assert_eq!((b.name.as_str(), b.status(), b.mags.len()), ("Cuts", Some(BinStatus::Removed), 1));
+        assert!(b.why().unwrap().contains("export under this name again"));
+        assert_eq!(on_disk(&b).len(), 1);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

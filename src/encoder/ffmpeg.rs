@@ -42,7 +42,8 @@ pub fn output_rel(rel: &str, container: &str) -> String {
     format!("{rel}.{container}")
 }
 
-/// The frames of a finished encode, as ffmpeg counted them.
+/// The frames of a finished encode, as ffmpeg counted them: its `fps` filter (the gaps), and
+/// its progress (what `-fps_mode cfr` repeats before a picture that starts late).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Frames {
     pub written: u64,
@@ -64,11 +65,63 @@ impl Frames {
         }
     }
 
+    /// These and what the `fps` filter counted.
+    fn with(mut self, filter: Frames) -> Frames {
+        self.repeated += filter.repeated;
+        self.left_out += filter.left_out;
+        self
+    }
+
     /// The source's own count, when the proxy's is another.
     pub fn source_when_other(&self) -> Option<u64> {
         let other = self.repeated + self.left_out > 0;
         other.then(|| (self.written + self.left_out).saturating_sub(self.repeated))
     }
+}
+
+/// What ffmpeg wrote to stderr, as far as it is needed (`-loglevel level+verbose`).
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Said {
+    /// The first error, without its level.
+    error: Option<String>,
+    /// The `fps` filter's counts, added up: a clip whose picture changes its size has two.
+    filter: Frames,
+}
+
+impl Said {
+    fn read(&mut self, line: &str) {
+        let line = line.trim();
+        let error = line.contains("[error] ") || line.contains("[fatal] ");
+        let marked = error || LEVELS.iter().any(|l| line.contains(l));
+        if self.error.is_none() && !line.is_empty() && (error || !marked) {
+            self.error = Some(line.replacen("[error] ", "", 1).replacen("[fatal] ", "", 1));
+        }
+        if let Some((left_out, repeated)) = filter_counts(line) {
+            self.filter.left_out += left_out;
+            self.filter.repeated += repeated;
+        }
+    }
+
+    /// Everything until ffmpeg closes its stderr.
+    fn of(stderr: impl std::io::Read) -> Said {
+        let mut said = Said::default();
+        // Split on bytes: a file name need not be UTF-8, and reading must not stop at one.
+        for line in BufReader::new(stderr).split(b'\n').map_while(|l| l.ok()) {
+            said.read(&String::from_utf8_lossy(&line));
+        }
+        said
+    }
+}
+
+/// The marks of the lines that are not errors.
+const LEVELS: &[&str] = &["[warning]", "[info]", "[verbose]", "[debug]"];
+
+/// `[Parsed_fps_0 @ 0x…] [verbose] 120 frames in, 125 frames out; 0 frames dropped, 5 frames
+/// duplicated.`: the frames left out and repeated.
+fn filter_counts(line: &str) -> Option<(u64, u64)> {
+    let counts = line.strip_prefix("[Parsed_fps_")?.split_once(" frames out; ")?.1;
+    let (left_out, repeated) = counts.split_once(" frames dropped, ")?;
+    Some((left_out.parse().ok()?, repeated.strip_suffix(" frames duplicated.")?.parse().ok()?))
 }
 
 pub(super) enum ClipEnd {
@@ -104,12 +157,7 @@ pub(super) fn encode_clip(
     };
     let stdout = child.stdout.take().expect("piped");
     let stderr = child.stderr.take().expect("piped");
-    let err_thread = std::thread::spawn(move || {
-        let mut s = String::new();
-        // What was read is kept; ffmpeg's exit status says the rest.
-        let _ = std::io::Read::read_to_string(&mut BufReader::new(stderr), &mut s);
-        s
-    });
+    let err_thread = std::thread::spawn(move || Said::of(stderr));
     let (tx, rx) = std::sync::mpsc::channel::<f64>();
     let dur = duration_ms.filter(|d| *d > 0);
     let out_thread = std::thread::spawn(move || {
@@ -149,8 +197,7 @@ pub(super) fn encode_clip(
             Ok(Some(st)) => {
                 // The progress reader only feeds progress; a panic there loses only progress.
                 let _ = out_thread.join();
-                let err = err_thread.join().unwrap_or_default();
-                let first = err.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("no error output").to_string();
+                let first = err_thread.join().unwrap_or_default().error.unwrap_or_else(|| "no error output".into());
                 // Cleanup of the partial output; a leftover is replaced by the next run.
                 let _ = std::fs::remove_file(out_tmp);
                 return ClipEnd::Failed(format!(
@@ -166,11 +213,10 @@ pub(super) fn encode_clip(
     let _ = child.wait();
     // The progress reader feeds progress and the frame counts; a panic there loses only those.
     let counted = out_thread.join().unwrap_or_default();
+    let said = err_thread.join().unwrap_or_default();
     if let ClipEnd::Done(frames) = &mut end {
-        *frames = counted;
+        *frames = counted.with(said.filter);
     }
-    // Its text is only used on failure, which was handled above.
-    let _ = err_thread.join();
     if !matches!(end, ClipEnd::Done(_)) {
         // Cleanup of the partial output; a leftover is replaced by the next run.
         let _ = std::fs::remove_file(out_tmp);
@@ -228,6 +274,24 @@ mod tests {
         assert_eq!((f.written, f.source_when_other()), (105, Some(100)));
         assert_eq!(Frames { written: 100, ..Frames::default() }.source_when_other(), None, "the same count");
         assert_eq!(Frames { written: 90, repeated: 0, left_out: 10 }.source_when_other(), Some(100));
+    }
+
+    #[test]
+    fn the_filters_counts_and_the_first_error_are_found_among_the_other_lines() {
+        let text = "[Parsed_fps_0 @ 0x62] [verbose] 0 frames in, 0 frames out; 0 frames dropped, 0 frames duplicated.\n\
+                    [h264 @ 0x61] [warning] an odd name\n\
+                    [Parsed_fps_0 @ 0x71] [verbose] 120 frames in, 122 frames out; 3 frames dropped, 5 frames duplicated.\n";
+        let said = Said::of(text.as_bytes());
+        assert_eq!(said, Said { error: None, filter: Frames { written: 0, repeated: 5, left_out: 3 } });
+        // With what is before a late picture (6), which ffmpeg's progress has.
+        let all = Frames { written: 128, repeated: 6, left_out: 0 }.with(said.filter);
+        assert_eq!((all.repeated, all.left_out, all.source_when_other()), (11, 3, Some(120)));
+        let first = |t: &[u8]| Said::of(t).error;
+        let e = first(b"[verbose] x\n\xff[VAAPI @ 0x5] [verbose] y\n[error] Device creation failed: -22.\n[fatal] z\n");
+        assert_eq!(e.as_deref(), Some("Device creation failed: -22."), "as without the levels");
+        let e = first(b"[in#0 @ 0x6] [error] Error opening input: No such file or directory\n");
+        assert_eq!(e.as_deref(), Some("[in#0 @ 0x6] Error opening input: No such file or directory"));
+        assert_eq!(first(b"\nunmarked\n").as_deref(), Some("unmarked"), "a line of no known level");
     }
 
     #[test]

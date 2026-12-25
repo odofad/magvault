@@ -67,7 +67,7 @@ rsync -a --exclude=.magvault magvaultreader@server:mags/<folder>/ ./<folder>/
 
 ## Ask for a cold mag
 
-A key that may (Key module, `e`: tick *may ask for cold mags*, below the folders; `magvault keys set cuda --pulls yes`) asks with:
+A key that may (Key module, `e`: tick *may ask for cold mags*, below the folders; `magvault keys set cuda --pulls yes`) sees `pulls: yes` in the answer to `folders`. It asks with:
 
 ```sh
 ssh magvaultreader@server pull <mag folder> species run

@@ -38,6 +38,7 @@ pub(super) const FLAGS: &[&str] = &[
     "--context",
     "--follow",
     "-f",
+    "--stop",
 ];
 
 /// Options that take a value (`--name value` or `--name=value`). Every option `cli.take`s in

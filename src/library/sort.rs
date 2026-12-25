@@ -1,6 +1,7 @@
 //! Sorting mags between projects in the Library (PLAN.md D7, D3, D4, D35): `mag-move`,
 //! `mag-copy` and `mag-remove`, the admin's, applied by serve in the request's transaction.
-//! The mag card is rewritten from the database after the commit (its `# projects`).
+//! The mag card is rewritten from the database after the commit (its `# projects`). A
+//! request may name several mags: all are sorted, or none.
 //!
 //! The D3 rules: a mag always has a project (its last one removed, it is in Unassigned);
 //! closed projects never take mags and keep the ones they have; a temp project is not a
@@ -19,17 +20,36 @@ use crate::projects::{Applied, ApplyCtx, Request, RequestAction};
 /// already in the target), or a database error.
 pub fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
     let b = r.library()?;
-    let m = mags::get(cx.db, &b.mag)?.ok_or_else(|| Error::new(format!("no mag {}", b.mag)))?;
-    let name = crate::mag::names::Names::load(cx.db, &crate::profiles::load_cameras(&cx.cfg.paths.cameras).profiles)?
-        .or_folder(&m.id, &m.folder, None)
-        .to_string();
+    let names = crate::mag::names::Names::load(cx.db, &crate::profiles::load_cameras(&cx.cfg.paths.cameras).profiles)?;
+    let mut done = Applied::default();
+    let mut said = Vec::new();
+    for id in b.mags() {
+        let one = sort_one(cx, r, id, &names).map_err(|e| match b.also.len() {
+            0 => e,
+            n => Error::with(e.kind(), format!("{}; none of the {} mags was changed", e.msg(), n + 1)),
+        })?;
+        done.project = one.project;
+        done.cards.extend(one.cards);
+        said.push(one.message);
+    }
+    done.message = match said.as_slice() {
+        [one] => one.clone(),
+        all => format!("{} mags: {}", all.len(), all.join("; ")),
+    };
+    Ok(done)
+}
+
+fn sort_one(cx: &ApplyCtx, r: &Request, id: &str, names: &crate::mag::names::Names) -> Result<Applied> {
+    let b = r.library()?;
+    let m = mags::get(cx.db, id)?.ok_or_else(|| Error::new(format!("no mag {id}")))?;
+    let name = names.or_folder(&m.id, &m.folder, None).to_string();
     let (message, project) = match r.action {
         RequestAction::MagMove => moved(cx, &m, &name, &b.project, &b.target)?,
         RequestAction::MagCopy => copied(cx, &m, &name, &b.target)?,
         RequestAction::MagRemove => removed(cx, &m, &name, &b.project)?,
         other => crate::bail!("{other} is not a mag's sorting"),
     };
-    Ok(Applied { message, project, cards: vec![(m.id.clone(), m.folder.clone())] })
+    Ok(Applied { message, project, cards: vec![(m.id, m.folder)] })
 }
 
 /// The project a mag goes to: open, and real or Unassigned.
@@ -130,6 +150,7 @@ mod tests {
     const TEMP: &str = "cce28b9f-0000-4000-8000-0000000000a4";
     const M: &str = "cce28b9f-0000-4000-8000-0000000000b1";
     const U: &str = "cce28b9f-0000-4000-8000-0000000000b2";
+    const N: &str = "cce28b9f-0000-4000-8000-0000000000b3";
 
     fn install(name: &str) -> Server {
         let s = testkit::server(name);
@@ -186,6 +207,27 @@ mod tests {
         let msg = send(&s, Request::mag_copy(U, P).unwrap()).unwrap();
         assert!(msg.contains("(out of Unassigned)"), "{msg}");
         assert_eq!(projects_of(&s, U), ["Bamba"]);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn several_mags_in_one_request_are_all_sorted_or_none() {
+        let s = install("lib-sort-several");
+        testkit::mag_on_disk(&s, N, P, &[("C/C3.MP4", b"three")]);
+        // U is not in Bamba: M, before it, stays too.
+        let why = send(&s, Request::mag_move(M, P, Q).unwrap().with_mags(&[U.into()])).unwrap_err();
+        assert!(why.msg().ends_with("is not in Bamba; none of the 2 mags was changed"), "{}", why.msg());
+        assert_eq!(projects_of(&s, M), ["Bamba"]);
+        assert_eq!(card_projects(&s, M).len(), card_projects(&s, N).len(), "no card rewritten for it");
+        let msg = send(&s, Request::mag_move(M, P, Q).unwrap().with_mags(&[N.into()])).unwrap();
+        assert!(
+            msg.starts_with("2 mags: ") && msg.contains("(mag 1 there); ") && msg.contains("(mag 2 there)"),
+            "{msg}"
+        );
+        for m in [M, N] {
+            assert_eq!(projects_of(&s, m), ["Karoo"]);
+            assert_eq!(card_projects(&s, m), ["Karoo"], "each card follows");
+        }
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

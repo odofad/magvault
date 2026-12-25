@@ -166,6 +166,10 @@ pub fn mag_on_disk(s: &Server, id: &str, project: &str, files: &[(&str, &[u8])])
         let p = dir.join(rel);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(&p, bytes).unwrap();
+        // The date the database has, as rsync keeps the card's.
+        let at = crate::time::parse_iso(NOW).unwrap() as u64;
+        let date = std::time::UNIX_EPOCH + std::time::Duration::from_secs(at);
+        std::fs::File::options().write(true).open(&p).unwrap().set_modified(date).unwrap();
     }
     let rec = crate::catalog::load_record(&s.db, id).unwrap().unwrap();
     let card = crate::catalog::card_from_record(&rec, None).render().unwrap();

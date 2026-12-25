@@ -98,7 +98,7 @@ fn the_project_popup_lists_the_targets_and_its_filter() {
 fn on_export(name: &str, error: &str) -> crate::library::store::OnExport {
     use crate::library::store::{ExportState, OnExport};
     let state = if error.is_empty() { ExportState::Done } else { ExportState::Failed };
-    OnExport { name: name.into(), state, error: error.into() }
+    OnExport { name: name.into(), state, error: error.into(), since: Default::default() }
 }
 
 #[test]
@@ -118,6 +118,18 @@ fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     for (w, h) in [(120, 36), (150, 42)] {
         let sc = screen(&b, w, h);
         for want in ["failed", "the bins are full:", "warm 0   cold 1   pulling 0   missing 1"] {
+            assert!(sc.contains(want), "{w}x{h} {want}\n{sc}");
+        }
+    }
+    // What people did in the bins since (D38).
+    use crate::library::store::Since;
+    let on = &mut b.lib.detail.as_mut().unwrap().exports;
+    *on = vec![on_export("Gone", ""), on_export("Cuts", "")];
+    on[0].since = Since::Removed;
+    (on[1].since, on[1].error) = (Since::Changed, "A/C1.MP4 is missing".into());
+    for (w, h) in [(120, 36), (150, 42)] {
+        let sc = screen(&b, w, h);
+        for want in ["removed", "changed", "A/C1.MP4 is missing"] {
             assert!(sc.contains(want), "{w}x{h} {want}\n{sc}");
         }
     }
@@ -155,15 +167,19 @@ fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     ] {
         assert!(sc.contains(want), "{want}\n{sc}");
     }
-    let x =
-        crate::library::ExportName { id: "x".into(), name: "Bamba-Cutaways".into(), project_id: fixtures::P.into() };
-    a.lib.exports = vec![x];
+    let x = |name: &str, removed| crate::library::ExportName {
+        id: name.into(),
+        name: name.into(),
+        project_id: fixtures::P.into(),
+        removed,
+    };
+    a.lib.exports = vec![x("Bamba-Cutaways", false), x("Old", true)];
     a.lib.export_project();
     let sc = screen(&a, 120, 36);
     for want in [
         "Export every mag of Bamba_Cutaways (2)",
         "This project's exports (a name of one adds",
-        "Bamba-Cutaways",
+        "Bamba-Cutaways, Old (removed)",
         "Enter export",
     ] {
         assert!(sc.contains(want), "{want}\n{sc}");

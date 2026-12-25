@@ -13,12 +13,13 @@
 //! then a rename into `mags/` and the magcard rewritten from the database with a backup
 //! (PLAN.md "Conflict handling": a cold mag reappears). The mag folder
 //! is closed to every account but serve's first, as at a commit (`ingest::seal`).
-//! A failed check leaves the mag cold.
+//! A failed check leaves the mag cold, and the zmag's copy no longer counts (suspect): the
+//! request goes on with another zmag that holds the mag, or fails when there is none.
 
 use super::zfs::Pool;
 use crate::config::Config;
 use crate::db::Db;
-use crate::error::Result;
+use crate::error::{Error, ErrorKind, Result};
 use crate::library::store::{OpenPull, PullStatus};
 use crate::log::Log;
 use crate::mag::store::{MagSize, MagStatus};
@@ -166,11 +167,10 @@ fn run(cfg: &Config, db: &Db, log: &Log, r: &OpenPull, m: &MagSize, pool: &Pool)
         Err(e) => {
             // The partial copy is not a mag; it is removed and the mag stays cold.
             let _ = std::fs::remove_dir_all(&staging);
-            let interrupted = crate::interrupt::requested();
-            let (status, msg) = if interrupted {
+            let (status, msg) = if crate::interrupt::requested() {
                 (PullStatus::Pending, "serve stopped; pulled again next time".to_string())
             } else {
-                (PullStatus::Failed, e.into_msg().replace('\n', " "))
+                (after_failure(cfg, db, log, m, pool, &e), e.into_msg().replace('\n', " "))
             };
             let marked = crate::mag::store::set_status(db, &m.id, MagStatus::Cold, &now())
                 .and_then(|()| crate::library::store::set_pull(db, &r.id, status, None, Some(&msg), &now()));
@@ -178,6 +178,34 @@ fn run(cfg: &Config, db: &Db, log: &Log, r: &OpenPull, m: &MagSize, pool: &Pool)
             if let Err(e) = marked {
                 log.error("zmag", &format!("cannot record the failed pull: {}", e.msg()), &[]);
             }
+        }
+    }
+}
+
+/// What a request does after a failed pull. When the zmag's own files do not match the
+/// stored hashes, that copy no longer counts, so the next pass does not take it again; the
+/// request waits for another zmag that holds the mag. Any other failure ends it.
+fn after_failure(cfg: &Config, db: &Db, log: &Log, m: &MagSize, pool: &Pool, e: &Error) -> PullStatus {
+    // Read again on the zmag itself, so a fault on the server's side does not cost the mag a
+    // good copy, maybe its only one.
+    let damaged = || super::check::reread(cfg, db, m, pool).is_err_and(|e| e.kind() == ErrorKind::Integrity);
+    if e.kind() != ErrorKind::Integrity || !damaged() {
+        return PullStatus::Failed;
+    }
+    let zmag = &pool.name;
+    let marked = super::store::suspect(db, zmag, Some(&m.id), "does not match the stored SHA-256 (cold pull)");
+    match marked.and_then(|n| Ok((n, super::asks::holders(db, &m.id)?))) {
+        Ok((n, others)) => {
+            log.warn("zmag", &format!("{zmag}: its copy of {} is damaged and no longer counts", m.folder));
+            if n > 0 && !others.is_empty() {
+                PullStatus::Pending
+            } else {
+                PullStatus::Failed
+            }
+        }
+        Err(e) => {
+            log.error("zmag", &format!("cannot mark {zmag}'s copy of {} suspect: {}", m.folder, e.msg()), &[]);
+            PullStatus::Failed
         }
     }
 }
@@ -275,6 +303,7 @@ mod tests {
             created_by: "magvault".into(),
             created_at: "t".into(),
             updated_at: "t".into(),
+            removed_at: String::new(),
         };
         crate::library::store::create(db, &e).unwrap();
     }
@@ -412,6 +441,29 @@ mod tests {
         assert!(!dir.exists(), "nothing half-copied in the mags folder");
         let r = crate::library::store::pulls_of(&s.db, E).unwrap();
         assert_eq!(r[0].status, PullStatus::Failed);
+        let p = &store::placements(&s.db).unwrap()[0];
+        assert_eq!(p.status, crate::zmag::store::PlacementStatus::Suspect, "it no longer counts");
+        assert!(p.error.contains("does not match"), "{}", p.error);
+
+        // Two zmags: the damaged one is taken once, then the request goes on with the other.
+        store::placement_copying(&s.db, "p1", M, "zmag-01").unwrap();
+        store::placement_complete(&s.db, M, "zmag-01", "t0").unwrap();
+        store::seen(&s.db, "zmag-02", Role::Backup, "g2", 100, "t0").unwrap();
+        store::placement_copying(&s.db, "p2", M, "zmag-02").unwrap();
+        store::placement_complete(&s.db, M, "zmag-02", "t0").unwrap();
+        let good = s.root.join("zmags/zmag-02");
+        std::fs::create_dir_all(good.join("mags").join(testkit::folder(M)).join("A")).unwrap();
+        std::fs::write(good.join("mags").join(testkit::folder(M)).join("A/C1.MP4"), b"one").unwrap();
+        crate::library::store::request_pull(&s.db, "r2", M, E, "magvault", "t4").unwrap();
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool));
+        assert_eq!(crate::library::store::open_pulls(&s.db).unwrap()[0].status, PullStatus::Pending, "not failed");
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool));
+        let r = &crate::library::store::open_pulls(&s.db).unwrap()[0];
+        assert_eq!((r.status, r.zmag_id.as_str()), (PullStatus::DockNeeded, "zmag-02"));
+        let other = Pool { name: "zmag-02".into(), guid: "g2".into(), mountpoint: Some(good), ..pool.clone() };
+        tick(&s.cfg, &s.db, &log, &[pool, other]);
+        assert_eq!(std::fs::read(dir.join("A/C1.MP4")).unwrap(), b"one");
+        assert_eq!(crate::mag::store::sizes(&s.db).unwrap()[0].status, MagStatus::Online);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

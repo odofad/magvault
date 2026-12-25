@@ -11,6 +11,7 @@
 //! group read and delete.
 
 use super::store::{self, Export, ExportState, PullStatus, Waiting};
+use super::watch;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, ErrorKind, Result};
@@ -135,6 +136,7 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
         Err(e) => log.warn("export", &format!("export worker started; its queue cannot be read: {}", e.msg())),
     }
     let mut said = None;
+    let mut looked: Option<Instant> = None;
     while !stop.load(Ordering::SeqCst) {
         // Said once until it changes or reads again.
         let failed = tick(cfg, &db, &log, stop).err().map(|e| e.into_msg());
@@ -142,6 +144,11 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
             log.warn("export", &format!("the export queue waits: {}", failed.as_deref().unwrap_or("")));
         }
         said = failed;
+        // What people did in the bins (D38): at the start, then every 10 minutes.
+        if looked.is_none_or(|t| t.elapsed() >= watch::EVERY) {
+            look(cfg, &db, &log);
+            looked = Some(Instant::now());
+        }
         let end = Instant::now() + Duration::from_secs(5);
         while Instant::now() < end && !stop.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(100));
@@ -149,12 +156,20 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
     }
 }
 
-fn now() -> String {
+pub(super) fn now() -> String {
     crate::time::iso_utc(crate::time::now_secs())
 }
 
+/// [`watch::pass`]; what it could not read is logged, and looked at again next time.
+fn look(cfg: &Config, db: &Db, log: &Log) {
+    if let Err(e) = watch::pass(cfg, db, log) {
+        log.warn("export", &format!("cannot look at the exports in the bins: {}", e.msg()));
+    }
+}
+
 /// One pass: mags that went cold while queued get their pull, pulls that ended without the
-/// mag fail it, and the oldest mag that is online is copied.
+/// mag fail it, and the oldest mag that is online is copied. With none to copy, one mag's
+/// full check, when the admin asked for it.
 ///
 /// # Errors
 /// The queue cannot be read.
@@ -167,7 +182,10 @@ pub fn tick(cfg: &Config, db: &Db, log: &Log, stop: &AtomicBool) -> Result<()> {
     }
     if let Some(w) = waiting.iter().find(|w| w.mag_status == MagStatus::Online) {
         let e = store::get(db, &w.export_id)?.ok_or_else(|| Error::new(format!("no export {}", w.export_id)))?;
+        watch::drop_deleted(cfg, db, log, &e)?;
         copy_one(cfg, db, log, &e, w, stop);
+    } else {
+        watch::check_one(cfg, db, log, stop)?;
     }
     Ok(())
 }
@@ -184,6 +202,7 @@ pub fn drain(cfg: &Config, db: &Db, log: &Log) {
             return;
         }
     }
+    look(cfg, db, log);
 }
 
 /// A mag not online: queued, it gets a cold pull (once); pulling, with no pull open any

@@ -194,13 +194,14 @@ fn relay(piece: Piece, pending: &mut String, label: &str, ui: &dyn Ui) {
 }
 
 /// `   1,234,567  45%   12.34MB/s    0:00:05 (xfr#3, to-chk=2/10)` → (bytes, total).
+/// A newer rsync (3.5) writes the bytes with their unit: `1,234,567B`.
 ///
 /// ```text
 /// parse_progress2("     1,000,000  50%  1.00MB/s  0:00:01") == Some((1_000_000, 2_000_000))
 /// ```
 pub fn parse_progress2(line: &str) -> Option<(u64, u64)> {
     let mut it = line.split_whitespace();
-    let bytes: u64 = it.next()?.replace(',', "").parse().ok()?;
+    let bytes: u64 = it.next()?.trim_end_matches('B').replace(',', "").parse().ok()?;
     let pct: u64 = it.next()?.strip_suffix('%')?.parse().ok()?;
     let total = if pct == 0 { bytes.max(1) * 100 } else { bytes * 100 / pct.min(100) };
     Some((bytes, total.max(bytes)))
@@ -292,6 +293,8 @@ mod tests {
         assert_eq!(parse_progress2(line), Some((1_000_000, 2_000_000)));
         assert_eq!(parse_progress2("  2,000,000 100%  1.00MB/s  0:00:01"), Some((2_000_000, 2_000_000)));
         assert_eq!(parse_progress2("  500   0%  0.00kB/s  0:00:00"), Some((500, 50_000)), "0 %: never below the bytes");
+        let line = "    300,000,000B 100%  308MB/s    0:00:00 (xfr#1, to-chk=0/1)  \r";
+        assert_eq!(parse_progress2(line), Some((300_000_000, 300_000_000)), "rsync 3.5 names the unit");
         assert_eq!(parse_progress2("sending incremental file list"), None);
         assert_eq!(parse_progress2(""), None);
     }

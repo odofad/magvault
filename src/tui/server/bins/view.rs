@@ -29,7 +29,8 @@ pub fn draw(f: &mut Frame, area: Rect, app: &App) {
 fn status_style(s: BinStatus) -> Style {
     match s {
         BinStatus::Done => good(),
-        BinStatus::Cold | BinStatus::Copying | BinStatus::Failed => warn(),
+        BinStatus::Cold | BinStatus::Copying | BinStatus::Failed | BinStatus::Changed => warn(),
+        BinStatus::Removed => dim(),
         BinStatus::Warm => Style::default(),
     }
 }
@@ -69,6 +70,7 @@ fn exports_pane(f: &mut Frame, area: Rect, b: &Bins, (nw, pw): (usize, usize)) {
     }
     lines.push(Line::raw(""));
     lines.push(Line::styled(" status: warm · cold · copying · done · failed", dim()));
+    lines.push(Line::styled(" changed / removed: by people, in the bins", dim()));
     lines.push(Line::styled(" dim: not whole yet, hidden from the share", dim()));
     if let Some(e) = &b.error {
         lines.push(Line::styled(format!(" {e}"), warn()));
@@ -137,8 +139,11 @@ fn card_lines(lines: &mut Vec<Line<'static>>, x: &Bin, w: usize, detail: Detail)
     if let Some(s) = x.status() {
         lines.push(Line::from(vec![Span::raw(" Export status: "), Span::styled(s.as_str(), status_style(s))]));
     }
-    if let Some(why) = x.why_failed() {
+    if let Some(why) = x.why() {
         lines.extend(crate::tui::widgets::wrap_line(&Line::styled(format!("   {why}"), warn()), w));
+    }
+    if x.to_check > 0 {
+        lines.push(Line::styled(format!(" full check: {} mag(s) to go", x.to_check), warn()));
     }
     let counts: Vec<String> = x.counts().iter().filter(|(_, n)| *n > 0).map(|(s, n)| format!("{n} {s}")).collect();
     let counts = if counts.is_empty() { "no mags on the card yet".to_string() } else { counts.join(" · ") };
@@ -164,7 +169,7 @@ fn disk_pane(f: &mut Frame, area: Rect, b: &Bins) {
     if let Some(n) = &b.note {
         foot.push(Line::styled(cut(&format!(" {n}"), w), warn()));
     }
-    foot.push(Line::styled(" e / l  open in Library for editing", dim()));
+    foot.push(Line::styled(" e / l  open in Library for editing · v full check", dim()));
     let lines = with_foot(lines, foot, area);
     f.render_widget(Paragraph::new(lines).block(pane("3 On disk", b.pane == Pane::Disk)), area);
 }
@@ -175,7 +180,7 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     draw(f, body, app);
     f.render_widget(
         Paragraph::new(Line::styled(
-            " Tab pane · ↑↓ move · Enter open · e / l its project in the Library · r refresh · F1 · Esc dashboard",
+            " Tab pane · ↑↓ move · Enter open · e / l its project in the Library · v full check · r refresh · F1 · Esc",
             dim(),
         )),
         keys,
@@ -196,7 +201,10 @@ pub(in crate::tui::server) fn help() -> Panel {
         "          failed = a mag's copy failed (export it again from the Library); its",
         "          folder stays, hidden (.exporting-<name>), until then",
         "          warm = every mag online, nothing copied yet",
-        "  An export is shown here once every mag on it is in. d details · r read again",
+        "          changed = a copied mag is missing, or a file has another size or date",
+        "          removed = its folder was deleted; the same name brings it back",
+        "  serve looks every 10 minutes at names, sizes and dates. v reads every file and",
+        "  checks its hash (asks first). d details · r read again",
         "",
     ];
     ("Help · Export bins".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 82)
@@ -236,7 +244,7 @@ mod tests {
                 "20261120_f4e219/  (no files yet)",
                 "Read-only. No editing and no delete here.",
                 "e / l  open in Library for editing",
-                "Tab pane · ↑↓ move · Enter open · e / l its project in the Library · r refresh · F1 · Esc dashboard",
+                "Tab pane · ↑↓ move · Enter open · e / l its project in the Library · v full check · r refresh · F1 · Esc",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }

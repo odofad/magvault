@@ -10,6 +10,7 @@
 
 pub mod apply;
 pub mod asks;
+pub mod check;
 pub mod copy;
 pub mod drives;
 pub mod helper;

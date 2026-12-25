@@ -123,6 +123,11 @@ fn new_duplicate_save_and_delete_go_to_the_files_and_the_log() {
     run(&s, &mut a, &[key(KeyCode::Enter)]);
     assert!(a.profiles.editing.is_none());
     assert!(crate::tui::testing::row_has(&screen(&a, 150, 42), "frame rate          source (locked)"));
+    for (w, h) in [(150, 42), (120, 36)] {
+        let shot = screen(&a, w, h);
+        assert!(shot.contains("frame rate is always the") && !shot.contains("enforced at e…"), "whole: {shot}");
+        assert!(shot.contains("encode time"), "its last words too: {shot}");
+    }
     let _ = std::fs::remove_dir_all(&s.root);
 }
 

@@ -113,6 +113,24 @@ impl ZData {
             .collect()
     }
 
+    /// How many copies on `zmag` wait for the check the admin asked for.
+    pub fn checks_of(&self, zmag: &str) -> usize {
+        self.placements.iter().filter(|p| p.zmag_id == zmag && p.check_asked).count()
+    }
+
+    /// Why `zmag` cannot be ejected now: a copy, a pull or a check uses it.
+    pub fn in_use(&self, zmag: &str) -> Option<String> {
+        let job = self.jobs.iter().any(|j| j.zmag_id == zmag && j.status == store::CopyJobStatus::Running);
+        let pull = |p: &crate::library::store::OpenPull| {
+            p.zmag_id == zmag && p.status == crate::library::store::PullStatus::Pulling
+        };
+        if job || self.pulls.iter().any(pull) {
+            return Some(format!("{zmag} is in use by a copy or pull; eject it when that ends"));
+        }
+        let n = self.checks_of(zmag);
+        (n > 0).then(|| format!("{zmag} is being checked ({n} to go); eject it when that ends, or stop the checks"))
+    }
+
     /// What the contents pane says of a mag that is not online: `hot & cold` (evicted, still
     /// on the server), `cold`, `pulling`; empty when it is online.
     pub fn state_word(&self, mag: &str) -> &'static str {
@@ -316,7 +334,9 @@ pub fn tabs(pools: &[Pool], known: &[store::Zmag]) -> Vec<Tab> {
             last_seen: z.last_seen_at.clone(),
         });
     }
-    t.sort_by(|a, b| a.id.cmp(&b.id));
+    // The forgotten ones last: a screen opens on the first.
+    let gone = |t: &Tab| t.place == Place::Away { station: store::Station::Forgotten };
+    t.sort_by(|a, b| (gone(a), &a.id).cmp(&(gone(b), &b.id)));
     t
 }
 
@@ -351,6 +371,8 @@ pub(crate) mod fixture {
             status,
             copy_number: None,
             copied_at: String::new(),
+            verified_at: String::new(),
+            check_asked: false,
             error: String::new(),
         };
         ZData {
@@ -386,6 +408,18 @@ pub(crate) mod fixture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_forgotten_zmags_come_last() {
+        let s = crate::testkit::server("zmag-tabs");
+        for id in ["zmag-01", "zmag-02", "zmag-03"] {
+            store::seen(&s.db, id, Role::Primary, id, 100, "t0").unwrap();
+        }
+        store::forget(&s.db, "zmag-01").unwrap();
+        let ids: Vec<String> = tabs(&[], &store::zmags(&s.db).unwrap()).into_iter().map(|t| t.id).collect();
+        assert_eq!(ids, ["zmag-02", "zmag-03", "zmag-01"]);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
 
     #[test]
     fn a_mags_folder_that_cannot_be_listed_is_an_error_not_nothing_waiting() {

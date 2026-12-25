@@ -58,8 +58,18 @@ pub struct LibraryBody {
     /// `export-add`: the mag's id (a whole mag, PLAN.md D35); `mag-move`, `mag-copy`,
     /// `mag-remove`: the mag sorted (D7).
     pub mag: String,
+    /// `export-add`, `mag-move`, `mag-copy`, `mag-remove`: the other mags with it, all or none
+    /// (file: a `mag:` line each).
+    pub also: Vec<String>,
     /// `mag-move`, `mag-copy`: the project it goes to (`project`: the one it leaves).
     pub target: String,
+}
+
+impl LibraryBody {
+    /// Every mag it is about.
+    pub fn mags(&self) -> impl Iterator<Item = &String> {
+        std::iter::once(&self.mag).chain(&self.also)
+    }
 }
 
 /// Settings (admin only): the changed `path.conf` roots as (key, value).
@@ -102,6 +112,9 @@ pub struct ZmagBody {
     /// `zmag-copy`, `mag-evict`, `mag-unevict`, `mag-purge`: the mag's id; `mag-pull`: its
     /// folder or its id.
     pub mag: String,
+    /// `zmag-copy`: the other mags copied with it, all queued or none (file: a `mag:` line
+    /// each).
+    pub also: Vec<String>,
     /// `mag-pull`: why the program asks.
     pub reason: String,
     /// `pull-cancel`: the waiting pull's id.
@@ -228,7 +241,7 @@ impl Body {
                 line("target", &b.target);
                 line("name", &b.name);
                 line("export", &b.export);
-                line("mag", &b.mag);
+                b.mags().for_each(|m| line("mag", m));
             }
             Body::Settings(b) => {
                 for (k, v) in &b.roots {
@@ -240,6 +253,7 @@ impl Body {
                 line("name", b.name(action));
                 line("notes", &b.said);
                 line("mag", &b.mag);
+                b.also.iter().for_each(|m| line("mag", m));
                 line("reason", &b.reason);
                 line("pull", &b.pull);
             }
@@ -262,6 +276,7 @@ impl Body {
                     project: get("project"),
                     name: get("name"),
                     mag: get("mag"),
+                    also: more_mags(kv),
                     target: get("target"),
                 };
                 check_card_field("project name", &b.name)?;
@@ -335,6 +350,11 @@ fn parse_encoder(kv: &[(String, String)]) -> Result<EncoderBody> {
     Ok(b)
 }
 
+/// The `mag:` lines after the first: a request about several mags.
+fn more_mags(kv: &[(String, String)]) -> Vec<String> {
+    kv.iter().filter(|(k, _)| k == "mag").skip(1).map(|(_, v)| v.clone()).collect()
+}
+
 /// The Zmag manager's one `name:` line is a zmag, `on`/`off` or a serial, by the action.
 fn parse_zmag(action: RequestAction, kv: &[(String, String)]) -> Result<ZmagBody> {
     let name = value(kv, "name");
@@ -343,7 +363,7 @@ fn parse_zmag(action: RequestAction, kv: &[(String, String)]) -> Result<ZmagBody
     check_card_field("project notes", &said)?;
     let (reason, pull) = (value(kv, "reason"), value(kv, "pull"));
     check_card_field("reason", &reason)?;
-    let mut b = ZmagBody { mag: value(kv, "mag"), said, reason, pull, ..ZmagBody::default() };
+    let mut b = ZmagBody { mag: value(kv, "mag"), also: more_mags(kv), said, reason, pull, ..ZmagBody::default() };
     match action {
         RequestAction::ZmagAuto => {
             b.auto = Some(

@@ -1,14 +1,18 @@
-//! Keys of the Library screen: the four panes, `e` export the selected mag and `E` every mag
+//! Keys of the Library screen: the four panes, `Space` and `Shift+↑↓` mark mags, `e` export
+//! the marked mags (none marked: the selected one) and `E` every mag
 //! of the project (with the name prompt; serve queues the copies), `Esc` dashboard.
 
-use crate::tui::library::{Sort, Waiting};
+use crate::tui::library::{Pane, Sort, Waiting};
 use crate::tui::server::{Action, App, Screen};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
     /// A key on the Library screen (no popup of the App open).
     pub fn library_key(&mut self, k: KeyEvent) -> Option<Action> {
         if let Some(taken) = self.library_popup_key(k) {
+            return taken;
+        }
+        if let Some(taken) = self.library_mark_key(k) {
             return taken;
         }
         match k.code {
@@ -51,7 +55,7 @@ impl App {
                 self.popup = Some(crate::tui::server::Popup::Confirm { text, reqs });
                 None
             }
-            // The whole project, through the Project manager's popup (D6).
+            // The marked mags, or the whole project, through the Project manager's popup (D6).
             KeyCode::Char('z') => Some(Action::PmZmags(self.lib.project()?.id.clone())),
             KeyCode::Char('e') => {
                 self.lib.export_mag();
@@ -60,6 +64,28 @@ impl App {
             KeyCode::Char('E') => {
                 self.lib.export_project();
                 None
+            }
+            _ => None,
+        }
+    }
+
+    /// A key that marks mags or takes the marks away (Esc does that first); `None` for any
+    /// other key.
+    fn library_mark_key(&mut self, k: KeyEvent) -> Option<Option<Action>> {
+        if k.code == KeyCode::Esc && !self.lib.marked.is_empty() {
+            self.lib.marked.clear();
+            return Some(None);
+        }
+        if self.producer || self.lib.pane() != Pane::Mags {
+            return None;
+        }
+        let shift = k.modifiers.contains(KeyModifiers::SHIFT);
+        match k.code {
+            KeyCode::Up if shift => Some(self.lib.mark_on(-1).then_some(Action::LibLoad)),
+            KeyCode::Down if shift => Some(self.lib.mark_on(1).then_some(Action::LibLoad)),
+            KeyCode::Char(' ') => {
+                self.lib.mark();
+                Some(None)
             }
             _ => None,
         }
@@ -91,7 +117,6 @@ mod tests {
     use super::super::tests::*;
     use super::*;
     use crate::projects::{Request, RequestAction};
-    use crate::tui::library::Pane;
     use crate::tui::widgets::Note;
 
     #[test]
@@ -179,6 +204,27 @@ mod tests {
         let acts = press(&mut a, &[ch('y')]);
         assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::MagRemove));
         assert_eq!(press(&mut a, &[ch('z')]), [Action::PmZmags(crate::tui::library::fixtures::P.into())]);
+    }
+
+    #[test]
+    fn space_and_shift_mark_mags_and_esc_takes_the_marks_away_first() {
+        let shift = |c| KeyEvent::new(c, KeyModifiers::SHIFT);
+        let mut a = library();
+        press(&mut a, &[ch(' ')]);
+        assert!(a.lib.marked.is_empty(), "only in the Mags pane");
+        press(&mut a, &[key(KeyCode::Tab), ch(' ')]);
+        assert_eq!(a.lib.marks().len(), 1);
+        assert_eq!(press(&mut a, &[shift(KeyCode::Down)]), [Action::LibLoad]);
+        assert_eq!(a.lib.marks().len(), 2);
+        assert!(press(&mut a, &[key(KeyCode::Esc)]).is_empty());
+        assert!(a.lib.marked.is_empty() && a.screen == Screen::Library);
+        press(&mut a, &[key(KeyCode::Esc)]);
+        assert_eq!(a.screen, Screen::Dashboard);
+        let mut p = app();
+        press(&mut p, &[ch('l')]);
+        crate::tui::library::fixtures::fill(&mut p.lib);
+        press(&mut p, &[key(KeyCode::Tab), ch(' '), shift(KeyCode::Down)]);
+        assert!(p.lib.marked.is_empty(), "a producer has nothing to do with them");
     }
 
     #[test]

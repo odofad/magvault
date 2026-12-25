@@ -159,6 +159,9 @@ printf 'changed\n' > "$SRV/mags/$F1/INFO.TXT"
 run "reconcile: integrity problem" ms reconcile "$F1"
 cp "$W/info.keep" "$SRV/mags/$F1/INFO.TXT"
 touch -d '2025-05-20 14:00:00' "$SRV/mags/$F1/INFO.TXT"
+# In a later second than the problem: only then does it clear it.
+tick
+run "reconcile: put right again" ms reconcile "$F1" --verify-hashes
 run "project-log" ms project-log Field
 run "projects show" ms projects show Field
 run "projects show: unknown project" ms projects show Nope
@@ -250,6 +253,8 @@ run "zmags (list)" ms zmags
 run "zmags mags" ms zmags mags
 run "zmags copy: unknown zmag" ms zmags copy nope zmag-09
 run "zmags forget: unknown zmag" ms zmags forget zmag-09
+run "zmags check: unknown zmag" ms zmags check zmag-09
+run "zmags check: --stop with a mag" ms zmags check zmag-09 nope --stop
 run "zmags auto on (serve applies it)" ms zmags auto on
 run "zmags auto off" ms zmags auto off
 run "zmags: unknown action" ms zmags frobnicate
@@ -293,16 +298,38 @@ run "mags pull: gone with the client Library (D35)" ms mags pull "$LM"
 run "exports (none yet)" ms exports
 run "exports new" ms exports new Cuts --project Field
 run "exports new: the same name" ms exports new Cuts --project Field
-run "exports add (a whole mag)" ms exports add Cuts "$LM"
 # serve's export worker polls every 5 s: each copy is waited for, so the record never
 # depends on how fast the commands ran.
-copied() { wait_for 30 grep -q '| done' "$SRV/bins/Cuts/exportcard.txt" 2>/dev/null || die "the export was not copied"; }
-copied
+# lines <n> <text> <file or folder>: exactly n lines there have it.
+lines() { [ "$(grep -rhs -- "$2" "$3" | wc -l)" = "$1" ]; }
+copied() { wait_for 60 lines "$1" '| done' "$SRV/bins/Cuts/exportcard.txt" || die "the export was not copied"; }
+run "exports add" ms exports add Cuts "$LM"
+wait_for 60 grep -rqs 'Cuts is complete: 1 mag' "$SRV/logs" || die "the export was not copied"
+# --all is one request, so the worker cannot finish some of the mags before the rest are asked.
+run "exports add --all (the rest of the project)" ms exports add Cuts --all
+copied 4
 run "exports add: the same mag again (checked again)" ms exports add Cuts "$LM"
-copied
+copied 4
 run "exports add --all: nothing left" ms exports add Cuts --all
 run "exports show" ms exports show Cuts
 run "exports start: gone (D35)" ms exports start Cuts
+# What people did to an export over Samba (D38).
+run "exports check (every hash)" ms exports check Cuts
+wait_for 60 lines 4 'full check of .*every hash is right' "$SRV/logs" || die "the full check did not end"
+CLIP="$(find "$SRV/bins/Cuts" -name '*.MP4' | sort | head -1)"
+rm "$CLIP"
+run "bins show: a file was deleted (changed)" ms bins show Cuts
+run "exports show: a file was deleted (changed)" ms exports show Cuts
+run "exports add: a changed mag is put right" ms exports add Cuts "$LM"
+wait_for 30 test -f "$CLIP" || die "the deleted file did not come back"
+copied 4
+rm -r "$SRV/bins/Cuts"
+run "bins: an export was deleted (removed)" ms bins
+run "exports check: a removed export" ms exports check Cuts
+run "exports new: a removed export comes back, empty" ms exports new Cuts --project Field
+run "exports show: brought back" ms exports show Cuts
+run "exports add: to the one brought back" ms exports add Cuts "$LM"
+copied 1
 run "client logging refused" mc logging
 run "client mags show (through the gate)" mc mags show "$LM"
 run "client exports: the server admin's (D35)" mc exports show Cuts
@@ -317,6 +344,9 @@ run "client profiles refused" mc profiles
 run "settings set (serve applies it)" ms settings set bins "$W/bins-moved"
 
 # ---- stop serve, then record -------------------------------------------------------------------
+# serve checks the mag whose integrity problem was made above once a minute: waited for, so
+# that the record is the same however fast the commands ran.
+wait_for 90 grep -rqs 'checks out again: every hash is right' "$SRV/logs" || die "the once-a-minute check did not come"
 wait_for 10 no_client_lines || true
 kill -INT "$SERVE"; wait "$SERVE" 2>/dev/null || true
 trap - EXIT

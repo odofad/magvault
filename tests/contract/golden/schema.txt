@@ -112,6 +112,9 @@ CREATE TABLE export_mags (
   error       TEXT,
   added_at    TEXT NOT NULL,
   done_at     TEXT,
+  changed     TEXT,
+  hash_error  TEXT,
+  check_asked INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (export_id, mag_id)
 );
 CREATE TABLE exports (
@@ -121,7 +124,8 @@ CREATE TABLE exports (
   created_by  TEXT NOT NULL,
   created_at  TEXT NOT NULL,
   updated_at  TEXT NOT NULL,
-  notes       TEXT
+  notes       TEXT,
+  removed_at  TEXT
 );
 CREATE TABLE failing_drives (
   serial   TEXT PRIMARY KEY,
@@ -194,6 +198,7 @@ CREATE TABLE placements (
   verified_at TEXT,
   error       TEXT,
   notes       TEXT,
+  check_asked INTEGER NOT NULL DEFAULT 0,
   UNIQUE (mag_id, zmag_id)
 );
 CREATE TABLE project_log (
@@ -246,7 +251,6 @@ encoder_ffmpeg
 encoder_paused
 encoder_settings
 schema_version
-verified
 
 -- schema_version
-12
+14

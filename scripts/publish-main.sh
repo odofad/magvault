@@ -3,7 +3,8 @@
 # for users, without the tests and the development documents. One commit on top of main.
 #
 #   scripts/publish-main.sh <branch> [<message>]
-#       makes <branch> from origin/main and what is committed here. Pushes nothing.
+#       makes <branch> from the newest main and what is committed here. Pushes nothing.
+#       main is Forgejo's (the remote `forgejo`, where there is one), not the GitHub mirror's.
 #
 # A new file outside docs/ is public unless DEV_ONLY names it. A new file in docs/ is public
 # only when PUBLIC_DOCS names it.
@@ -14,9 +15,13 @@ DEV_ONLY='^(tests/|scripts/|CLAUDE\.md$|HANDOVER\.md$|NOTES\.md$|PLAN\.md$)'
 PUBLIC_DOCS='^docs/(sop/[^/]+\.md|app-access\.md|design-philosophy\.md|formats\.md|glossary\.md)$'
 
 branch="${1:-}"
-[ -n "$branch" ] || { sed -n '2,9p' "$0" >&2; exit 2; }
+[ -n "$branch" ] || { sed -n '2,10p' "$0" >&2; exit 2; }
 [ "$branch" != main ] || { echo "make another branch, look at it, then push it to main" >&2; exit 2; }
 message="${2:-Publish the development tree of $(git log -1 --format=%cs)}"
+
+main=origin/main
+if git remote | grep -qx forgejo; then main=forgejo/main; fi
+git fetch -q "${main%/*}" main:"refs/remotes/$main"
 
 index="$(mktemp)"
 trap 'rm -f "$index"' EXIT
@@ -34,6 +39,6 @@ while IFS= read -r doc; do
 done < <(git ls-files '*.md')
 [ "$missing" = 0 ] || exit 1
 
-commit="$(git commit-tree "$tree" -p origin/main -m "$message")"
+commit="$(git commit-tree "$tree" -p "$main" -m "$message")"
 git branch --force "$branch" "$commit"
 echo "$branch is $(git rev-parse --short "$commit"): $(git ls-files | wc -l) files (here: $(git ls-tree -r --name-only HEAD | wc -l))"

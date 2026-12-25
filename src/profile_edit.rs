@@ -352,11 +352,27 @@ pub fn in_use(cfg: &Config, kind: ProfileKind, id: &str) -> Vec<Check> {
             out.push(warn(format!("the encoder queue could not be read, so jobs using it are not known: {}", e.msg())))
         }
     }
-    let named = [cfg.settings.default_profile_320p.as_deref(), cfg.settings.default_profile_320p_gpu.as_deref()];
-    if named.contains(&Some(id)) || (cfg.settings.default_profile_320p_gpu.is_none() && id == "default-320p-gpu") {
-        out.push(warn("the 320p profile (magvault.conf, or its default): every new mag's proxies use it".into()));
+    if let Some(use_of) = use_for_320p(cfg, id) {
+        out.push(warn(use_of.into()));
     }
     out
+}
+
+/// What magvault.conf (or its default) uses the encoder profile `id` for, when it is one of
+/// the two 320p profiles.
+fn use_for_320p(cfg: &Config, id: &str) -> Option<&'static str> {
+    let s = &cfg.settings;
+    let on_card = s.encoder == crate::config::Encoder::Gpu;
+    if id == s.default_profile_320p_gpu.as_deref().unwrap_or("default-320p-gpu") {
+        return Some(match on_card {
+            true => "the 320p profile of the graphics card: every new mag's proxies use it while the card works",
+            false => "the 320p profile of the graphics card: not in use while magvault.conf says encoder: cpu",
+        });
+    }
+    (s.default_profile_320p.as_deref() == Some(id)).then_some(match on_card {
+        true => "the 320p profile of the CPU: new proxies use it when the graphics card cannot make them",
+        false => "the 320p profile of the CPU: every new mag's proxies use it",
+    })
 }
 
 /// Write the draft, if its checks pass; logged (INFO `profiles`). Returns what is said.
@@ -572,6 +588,16 @@ mod tests {
         assert!(!gpu.valid(), "crf on a VAAPI encoder is refused as the loader refuses it");
         assert!(save(&s.cfg, &gpu, "op").unwrap_err().msg().starts_with("not saved: "));
         assert_eq!(in_use(&s.cfg, ProfileKind::Encoder, "default-320p-gpu").len(), 1, "the 320p GPU default");
+        let mut cfg = s.cfg.clone();
+        cfg.settings.default_profile_320p = Some("default-320p".into());
+        let used = |cfg: &Config, id: &str| use_for_320p(cfg, id).unwrap_or("no");
+        cfg.settings.encoder = crate::config::Encoder::Gpu;
+        assert!(used(&cfg, "default-320p-gpu").ends_with("while the card works"));
+        assert!(used(&cfg, "default-320p").ends_with("when the graphics card cannot make them"));
+        cfg.settings.encoder = crate::config::Encoder::Cpu;
+        assert!(used(&cfg, "default-320p-gpu").contains("not in use"));
+        assert!(used(&cfg, "default-320p").ends_with("every new mag's proxies use it"));
+        assert_eq!(used(&cfg, "hevc-hq"), "no");
         // A queue that cannot be read is said, never "not in use".
         let mut gone = s.cfg.clone();
         gone.paths.db_dir = s.root.join("no-such-db-folder");

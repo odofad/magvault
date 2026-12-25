@@ -209,7 +209,8 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  320p proxies: height 320, aspect kept, exact fps, a keyframe every second,",
         "  every audio channel a stream of its own. A frame is repeated only where the",
         "  source has a gap (WARN in the log). GPU (VAAPI) when the device works, else",
-        "  CPU; a GPU failure is redone on CPU (WARN). Every key is a request to serve.",
+        "  CPU; a GPU failure is redone on CPU (WARN).",
+        "  Every key is a request to serve.",
         "",
         "  p   pause / resume the queue (a running clip finishes first)",
         "  R   retry a failed or cancelled job (asks first; clips already done",
@@ -230,6 +231,14 @@ pub(in crate::tui::server) fn help() -> Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_line_of_the_help_touches_the_border() {
+        let (_, lines, width) = help();
+        for l in lines {
+            assert!(l.width() < width as usize - 2, "{l}");
+        }
+    }
 
     #[test]
     fn a_long_path_keeps_its_end_and_a_finish_time_is_short() {

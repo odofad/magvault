@@ -26,6 +26,7 @@ pub enum Event {
     MagPulled,
     ExportStarted,
     ExportDone,
+    ExportRemoved,
     Problem,
 }
 
@@ -39,6 +40,7 @@ impl Event {
             Event::MagPulled => "mag-pulled",
             Event::ExportStarted => "export-started",
             Event::ExportDone => "export-done",
+            Event::ExportRemoved => "export-removed",
             Event::Problem => "problem",
         }
     }

@@ -37,19 +37,43 @@ srv: INFO   encoder   job-new by <USER>: custom job <ID8> for 20250520_E2E-Field
 srv: INFO   encoder   job-priority by <USER>: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID>: priority 3
 srv: INFO   encoder   job-requeue by <USER>: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> re-queued (every clip is encoded again)
 srv: INFO   events    event 1 mag-committed written: <TODAYC>T<HHMMSS>Z-00000001-mag-committed.txt
+srv: INFO   events    event 10 export-started written: <TODAYC>T<HHMMSS>Z-00000010-export-started.txt
+srv: INFO   events    event 11 export-done written: <TODAYC>T<HHMMSS>Z-00000011-export-done.txt
+srv: INFO   events    event 12 export-done written: <TODAYC>T<HHMMSS>Z-00000012-export-done.txt
+srv: INFO   events    event 13 export-removed written: <TODAYC>T<HHMMSS>Z-00000013-export-removed.txt
+srv: INFO   events    event 14 export-started written: <TODAYC>T<HHMMSS>Z-00000014-export-started.txt
+srv: INFO   events    event 15 export-done written: <TODAYC>T<HHMMSS>Z-00000015-export-done.txt
 srv: INFO   events    event 2 problem written: <TODAYC>T<HHMMSS>Z-00000002-problem.txt
 srv: INFO   events    event 3 mag-committed written: <TODAYC>T<HHMMSS>Z-00000003-mag-committed.txt
 srv: INFO   events    event 4 mag-committed written: <TODAYC>T<HHMMSS>Z-00000004-mag-committed.txt
 srv: INFO   events    event 5 mag-committed written: <TODAYC>T<HHMMSS>Z-00000005-mag-committed.txt
 srv: INFO   events    event 6 export-started written: <TODAYC>T<HHMMSS>Z-00000006-export-started.txt
 srv: INFO   events    event 7 export-done written: <TODAYC>T<HHMMSS>Z-00000007-export-done.txt
+srv: INFO   events    event 8 export-started written: <TODAYC>T<HHMMSS>Z-00000008-export-started.txt
+srv: INFO   events    event 9 export-started written: <TODAYC>T<HHMMSS>Z-00000009-export-started.txt
 srv: INFO   events    event files for outside scripts are written to <W>/srv/event_folder/events
 srv: INFO   export    20250520_E2E-Field_A7SIII_mixed_<UUID> in Cuts: already there and checked (6 file(s), 380044 bytes)
 srv: INFO   export    20250520_E2E-Field_A7SIII_mixed_<UUID> in Cuts: copied and checked (6 file(s), 380044 bytes)
+srv: INFO   export    20250521_E2E-Field_A7SIII_mixed_<UUID> in Cuts: copied and checked (6 file(s), 380044 bytes)
+srv: INFO   export    20250522_E2E-Field_A7SIII_mixed_<UUID> in Cuts: copied and checked (6 file(s), 380044 bytes)
+srv: INFO   export    20250523_E2E-Field_A7SIII_mixed_<UUID> in Cuts: copied and checked (6 file(s), 380044 bytes)
 srv: INFO   export    Cuts is complete: 1 mag(s), every file checked
+srv: INFO   export    Cuts is complete: 4 mag(s), every file checked
 srv: INFO   export    checking 20250520_E2E-Field_A7SIII_mixed_<UUID> in Cuts
 srv: INFO   export    copying 20250520_E2E-Field_A7SIII_mixed_<UUID> into Cuts
+srv: INFO   export    copying 20250521_E2E-Field_A7SIII_mixed_<UUID> into Cuts
+srv: INFO   export    copying 20250522_E2E-Field_A7SIII_mixed_<UUID> into Cuts
+srv: INFO   export    copying 20250523_E2E-Field_A7SIII_mixed_<UUID> into Cuts
 srv: INFO   export    export worker started: 0 mag(s) waiting
+srv: INFO   export    full check of 20250520_E2E-Field_A7SIII_mixed_<UUID> in Cuts: every file's hash
+srv: INFO   export    full check of 20250520_E2E-Field_A7SIII_mixed_<UUID> in Cuts: every hash is right (6 file(s))
+srv: INFO   export    full check of 20250521_E2E-Field_A7SIII_mixed_<UUID> in Cuts: every file's hash
+srv: INFO   export    full check of 20250521_E2E-Field_A7SIII_mixed_<UUID> in Cuts: every hash is right (6 file(s))
+srv: INFO   export    full check of 20250522_E2E-Field_A7SIII_mixed_<UUID> in Cuts: every file's hash
+srv: INFO   export    full check of 20250522_E2E-Field_A7SIII_mixed_<UUID> in Cuts: every hash is right (6 file(s))
+srv: INFO   export    full check of 20250523_E2E-Field_A7SIII_mixed_<UUID> in Cuts: every file's hash
+srv: INFO   export    full check of 20250523_E2E-Field_A7SIII_mixed_<UUID> in Cuts: every hash is right (6 file(s))
+srv: INFO   health    20250520_E2E-Field_A7SIII_mixed_<UUID> checks out again: every hash is right
 srv: INFO   ingest    Mag 20250520_E2E-Field_A7SIII_mixed_<UUID> ingested (380.0 KB) · 6 files, 2 clips · project Field
 srv: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
 srv: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Dusk
@@ -59,8 +83,11 @@ srv: INFO   keys      key-revoke by <USER>: client key cart-a revoked (SHA256:Vq
 srv: INFO   keys      key-revoke by <USER>: reader key cuda revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
 srv: INFO   keys      reader-key-add by <USER>: reader key cuda added (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it may read catalogue, mags, at most 5000 KiB/s
 srv: INFO   keys      reader-key-set by <USER>: reader key cuda may read mags, exports, at most 5000 KiB/s
-srv: INFO   library   export-add by <USER>: 20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (1 mag(s)); its copy is queued
+srv: INFO   library   export-add by <USER>: 20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (4 mag(s)); its copy is queued
 srv: INFO   library   export-add by <USER>: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
+srv: INFO   library   export-add by <USER>: 3 mags, 4 on the export now: 3 added to Cuts; their copies are queued
+srv: INFO   library   export-check by <USER>: full check of Cuts queued: 4 mag(s), every file's hash; Export bins says how it went
+srv: INFO   library   export-create by <USER>: export Cuts brought back for Field: it was removed from the bins
 srv: INFO   library   export-create by <USER>: export Cuts created for Field
 srv: INFO   library   mag-copy by <USER>: 2025_05_20_Field_A7SIII_Mag01 copied to Unassigned (mag 1 there)
 srv: INFO   library   mag-remove by <USER>: 2025_05_20_Field_A7SIII_Mag01 removed from Unassigned (in 1 other project(s))
@@ -94,6 +121,7 @@ srv: WARN   client    dit-b  Encoder by client key dit-b refused: the Encoder is
 srv: WARN   encoder   job-new by <USER> refused: no valid encoder profile "ghost"
 srv: WARN   encoder   job-new by <USER> refused: nope.MP4 is not a clip of mag 20250520_E2E-Field_A7SIII_mixed_<UUID>
 srv: WARN   encoder   job-priority by <USER> refused: priority 12 must be between -9 and 9 (0 is normal)
+srv: WARN   library   export-check by <USER> refused: Cuts is not in the bins: nothing to check
 srv: WARN   library   mag-move by <USER> refused: 2025_05_20_Field_A7SIII_Mag01 is in Field already: remove it from Unassigned instead (u)
 srv: WARN   project   approve by <USER> refused: Field is already a real project
 srv: WARN   project   create by <USER> refused: a frame rate is required (24, 25, 30, 50 or 60); resolution and GOP are optional

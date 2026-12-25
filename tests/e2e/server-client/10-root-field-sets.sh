@@ -84,6 +84,7 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
 wait 1 Modules
 send i
 wait 5 Targets
+wait FIELD-L  master + slave
 send \\t\\t\\t\\t
 down
 down
@@ -103,6 +104,7 @@ TUI
 wait 1 Modules
 send i
 wait 5 Targets
+wait FIELD-L  master + slave
 send \\t\\t\\t\\t
 down
 down

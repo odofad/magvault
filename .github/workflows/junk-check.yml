@@ -20,20 +20,20 @@ jobs:
           fetch-depth: 0
       - name: Look for junk files
         env:
-          BEFORE: ${github.event.before}
-          BASE: ${github.event.pull_request.base.sha}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -u
           zero=0000000000000000000000000000000000000000
           head=${GITHUB_SHA}
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
-            from=$(git merge-base "$BASE" "$head")
+            from=$(git merge-base "$BASE" "$head") || { echo "::error::no common commit with the base ($BASE)"; exit 1; }
           elif [ -n "$BEFORE" ] && [ "$BEFORE" != "$zero" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             from=$BEFORE
           else
             from=$(git hash-object -t tree /dev/null)
           fi
-          git diff --diff-filter=AM --name-only -z "$from" "$head" > changed.z
+          git diff --no-renames --diff-filter=AM --name-only -z "$from" "$head" > changed.z || { echo "::error::the changed files could not be listed"; exit 1; }
           fail=0
           while IFS= read -r -d '' p; do
             size=$(git cat-file -s "$head:$p" 2>/dev/null || echo 0)

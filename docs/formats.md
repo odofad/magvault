@@ -103,7 +103,7 @@ Fields are separated by ` | `; the free-text field (a name, a path) is last.
 | `library-export <export>` | `magvault-library-export/2` | `id:`, `name:`, `project:`, then `mag: mag uuid \| mag state \| copy state \| mag folder`, after a mag whose copy failed `why: mag uuid \| reason`, `pull: mag uuid \| state` and, where a zmag has the mag, `held: mag uuid \| zmag-02 or zmag-05` lines; nothing after the version line when there is no such export (`/1` listed clips; not read) | `parse_export` | no export | same |
 | `library-exports` | `magvault-library-exports/1` | `uuid \| project uuid or - \| name`, every export by name (the name prompt reopens one when its name is typed again) | `parse_exports` | empty list | same |
 
-An export request through the gate (`export-create`, `export-add`) is refused: exports are
+An export request through the gate (`export-create`, `export-add`, `export-check`) is refused: exports are
 the server admin's. The refusal is queued for the server log.
 
 ## Version lines
@@ -146,11 +146,16 @@ refuses the new actions as unknown.
 
 **Library requests** (admin only). `export-create` carries `export:` (the new
 export's UUID), `name:` (its folder in the bins) and `project:`; `export-add` carries
-`export:` and `mag:` (a whole mag; serve queues its copy, a cold mag's pull first).
+`export:` and `mag:` (a whole mag; serve queues its copy, a cold mag's pull first; several
+`mag:` lines are several mags, all added or none).
 `export-start` and `export-add`'s `clip:` went with the clip lists (schema 11). The
 Library's sorting (admin only): `mag-move` carries `mag:`, `project:` (the project it
 leaves) and `target:` (the one it joins); `mag-copy` `mag:` and `target:`; `mag-remove`
-`mag:` and `project:`. serve rewrites the mag card's `# projects` after each.
+`mag:` and `project:`. serve rewrites the mag card's `# projects` after each. These three,
+`export-add`, `zmag-copy` and `zmag-check` may carry several `mag:` lines (D7): all are applied, or none; any other
+action with a second `mag:` is refused. `export-check` carries `export:`: serve reads every
+copied file of the export and checks its hash (D38). `export-create` with the name of an
+export whose folder was deleted brings that one back, under its own id.
 
 **Key requests.** `key-add` and `key-revoke` (admin only, from the Key module) carry the
 client label in `name:`; `key-add` also carries `public_key: <type> <base64> [comment]`,
@@ -182,7 +187,11 @@ and sets `zmag_auto_backup:` in magvault.conf. serve answers the copy as queued 
 itself runs in serve's zmag worker and is logged when it starts and ends). `mag-evict`,
 `mag-unevict` and `mag-purge` carry the mag in `mag:` (evict to cold, back online while
 still on disk, clear its working copy from the server); `zmag-forget` carries the zmag in
-`name:` (its copies stop counting); `drive-failing` carries a drive's serial in `name:`
+`name:` (its copies stop counting). `zmag-check` carries the zmag in `name:` and the mags in
+`mag:` (none: every complete copy on it): serve reads each copy again, one mag at a time when
+no copy or pull waits, and compares every file with its stored SHA-256; a wrong or unreadable
+copy is marked suspect. `zmag-check-stop` carries the zmag in `name:`: the checks still to
+come are dropped. `drive-failing` carries a drive's serial in `name:`
 (letters, digits, `-`, `_`, `.`; at most 40) and what the root helper said in `notes:` (one
 line, at most 300 bytes): serve remembers the drive as SMART failing (`failing_drives`,
 schema 4). `pull-cancel` carries a waiting cold pull in `pull:` (its id).
@@ -286,6 +295,7 @@ magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not
 | `zmag-copy-done` | `mag`, `mag_id`, `zmag`, `zmag_path`, `copies` |
 | `mag-pulled` | `mag`, `mag_id`, `mag_path`, `zmag` (empty: it was on the server still), `asked_by` (everyone who waited for it: `program <account>`, `reader key <label>`, `export <name>`) |
 | `export-started` | `export`, `export_id`, `export_path`, `mag` (its folder), `clips` (that mag's), `cold_pulls` (`1` for a cold mag), `by`; one per mag added the first time (a mag added again is checked: no event) |
+| `export-removed` | `export`, `export_id`, `export_path`, `mags` (how many it had); its folder was deleted from the bins (D38), once |
 | `export-done` | `export`, `export_id`, `export_path`, `mags` (how many); when the last mag on the export is copied and checked (again after mags were added or copied again; a mag only checked, nothing copied, writes none unless it shows the export) |
 | `problem` | `kind` (`encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`), `what`, and where it applies `mag`, `zmag`, `drive`, `serial` |
 

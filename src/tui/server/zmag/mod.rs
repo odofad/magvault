@@ -23,6 +23,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::text::Line;
 
 pub mod bin;
+mod check;
 pub mod create;
 pub mod health;
 pub mod pulls;
@@ -330,6 +331,8 @@ impl App {
                 return self.zmag_submit(r);
             }
             KeyCode::Char('e') => return self.evict_request(),
+            KeyCode::Char('v') => return self.check_one(),
+            KeyCode::Char('V') => return self.check_all_or_stop(),
             KeyCode::Char('b') => return self.open_bin(),
             KeyCode::Char('u') => return self.open_pulls(),
             KeyCode::Char('i') => return self.zmag.sudo_step(Op::Import),
@@ -382,14 +385,8 @@ impl App {
                 Some(Note::warn("select a zmag plugged in here to eject (or an unplugged one to forget)".into()));
             return None;
         };
-        let busy = z
-            .data
-            .jobs
-            .iter()
-            .any(|j| j.zmag_id == t.id && j.status == crate::zmag::store::CopyJobStatus::Running)
-            || z.data.pulls.iter().any(|p| p.zmag_id == t.id && p.status == crate::library::store::PullStatus::Pulling);
-        if busy {
-            self.status = Some(Note::warn(format!("{} is in use by a copy or pull; eject it when that ends", t.id)));
+        if let Some(why) = z.data.in_use(&t.id) {
+            self.status = Some(Note::warn(why));
             return None;
         }
         let op = Op::Export(t.id.clone());

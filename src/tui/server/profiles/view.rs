@@ -124,15 +124,18 @@ fn edit_pane(f: &mut Frame, area: Rect, p: &Profiles) {
     } else {
         " Enter edit · Tab next pane · Esc dashboard"
     };
-    let room = area.height.saturating_sub(3) as usize;
+    let note: Vec<Line> = p
+        .note
+        .iter()
+        .flat_map(|n| wrap(&n.text, w.saturating_sub(2)).into_iter().map(move |t| (t, n)))
+        .map(|(t, n)| Line::styled(cut(&format!(" {t}"), w), n.style()))
+        .collect();
+    let room = (area.height.saturating_sub(3) as usize).saturating_sub(note.len());
+    lines.truncate(room);
     while lines.len() < room {
         lines.push(Line::raw(""));
     }
-    if let Some(n) = &p.note {
-        lines.push(Line::styled(cut(&format!(" {}", n.text), w), n.style()));
-    } else {
-        lines.push(Line::raw(""));
-    }
+    lines.extend(note);
     lines.push(Line::styled(foot, dim()));
     f.render_widget(Paragraph::new(lines).block(pane(&title, p.pane == Pane::Edit)), area);
 }

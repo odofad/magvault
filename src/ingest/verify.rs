@@ -112,10 +112,8 @@ fn verify_tree_inner(dir: &Path, expected: &[(&str, u64, &str)], label: &str, ui
     }
     prog.finish();
     if !problems.is_empty() {
-        crate::bail!(
-            "integrity error: the copy does not match the stored SHA-256; nothing committed\n  {}",
-            problems.join("\n  ")
-        );
+        let what = "integrity error: the copy does not match the stored SHA-256; nothing committed";
+        return Err(Error::with(ErrorKind::Integrity, format!("{what}\n  {}", problems.join("\n  "))));
     }
     Ok(())
 }

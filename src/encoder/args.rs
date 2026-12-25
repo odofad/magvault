@@ -182,6 +182,10 @@ fn strings<const N: usize>(args: [&str; N]) -> [String; N] {
     args.map(str::to_string)
 }
 
+/// `verbose`, as the `fps` filter gives its counts nowhere else; `level` marks each line, so
+/// that `ffmpeg` finds the errors among them.
+const LOGLEVEL: &str = "level+verbose";
+
 /// The ffmpeg command line for one clip (without the program name). `device`: the render
 /// device for a VAAPI profile, and `decode` where its clips are decoded (a CPU profile always
 /// decodes on the CPU).
@@ -198,7 +202,7 @@ pub fn ffmpeg_args(
     decode: Decode,
 ) -> Result<Vec<String>> {
     let device = device.display().to_string();
-    let mut a: Vec<String> = strings(["-hide_banner", "-nostdin", "-y", "-loglevel", "error"]).to_vec();
+    let mut a: Vec<String> = strings(["-hide_banner", "-nostdin", "-y", "-loglevel", LOGLEVEL]).to_vec();
     if p.vaapi() && decode == Decode::Gpu {
         // Decoded frames stay in GPU memory; scale_vaapi and the encoder take them there.
         a.extend(strings(["-hwaccel", "vaapi", "-hwaccel_device", &device, "-hwaccel_output_format", "vaapi"]));
@@ -212,6 +216,8 @@ pub fn ffmpeg_args(
     a.extend(strings(["-map_metadata", "0", "-map_chapters", "-1"]));
     a.extend(timecode(source));
     a.extend(strings(["-vf", &video_filter(p, source, decode)?]));
+    // The `fps` filter has filled the gaps; `cfr` fills only what is before a picture that
+    // starts later than the sound, so that frame N is at N/fps.
     a.extend(strings(["-fps_mode", "cfr"]));
     if let Some((n, d)) = source.rate {
         a.extend(strings(["-r", &format!("{n}/{d}")]));
@@ -313,12 +319,15 @@ fn video_codec(p: &EncoderProfile, source: &Source) -> Vec<String> {
     a
 }
 
-/// The `-vf` chain: 8-bit 4:2:0, limited range, square pixels, at the profile's height.
+/// The `-vf` chain: 8-bit 4:2:0, limited range, square pixels, at the profile's height, at a
+/// constant rate. The `fps` filter repeats a frame for each one missing in a gap; `-fps_mode
+/// cfr` alone repeats too many and drops others when the source has B-frames.
 /// Decoded on the GPU, the frames are already on the card (no upload). Interlaced video is
 /// deinterlaced first, one frame per frame, so the proxy keeps the source's frame rate
 /// (25i → 25p; serval retest 5a74744).
 fn video_filter(p: &EncoderProfile, source: &Source, decode: Decode) -> Result<String> {
     let interlaced = source.scan == Scan::Interlaced;
+    let fps = source.rate.map(|(n, d)| format!("fps={n}/{d},")).unwrap_or_default();
     let c = &source.colour;
     let tags = format!(
         "setsar=1,setparams=range=tv:color_primaries={}:color_trc={}:colorspace={}",
@@ -333,17 +342,17 @@ fn video_filter(p: &EncoderProfile, source: &Source, decode: Decode) -> Result<S
             Some(h) => format!("w=round(dar*{h}/2)*2:h={h}"),
             None => "w=round(iw*sar/2)*2:h=round(ih/2)*2".to_string(),
         };
-        return Ok(format!("{deint}scale={size}:out_range=tv{matrix},format=yuv420p,{tags}"));
+        return Ok(format!("{deint}{fps}scale={size}:out_range=tv{matrix},format=yuv420p,{tags}"));
     }
     // 8-bit 4:2:0 for every camera, scaled on the GPU, width from the source's shape. Decoded
     // on the GPU, scale_vaapi also converts (10-bit P010 to nv12, full range to limited).
     let before = match (decode, interlaced) {
-        (Decode::Gpu, false) => String::new(),
+        (Decode::Gpu, false) => fps,
         // Bob: no reference frames held back, so no frame is lost at the clip's ends
         // (the default motion-adaptive mode gave 127 of 130; serval close-out a6e31e8).
-        (Decode::Gpu, true) => "deinterlace_vaapi=mode=bob:rate=frame,".into(),
-        (Decode::Cpu, false) => format!("scale=out_range=tv{matrix},format=nv12,hwupload,"),
-        (Decode::Cpu, true) => format!("bwdif=mode=send_frame,scale=out_range=tv{matrix},format=nv12,hwupload,"),
+        (Decode::Gpu, true) => format!("deinterlace_vaapi=mode=bob:rate=frame,{fps}"),
+        (Decode::Cpu, false) => format!("{fps}scale=out_range=tv{matrix},format=nv12,hwupload,"),
+        (Decode::Cpu, true) => format!("bwdif=mode=send_frame,{fps}scale=out_range=tv{matrix},format=nv12,hwupload,"),
     };
     let range = if decode == Decode::Gpu && c.full_range { ":out_range=tv" } else { "" };
     let size = match (p.height, source.shown) {
@@ -404,13 +413,13 @@ mod tests {
         i.audio_channels = Some("2,1".into());
         i.look.timecode = Some("01:02:03:04".into());
         let s = line("default-320p", &Source::of(&i, None), Decode::Gpu);
-        assert!(s.starts_with("-hide_banner -nostdin -y -loglevel error -i /m/C1.MP4 -map 0:v:0 "), "{s}");
+        assert!(s.starts_with("-hide_banner -nostdin -y -loglevel level+verbose -i /m/C1.MP4 -map 0:v:0 "), "{s}");
         has(
             &s,
             "-filter_complex [0:a:0]asplit=2[s0c0][s0c1];[s0c0]pan=mono|c0=c0[a0c0];[s0c1]pan=mono|c0=c1[a0c1] \
              -map [a0c0] -map [a0c1] -map 0:a:1 -map_metadata 0 -map_chapters -1 -timecode 01:02:03:04",
         );
-        has(&s, &format!("-vf scale=w=round(dar*320/2)*2:h=320:out_range=tv,format=yuv420p,{TAGS}"));
+        has(&s, &format!("-vf fps=25/1,scale=w=round(dar*320/2)*2:h=320:out_range=tv,format=yuv420p,{TAGS}"));
         has(&s, "-fps_mode cfr -r 25/1 -c:v libx264 -crf 23 -preset veryfast -g 25 -color_range tv");
         has(&s, "-c:a aac -b:a 48k -movflags +faststart -f mp4");
         assert!(!s.contains(" -ac ") && !s.contains("vaapi") && !s.contains("idr_interval"), "{s}");
@@ -418,12 +427,12 @@ mod tests {
         // Interlaced: deinterlaced one frame per frame first (25i stays 25).
         let i = MediaInfo { interlaced: true, ..info(1920, 1080, "25/1i") };
         let s = line("default-320p", &Source::of(&i, None), Decode::Cpu);
-        has(&s, "-vf bwdif=mode=send_frame,scale=w=round(");
+        has(&s, "-vf bwdif=mode=send_frame,fps=25/1,scale=w=round(");
         has(&s, "-r 25/1 ");
         assert!(!s.contains("filter_complex") && !s.contains("0:a"), "no sound: {s}");
         // HQ: the source's size, closed groups.
         let s = line("hevc-hq", &Source::of(&info(1920, 1080, "30000/1001"), None), Decode::Gpu);
-        has(&s, "-vf scale=w=round(iw*sar/2)*2:h=round(ih/2)*2:out_range=tv,format=yuv420p,");
+        has(&s, "-vf fps=30000/1001,scale=w=round(iw*sar/2)*2:h=round(ih/2)*2:out_range=tv,format=yuv420p,");
         has(&s, "-c:v libx265 -b:v 40M -preset medium -g 30 -x265-params open-gop=0 ");
         has(&s, "-b:a 192k");
     }
@@ -435,18 +444,18 @@ mod tests {
         // Interlaced: deinterlaced on the card when it decodes, with bwdif before the upload
         // when the CPU decodes; one frame per frame either way.
         let s = line("default-320p-gpu", &i, Decode::Gpu);
-        has(&s, "-vf deinterlace_vaapi=mode=bob:rate=frame,scale_vaapi=w=568:h=320:format=nv12,setsar=1,");
+        has(&s, "-vf deinterlace_vaapi=mode=bob:rate=frame,fps=50/1,scale_vaapi=w=568:h=320:format=nv12,setsar=1,");
         let s = line("default-320p-gpu", &i, Decode::Cpu);
-        has(&s, "-vf bwdif=mode=send_frame,scale=out_range=tv,format=nv12,hwupload,scale_vaapi=w=568");
+        has(&s, "-vf bwdif=mode=send_frame,fps=50/1,scale=out_range=tv,format=nv12,hwupload,scale_vaapi=w=568");
         let s = line("default-320p-gpu", &p, Decode::Gpu);
         has(&s, "-hwaccel vaapi -hwaccel_device /dev/dri/renderD128 -hwaccel_output_format vaapi -i /m/C1.MP4");
-        has(&s, &format!("-vf scale_vaapi=w=568:h=320:format=nv12,{TAGS}"));
+        has(&s, &format!("-vf fps=50/1,scale_vaapi=w=568:h=320:format=nv12,{TAGS}"));
         has(&s, "-c:v h264_vaapi -rc_mode CQP -qp 26 -g 50 -idr_interval 0 ");
         assert!(!s.contains("hwupload") && !s.contains("-vaapi_device"), "frames never leave the card: {s}");
         // A clip the card cannot decode: decoded on the CPU, uploaded, still scaled and encoded on the GPU.
         let s = line("default-320p-gpu", &p, Decode::Cpu);
         has(&s, "-vaapi_device /dev/dri/renderD128 -i /m/C1.MP4");
-        has(&s, "-vf scale=out_range=tv,format=nv12,hwupload,scale_vaapi=w=568:h=320:format=nv12,");
+        has(&s, "-vf fps=50/1,scale=out_range=tv,format=nv12,hwupload,scale_vaapi=w=568:h=320:format=nv12,");
         assert!(!s.contains("-hwaccel") && !s.contains("-crf") && !s.contains("-preset"), "{s}");
         // Full range is converted by whoever scales.
         let mut full = p.clone();
@@ -470,8 +479,12 @@ mod tests {
         assert_eq!(shown(Some((1, 1)), true).shown, Some((1080, 1440)), "a phone held upright");
         let mut hq = prof("default-320p-gpu");
         hq.height = None;
-        assert!(video_filter(&hq, &wide, Decode::Gpu).unwrap().starts_with("scale_vaapi=w=1920:h=1080:format=nv12,"));
-        assert!(video_filter(&hq, &shown(None, false), Decode::Gpu).unwrap().starts_with("scale_vaapi=format=nv12,"));
+        assert!(video_filter(&hq, &wide, Decode::Gpu)
+            .unwrap()
+            .starts_with("fps=25/1,scale_vaapi=w=1920:h=1080:format=nv12,"));
+        assert!(video_filter(&hq, &shown(None, false), Decode::Gpu)
+            .unwrap()
+            .starts_with("fps=25/1,scale_vaapi=format=nv12,"));
         assert_eq!(Source::of(&MediaInfo::default(), Some((720, 576))).shown, Some((720, 576)), "as recorded");
     }
 

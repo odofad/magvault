@@ -221,8 +221,19 @@ pub fn perform(cfg: &Config, app: &mut App, act: ReadAct) {
             }
         }
     }
+    let shut = std::mem::take(&mut r.access.shut);
     r.take(crate::readers::access(cfg));
+    if let (Some(done), Some(opened)) = (&mut r.done, opened(&shut, &r.access.shut)) {
+        done.push_str(&opened);
+    }
     app.popup = Some(Popup::Readers(r));
+}
+
+/// The programs whose folder in the inbox was closed to serve and is open again, as a sentence
+/// more for the popup.
+fn opened(before: &[String], now: &[String]) -> Option<String> {
+    let open: Vec<&str> = before.iter().filter(|n| !now.contains(n)).map(String::as_str).collect();
+    (!open.is_empty()).then(|| format!("; serve can read the requests of {} again", open.join(", ")))
 }
 
 impl Readers {
@@ -473,6 +484,15 @@ mod tests {
         r.done = Some(format!("1019 folder(s) and file(s) of the archive looked at, 1489 ACL entry(ies) set; {end}"));
         let s = screen(&a, 120, 36);
         assert!(s.contains("1489 ACL entry(ies) set") && s.contains("  next start "), "{s}");
+    }
+
+    #[test]
+    fn a_mended_inbox_is_said() {
+        let names = |n: &[&str]| n.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let said = opened(&names(&["cuda", "lib"]), &names(&["lib"]));
+        assert_eq!(said.as_deref(), Some("; serve can read the requests of cuda again"));
+        assert_eq!(opened(&names(&["lib"]), &names(&["lib"])), None, "still closed");
+        assert_eq!(opened(&[], &[]), None);
     }
 
     #[test]

@@ -167,7 +167,7 @@ pub fn seen(db: &Db, id: &str, role: Role, guid: &str, size: u64, now: &str) -> 
 /// A database error.
 pub fn suspect(db: &Db, zmag: &str, mag: Option<&str>, why: &str) -> Result<usize> {
     db.execute(
-        "UPDATE placements SET status = ?3, error = ?4 WHERE zmag_id = ?1 AND status = ?2 AND (?5 IS NULL OR mag_id = ?5)",
+        "UPDATE placements SET status = ?3, error = ?4, check_asked = 0 WHERE zmag_id = ?1 AND status = ?2 AND (?5 IS NULL OR mag_id = ?5)",
         &[
             zmag.into(),
             PlacementStatus::Complete.as_str().into(),
@@ -224,6 +224,10 @@ pub struct Placement {
     pub status: PlacementStatus,
     pub copy_number: Option<i64>,
     pub copied_at: String,
+    /// When every hash of it was last found right: at the copy, or at a check since.
+    pub verified_at: String,
+    /// The admin asked for a check of it (`zmag-check`) that is still to come.
+    pub check_asked: bool,
     pub error: String,
 }
 
@@ -235,6 +239,8 @@ impl FromRow for Placement {
             status: r.parse("status")?,
             copy_number: r.opt_int("copy_number")?,
             copied_at: r.opt_text("copied_at")?.unwrap_or_default(),
+            verified_at: r.opt_text("verified_at")?.unwrap_or_default(),
+            check_asked: r.int("check_asked")? != 0,
             error: r.opt_text("error")?.unwrap_or_default(),
         })
     }
@@ -246,7 +252,8 @@ impl FromRow for Placement {
 /// A database error.
 pub fn placements(db: &Db) -> Result<Vec<Placement>> {
     db.query_as(
-        "SELECT mag_id, zmag_id, status, copy_number, copied_at, error FROM placements ORDER BY zmag_id, mag_id",
+        "SELECT mag_id, zmag_id, status, copy_number, copied_at, verified_at, check_asked, error
+           FROM placements ORDER BY zmag_id, mag_id",
         &[],
     )
 }
@@ -258,7 +265,7 @@ pub fn placements(db: &Db) -> Result<Vec<Placement>> {
 pub fn placement_copying(db: &Db, id: &str, mag: &str, zmag: &str) -> Result<()> {
     db.execute(
         "INSERT INTO placements(id, mag_id, zmag_id, status) VALUES (?1, ?2, ?3, ?4)
-         ON CONFLICT(mag_id, zmag_id) DO UPDATE SET status = ?4, error = NULL",
+         ON CONFLICT(mag_id, zmag_id) DO UPDATE SET status = ?4, error = NULL, check_asked = 0",
         &[id.into(), mag.into(), zmag.into(), PlacementStatus::Copying.as_str().into()],
     )
     .map(drop)
@@ -310,6 +317,44 @@ pub fn complete_on(db: &Db, zmag: &str) -> Result<Vec<String>> {
         .filter(|p| p.zmag_id == zmag && p.status == PlacementStatus::Complete)
         .map(|p| p.mag_id)
         .collect())
+}
+
+/// Ask for a check of the complete copies on `zmag`: of these mags, or of all (none named).
+/// How many.
+///
+/// # Errors
+/// A database error.
+pub fn ask_check(db: &Db, zmag: &str, mags: &[String]) -> Result<usize> {
+    let mut n = 0;
+    for p in placements(db)?.iter().filter(|p| p.zmag_id == zmag && p.status == PlacementStatus::Complete) {
+        if mags.is_empty() || mags.contains(&p.mag_id) {
+            n += db.execute(
+                "UPDATE placements SET check_asked = 1 WHERE zmag_id = ?1 AND mag_id = ?2",
+                &[zmag.into(), p.mag_id.as_str().into()],
+            )?;
+        }
+    }
+    Ok(n)
+}
+
+/// The checks of `zmag` still to come are not wanted any more: how many.
+///
+/// # Errors
+/// A database error.
+pub fn drop_checks(db: &Db, zmag: &str) -> Result<usize> {
+    db.execute("UPDATE placements SET check_asked = 0 WHERE zmag_id = ?1 AND check_asked = 1", &[zmag.into()])
+}
+
+/// Every hash of the copy was found right at `now`.
+///
+/// # Errors
+/// A database error.
+pub fn set_checked(db: &Db, mag: &str, zmag: &str, now: &str) -> Result<()> {
+    db.execute(
+        "UPDATE placements SET check_asked = 0, verified_at = ?3 WHERE mag_id = ?1 AND zmag_id = ?2",
+        &[mag.into(), zmag.into(), now.into()],
+    )
+    .map(drop)
 }
 
 /// A whole-mag copy to a zmag.

@@ -40,7 +40,7 @@ fn list_lines(list: &[Bin]) -> Vec<String> {
     if list.is_empty() {
         return vec!["no exports in bins/ yet (the Library makes them)".into()];
     }
-    let nw = list.iter().map(|b| b.name.chars().count()).max().unwrap_or(4).clamp(4, 40) + 2;
+    let nw = list.iter().map(|b| b.name.chars().count()).max().unwrap_or(4).max(4) + 2;
     let mut out = vec![format!("{:<nw$}{:<20}{:<12}{:<9}mags", "name", "project", "date", "status")];
     for b in list {
         let project = b.card.as_ref().map(|c| c.project_name.as_str()).unwrap_or("—");
@@ -84,8 +84,11 @@ fn show_lines(b: &Bin) -> Vec<String> {
         out.push(format!("notes    {}", util::esc(&c.notes)));
     }
     out.push(format!("status   {}  ({})", b.status().map(|s| s.as_str()).unwrap_or(""), counts(b)));
-    if let Some(why) = b.why_failed() {
+    if let Some(why) = b.why() {
         out.push(format!("why      {}", util::esc(&why)));
+    }
+    if b.to_check > 0 {
+        out.push(format!("check    full check: {} mag(s) to go", b.to_check));
     }
     out.push(String::new());
     out.push(format!("mags ({}: name, status, folder)", b.mags.len()));

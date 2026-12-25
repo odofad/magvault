@@ -833,7 +833,7 @@ decisions". HQ proxies, the full dashboard and telemetry (slice 5) and the Profi
 | Rule | How |
 |---|---|
 | Height 320, aspect kept | CPU: `scale=w=round(dar*320/2)*2:h=320`. GPU: `scale_vaapi=w=<W>:h=320`, with W computed from the shape the source is shown in (its pixels need not be square: HDV's 1440x1080 is 16:9) and rounded to an even number (720×576 → 400×320, 320×180 → 568×320). |
-| Exact frame rate | `-fps_mode cfr -r <the clip's rate>`: constant, so frame *N* is at *N*/fps. A frame is repeated only where the source has a gap, with a WARN that gives both counts (PLAN.md D58). The e2e checks the frame rate and the frame count. |
+| Exact frame rate | `fps=<the clip's rate>` after the deinterlacing and before the scaling, then `-fps_mode cfr -r <the clip's rate>`: constant, so frame *N* is at *N*/fps. A frame is repeated only where the source has a gap or its picture starts later than its sound, with a WARN that gives both counts (PLAN.md D58). The e2e checks the frame rate and the frame count. |
 | A keyframe every second | `-g <the rate, rounded up>`, closed groups (`open-gop=0` for x265, `-idr_interval 0` for VAAPI). |
 | Colour tags | The source's matrix, primaries and transfer, BT.709 where it has none. The range is always limited, as the pixels are. |
 | No audio downmix | Every channel is a mono stream of its own, in the source's order (`asplit` and `pan`, PLAN.md D54; the e2e encodes a mono + 4-channel clip into 5 streams). |

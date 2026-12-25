@@ -102,13 +102,8 @@ fn op(d: &ZData, sub: &str, args: &[String]) -> Result<Op> {
         ("import", []) => Op::Import,
         ("eject", [z]) => {
             let t = local(d, z)?;
-            let busy = d
-                .jobs
-                .iter()
-                .any(|j| j.zmag_id == t.id && j.status == crate::zmag::store::CopyJobStatus::Running)
-                || d.pulls.iter().any(|p| p.zmag_id == t.id && p.status == crate::library::store::PullStatus::Pulling);
-            if busy {
-                bail!("{} is in use by a copy or pull; eject it when that ends", t.id);
+            if let Some(why) = d.in_use(&t.id) {
+                bail!("{why}");
             }
             Op::Export(t.id.clone())
         }

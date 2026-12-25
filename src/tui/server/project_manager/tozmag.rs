@@ -12,9 +12,27 @@ use crate::zmag::view::{on_zmags, OnZmag, ZData};
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToZmag {
     pub project: Project,
+    /// The Library's marked mags (all in one request), or every mag of the project.
+    pub which: Which,
     pub total: usize,
     pub rows: Vec<OnZmag>,
     pub sel: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Which {
+    Project,
+    Marked,
+}
+
+impl ToZmag {
+    /// `ACME`, or `ACME (marked mags)`.
+    fn label(&self) -> String {
+        match self.which {
+            Which::Project => self.project.label(),
+            Which::Marked => format!("{} (marked mags)", self.project.label()),
+        }
+    }
 }
 
 impl App {
@@ -31,8 +49,17 @@ impl App {
     /// The zmags are read: the popup, or why there is none.
     pub fn zmag_popup_open(&mut self, project: &str, z: &ZData) {
         let Some(p) = self.data.projects.iter().find(|p| p.id == project).cloned() else { return };
-        let mags: Vec<String> =
-            self.data.project_mags.get(project).map(|v| v.iter().map(|m| m.id.clone()).collect()).unwrap_or_default();
+        let marks = if self.screen == Screen::Library { self.lib.marks() } else { Vec::new() };
+        let which = if marks.is_empty() { Which::Project } else { Which::Marked };
+        let mags: Vec<String> = match which {
+            Which::Marked => marks,
+            Which::Project => self
+                .data
+                .project_mags
+                .get(project)
+                .map(|v| v.iter().map(|m| m.id.clone()).collect())
+                .unwrap_or_default(),
+        };
         let rows = on_zmags(z, &mags);
         self.popup = Some(if rows.is_empty() {
             let mut l = vec![
@@ -43,7 +70,7 @@ impl App {
         } else if mags.is_empty() {
             Popup::Notice("Send to a zmag".into(), vec![format!("{} has no mags.", p.label())])
         } else {
-            Popup::ToZmag(ToZmag { project: p, total: mags.len(), rows, sel: 0 })
+            Popup::ToZmag(ToZmag { project: p, which, total: mags.len(), rows, sel: 0 })
         });
     }
 
@@ -75,7 +102,7 @@ fn zmag_popup_enter(t: &ToZmag) -> Popup {
             vec![format!(
                 "Nothing to send: {} of {}'s {} mag(s) are on {}.{skipped}",
                 r.here,
-                t.project.label(),
+                t.label(),
                 t.total,
                 r.zmag
             )],
@@ -85,23 +112,23 @@ fn zmag_popup_enter(t: &ToZmag) -> Popup {
         return Popup::Failed(
             title,
             vec![
-                format!(
-                    "{} missing mag(s) of {} take {}.",
-                    r.missing.len(),
-                    t.project.label(),
-                    crate::util::human(r.needs())
-                ),
+                format!("{} missing mag(s) of {} take {}.", r.missing.len(), t.label(), crate::util::human(r.needs())),
                 format!("{} has {} free: nothing was queued.", r.zmag, crate::util::human(r.free)),
             ],
         );
     }
-    let reqs: Vec<Request> = r.missing.iter().filter_map(|(m, _)| Request::zmag_copy(m, &r.zmag).ok()).collect();
+    let mut reqs: Vec<Request> = r.missing.iter().filter_map(|(m, _)| Request::zmag_copy(m, &r.zmag).ok()).collect();
+    if t.which == Which::Marked {
+        // Marked mags are one request: all queued, or none (D7).
+        let also: Vec<String> = r.missing.iter().skip(1).map(|(m, _)| m.clone()).collect();
+        reqs = reqs.into_iter().take(1).map(|q| q.with_mags(&also)).collect();
+    }
     Popup::Confirm {
         text: vec![
             format!(
                 "Copy {} mag(s) of {} to {} ({})?{skipped}",
                 r.missing.len(),
-                t.project.label(),
+                t.label(),
                 r.zmag,
                 crate::util::human(r.needs())
             ),
@@ -115,7 +142,7 @@ fn zmag_popup_enter(t: &ToZmag) -> Popup {
 pub(in crate::tui::server) fn panel(t: &ToZmag) -> super::super::view::Panel {
     let mut l = vec![
         Line::raw(""),
-        Line::raw(format!("  Send {} ({} mag(s)) to a zmag mounted here:", t.project.label(), t.total)),
+        Line::raw(format!("  Send {} ({} mag(s)) to a zmag mounted here:", t.label(), t.total)),
         Line::raw(""),
     ];
     for (i, r) in t.rows.iter().enumerate() {
@@ -177,6 +204,28 @@ mod tests {
         assert_eq!((reqs[0].action, reqs[0].zmag().unwrap().mag.as_str()), (RequestAction::ZmagCopy, "m2"));
         let acts = press(&mut a, &[ch('y')]);
         assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r.len() == 1), "{acts:?}");
+    }
+
+    #[test]
+    fn the_librarys_marked_mags_go_in_one_request() {
+        let mut a = with_mags(admin());
+        let id = a.data.projects[0].id.clone();
+        press(&mut a, &[key(KeyCode::Esc), ch('l')]);
+        a.lib.mags = ["m1", "m2"]
+            .map(|m| crate::mag::store::MagState {
+                id: m.into(),
+                folder: m.into(),
+                status: crate::mag::store::MagStatus::Online,
+            })
+            .to_vec();
+        a.lib.marked = ["m1".to_string(), "m2".to_string()].into();
+        let mut z = zdata();
+        z.tabs.iter_mut().for_each(|t| t.size = 1 << 40);
+        a.zmag_popup_open(&id, &z);
+        assert!(screen(&a, 120, 36).contains("Send ACME (marked mags) (2 mag(s)) to a zmag"));
+        press(&mut a, &[key(KeyCode::Enter)]);
+        let Some(Popup::Confirm { reqs, .. }) = &a.popup else { panic!("{:?}", a.popup) };
+        assert_eq!((reqs.len(), reqs[0].zmag().unwrap().also.len()), (1, 1), "{reqs:?}");
     }
 
     #[test]

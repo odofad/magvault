@@ -4,7 +4,7 @@
 
 use super::{Library, Pane};
 use crate::library::source::MagDetail;
-use crate::library::store::ExportState;
+use crate::library::store::{ExportState, Since};
 use crate::mag::store::MagStatus;
 use crate::tui::input::{text_box, Focus};
 use crate::tui::widgets::{cut, cut_left, dim, good, pane, popup_frame, sel, warn};
@@ -51,6 +51,11 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, (detail, viewer): (Detail, V
     let mut spans = vec![Span::raw(text)];
     if missing > 0 {
         spans.push(Span::styled(format!("   missing {missing}"), warn()));
+    }
+    let marked = l.marks().len();
+    if marked > 0 {
+        let s = if marked == 1 { "" } else { "s" };
+        spans.push(Span::styled(format!("   {marked} mag{s} selected"), good()));
     }
     f.render_widget(Paragraph::new(Line::from(spans)), strip);
     if let Some(n) = &l.naming {
@@ -202,8 +207,13 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
             (Detail::Plain, Some(n)) => crate::util::cut_in_project(n, room),
         };
         let pad = w.saturating_sub(word.len() + 3);
-        lines
-            .push(Line::from(vec![Span::raw(format!("{}{name:<pad$} ", sel(i == l.msel))), Span::styled(word, style)]));
+        // Marked (Space): a star beside the cursor.
+        let head = match (l.marked.contains(&m.id), i == l.msel) {
+            (true, true) => "▶*",
+            (true, false) => " *",
+            (false, at) => sel(at),
+        };
+        lines.push(Line::from(vec![Span::raw(format!("{head}{name:<pad$} ")), Span::styled(word, style)]));
         lines.push(Line::styled(format!("  {}", cut(&facts_line(l, &m.id), w.saturating_sub(2))), dim()));
     }
     if l.mags.is_empty() {
@@ -314,7 +324,9 @@ fn details_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail, viewer: 
         lines.push(Line::styled(cut(&format!(" {e}"), w), warn()));
     }
     let legend: &[&str] = match viewer {
-        Viewer::Admin => &["e export the mag", "E export the project", "/ search"],
+        Viewer::Admin => {
+            &["Space mark · Shift+↑↓ mark on", "e export the mag, or the marked", "E export the project", "/ search"]
+        }
         Viewer::Producer => &["/ search", "exports and sorting: admin only"],
     };
     let lines = with_legend(lines, legend, area);
@@ -353,18 +365,20 @@ fn record_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: u
         lines.push(field("exports", "none", w));
     }
     for (i, x) in d.exports.iter().enumerate() {
-        let (name, state) = (&x.name, x.state);
-        let style = match state {
+        let (name, word) = (&x.name, x.word());
+        let style = match x.state {
+            _ if x.since == Since::Changed => warn(),
+            _ if x.since == Since::Removed => dim(),
             ExportState::Done => good(),
             ExportState::Failed | ExportState::Pulling => warn(),
             ExportState::Queued | ExportState::Checking | ExportState::Copying => dim(),
         };
         let label = if i == 0 { "exports" } else { "" };
-        let pad = w.saturating_sub(12 + state.as_str().len() + 1);
+        let pad = w.saturating_sub(12 + word.len() + 1);
         lines.push(Line::from(vec![
             Span::styled(format!(" {label:<10}"), dim()),
             Span::raw(format!("{} ", cut(name, pad))),
-            Span::styled(state.as_str(), style),
+            Span::styled(word, style),
         ]));
         if !x.error.is_empty() {
             let why = Line::styled(format!("            {}", x.error), warn());
@@ -389,7 +403,9 @@ fn naming(f: &mut Frame, area: Rect, l: &Library, what: &str, typed: &str) {
     let open = l.project_exports();
     if !open.is_empty() {
         lines.push(Line::raw("  This project's exports (a name of one adds to it):"));
-        lines.push(Line::raw(format!("  {}", cut(&open.join(", "), 54))));
+        let names: Vec<String> =
+            open.iter().map(|e| if e.removed { format!("{} (removed)", e.name) } else { e.name.clone() }).collect();
+        lines.push(Line::raw(format!("  {}", cut(&names.join(", "), 54))));
     }
     if let Some(n) = &l.note {
         lines.push(Line::styled(format!("  {}", cut(n, 54)), warn()));
@@ -451,6 +467,19 @@ mod tests {
             let s = screen(&l, w, h);
             assert!(s.contains("2025_05_17 FX6 Mag03"), "{w}x{h}\n{s}");
             assert!(screen_as(&l, w, h, Detail::Tech).contains("20250517_0cd8e1"), "{w}x{h}: d shows the folder");
+        }
+    }
+
+    #[test]
+    fn a_marked_mag_has_a_star_and_the_strip_counts_them() {
+        let mut l = Library::default();
+        fill(&mut l);
+        assert!(!screen(&l, 120, 36).contains("selected"));
+        l.marked = [WARM.to_string(), COLD.to_string()].into();
+        for (w, h) in [(120, 36), (150, 42)] {
+            let s = screen(&l, w, h);
+            assert!(s.contains("▶*20250517_0cd8e1") && s.contains(" *20250412_55d0aa"), "{w}x{h}\n{s}");
+            assert!(s.contains("pulling 0   2 mags selected"), "{w}x{h}\n{s}");
         }
     }
 

@@ -293,7 +293,7 @@ pub fn parse_exports(text: &str) -> Vec<super::ExportName> {
             let mut f = l.splitn(3, SEP);
             let (id, project, name) = (f.next()?, f.next()?, f.next()?);
             let project_id = if project == "-" { String::new() } else { project.into() };
-            Some(super::ExportName { id: id.into(), name: name.into(), project_id })
+            Some(super::ExportName { id: id.into(), name: name.into(), project_id, removed: false })
         })
         .collect()
 }
@@ -339,6 +339,9 @@ fn export_mag(v: &str) -> Option<exports::ExportMag> {
         error: String::new(),
         added_at: String::new(),
         done_at: String::new(),
+        changed: String::new(),
+        hash_error: String::new(),
+        check_asked: false,
     })
 }
 
@@ -414,7 +417,10 @@ mod tests {
             format!("format: {EXPORT_FORMAT}\nid: {X}\npull: {M} | dock_needed\nheld: {M} | zmag-02 or zmag-05\n");
         assert_eq!(parse_export(&held).unwrap().pulls[0].held_by, "zmag-02 or zmag-05");
         let names = parse_exports(&exports_text(&s.db).unwrap());
-        assert_eq!(names, [super::super::ExportName { id: X.into(), name: "Cuts".into(), project_id: P.into() }]);
+        assert_eq!(
+            names,
+            [super::super::ExportName { id: X.into(), name: "Cuts".into(), project_id: P.into(), removed: false }]
+        );
         // Another version is not read.
         assert!(parse_mags("format: magvault-library-mags/1\nx | online | y\n").is_empty());
         let _ = std::fs::remove_dir_all(&s.root);

@@ -11,7 +11,7 @@ use super::zfs::Pool;
 use super::{auto_backup, manifest_text, Auto, MANIFEST};
 use crate::config::Config;
 use crate::db::Db;
-use crate::error::Result;
+use crate::error::{ErrorKind, Result};
 use crate::events;
 use crate::log::Log;
 use crate::time;
@@ -131,7 +131,8 @@ fn stopping(stop: &AtomicBool) -> bool {
 }
 
 /// One pass: record the mounted zmags, queue auto-backup's copies, run the next copy, then
-/// the next cold pull (`pull`).
+/// the next cold pull (`pull`), then the next check asked for (`check`): one mag's a pass, so
+/// a copy or a pull never waits for more than that.
 ///
 /// # Errors
 /// The auto-backup setting or the copy queue could not be read. The rest of the pass still
@@ -157,11 +158,12 @@ pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) -> crate::error::R
         }
     }
     super::pull::tick(cfg, db, log, pools);
+    super::check::tick(cfg, db, log, pools);
     auto.and(jobs).map(|_| ())
 }
 
 /// The pool of this zmag when it is mounted.
-fn mounted<'a>(pools: &'a [Pool], zmag: &str) -> Option<&'a Pool> {
+pub(super) fn mounted<'a>(pools: &'a [Pool], zmag: &str) -> Option<&'a Pool> {
     pools.iter().find(|p| p.name == zmag && p.mountpoint.is_some())
 }
 
@@ -311,11 +313,31 @@ fn copy_and_check(cfg: &Config, db: &Db, job: &CopyJob, pool: &Pool) -> Result<(
     let rels: Vec<&str> = files.iter().map(|f| f.rel.as_str()).collect();
     let list = cfg.paths.incoming.join(format!(".zmag-copy-{}.list", job.id));
     let ui = Progress::new(&cfg.paths.db_file(), Some(&job.id));
-    let copied = crate::ingest::rsync_copy(&src, &rels, &dest, &list, &ui);
-    let _ = std::fs::remove_file(&list); // Only the file list; a leftover is rewritten next time.
-    copied?;
+    let rsync = || {
+        let copied = crate::ingest::rsync_copy(&src, &rels, &dest, &list, &ui);
+        let _ = std::fs::remove_file(&list); // Only the file list; a leftover is rewritten next time.
+        copied
+    };
+    let had_files = std::fs::read_dir(&dest)?.next().is_some();
+    rsync()?;
     let stored = crate::mag::store::files_of(db, &job.mag_id)?;
     let expected: Vec<(&str, u64, &str)> = stored.iter().map(|f| (f.rel.as_str(), f.size, f.sha256.as_str())).collect();
+    let first = crate::ingest::verify_tree(&dest, &expected, "verifying", &ui);
+    // Damaged, or a file that cannot be read (a check marked it so).
+    let damaged = first.as_ref().is_err_and(|e| matches!(e.kind(), ErrorKind::Integrity | ErrorKind::Io));
+    if !(damaged && had_files) {
+        return first;
+    }
+    // rsync leaves a file alone that has the same size and date, so an older copy that is
+    // damaged inside stays so. It is copied whole again, once, and only when the server's own
+    // files are right: else the zmag's may be the better ones.
+    if crate::ingest::verify_tree(&src, &expected, "verifying", &ui).is_err() {
+        return first;
+    }
+    crate::log::dbg("zmag", &format!("{}: the copy on {} is damaged; copied whole again", job.folder, job.zmag_id));
+    std::fs::remove_dir_all(&dest)?;
+    super::onzmag::copy_target(mount, &job.folder)?;
+    rsync()?;
     crate::ingest::verify_tree(&dest, &expected, "verifying", &ui)
 }
 
@@ -441,6 +463,41 @@ mod tests {
         tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
         let p = &store::placements(&s.db).unwrap()[0];
         assert_eq!((p.status, p.error.as_str()), (PlacementStatus::Suspect, "folder missing"));
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_damaged_copy_of_the_same_size_and_date_is_put_right_by_copying_again() {
+        let s = testkit::server("zmag-repair");
+        testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
+        let dir = testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one")]);
+        let log = Log::new(&s.cfg.paths.logs);
+        let z1 = pool(&s, "zmag-01", Role::Primary);
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
+        let copy = |t: &str| {
+            super::super::apply::queue_copy(&s.cfg, &s.db, M, "zmag-01", "magvault", t).unwrap();
+            tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
+            store::placements(&s.db).unwrap()[0].status
+        };
+        assert_eq!(copy("t1"), PlacementStatus::Complete);
+        // Damaged inside, its date kept: rsync would leave it as it is.
+        let there = z1.mountpoint.clone().unwrap().join("mags").join(testkit::folder(M)).join("A/C1.MP4");
+        let damage = |f: &Path| {
+            let date = std::fs::metadata(f).unwrap().modified().unwrap();
+            std::fs::write(f, b"0ne").unwrap();
+            std::fs::File::options().write(true).open(f).unwrap().set_modified(date).unwrap();
+        };
+        damage(&there);
+        store::suspect(&s.db, "zmag-01", Some(M), "test").unwrap();
+        assert_eq!(copy("t2"), PlacementStatus::Complete);
+        assert_eq!(std::fs::read(&there).unwrap(), b"one");
+        // The server's own file damaged too: the zmag's folder is not thrown away for it.
+        let beside = there.with_file_name("kept");
+        std::fs::write(&beside, b"x").unwrap();
+        damage(&dir.join("A/C1.MP4"));
+        store::suspect(&s.db, "zmag-01", Some(M), "test").unwrap();
+        assert_eq!(copy("t3"), PlacementStatus::Failed);
+        assert!(beside.is_file());
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

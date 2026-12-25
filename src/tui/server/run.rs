@@ -137,11 +137,18 @@ fn reload(cfg: &Config, app: &mut App) {
 /// while waiting is sent, in order; or no answer in time.
 fn take_answers(cfg: &Config, app: &mut App) {
     let answer = |id: &str| projects::result(cfg, id);
-    match app.requests.batch_end(answer, Instant::now(), ANSWER_WAIT) {
-        None => {}
-        Some(BatchEnd::Answered { answers, before }) => {
-            if app.answered(answers, before) == Action::Refresh {
-                reload(cfg, app);
+    if let Some(end) = app.requests.batch_end(answer, Instant::now(), ANSWER_WAIT) {
+        batch_ended(cfg, app, end);
+    }
+}
+
+fn batch_ended(cfg: &Config, app: &mut App, end: BatchEnd) {
+    match end {
+        BatchEnd::Answered { answers, before } => {
+            match app.answered(answers, before) {
+                // A profile was saved or deleted: the file as serve wrote it is opened.
+                Action::Profiles(p) => super::profiles::perform(cfg, app, p),
+                _ => reload(cfg, app),
             }
             // What was kept while waiting goes now, in order; a refusal just shown
             // stays on the line until that batch is answered too.
@@ -151,7 +158,7 @@ fn take_answers(cfg: &Config, app: &mut App) {
                 send(cfg, app, &kept, before);
             }
         }
-        Some(BatchEnd::TimedOut) => app.not_sent(format!(
+        BatchEnd::TimedOut => app.not_sent(format!(
             "no answer from serve within {} s; the request stays queued and is applied when serve gets to it",
             ANSWER_WAIT.as_secs()
         )),
@@ -300,6 +307,32 @@ mod tests {
         let n = app.status.clone().unwrap();
         let (good, text) = (n.ok(), n.text);
         assert!(!good && text.starts_with("project x: refused; then "), "{text}");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_saved_profile_is_open_as_serve_wrote_it_and_no_longer_unsaved() {
+        use crate::tui::server::profiles;
+        let s = testkit::server("tui-prof-saved");
+        for d in [crate::layout::PRODUCER_ANSWERS, crate::layout::PRODUCER_SPOOL, crate::layout::ADMIN_SPOOL] {
+            std::fs::create_dir_all(d.at(&s.cfg)).unwrap();
+        }
+        let mut app = App::new("op", true);
+        app.open_profiles(crate::profile_edit::ProfileKind::Encoder);
+        profiles::perform(&s.cfg, &mut app, profiles::ProfAct::Load);
+        app.profiles.draft.as_mut().unwrap().set("audio_bitrate", "96k").unwrap();
+        assert!(app.profiles.dirty());
+        let save = Request::profile_save(app.profiles.draft.as_ref().unwrap()).unwrap();
+        app.profiles.pending = app.profiles.draft.as_ref().map(crate::profile_edit::Draft::id);
+        // As if serve had answered: the profile is written, and the loop takes the answer.
+        let (said, project) = projects::apply(&s.cfg, &s.db, &s.log, &save, "magvault").unwrap();
+        app.requests.sent(vec![save.clone()], None);
+        let answer = Outcome::done(said, project);
+        let end = app.requests.batch_end(|_| Some(answer.clone()), Instant::now(), ANSWER_WAIT);
+        batch_ended(&s.cfg, &mut app, end.unwrap());
+        assert!(!app.profiles.dirty() && app.profiles.pending.is_none(), "nothing is unsaved after the save");
+        assert_eq!(app.profiles.draft.as_ref().unwrap().value("audio_bitrate"), "96k");
+        assert!(app.status.as_ref().is_some_and(Note::ok), "{:?}", app.status);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

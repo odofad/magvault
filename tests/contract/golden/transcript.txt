@@ -312,7 +312,8 @@ $ magvault help bins
 magvault bins — the exports under bins/ (server)
 
 What Export bins shows; exports are made in the Library. An export being built is hidden.
-Status: warm, cold (a mag comes back from a zmag first), copying, done, failed.
+Status: warm, cold (a mag comes back from a zmag first), copying, done, failed; changed (a
+copied mag is missing or has other files) and removed (its folder was deleted).
 
 USAGE
   magvault bins [list]            each export: name, project, card date, status, mag counts
@@ -388,7 +389,8 @@ An export is a folder in the bins holding whole mags, as ingested; the
 server admin's. Each change is a request to serve. Adding a mag queues its copy; a cold mag
 is pulled back from a zmag first. serve copies each mag into bins/, checks every file against
 its stored SHA-256 and shows the export once every mag is in; a mag added again is checked,
-and copied again if it must be. `magvault bins` shows the export folders.
+and copied again if it must be. `magvault bins` shows the export folders. An export whose
+folder was deleted from the bins stays listed; adding a mag brings it back with that mag.
 
 USAGE
   magvault exports [list]                 each export and its project
@@ -397,6 +399,7 @@ USAGE
                                           letters, digits, - _ . (the folder in bins/)
   magvault exports add <export> <mag>...  whole mags, by display name, folder or UUID
   magvault exports add <export> --all     every mag of the export's project not on it yet
+  magvault exports check <export>         read every copied file and check its hash
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE
@@ -665,9 +668,10 @@ USAGE
   magvault mags [list] [--project <p>]    each mag: state (warm, cold, hot & cold, pulling, missing)
   magvault mags show <mag>                its frame rates, its clips and their 320p
   magvault mags search <word>...          words ANDed over logging, names, camera, location
-  magvault mags move <mag> --project <from> --into <project>
-  magvault mags copy <mag> --into <project>  it stays in its projects and joins this one
-  magvault mags remove <mag> --project <project>
+  magvault mags move <mag>... --project <from> --into <project>
+  magvault mags copy <mag>... --into <project>  it stays in its projects and joins this one
+  magvault mags remove <mag>... --project <project>
+                                          several mags: all of them or none
 
 EXAMPLE
   magvault mags show 2026_12_03_Bamba_FX6_Mag04
@@ -1081,6 +1085,11 @@ USAGE
   magvault zmags mags [--project <p>] online mags with the zmags that hold a copy
   magvault zmags show <zmag>          the mags on a zmag, each copy's state
   magvault zmags copy <mag> <zmag>    copy a mag to a zmag plugged in here, then check it
+  magvault zmags check <zmag> [<mag>...]
+                                      read the copies on a zmag again (all, or these mags) and
+                                      compare every file with its stored SHA-256; a wrong one
+                                      no longer counts: copy the mag there again
+  magvault zmags check <zmag> --stop  the checks still to come are dropped
   magvault zmags project <project> [<zmag>]
                                       a project on each zmag mounted here (how many of its
                                       mags are there); with a zmag, copy the missing ones
@@ -1100,7 +1109,7 @@ USAGE
 ROOT ACTIONS (magvault-helper through sudo; the password is asked every time, on the
 terminal, or read as one line on stdin; logged under zmag)
   magvault zmags import               import the zmags on the attached drives
-  magvault zmags eject <zmag>         zpool export (not while a copy or pull uses it)
+  magvault zmags eject <zmag>         zpool export (not while a copy, pull or check uses it)
   magvault zmags clear                delete the cleared mags' files waiting in mags/
   magvault zmags drives               raw, unused drives (no root), and those left out
   magvault zmags new <disk>... --role primary|backup [--layout <l>] [--yes]
@@ -1417,6 +1426,13 @@ $ ms reconcile 20250520_E2E-Field_A7SIII_mixed_<UUID>
 INTEGRITY 20250520_E2E-Field_A7SIII_mixed_<UUID>  size differs from manifest: INFO.TXT (8 vs 10 bytes)
 --- stderr
 --- exit 1
+
+### reconcile: put right again
+$ ms reconcile 20250520_E2E-Field_A7SIII_mixed_<UUID> --verify-hashes
+--- stdout
+ok        20250520_E2E-Field_A7SIII_mixed_<UUID>
+--- stderr
+--- exit 0
 
 ### project-log
 $ ms project-log Field
@@ -2080,6 +2096,7 @@ no zmags yet (`magvault zmags drives`, then `zmags new`)
 
 auto-backup  off
 copies       none under way
+checks       none asked for
 pulls        none open
 bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
 --- stderr
@@ -2108,6 +2125,20 @@ $ ms zmags forget zmag-09
 --- stdout
 --- stderr
 error: no zmag "zmag-09" (see `magvault zmags`)
+--- exit 1
+
+### zmags check: unknown zmag
+$ ms zmags check zmag-09
+--- stdout
+--- stderr
+error: no zmag "zmag-09" (see `magvault zmags`)
+--- exit 1
+
+### zmags check: --stop with a mag
+$ ms zmags check zmag-09 nope --stop
+--- stdout
+--- stderr
+error: --stop drops every check of the zmag: name no mag
 --- exit 1
 
 ### zmags auto on (serve applies it)
@@ -2426,17 +2457,24 @@ $ ms exports new Cuts --project Field
 error: there is an export named Cuts already (`exports add` adds to it)
 --- exit 1
 
-### exports add (a whole mag)
+### exports add
 $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
 --- stderr
 --- exit 0
 
+### exports add --all (the rest of the project)
+$ ms exports add Cuts --all
+--- stdout
+3 mags, 4 on the export now: 3 added to Cuts; their copies are queued
+--- stderr
+--- exit 0
+
 ### exports add: the same mag again (checked again)
 $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (1 mag(s)); its copy is queued
+20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (4 mag(s)); its copy is queued
 --- stderr
 --- exit 0
 
@@ -2444,7 +2482,7 @@ $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 $ ms exports add Cuts --all
 --- stdout
 --- stderr
-error: unknown option --all for `exports` (see `magvault exports --help`)
+error: every mag of the project is on Cuts already
 --- exit 1
 
 ### exports show
@@ -2452,8 +2490,11 @@ $ ms exports show Cuts
 --- stdout
 export   Cuts
 
-mags (1: copy, on the server, folder)
+mags (4: copy, on the server, folder)
   done     warm     20250520_E2E-Field_A7SIII_mixed_<UUID>
+  done     warm     20250521_E2E-Field_A7SIII_mixed_<UUID>
+  done     warm     20250522_E2E-Field_A7SIII_mixed_<UUID>
+  done     warm     20250523_E2E-Field_A7SIII_mixed_<UUID>
 --- stderr
 --- exit 0
 
@@ -2463,6 +2504,137 @@ $ ms exports start Cuts
 --- stderr
 error: unknown exports action "start" (see `magvault exports --help`)
 --- exit 1
+
+### exports check (every hash)
+$ ms exports check Cuts
+--- stdout
+full check of Cuts queued: 4 mag(s), every file's hash; Export bins says how it went
+--- stderr
+--- exit 0
+
+### bins show: a file was deleted (changed)
+$ ms bins show Cuts
+--- stdout
+export   Cuts
+folder   <W>/srv/bins/Cuts
+in db    <UUID>
+project  Field (<UUID>)
+created  <TIME> by <USER>
+updated  <TIME>
+status   changed  (3 done · 1 changed)
+why      2025_05_20_Field_A7SIII_Mag01: PRIVATE/M4ROOT/CLIP/C0001.MP4 is missing; export the mag again to put it right
+
+mags (4: name, status, folder)
+  2025_05_20_Field_A7SIII_Mag01  changed  20250520_E2E-Field_A7SIII_mixed_<UUID>
+  2025_05_21_Field_A7SIII_Mag02  done  20250521_E2E-Field_A7SIII_mixed_<UUID>
+  2025_05_22_Field_A7SIII_Mag04  done  20250522_E2E-Field_A7SIII_mixed_<UUID>
+  2025_05_23_Field_A7SIII_Mag03  done  20250523_E2E-Field_A7SIII_mixed_<UUID>
+
+on disk
+  bins/Cuts/
+    exportcard.txt
+    exportcard.txt.backup
+    20250520_E2E-Field_A7SIII_mixed_<UUID>/
+      DCIM/100MSDCF/DSC00001.JPG
+      INFO.TXT
+      MISC/ note with spaces .txt
+      PRIVATE/M4ROOT/CLIP/C0001M01.XML
+      PRIVATE/M4ROOT/CLIP/C0002.MP4
+      ascmhl/0001_20250520_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl
+      ascmhl/ascmhl_chain.xml
+      magcard.txt
+    20250521_E2E-Field_A7SIII_mixed_<UUID>/
+      DCIM/100MSDCF/DSC00001.JPG
+      INFO.TXT
+      MISC/ note with spaces .txt
+      PRIVATE/M4ROOT/CLIP/C0001.MP4
+      PRIVATE/M4ROOT/CLIP/C0001M01.XML
+      PRIVATE/M4ROOT/CLIP/C0002.MP4
+      ascmhl/0001_20250521_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl
+      ascmhl/ascmhl_chain.xml
+      magcard.txt
+    20250522_E2E-Field_A7SIII_mixed_<UUID>/
+      DCIM/100MSDCF/DSC00001.JPG
+      INFO.TXT
+      MISC/ note with spaces .txt
+      PRIVATE/M4ROOT/CLIP/C0001.MP4
+      PRIVATE/M4ROOT/CLIP/C0001M01.XML
+      PRIVATE/M4ROOT/CLIP/C0002.MP4
+      ascmhl/0001_20250522_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl
+      ascmhl/ascmhl_chain.xml
+      magcard.txt
+    20250523_E2E-Field_A7SIII_mixed_<UUID>/
+      DCIM/100MSDCF/DSC00001.JPG
+      INFO.TXT
+      MISC/ note with spaces .txt
+      PRIVATE/M4ROOT/CLIP/C0001.MP4
+      PRIVATE/M4ROOT/CLIP/C0001M01.XML
+      PRIVATE/M4ROOT/CLIP/C0002.MP4
+      ascmhl/0001_20250523_E2E-Field_A7SIII_mixed_<UUID>_<TODAY>_<HHMMSS>Z.mhl
+      ascmhl/ascmhl_chain.xml
+      magcard.txt
+--- stderr
+--- exit 0
+
+### exports show: a file was deleted (changed)
+$ ms exports show Cuts
+--- stdout
+export   Cuts
+
+mags (4: copy, on the server, folder)
+  changed  warm     20250520_E2E-Field_A7SIII_mixed_<UUID>
+           PRIVATE/M4ROOT/CLIP/C0001.MP4 is missing
+  done     warm     20250521_E2E-Field_A7SIII_mixed_<UUID>
+  done     warm     20250522_E2E-Field_A7SIII_mixed_<UUID>
+  done     warm     20250523_E2E-Field_A7SIII_mixed_<UUID>
+--- stderr
+--- exit 0
+
+### exports add: a changed mag is put right
+$ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
+--- stdout
+20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (4 mag(s)); its copy is queued
+--- stderr
+--- exit 0
+
+### bins: an export was deleted (removed)
+$ ms bins
+--- stdout
+name  project             date        status   mags
+Cuts  Field               <TODAY>  removed  4 removed
+--- stderr
+--- exit 0
+
+### exports check: a removed export
+$ ms exports check Cuts
+--- stdout
+--- stderr
+error: refused by serve: Cuts is not in the bins: nothing to check
+--- exit 1
+
+### exports new: a removed export comes back, empty
+$ ms exports new Cuts --project Field
+--- stdout
+export Cuts brought back for Field: it was removed from the bins
+--- stderr
+--- exit 0
+
+### exports show: brought back
+$ ms exports show Cuts
+--- stdout
+export   Cuts
+
+mags (0: copy, on the server, folder)
+  none yet (`exports add`)
+--- stderr
+--- exit 0
+
+### exports add: to the one brought back
+$ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
+--- stdout
+20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
+--- stderr
+--- exit 0
 
 ### client logging refused
 $ mc logging
@@ -2529,7 +2701,7 @@ checks
   ✓ required fields present
   ✓ id matches filename
   ⚠ used by 5 queued or running job(s): they use the file as saved
-  ⚠ the 320p profile (magvault.conf, or its default): every new mag's proxies use it
+  ⚠ the 320p profile of the CPU: every new mag's proxies use it
 --- stderr
 --- exit 0
 

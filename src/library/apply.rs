@@ -7,6 +7,7 @@
 use super::card::{CardMag, ExportCard};
 use super::export;
 use super::store::{self, Export, ExportState};
+use super::watch;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
@@ -33,6 +34,7 @@ fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Str
     match r.action {
         RequestAction::ExportCreate => create(cfg, db, r, by, now),
         RequestAction::ExportAdd => add(cfg, db, r, by, now),
+        RequestAction::ExportCheck => check(cfg, db, r),
         other => crate::bail!("{other} is not a Library request"),
     }
 }
@@ -47,7 +49,14 @@ fn create(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(St
     super::check_name(&b.name).map_err(Error::new)?;
     let p = crate::projects::store::by_id(db, &b.project)?
         .ok_or_else(|| Error::new(format!("no project {}", b.project)))?;
-    if store::by_name(db, &b.name)?.is_some() {
+    if let Some(e) = store::by_name(db, &b.name)? {
+        // One whose folder people deleted is brought back, empty (D38).
+        if e.project_id == p.id && watch::bring_back(cfg, db, &e, now)? {
+            return Ok((
+                format!("export {} brought back for {}: it was removed from the bins", e.name, p.label()),
+                p.id,
+            ));
+        }
         crate::bail!("an export is already named {}", b.name);
     }
     let e = Export {
@@ -57,6 +66,7 @@ fn create(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(St
         created_by: by.to_string(),
         created_at: now.to_string(),
         updated_at: now.to_string(),
+        removed_at: String::new(),
     };
     for dir in [export::shown(cfg, &e.name), export::hidden(cfg, &e.name)] {
         if dir.exists() {
@@ -96,21 +106,89 @@ pub fn after(cx: &ApplyCtx, r: &Request) -> Result<()> {
 
 fn files(cfg: &Config, db: &Db, r: &Request) -> Result<()> {
     let b = r.library()?;
-    let e = export(db, &b.export)?;
-    if r.action == RequestAction::ExportCreate {
-        // Hidden until every mag on it is copied and checked (D35, D38).
+    let e = match r.action {
+        // By its name: one brought back keeps its id.
+        RequestAction::ExportCreate => {
+            store::by_name(db, &b.name)?.ok_or_else(|| Error::new(format!("no export {}", b.name)))?
+        }
+        _ => export(db, &b.export)?,
+    };
+    // New, or brought back: hidden until every mag on it is copied and checked (D35, D38).
+    if !export::home(cfg, &e.name).is_dir() {
         export::make_dir(&export::hidden(cfg, &e.name))?;
     }
     write_card(cfg, db, &e)
 }
 
-/// A whole mag onto the export: one of the export's project, once; added again, its copy
-/// is queued again. Its copy is queued; a cold mag gets a cold-pull request for the Zmag
-/// manager first (once per mag and export).
+/// `export-check`: read every file's hash of the export's copied mags (serve's export worker
+/// does it when it has nothing to copy).
+fn check(cfg: &Config, db: &Db, r: &Request) -> Result<(String, String)> {
+    let e = export(db, &r.library()?.export)?;
+    if !export::shown(cfg, &e.name).is_dir() {
+        crate::bail!("{} is not in the bins: nothing to check", e.name);
+    }
+    let n = store::ask_check(db, &e.id)?;
+    if n == 0 {
+        crate::bail!("no mag is copied into {} yet: nothing to check", e.name);
+    }
+    Ok((
+        format!("full check of {} queued: {n} mag(s), every file's hash; Export bins says how it went", e.name),
+        e.project_id,
+    ))
+}
+
+/// Whole mags onto the export, in one transaction: all of them, or none. So the worker
+/// never finds the export complete with only the first of them on it.
 fn add(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(String, String)> {
     let b = r.library()?;
     let e = export(db, &b.export)?;
-    let m = mags::get(db, &b.mag)?.ok_or_else(|| Error::new(format!("no mag {}", b.mag)))?;
+    // Deleted from the bins: it comes back with the mags exported now (D38).
+    watch::bring_back(cfg, db, &e, now)?;
+    let mut said = Vec::new();
+    for mag in b.mags() {
+        said.push(add_one(cfg, db, &e, mag, by, now).map_err(|err| match b.also.len() {
+            0 => err,
+            n => Error::with(err.kind(), format!("{}; none of the {} mags was added", err.msg(), n + 1)),
+        })?);
+    }
+    let on = store::mags(db, &e.id)?.len();
+    let msg = match said.as_slice() {
+        [one] => format!("{} {} {} ({on} mag(s)); {}", one.folder, one.done, e.name, one.how),
+        // Counted, not named: a whole project may be hundreds of mags.
+        all => {
+            let mut kinds: Vec<(String, usize)> = Vec::new();
+            for a in all {
+                let kind = format!("{} {}; {}", a.done, e.name, a.how);
+                match kinds.iter_mut().find(|(k, _)| *k == kind) {
+                    Some((_, n)) => *n += 1,
+                    None => kinds.push((kind, 1)),
+                }
+            }
+            let line = |(k, n): &(String, usize)| match k.rsplit_once("; its copy is ") {
+                Some((done, state)) if *n > 1 => format!("{n} {done}; their copies are {state}"),
+                _ => format!("{n} {k}"),
+            };
+            let kinds: Vec<String> = kinds.iter().map(line).collect();
+            format!("{} mags, {on} on the export now: {}", all.len(), kinds.join(" · "))
+        }
+    };
+    Ok((msg, e.project_id))
+}
+
+/// What an `export-add` did with one mag, in the words of the answer.
+struct Added {
+    folder: String,
+    /// `added to`, `added again to`, `is already on`.
+    done: &'static str,
+    /// What comes next: its copy, or a cold pull first.
+    how: String,
+}
+
+/// A whole mag onto the export: one of the export's project, once; added again, its copy
+/// is queued again. Its copy is queued; a cold mag gets a cold-pull request for the Zmag
+/// manager first (once per mag and export).
+fn add_one(cfg: &Config, db: &Db, e: &Export, mag: &str, by: &str, now: &str) -> Result<Added> {
+    let m = mags::get(db, mag)?.ok_or_else(|| Error::new(format!("no mag {mag}")))?;
     if !mags::projects_of(db, &m.id)?.iter().any(|p| p.project_id == e.project_id) {
         crate::bail!("{} is not in the project of {}", m.folder, e.name);
     }
@@ -121,9 +199,8 @@ fn add(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Strin
     let again = match store::mags(db, &e.id)?.into_iter().find(|x| x.mag_id == m.id) {
         Some(x) if matches!(x.state, ExportState::Done | ExportState::Failed) => true,
         Some(x) => {
-            let n = store::mags(db, &e.id)?.len();
-            let msg = format!("{} is on {} already ({n} mag(s)); its copy is {}", m.folder, e.name, x.state.as_str());
-            return Ok((msg, e.project_id));
+            let how = format!("its copy is {}", x.state.as_str());
+            return Ok(Added { folder: m.folder, done: "is already on", how });
         }
         None => false,
     };
@@ -152,10 +229,9 @@ fn add(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Strin
     if !again {
         crate::events::record(db, crate::events::Event::ExportStarted, &f)?;
     }
-    let n = store::mags(db, &e.id)?.len();
     let how = if cold { "cold: a pull request for the Zmag manager first" } else { "its copy is queued" };
-    let added = if again { "added again to" } else { "added to" };
-    Ok((format!("{} {added} {} ({n} mag(s)); {how}", m.folder, e.name), e.project_id))
+    let done = if again { "added again to" } else { "added to" };
+    Ok(Added { folder: m.folder, done, how: how.to_string() })
 }
 
 /// Rewrite the export's card from the database, in the export's folder as it is now (hidden
@@ -175,26 +251,33 @@ pub(super) fn write_card(cfg: &Config, db: &Db, e: &Export) -> Result<()> {
             )
         })?
         .unwrap_or_default();
+    card_of(db, e, old.notes)?.write(&dir)?;
+    // Read only for the bins group by its own entry, as the mags' files (D38).
+    let files = [super::card::FILE_NAME, super::card::BACKUP_NAME].map(|n| dir.join(n));
+    let there: Vec<_> = files.into_iter().filter(|f| f.is_file()).collect();
+    super::grant::read_only(&dir, &there)
+}
+
+/// The export's card as the database has it now.
+///
+/// # Errors
+/// A database error.
+pub(super) fn card_of(db: &Db, e: &Export, notes: String) -> Result<ExportCard> {
     let p = crate::projects::store::by_id(db, &e.project_id)?;
     let mags = store::mags(db, &e.id)?
         .into_iter()
         .map(|m| CardMag { folder: m.folder, state: m.state.as_str().to_string() })
         .collect();
-    let card = ExportCard {
+    Ok(ExportCard {
         name: e.name.clone(),
         project_uuid: e.project_id.clone(),
         project_name: p.map(|p| p.name).unwrap_or_default(),
         created: e.created_at.clone(),
         created_by: e.created_by.clone(),
         updated: store::get(db, &e.id)?.map(|x| x.updated_at).unwrap_or_default(),
-        notes: old.notes,
+        notes,
         mags,
-    };
-    card.write(&dir)?;
-    // Read only for the bins group by its own entry, as the mags' files (D38).
-    let files = [super::card::FILE_NAME, super::card::BACKUP_NAME].map(|n| dir.join(n));
-    let there: Vec<_> = files.into_iter().filter(|f| f.is_file()).collect();
-    super::grant::read_only(&dir, &there)
+    })
 }
 
 #[cfg(test)]
@@ -280,7 +363,7 @@ mod tests {
         assert_eq!(started.len(), 2, "one per mag added");
         // Twice: nothing changes while it waits; once copied, it is checked again.
         let (msg, _) = add(&s, WARM).unwrap();
-        assert!(msg.ends_with("is on Bamba-Cutaways already (2 mag(s)); its copy is queued"), "{msg}");
+        assert!(msg.ends_with("is already on Bamba-Cutaways (2 mag(s)); its copy is queued"), "{msg}");
         store::set_state(&s.db, X, WARM, ExportState::Done, None, "t").unwrap();
         let (msg, _) = add(&s, WARM).unwrap();
         assert!(msg.contains("added again to Bamba-Cutaways"), "{msg}");
@@ -295,6 +378,30 @@ mod tests {
                 ("cce28b9f-0000-4000-8000-0000000000c2".into(), "Bamba-Cutaways".into(), P.into())
         });
         assert!(again.unwrap_err().msg().contains("already named"));
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn several_mags_are_added_in_one_request_all_or_none() {
+        let s = install("lib-apply-several");
+        create(&s);
+        let several = |also: &[&str]| {
+            let also: Vec<String> = also.iter().map(|m| m.to_string()).collect();
+            let r = Request::export_add(X, WARM).unwrap().with_mags(&also);
+            apply_for_test(&s.cfg, &s.db, &r, "odofad", "t").map(|(msg, _)| msg).map_err(|e| e.into_msg())
+        };
+        let e = several(&[COLD, OTHER]).unwrap_err();
+        assert!(e.ends_with("is not in the project of Bamba-Cutaways; none of the 3 mags was added"), "{e}");
+        assert!(store::mags(&s.db, X).unwrap().is_empty() && card(&s).mags.is_empty(), "the first two neither");
+        let msg = several(&[COLD]).unwrap();
+        assert_eq!(
+            msg,
+            "2 mags, 2 on the export now: 1 added to Bamba-Cutaways; its copy is queued · \
+             1 added to Bamba-Cutaways; cold: a pull request for the Zmag manager first"
+        );
+        assert_eq!(card(&s).mags.len(), 2);
+        let started = s.db.query("SELECT seq FROM event_outbox WHERE event = 'export-started'", &[]).unwrap();
+        assert_eq!(started.len(), 2, "one per mag, none of the refused request");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

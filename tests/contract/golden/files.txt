@@ -1188,11 +1188,11 @@ notes:
 
 # mags
 # mag_folder | state
-20250520_E2E-Field_A7SIII_mixed_<UUID> | checking
+20250520_E2E-Field_A7SIII_mixed_<UUID> | copying
 
 === <W>/srv/db/exports.lock  (1 file(s))
 
-=== <W>/srv/event_folder/answers/admin/<UUID>.result  (37 file(s))
+=== <W>/srv/event_folder/answers/admin/<UUID>.result  (43 file(s))
 format: magvault-outcome/1
 status: ok
 project: 
@@ -1271,7 +1271,17 @@ message: reader key cuda revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xx
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (1 mag(s)); its copy is queued
+message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (4 mag(s)); its copy is queued
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (4 mag(s)); its copy is queued
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1287,6 +1297,11 @@ format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: 2025_05_20_Field_A7SIII_Mag01 removed from Unassigned (in 1 other project(s))
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: 3 mags, 4 on the export now: 3 added to Cuts; their copies are queued
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1321,7 +1336,17 @@ message: Spare2 reopened
 format: magvault-outcome/1
 status: ok
 project: <UUID>
+message: export Cuts brought back for Field: it was removed from the bins
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
 message: export Cuts created for Field
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: full check of Cuts queued: 4 mag(s), every file's hash; Export bins says how it went
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1342,6 +1367,11 @@ format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
+--- next copy
+format: magvault-outcome/1
+status: refused
+project: 
+message: Cuts is not in the bins: nothing to check
 --- next copy
 format: magvault-outcome/1
 status: refused
@@ -1546,9 +1576,101 @@ export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
 mags: 1
 
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000008-export-started.txt  (1 file(s))
+format: magvault-event/1
+seq: 8
+event: export-started
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mag: 20250523_E2E-Field_A7SIII_mixed_<UUID>
+clips: 2
+cold_pulls: 0
+by: root
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000009-export-started.txt  (1 file(s))
+format: magvault-event/1
+seq: 9
+event: export-started
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mag: 20250522_E2E-Field_A7SIII_mixed_<UUID>
+clips: 2
+cold_pulls: 0
+by: root
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000010-export-started.txt  (1 file(s))
+format: magvault-event/1
+seq: 10
+event: export-started
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mag: 20250521_E2E-Field_A7SIII_mixed_<UUID>
+clips: 2
+cold_pulls: 0
+by: root
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000011-export-done.txt  (1 file(s))
+format: magvault-event/1
+seq: 11
+event: export-done
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mags: 4
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000012-export-done.txt  (1 file(s))
+format: magvault-event/1
+seq: 12
+event: export-done
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mags: 4
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000013-export-removed.txt  (1 file(s))
+format: magvault-event/1
+seq: 13
+event: export-removed
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mags: 4
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000014-export-started.txt  (1 file(s))
+format: magvault-event/1
+seq: 14
+event: export-started
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
+clips: 2
+cold_pulls: 0
+by: root
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000015-export-done.txt  (1 file(s))
+format: magvault-event/1
+seq: 15
+event: export-done
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mags: 1
+
 === <W>/srv/event_folder/inbox/admin/seq  (1 file(s))
 format: magvault-seq/1
-37
+43
 
 === <W>/srv/event_folder/inbox/dit-a/seq  (1 file(s))
 format: magvault-seq/1

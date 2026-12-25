@@ -140,6 +140,12 @@ impl Request {
         with(RequestAction::ExportAdd, Body::Library(b))
     }
 
+    /// `export-check`: every file's hash of the export's copies in the bins (PLAN.md D38).
+    pub fn export_check(export: &str) -> Result<Request> {
+        let b = LibraryBody { export: export.into(), ..LibraryBody::default() };
+        with(RequestAction::ExportCheck, Body::Library(b))
+    }
+
     /// `mag-move`: a mag out of `from` into `to` (the Library's `m`, PLAN.md D7).
     pub fn mag_move(mag: &str, from: &str, to: &str) -> Result<Request> {
         let b = LibraryBody { mag: mag.into(), project: from.into(), target: to.into(), ..LibraryBody::default() };
@@ -156,6 +162,17 @@ impl Request {
     pub fn mag_remove(mag: &str, project: &str) -> Result<Request> {
         let b = LibraryBody { mag: mag.into(), project: project.into(), ..LibraryBody::default() };
         with(RequestAction::MagRemove, Body::Library(b))
+    }
+
+    /// `export-add`, `mag-move`, `mag-copy`, `mag-remove` or `zmag-copy` about these mags too, as one
+    /// request: all of them or none (PLAN.md D7).
+    pub fn with_mags(mut self, also: &[String]) -> Request {
+        match &mut self.body {
+            Body::Library(b) => b.also = also.to_vec(),
+            Body::Zmag(b) => b.also = also.to_vec(),
+            other => panic!("{} carries {other:?}, not mags", self.action),
+        }
+        self
     }
 
     // ---- Settings, keys, zmags ---------------------------------------------------------
@@ -224,6 +241,19 @@ impl Request {
         with(RequestAction::ZmagCopy, Body::Zmag(b))
     }
 
+    /// `zmag-check`: every file's hash of these mags' copies on `zmag`; of all of them when
+    /// none is named.
+    pub fn zmag_check(zmag: &str, mags: &[String]) -> Result<Request> {
+        let mag = mags.first().cloned().unwrap_or_default();
+        let also = mags.iter().skip(1).cloned().collect();
+        with(RequestAction::ZmagCheck, Body::Zmag(ZmagBody { mag, also, zmag: zmag.into(), ..ZmagBody::default() }))
+    }
+
+    /// `zmag-check-stop`: the checks of `zmag` still to come are not wanted any more.
+    pub fn zmag_check_stop(zmag: &str) -> Result<Request> {
+        with(RequestAction::ZmagCheckStop, Body::Zmag(ZmagBody { zmag: zmag.into(), ..ZmagBody::default() }))
+    }
+
     /// `zmag-auto`: auto-backup on or off.
     pub fn zmag_auto(auto: crate::zmag::Auto) -> Result<Request> {
         with(RequestAction::ZmagAuto, Body::Zmag(ZmagBody { auto: Some(auto), ..ZmagBody::default() }))
@@ -270,6 +300,7 @@ mod tests {
     #[test]
     fn each_constructor_fills_only_its_actions_fields() {
         const U: &str = "cce28b9f-0000-4000-8000-0000000000a1";
+        const V: &str = "cce28b9f-0000-4000-8000-0000000000a2";
         let fps = || Requirements::parse("fps=25");
         let reads = || crate::keys::reader::Reads::parse("mags,proxies", "").unwrap();
         let made = [
@@ -287,7 +318,10 @@ mod tests {
             Request::mag_pull("20261201_x", "species run").unwrap(),
             Request::pull_cancel(U).unwrap(),
             Request::export_create(U, U, "night-select").unwrap(),
-            Request::export_add(U, U).unwrap(),
+            Request::export_add(U, U).unwrap().with_mags(&[V.into()]),
+            Request::export_check(U).unwrap(),
+            Request::mag_move(U, U, U).unwrap().with_mags(&[V.into()]),
+            Request::zmag_copy(U, "zmag-01").unwrap().with_mags(&[V.into()]),
             Request::settings_save(vec![("bins".into(), "/srv/bins".into())]).unwrap(),
             Request::key_add("cart-p", crate::keys::fixtures::ED_B).unwrap(),
             Request::key_revoke("cart-p").unwrap(),
@@ -296,6 +330,9 @@ mod tests {
             Request::zmag_copy(U, "zmag-01").unwrap(),
             Request::zmag_auto(crate::zmag::Auto::On).unwrap(),
             Request::zmag_forget("zmag-01").unwrap(),
+            Request::zmag_check("zmag-01", &[]).unwrap(),
+            Request::zmag_check("zmag-01", &[U.into(), V.into()]).unwrap(),
+            Request::zmag_check_stop("zmag-01").unwrap(),
             Request::drive_failing("Z1Z91EMK", &"x".repeat(400)).unwrap(),
         ];
         for r in made {
@@ -303,6 +340,11 @@ mod tests {
             let back = Request::parse(&r.render()).unwrap_or_else(|e| panic!("{}: {}", r.action, e.msg()));
             assert_eq!(back, r, "{}", r.action);
         }
+        // An action about one mag refuses a second, never applied to the first alone.
+        let mut two = Request::zmag_copy(U, "zmag-01").unwrap().with_mags(&[V.into()]);
+        two.action = RequestAction::MagEvict;
+        two.zmag_mut().zmag.clear();
+        assert_eq!(Request::parse(&two.render()).unwrap_err().msg(), "mag-evict takes one mag, not 2");
         // An action of another kind is refused, not filled wrongly.
         let e = Request::on_mag(RequestAction::ZmagCopy, U).unwrap_err();
         assert_eq!(e.msg(), "zmag-copy is not a request of this kind");

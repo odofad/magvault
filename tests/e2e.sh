@@ -55,7 +55,7 @@ INC="$DATA/mags/.incoming"
 mags_entries() { ls -A "$1" | grep -vx '.incoming' || true; }   # .incoming lives in mags/ and is not a mag
 pass "config dir, roots (incoming = mags/.incoming), starter profiles, database"
 "$MV" --config "$CFG" init >/dev/null && pass "init is idempotent"
-[ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select value from meta where key='schema_version'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 12 ] || fail "schema version"
+[ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select value from meta where key='schema_version'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 14 ] || fail "schema version"
 mkreal "$CFG" "$DATA" ACME_Campaign_2025 24
 pass "schema 3; real project ACME_Campaign_2025 created through serve (Project manager request)"
 
@@ -286,9 +286,9 @@ start_bg() { # start_bg <env assignment> <card>: ingest in its own process group
   setsid env "$1" "$MV" --config "$CFG2" "${ING[@]}" "$2" > "$W/bg.out" 2> "$W/bg.err" &
   BG_PID=$!
 }
-wait_rsync() { # until rsync is a running child of the ingest
+wait_rsync() { # until the copy runs (--files-from), not the `rsync --version` before it
   for _ in $(seq 1 1800); do
-    pgrep -P "$BG_PID" -f rsync >/dev/null && return 0
+    pgrep -P "$BG_PID" -f "rsync.*--files-from" >/dev/null && return 0
     kill -0 "$BG_PID" 2>/dev/null || return 1
     sleep 0.1
   done

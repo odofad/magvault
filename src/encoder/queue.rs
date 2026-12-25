@@ -187,7 +187,9 @@ impl FromRow for Count {
 /// A malformed key, no such job, several jobs, or a database error.
 pub fn find_job(db: &Db, key: &str) -> Result<String> {
     if key.len() < 4 || !key.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
-        crate::bail!("a job is named by its UUID or the first characters of it (at least 4)");
+        crate::bail!(
+            "a job is named by its UUID or its first 4 or more characters (see `magvault encoder status --all`)"
+        );
     }
     let rows: Vec<Id> = db.query_as("SELECT id FROM encoder_jobs WHERE id LIKE ?1 || '%'", &[key.into()])?;
     match rows.as_slice() {

@@ -506,7 +506,8 @@ pub(super) const BINS: &str = "\
 magvault bins — the exports under bins/ (server)
 
 What Export bins shows; exports are made in the Library. An export being built is hidden.
-Status: warm, cold (a mag comes back from a zmag first), copying, done, failed.
+Status: warm, cold (a mag comes back from a zmag first), copying, done, failed; changed (a
+copied mag is missing or has other files) and removed (its folder was deleted).
 
 USAGE
   magvault bins [list]            each export: name, project, card date, status, mag counts
@@ -554,9 +555,10 @@ USAGE
   magvault mags [list] [--project <p>]    each mag: state (warm, cold, hot & cold, pulling, missing)
   magvault mags show <mag>                its frame rates, its clips and their 320p
   magvault mags search <word>...          words ANDed over logging, names, camera, location
-  magvault mags move <mag> --project <from> --into <project>
-  magvault mags copy <mag> --into <project>  it stays in its projects and joins this one
-  magvault mags remove <mag> --project <project>
+  magvault mags move <mag>... --project <from> --into <project>
+  magvault mags copy <mag>... --into <project>  it stays in its projects and joins this one
+  magvault mags remove <mag>... --project <project>
+                                          several mags: all of them or none
 
 EXAMPLE
   magvault mags show 2026_12_03_Bamba_FX6_Mag04
@@ -569,7 +571,8 @@ An export is a folder in the bins holding whole mags, as ingested; the
 server admin's. Each change is a request to serve. Adding a mag queues its copy; a cold mag
 is pulled back from a zmag first. serve copies each mag into bins/, checks every file against
 its stored SHA-256 and shows the export once every mag is in; a mag added again is checked,
-and copied again if it must be. `magvault bins` shows the export folders.
+and copied again if it must be. `magvault bins` shows the export folders. An export whose
+folder was deleted from the bins stays listed; adding a mag brings it back with that mag.
 
 USAGE
   magvault exports [list]                 each export and its project
@@ -578,6 +581,7 @@ USAGE
                                           letters, digits, - _ . (the folder in bins/)
   magvault exports add <export> <mag>...  whole mags, by display name, folder or UUID
   magvault exports add <export> --all     every mag of the export's project not on it yet
+  magvault exports check <export>         read every copied file and check its hash
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE

@@ -52,6 +52,8 @@ pub struct Export {
     pub created_by: String,
     pub created_at: String,
     pub updated_at: String,
+    /// When its folder was found gone from the bins (PLAN.md D38); empty: it was not.
+    pub removed_at: String,
 }
 
 impl FromRow for Export {
@@ -63,11 +65,12 @@ impl FromRow for Export {
             created_by: r.text("created_by")?,
             created_at: r.text("created_at")?,
             updated_at: r.text("updated_at")?,
+            removed_at: r.opt_text("removed_at")?.unwrap_or_default(),
         })
     }
 }
 
-const SELECT_EXPORT: &str = "SELECT id, name, project_id, created_by, created_at, updated_at FROM exports";
+const SELECT_EXPORT: &str = "SELECT id, name, project_id, created_by, created_at, updated_at, removed_at FROM exports";
 
 /// # Errors
 /// A database error (a name already taken included).
@@ -103,6 +106,7 @@ impl FromRow for super::ExportName {
             id: r.text("id")?,
             name: r.text("name")?,
             project_id: r.opt_text("project_id")?.unwrap_or_default(),
+            removed: r.opt_text("removed_at")?.is_some(),
         })
     }
 }
@@ -112,7 +116,7 @@ impl FromRow for super::ExportName {
 /// # Errors
 /// A database error.
 pub fn names(db: &Db) -> Result<Vec<super::ExportName>> {
-    db.query_as("SELECT id, name, project_id FROM exports ORDER BY name", &[])
+    db.query_as("SELECT id, name, project_id, removed_at FROM exports ORDER BY name", &[])
 }
 
 /// Put a mag on an export, in `state` (queued, or pulling for a cold mag).
@@ -145,6 +149,12 @@ pub struct ExportMag {
     pub added_at: String,
     /// When its copy was checked (empty before).
     pub done_at: String,
+    /// How the copy in the bins differs now, as serve last saw it ([`super::watch`]).
+    pub changed: String,
+    /// What the last full check found wrong (empty: nothing).
+    pub hash_error: String,
+    /// A full check of it is asked for and not done yet.
+    pub check_asked: bool,
 }
 
 impl FromRow for ExportMag {
@@ -157,6 +167,9 @@ impl FromRow for ExportMag {
             error: r.opt_text("error")?.unwrap_or_default(),
             added_at: r.text("added_at")?,
             done_at: r.opt_text("done_at")?.unwrap_or_default(),
+            changed: r.opt_text("changed")?.unwrap_or_default(),
+            hash_error: r.opt_text("hash_error")?.unwrap_or_default(),
+            check_asked: r.int("check_asked")? != 0,
         })
     }
 }
@@ -167,7 +180,8 @@ impl FromRow for ExportMag {
 /// A database error.
 pub fn mags(db: &Db, export: &str) -> Result<Vec<ExportMag>> {
     db.query_as(
-        "SELECT e.mag_id, m.folder, m.status, e.state, e.error, e.added_at, e.done_at
+        "SELECT e.mag_id, m.folder, m.status, e.state, e.error, e.added_at, e.done_at,
+                e.changed, e.hash_error, e.check_asked
            FROM export_mags e JOIN mags m ON m.id = e.mag_id
           WHERE e.export_id = ?1
           ORDER BY m.folder",
@@ -175,17 +189,106 @@ pub fn mags(db: &Db, export: &str) -> Result<Vec<ExportMag>> {
     )
 }
 
-/// A mag's copy into an export moves on; `done` gets its time, any other state none.
+/// A mag's copy into an export moves on; `done` gets its time, any other state none. What
+/// was found about the copy before is over.
 ///
 /// # Errors
 /// A database error.
 pub fn set_state(db: &Db, export: &str, mag: &str, state: ExportState, error: Option<&str>, now: &str) -> Result<()> {
     let done = (state == ExportState::Done).then_some(now);
     db.execute(
-        "UPDATE export_mags SET state = ?3, error = ?4, done_at = ?5 WHERE export_id = ?1 AND mag_id = ?2",
+        "UPDATE export_mags SET state = ?3, error = ?4, done_at = ?5,
+                changed = NULL, hash_error = NULL, check_asked = 0 WHERE export_id = ?1 AND mag_id = ?2",
         &[export.into(), mag.into(), state.as_str().into(), Value::from(error), Value::from(done)],
     )?;
     touch(db, export, now)
+}
+
+/// The export's folder is gone (`Some` time) or there again. Not recorded as gone when a mag
+/// is on its way into it. `true`: recorded.
+///
+/// # Errors
+/// A database error.
+pub fn set_removed(db: &Db, export: &str, at: Option<&str>) -> Result<bool> {
+    let n = match at {
+        None => db.execute("UPDATE exports SET removed_at = NULL WHERE id = ?1", &[export.into()])?,
+        Some(at) => db.execute(
+            "UPDATE exports SET removed_at = ?2 WHERE id = ?1 AND NOT EXISTS
+               (SELECT 1 FROM export_mags WHERE export_id = ?1 AND state NOT IN (?3, ?4))",
+            &[export.into(), at.into(), ExportState::Done.as_str().into(), ExportState::Failed.as_str().into()],
+        )?,
+    };
+    Ok(n > 0)
+}
+
+/// Take every mag off an export that is brought back.
+///
+/// # Errors
+/// A database error.
+pub fn clear(db: &Db, export: &str, now: &str) -> Result<()> {
+    db.execute("DELETE FROM export_mags WHERE export_id = ?1", &[export.into()])?;
+    set_removed(db, export, None)?;
+    touch(db, export, now)
+}
+
+/// Take the copied mags off an export whose folder is gone: how many.
+///
+/// # Errors
+/// A database error.
+pub fn drop_done(db: &Db, export: &str) -> Result<usize> {
+    let done = ExportState::Done.as_str();
+    db.execute("DELETE FROM export_mags WHERE export_id = ?1 AND state = ?2", &[export.into(), done.into()])
+}
+
+/// How a copied mag differs in the bins; empty: it is as it was copied.
+///
+/// # Errors
+/// A database error.
+pub fn set_changed(db: &Db, export: &str, mag: &str, how: &str) -> Result<()> {
+    let how = Value::from((!how.is_empty()).then_some(how));
+    let sql = "UPDATE export_mags SET changed = ?3 WHERE export_id = ?1 AND mag_id = ?2";
+    db.execute(sql, &[export.into(), mag.into(), how]).map(drop)
+}
+
+/// Ask for a full check of the export's copied mags: how many.
+///
+/// # Errors
+/// A database error.
+pub fn ask_check(db: &Db, export: &str) -> Result<usize> {
+    let done = ExportState::Done.as_str();
+    db.execute(
+        "UPDATE export_mags SET check_asked = 1 WHERE export_id = ?1 AND state = ?2",
+        &[export.into(), done.into()],
+    )
+}
+
+/// The next copied mag whose full check is asked for.
+///
+/// # Errors
+/// A database error.
+pub fn next_check(db: &Db) -> Result<Option<Waiting>> {
+    db.query_one_as(
+        "SELECT e.export_id, e.mag_id, m.folder, m.status, e.state
+           FROM export_mags e JOIN mags m ON m.id = e.mag_id
+          WHERE e.check_asked = 1 AND e.state = ?1
+          ORDER BY e.export_id, m.folder LIMIT 1",
+        &[ExportState::Done.as_str().into()],
+    )
+}
+
+/// A full check is done: what it found (empty: every hash is right, and the copy counts as
+/// checked at `now`).
+///
+/// # Errors
+/// A database error.
+pub fn set_checked(db: &Db, export: &str, mag: &str, found: &str, now: &str) -> Result<()> {
+    let sql = if found.is_empty() {
+        "UPDATE export_mags SET check_asked = 0, hash_error = NULL, done_at = ?3 WHERE export_id = ?1 AND mag_id = ?2"
+    } else {
+        "UPDATE export_mags SET check_asked = 0, hash_error = ?3, changed = ?3 WHERE export_id = ?1 AND mag_id = ?2"
+    };
+    let v = if found.is_empty() { now } else { found };
+    db.execute(sql, &[export.into(), mag.into(), v.into()]).map(drop)
 }
 
 /// The exports a mag is on, by name, with how its copy on each is (the Library's details).
@@ -194,7 +297,8 @@ pub fn set_state(db: &Db, export: &str, mag: &str, state: ExportState, error: Op
 /// A database error.
 pub fn exports_of_mag(db: &Db, mag: &str) -> Result<Vec<OnExport>> {
     db.query_as(
-        "SELECT x.name, e.state, COALESCE(e.error, '') AS error FROM export_mags e JOIN exports x ON x.id = e.export_id
+        "SELECT x.name, e.state, COALESCE(e.error, e.changed, '') AS error, x.removed_at,
+                e.changed IS NOT NULL AS differs FROM export_mags e JOIN exports x ON x.id = e.export_id
           WHERE e.mag_id = ?1 ORDER BY x.name",
         &[mag.into()],
     )
@@ -205,13 +309,51 @@ pub fn exports_of_mag(db: &Db, mag: &str) -> Result<Vec<OnExport>> {
 pub struct OnExport {
     pub name: String,
     pub state: ExportState,
-    /// Why its copy failed (empty otherwise).
+    /// Why its copy failed, or how it differs now (empty otherwise).
     pub error: String,
+    /// What people did to it in the bins since.
+    pub since: Since,
+}
+
+/// What people did to a copy in the bins (D38), as serve last saw it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Since {
+    #[default]
+    Kept,
+    Changed,
+    Removed,
+}
+
+impl Since {
+    /// The word for a copy: `removed`, `changed`, or its state.
+    pub fn word(self, state: ExportState) -> &'static str {
+        match self {
+            Since::Removed => "removed",
+            Since::Changed => "changed",
+            Since::Kept => state.as_str(),
+        }
+    }
+}
+
+impl OnExport {
+    /// Its word in the Library.
+    pub fn word(&self) -> &'static str {
+        self.since.word(self.state)
+    }
 }
 
 impl FromRow for OnExport {
     fn from_row(r: &NamedRow) -> Result<Self> {
-        Ok(OnExport { name: r.text("name")?, state: r.parse("state")?, error: r.text("error")? })
+        let since = if r.opt_text("removed_at")?.is_some() {
+            Since::Removed
+        } else if r.int("differs")? != 0 {
+            Since::Changed
+        } else {
+            Since::Kept
+        };
+        // A removed export's mags are gone together: no reason for each.
+        let error = if since == Since::Removed { String::new() } else { r.text("error")? };
+        Ok(OnExport { name: r.text("name")?, state: r.parse("state")?, error, since })
     }
 }
 
@@ -468,6 +610,7 @@ mod tests {
             created_by: "op".into(),
             created_at: "t1".into(),
             updated_at: "t1".into(),
+            removed_at: String::new(),
         };
         create(&s.db, &e).unwrap();
         assert!(create(&s.db, &Export { id: "other".into(), ..e.clone() }).is_err(), "names are unique");
@@ -483,7 +626,8 @@ mod tests {
         set_state(&s.db, X, M, ExportState::Failed, Some("a file did not match"), "t4").unwrap();
         assert_eq!(mags(&s.db, X).unwrap()[0].error, "a file did not match");
         set_state(&s.db, X, M, ExportState::Done, None, "t5").unwrap();
-        let on = OnExport { name: "Cutaways".into(), state: ExportState::Done, error: String::new() };
+        let on =
+            OnExport { name: "Cutaways".into(), state: ExportState::Done, error: String::new(), since: Since::Kept };
         assert_eq!(exports_of_mag(&s.db, M).unwrap(), [on]);
         let m = &mags(&s.db, X).unwrap()[0];
         assert_eq!((m.state, m.error.as_str(), m.done_at.as_str()), (ExportState::Done, "", "t5"));

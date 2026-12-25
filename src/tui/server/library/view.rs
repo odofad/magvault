@@ -17,7 +17,7 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     let line = if app.producer {
         " Tab pane · ↑↓ move · / search · d details · r refresh · F1 · Esc dashboard"
     } else {
-        " Tab · ↑↓ · e/E export mag/project · / search · m move · c copy · u remove · z project to zmag · d · r · F1 · Esc"
+        " Tab · ↑↓ · Space mark · e/E export mag/project · / search · m move · c copy · u remove · z to zmag · d · r · F1 · Esc"
     };
     f.render_widget(Paragraph::new(Line::styled(line, dim())), keys);
     footer(f, foot, app, "");
@@ -32,6 +32,8 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  admin's, as are m, c, u and z.",
         "",
         "  Tab / ← →  pane · ↑↓ project, mag or clip · Enter next pane",
+        "  Space  mark a mag (*) · Shift+↑↓ mark on · Esc no marks. e, m, c, u",
+        "      and z act on the marked mags; m, c, u and z on all of them or none",
         "  e   export the selected mag: a name prompt offers its name",
         "  E   export every mag of the project: the prompt offers its name",
         "      The name is the folder in the bins; a name of one of this",
@@ -50,7 +52,7 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  u   remove it from this project, asking first; its last project",
         "      gone, it returns to Unassigned. Closed projects keep their mags",
         "      and take none. The mag card follows every change",
-        "  z   send the project to a zmag (the Project manager's popup)",
+        "  z   send the marked mags, or the project, to a zmag",
         "  warm = online on the server · cold = on a zmag only",
         "  d details · r refresh · Esc dashboard",
         "",

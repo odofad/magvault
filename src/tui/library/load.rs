@@ -95,6 +95,9 @@ impl Library {
         self.error = None;
         (self.projects, self.psel, self.mags, self.msel, self.csel) = (l.projects, l.psel, l.mags, l.msel, l.csel);
         self.missing = l.missing;
+        // A mag no longer in the project (moved, removed) loses its mark.
+        let here: BTreeSet<&str> = self.mags.iter().map(|m| m.id.as_str()).collect();
+        self.marked.retain(|id| here.contains(id.as_str()));
         (self.exports, self.hot, self.names, self.facts, self.detail) = (l.exports, l.hot, l.names, l.facts, l.detail);
         if let (Some(s), Some(hits)) = (self.search.as_mut(), l.hits) {
             s.sel = s.sel.min(hits.len().saturating_sub(1));
@@ -112,10 +115,12 @@ mod tests {
     fn a_read_replaces_the_lists_and_hands_back_the_clips() {
         let mut lib = Library { error: Some("no answer".into()), ..Library::default() };
         lib.missing.insert("old".into());
+        lib.marked.insert("moved-away".into());
         let l =
             Loaded { hot: ["a".to_string()].into(), missing: ["b".to_string()].into(), msel: 3, ..Loaded::default() };
         assert!(lib.take(l).is_empty());
         assert!(lib.error.is_none() && lib.hot.contains("a") && lib.msel == 3);
+        assert!(lib.marked.is_empty(), "a mag no longer listed is not marked");
         assert_eq!(lib.missing.into_iter().collect::<Vec<_>>(), ["b"]);
     }
 }

@@ -96,7 +96,8 @@ The retest covers the real paths named in `docs/test-checklist.md` and the phase
 - **Only claude_vm and serval.** elever, wildraid, dora and the production hosts are out of bounds. A plan may open serval's own `wildraid/magvault` for a destructive test when the owner says so (first: 23 December 2026).
 - **Real camera cards.** Every step that ingests or reads a card uses the SD card images in `/home/ubuntu` on claude_vm, picked for the layout the step needs: `Panasonic-AG-CX350.img`, `Sony-FDR-AX3.img`, `Sony-FX6-ACAE-E116.img`, `Sony-FX6-PMHOME.img`, `Sony-ILCE-7M3.img`, `Sony-NEX-VG20.img`, `Sony-PXW-FS5.img`, `Sony-PXW-FS7.img`. They are opened read-only (`losetup -r`, `mount -o ro`) and never written. Made-up folders only where no image has the layout. The originals stay on elever under `/wildraid/camtest`; testers do not touch them, and the owner copies over anything else needed.
 - The rules of section 10 hold as written; where a password is not needed (passwordless sudo on serval), none is typed, and a password magvault's own popup asks for is entered only there.
-- **Sudo steps wait for the sudo test** (owner, 20 December 2026). The Claude bot never answers a magvault popup that asks for the `magvault` account's sudo password. Such a step is marked **sudo: Wednesday** in its plan; the bot presses Esc and reports it as deferred, not as SKIPPED or FAILED. Every deferred step is collected into one sudo test, run by the Grok bot (the first on Wednesday 23 December 2026), which also checks the popup itself: a wrong password refused, Esc cancels, nothing runs before sudo accepts. Before it starts, `/etc/sudoers.d/` on serval holds no rule that lets `magvault` skip the password; the plan's first step checks this and stops if one is there. The bot gives the password to the popup through stdin into a tmux buffer (`printf '%s' "$MV_SUDO_PW" | tmux load-buffer -`, `tmux paste-buffer`, `tmux delete-buffer`), never as an argument, in a file or in a log, or the owner types it; its report has the `grep -F -f` search for the password (§10).
+- **The Claude bot answers Magvault's password prompts itself** (owner, 25 December 2026; until then such steps waited for a sudo test of their own). serval's `magvault` account has a random password for this, in one file on claude_vm that only the tester's account and root can read. That file is the one exception to "never into a file" below. From there it goes through a tmux buffer (`tmux load-buffer`, `paste-buffer`, `delete-buffer` at the end) into Magvault's popup or hidden prompt, and nowhere else. `/etc/sudoers.d/` holds no rule that lets `magvault` skip the password: a run that needs it checks this first and stops if one is there.
+- **zmags on serval may be wiped for a full test, its system drives never** (owner, 25 December 2026). A plan that erases a drive says how the drive is proved to be a zmag's, and erases only through a script that checks it: `docs/tests/plans/full-serval-erase-drives.sh`. Resetting serval, its sshd and the rest of its system stay with the owner.
 
 ## 10. How a hardware test is run
 
@@ -106,9 +107,13 @@ These rules apply to every hardware test, whoever runs it (a person or a bot). T
 - Back up the binaries, the config, `/etc/magvault` and the database (`sqlite3 .backup`, never a file copy of a live database) into `/home/magvault/backup-<date>-pre<commit>/`, and take a ZFS snapshot of the database dataset (`db@pre-<commit>`).
 - Build from the named commit, install, restart serve, and record the sha256 of every installed binary (and of `/proc/<serve pid>/exe`).
 - Record the starting state the test depends on (pools, drives by serial, mags and their status).
+- Keep the evidence and the scratch files in a folder of the run in the tester's home from the first step, never in `/tmp`: a restart empties it. Run one ffmpeg at a time on claude_vm (serval run aca7d76: out of memory, the first evidence lost).
+- What a plan must have right: `debug` is changed in `magvault.conf` itself, with a restart of serve; an ad-hoc job needs a mag of an approved project, not a temp one; a mag is evicted only with whole copies on two different zmags.
 
 **During**
 - Drive the TUI in tmux, at 150x42 unless a step says otherwise.
+- Never point an erasing command (`zmags new`, `zmags replace`) at a drive the plan protects, not even to see it refused. Such a refusal is tested with loop files or a double.
+- A script that deletes starts with `set -euo pipefail` and names what it deletes by its whole path.
 - Pick drives by serial and WWN, never by sdX name alone; check the serial again just before anything that writes to a drive.
 - Never type a command the app is meant to run (`zpool import`, `zfs destroy`, …) unless the step says so; never touch what the prompt lists as out of bounds.
 - Passwords go into the TUI's password popup only, never into a file, a command line, the report or a capture.
@@ -121,9 +126,9 @@ These rules apply to every hardware test, whoever runs it (a person or a bot). T
 
 **After**
 - Put the machine back as the prompt says, and record the end state the same way as the starting state.
-- Write the report to `docs/tests/<area>-<what>-<commit>-<YYYYMMDD>.md`, with captures in `docs/tests/assets/<same name>/`.
+- Write the report as `<area>-<what>-<commit>-<YYYYMMDD>`, with its captures beside it, outside this repository.
 - The report has: the status line; the rules kept (and any broken); a PASS / FAIL / SKIPPED table, one row per step; each step's evidence (log lines with timestamps, command output before / during / after); the screen review (section 11); numbered findings, each with a suggested fix; the sha256s; the backup location.
-- The report goes on a branch of its own. Once it has been read it is brought into `dev`, with its evidence, so that `dev` has every report.
+- The report and its evidence go to `odofad/test-evidence` on Forgejo, never into this repository. Each failed step becomes a Forgejo issue here, labelled `test-failure` (`CLAUDE.md`).
 - Before committing, search the report and every capture for the password (`grep -F -f` against a file holding it, outside the repository). Say in the report that it was done.
 
 ## 11. Screen captures and the screen tour

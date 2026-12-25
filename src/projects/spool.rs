@@ -474,7 +474,7 @@ fn say_inboxes(cfg: &Config, log: &Log, held: &mut Held) {
     let (closed, opened) = held.inboxes(super::askers::closed_to_serve(cfg));
     for name in closed {
         log.warn(
-            "zmag",
+            "readers",
             &format!(
                 "{name} closed its folder in the inbox, so serve cannot read its requests; \
                  Settings, a, then s (or `magvault readers setup`) mends it"
@@ -482,7 +482,7 @@ fn say_inboxes(cfg: &Config, log: &Log, held: &mut Held) {
         );
     }
     for name in opened {
-        log.info("zmag", &format!("serve can read the requests of {name} again"));
+        log.info("readers", &format!("serve can read the requests of {name} again"));
     }
 }
 
@@ -493,7 +493,7 @@ pub fn apply_programs(cfg: &Config, db: &Db, log: &Log, held: &mut Held) -> usiz
     match unread {
         // Said once, as for a busy database.
         Some(e) if held.busy(&file, Instant::now(), Duration::MAX) == Wait::First => {
-            log.warn("zmag", &format!("the reader keys' requests wait: {}", e.msg()));
+            log.warn("readers", &format!("the reader keys' requests wait: {}", e.msg()));
         }
         Some(_) => {}
         None => held.done(&file),

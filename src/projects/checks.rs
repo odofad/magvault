@@ -18,7 +18,7 @@ pub(super) fn check_keys(r: &Request) -> Result<()> {
 }
 
 /// A Library request names its export; `export-create` its project and a name the bins can
-/// take, `export-add` its mag. `mag-move`, `mag-copy` and `mag-remove` name their mag and the
+/// take, `export-add` its mags. `mag-move`, `mag-copy` and `mag-remove` name their mag and the
 /// projects it leaves and joins.
 pub(super) fn check_library(r: &Request) -> Result<()> {
     let b = r.library()?;
@@ -31,7 +31,7 @@ pub(super) fn check_library(r: &Request) -> Result<()> {
     };
     match r.action {
         RequestAction::MagMove | RequestAction::MagCopy | RequestAction::MagRemove => {
-            id(&b.mag, "mag")?;
+            b.mags().try_for_each(|m| id(m, "mag"))?;
             if r.action != RequestAction::MagCopy {
                 id(&b.project, "project")?;
             }
@@ -41,6 +41,9 @@ pub(super) fn check_library(r: &Request) -> Result<()> {
             return Ok(());
         }
         _ => {}
+    }
+    if r.action != RequestAction::ExportAdd {
+        one_mag(r, &b.also)?;
     }
     if !crate::util::uuid_ok(&b.export) {
         crate::bail!("export is not an export UUID");
@@ -52,7 +55,7 @@ pub(super) fn check_library(r: &Request) -> Result<()> {
                 crate::bail!("an export-create request names its project");
             }
         }
-        RequestAction::ExportAdd if !crate::util::uuid_ok(&b.mag) => crate::bail!("mag is not a mag UUID"),
+        RequestAction::ExportAdd => b.mags().try_for_each(|m| id(m, "mag"))?,
         _ => {}
     }
     Ok(())
@@ -112,7 +115,16 @@ pub(super) fn check_logging(r: &Request) -> Result<()> {
     Ok(())
 }
 
-/// A Zmag manager request: `zmag-copy` names the mag and the zmag, `zmag-forget` the zmag,
+/// An action about one mag only is refused with more, never applied to the first alone.
+fn one_mag(r: &Request, also: &[String]) -> Result<()> {
+    if !also.is_empty() {
+        crate::bail!("{} takes one mag, not {}", r.action, also.len() + 1);
+    }
+    Ok(())
+}
+
+/// A Zmag manager request: `zmag-copy` names the mag (or several) and the zmag, `zmag-check` the
+/// zmag and maybe mags, `zmag-check-stop` and `zmag-forget` the zmag,
 /// `drive-failing` the serial and what the helper said; `mag-evict`, `mag-unevict` and
 /// `mag-purge` name the mag, `mag-pull` too, by folder or id; `pull-cancel` the pull. (`zmag-auto`'s on or off is checked as it is read.)
 pub(super) fn check_zmag(r: &Request) -> Result<()> {
@@ -125,6 +137,9 @@ pub(super) fn check_zmag(r: &Request) -> Result<()> {
             Err(Error::new(format!("{:?} is not a zmag name (zmag-NN)", b.zmag)))
         }
     };
+    if !matches!(r.action, RequestAction::ZmagCopy | RequestAction::ZmagCheck) {
+        one_mag(r, &b.also)?;
+    }
     match r.action {
         RequestAction::MagEvict | RequestAction::MagUnevict | RequestAction::MagPurge => mag_ok(),
         // A program names a mag as the catalogue does, by its folder, or by its id.
@@ -136,7 +151,10 @@ pub(super) fn check_zmag(r: &Request) -> Result<()> {
             crate::bail!("the reason is longer than {} bytes", crate::zmag::asks::REASON_MAX)
         }
         RequestAction::PullCancel if !crate::util::uuid_ok(&b.pull) => crate::bail!("pull is not a pull's id"),
-        RequestAction::ZmagForget => zmag_ok(),
+        RequestAction::ZmagForget | RequestAction::ZmagCheckStop => zmag_ok(),
+        // Without a mag: every copy on the zmag.
+        RequestAction::ZmagCheck if b.mag.is_empty() => zmag_ok(),
+        RequestAction::ZmagCheck => mag_ok().and_then(|()| zmag_ok()),
         RequestAction::DriveFailing if !crate::zmag::valid_serial(&b.serial) => {
             crate::bail!("{:?} is not a drive serial", b.serial)
         }

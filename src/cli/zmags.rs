@@ -27,6 +27,11 @@ USAGE
   magvault zmags mags [--project <p>] online mags with the zmags that hold a copy
   magvault zmags show <zmag>          the mags on a zmag, each copy's state
   magvault zmags copy <mag> <zmag>    copy a mag to a zmag plugged in here, then check it
+  magvault zmags check <zmag> [<mag>...]
+                                      read the copies on a zmag again (all, or these mags) and
+                                      compare every file with its stored SHA-256; a wrong one
+                                      no longer counts: copy the mag there again
+  magvault zmags check <zmag> --stop  the checks still to come are dropped
   magvault zmags project <project> [<zmag>]
                                       a project on each zmag mounted here (how many of its
                                       mags are there); with a zmag, copy the missing ones
@@ -46,7 +51,7 @@ USAGE
 ROOT ACTIONS (magvault-helper through sudo; the password is asked every time, on the
 terminal, or read as one line on stdin; logged under zmag)
   magvault zmags import               import the zmags on the attached drives
-  magvault zmags eject <zmag>         zpool export (not while a copy or pull uses it)
+  magvault zmags eject <zmag>         zpool export (not while a copy, pull or check uses it)
   magvault zmags clear                delete the cleared mags' files waiting in mags/
   magvault zmags drives               raw, unused drives (no root), and those left out
   magvault zmags new <disk>... --role primary|backup [--layout <l>] [--yes]
@@ -82,7 +87,11 @@ pub(super) fn server_zmags(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
     }
     let wait = cli.wait()?;
     let yes = cli.yes();
-    cli.reject_unknown(&["--yes", "-y"])?;
+    let stop = cli.flag(&["--stop"]);
+    if stop && sub != "check" {
+        bail!("--stop is for `zmags check`");
+    }
+    cli.reject_unknown(&["--yes", "-y", "--stop"])?;
     let d = data::load(cfg);
     if let Some(e) = &d.error {
         eprintln!("WARNING: {}", util::esc(e));
@@ -96,6 +105,8 @@ pub(super) fn server_zmags(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
         ("show", [z]) => show_lines(&d, tab(&d, z)?),
         ("bin", []) => bin_lines(&d),
         ("pulls", []) => pull_lines(&d),
+        ("check", [z]) if stop => return send(cfg, &[check_stop_request(&d, z)?], wait),
+        ("check", [_, ..]) if stop => bail!("--stop drops every check of the zmag: name no mag"),
         _ => return send(cfg, &requests(&d, sub, args, yes)?, wait),
     };
     print(lines)
@@ -108,6 +119,7 @@ fn requests(d: &ZData, sub: &str, args: &[String], yes: Yes) -> Result<Vec<Reque
     };
     Ok(match (sub, args) {
         ("copy", [m, z]) => vec![copy_request(d, m, z)?],
+        ("check", [z, ms @ ..]) => vec![check_request(d, z, ms)?],
         ("evict", [m]) => vec![evict_request(d, m)?],
         ("unevict", ms) if !ms.is_empty() => each(RequestAction::MagUnevict, ms)?,
         ("purge", ms) if !ms.is_empty() => {
@@ -125,8 +137,8 @@ fn requests(d: &ZData, sub: &str, args: &[String], yes: Yes) -> Result<Vec<Reque
             vec![Request::zmag_auto(if w == "on" { crate::zmag::Auto::On } else { crate::zmag::Auto::Off })?]
         }
         (
-            "list" | "mags" | "show" | "bin" | "pulls" | "cancel" | "copy" | "evict" | "unevict" | "purge" | "forget"
-            | "auto",
+            "list" | "mags" | "show" | "bin" | "pulls" | "cancel" | "check" | "copy" | "evict" | "unevict" | "purge"
+            | "forget" | "auto",
             _,
         ) => {
             bail!("zmags {sub}: wrong arguments (see `magvault zmags --help`)")
@@ -248,6 +260,32 @@ fn copy_request(d: &ZData, key: &str, zmag: &str) -> Result<Request> {
     Request::zmag_copy(&m.id, &t.id)
 }
 
+/// `V` and `v`: every complete copy on a zmag checked again, or those of these mags.
+fn check_request(d: &ZData, zmag: &str, keys: &[String]) -> Result<Request> {
+    let t = tab(d, zmag)?;
+    let mut ids = Vec::new();
+    for k in keys {
+        let m = mag(d, k)?;
+        if !d.copies(&m.id).contains(&t.id.as_str()) {
+            bail!("{} has no complete copy on {}", d.name(&m.folder), t.id);
+        }
+        ids.push(m.id.clone());
+    }
+    if copies_on(d, &t.id) == 0 {
+        bail!("no complete copy on {}: nothing to check", t.id);
+    }
+    Request::zmag_check(&t.id, &ids)
+}
+
+/// `V` while checks wait: they are dropped.
+fn check_stop_request(d: &ZData, zmag: &str) -> Result<Request> {
+    let t = tab(d, zmag)?;
+    if d.checks_of(&t.id) == 0 {
+        bail!("no check of {} is asked for", t.id);
+    }
+    Request::zmag_check_stop(&t.id)
+}
+
 /// `e`: evict an online mag that has verified copies on two different zmags.
 fn evict_request(d: &ZData, key: &str) -> Result<Request> {
     let m = mag(d, key)?;
@@ -330,6 +368,16 @@ fn list_lines(d: &ZData) -> Vec<String> {
     out.push(String::new());
     out.push(format!("auto-backup  {}", d.auto.word()));
     out.extend(job_lines(d));
+    let checks: Vec<String> = d
+        .tabs
+        .iter()
+        .filter(|t| d.checks_of(&t.id) > 0)
+        .map(|t| {
+            let waits = if t.usable() { "" } else { " (waits until it is mounted)" };
+            format!("{}: {} to go{waits}", t.id, d.checks_of(&t.id))
+        })
+        .collect();
+    out.push(format!("checks       {}", if checks.is_empty() { "none asked for".into() } else { checks.join("; ") }));
     let pulls: Vec<String> =
         d.pulls.iter().map(|p| format!("{} {}: {}", d.name(&p.folder), p.asked(), p.waits_for())).collect();
     out.push(format!("pulls        {}", if pulls.is_empty() { "none open".into() } else { pulls.join("; ") }));
@@ -401,7 +449,12 @@ fn show_lines(d: &ZData, t: &Tab) -> Vec<String> {
     for (p, folder, size) in on {
         let state = d.state_word(&p.mag_id);
         let note = if p.error.is_empty() { String::new() } else { format!("  {}", util::esc(&p.error)) };
-        out.push(format!("  {:<46}{:<10}{:<10}{state}{note}", d.name(&folder), util::human(size), p.status));
+        let checked = match (p.check_asked, p.status, p.verified_at.get(..10)) {
+            (true, ..) => "  check waits".to_string(),
+            (_, PlacementStatus::Complete, Some(day)) => format!("  checked {day}"),
+            _ => String::new(),
+        };
+        out.push(format!("  {:<46}{:<10}{:<10}{state}{checked}{note}", d.name(&folder), util::human(size), p.status));
     }
     out
 }
@@ -460,6 +513,8 @@ mod tests {
             status: PlacementStatus::Complete,
             copy_number: Some(1),
             copied_at: String::new(),
+            verified_at: String::new(),
+            check_asked: false,
             error: String::new(),
         };
         let online = m(A, "20261201_a", MagStatus::Online);
@@ -495,6 +550,29 @@ mod tests {
         assert_eq!(forget_request(&d, "zmag-02").unwrap().zmag().unwrap().zmag, "zmag-02");
         assert!(forget_request(&d, "zmag-01").unwrap_err().msg().contains("is here, mounted"));
         assert!(confirmed(Yes::Missing, "x").is_err() && confirmed(Yes::Given, "x").is_ok());
+    }
+
+    #[test]
+    fn a_zmag_is_checked_whole_or_by_mag_and_the_views_say_so() {
+        let mut d = fixture();
+        let all = check_request(&d, "zmag-01", &[]).unwrap();
+        assert_eq!((all.action, all.zmag().unwrap().mag.as_str()), (RequestAction::ZmagCheck, ""));
+        let two = check_request(&d, "zmag-01", &["20261201_a".into(), B.into()]).unwrap();
+        assert_eq!((two.zmag().unwrap().mag.as_str(), two.zmag().unwrap().also.len()), (A, 1));
+        assert!(check_request(&d, "zmag-02", &[A.into()]).unwrap_err().msg().contains("no complete copy on zmag-02"));
+        assert!(check_request(&d, "zmag-03", &[]).unwrap_err().msg().contains("nothing to check"));
+        assert!(check_stop_request(&d, "zmag-01").is_err(), "none asked for");
+        assert!(list_lines(&d).contains(&"checks       none asked for".to_string()));
+        d.placements[0].check_asked = true;
+        d.placements[1].verified_at = "2026-12-24T10:00:00Z".into();
+        d.placements[2].check_asked = true;
+        let said = "checks       zmag-01: 1 to go; zmag-02: 1 to go (waits until it is mounted)";
+        assert!(list_lines(&d).contains(&said.to_string()), "{:?}", list_lines(&d));
+        let s = show_lines(&d, &d.tabs[0]).join("\n");
+        assert!(s.contains("complete    check waits") && s.contains("hot & cold  checked 2026-12-24"), "{s}");
+        assert_eq!(check_stop_request(&d, "zmag-01").unwrap().action, RequestAction::ZmagCheckStop);
+        assert!(d.in_use("zmag-01").unwrap().contains("being checked (1 to go)"));
+        assert_eq!(d.in_use("zmag-03"), None);
     }
 
     #[test]

@@ -186,6 +186,7 @@ CREATE TABLE IF NOT EXISTS placements (
   verified_at TEXT,
   error       TEXT,
   notes       TEXT,
+  check_asked INTEGER NOT NULL DEFAULT 0,
   UNIQUE (mag_id, zmag_id)
 );
 
@@ -196,7 +197,8 @@ CREATE TABLE IF NOT EXISTS exports (
   created_by  TEXT NOT NULL,
   created_at  TEXT NOT NULL,
   updated_at  TEXT NOT NULL,
-  notes       TEXT
+  notes       TEXT,
+  removed_at  TEXT
 );
 
 CREATE TABLE IF NOT EXISTS export_mags (
@@ -206,6 +208,9 @@ CREATE TABLE IF NOT EXISTS export_mags (
   error       TEXT,
   added_at    TEXT NOT NULL,
   done_at     TEXT,
+  changed     TEXT,
+  hash_error  TEXT,
+  check_asked INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (export_id, mag_id)
 );
 

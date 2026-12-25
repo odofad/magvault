@@ -7,7 +7,7 @@ use crate::error::Result;
 mod tables;
 use tables::SCHEMA;
 
-pub const SCHEMA_VERSION: i64 = 12;
+pub const SCHEMA_VERSION: i64 = 14;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -56,7 +56,7 @@ fn ensure_schema_from(db: &Db) -> Result<Option<i64>> {
 type Step = fn(&Db) -> Result<()>;
 
 /// Each upgrade, from the version it starts at.
-const STEPS: [(i64, Step); 11] = [
+const STEPS: [(i64, Step); 13] = [
     (1, to_2),
     (2, to_3),
     (3, to_4),
@@ -68,6 +68,8 @@ const STEPS: [(i64, Step); 11] = [
     (9, to_10),
     (10, to_11),
     (11, to_12),
+    (12, to_13),
+    (13, to_14),
 ];
 
 /// 1 → 2: project requirements and the project log (PLAN.md "Project requirements
@@ -207,6 +209,35 @@ fn to_11(db: &Db) -> Result<()> {
 /// place, so `export_mags` is rebuilt.
 fn to_12(db: &Db) -> Result<()> {
     with_foreign_keys_off(db, 12, || rebuild(db, "export_mags", "export_id, mag_id, state, error, added_at, done_at"))
+}
+
+/// 12 → 13 (PLAN.md D38): what people did to an export in the bins. `exports.removed_at`:
+/// its folder is gone; `export_mags`: how a copy differs, a full check's finding, and a full
+/// check asked for. Tables SCHEMA made, or schema 12 rebuilt from it, have them already.
+fn to_13(db: &Db) -> Result<()> {
+    migrate(db, || {
+        if !has_column(db, "exports", "removed_at")? {
+            db.exec("ALTER TABLE exports ADD COLUMN removed_at TEXT;")?;
+        }
+        if !has_column(db, "export_mags", "changed")? {
+            db.exec(
+                "ALTER TABLE export_mags ADD COLUMN changed TEXT;
+                 ALTER TABLE export_mags ADD COLUMN hash_error TEXT;
+                 ALTER TABLE export_mags ADD COLUMN check_asked INTEGER NOT NULL DEFAULT 0;",
+            )?;
+        }
+        db.set_schema_version(13)
+    })
+}
+
+/// 13 → 14: a check asked for of a mag's copy on a zmag (`zmag-check`).
+fn to_14(db: &Db) -> Result<()> {
+    migrate(db, || {
+        if !has_column(db, "placements", "check_asked")? {
+            db.exec("ALTER TABLE placements ADD COLUMN check_asked INTEGER NOT NULL DEFAULT 0;")?;
+        }
+        db.set_schema_version(14)
+    })
 }
 
 /// Run `f` and set `version` in one transaction with foreign keys off, then check every
@@ -531,7 +562,7 @@ mod tests {
         // export_mags as schema 11 made it, with its row.
         s.db.exec(
             "PRAGMA foreign_keys = OFF;
-             CREATE TABLE em_old AS SELECT * FROM export_mags;
+             CREATE TABLE em_old AS SELECT export_id, mag_id, state, error, added_at, done_at FROM export_mags;
              DROP TABLE export_mags;
              CREATE TABLE export_mags (
                export_id TEXT NOT NULL REFERENCES exports(id), mag_id TEXT NOT NULL REFERENCES mags(id),
@@ -545,11 +576,66 @@ mod tests {
         .unwrap();
         assert!(s.db.exec("UPDATE export_mags SET state = 'checking'").is_err(), "11 refuses it");
         ensure_schema(&s.db).unwrap();
-        assert_eq!(s.db.schema_version().unwrap(), 12);
+        assert_eq!(s.db.schema_version().unwrap(), SCHEMA_VERSION, "and on through the later steps");
         let set = crate::library::store::ExportState::Checking;
         crate::library::store::set_state(&s.db, x, m, set, None, "t2").unwrap();
         let rows = crate::library::store::mags(&s.db, x).unwrap();
         assert_eq!((rows.len(), rows[0].state), (1, set), "the row kept, and checking taken");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn schema_13_keeps_the_exports_and_can_say_what_people_did_to_them() {
+        use crate::library::store::{self, ExportState};
+        let s = crate::testkit::server("db-to13");
+        let (p, m, x) = (
+            "cce28b9f-0000-4000-8000-0000000000a1",
+            "cce28b9f-0000-4000-8000-0000000000b1",
+            "cce28b9f-0000-4000-8000-0000000000c1",
+        );
+        crate::testkit::project(&s.db, p, "Bamba", crate::projects::Kind::Real, Some(25));
+        crate::testkit::mag(&s.db, m, p, &[("A/C1.MP4", b"one")]);
+        // Both tables as schema 12 made them, with a row each.
+        s.db.exec(&format!(
+            "ALTER TABLE exports DROP COLUMN removed_at;
+             ALTER TABLE export_mags DROP COLUMN changed;
+             ALTER TABLE export_mags DROP COLUMN hash_error;
+             ALTER TABLE export_mags DROP COLUMN check_asked;
+             INSERT INTO exports (id, name, project_id, created_by, created_at, updated_at)
+               VALUES ('{x}', 'Cuts', '{p}', 'op', 't', 't');
+             INSERT INTO export_mags (export_id, mag_id, state, added_at) VALUES ('{x}', '{m}', 'done', 't');
+             UPDATE meta SET value = '12' WHERE key = 'schema_version';"
+        ))
+        .unwrap();
+        ensure_schema(&s.db).unwrap();
+        assert_eq!(s.db.schema_version().unwrap(), SCHEMA_VERSION);
+        let (e, mags) = (store::get(&s.db, x).unwrap().unwrap(), store::mags(&s.db, x).unwrap());
+        assert_eq!((e.name.as_str(), e.removed_at.as_str()), ("Cuts", ""), "kept, and not removed");
+        assert_eq!((mags.len(), mags[0].state, mags[0].changed.as_str()), (1, ExportState::Done, ""));
+        store::set_changed(&s.db, x, m, "A/C1.MP4 is missing").unwrap();
+        assert!(store::set_removed(&s.db, x, Some("t2")).unwrap());
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn schema_14_keeps_the_copies_with_no_check_asked() {
+        use crate::zmag::store::{self, PlacementStatus};
+        let s = crate::testkit::server("db-to14");
+        let (p, m) = ("cce28b9f-0000-4000-8000-0000000000a1", "cce28b9f-0000-4000-8000-0000000000b1");
+        crate::testkit::project(&s.db, p, "Bamba", crate::projects::Kind::Real, Some(25));
+        crate::testkit::mag(&s.db, m, p, &[("A/C1.MP4", b"one")]);
+        store::seen(&s.db, "zmag-01", crate::zmag::Role::Primary, "g", 1, "t").unwrap();
+        store::placement_copying(&s.db, "c1", m, "zmag-01").unwrap();
+        store::placement_complete(&s.db, m, "zmag-01", "t").unwrap();
+        s.db.exec(
+            "ALTER TABLE placements DROP COLUMN check_asked;
+             UPDATE meta SET value = '13' WHERE key = 'schema_version';",
+        )
+        .unwrap();
+        ensure_schema(&s.db).unwrap();
+        let on = store::placements(&s.db).unwrap();
+        assert_eq!((on.len(), on[0].status, on[0].check_asked), (1, PlacementStatus::Complete, false));
+        assert_eq!(store::ask_check(&s.db, "zmag-01", &[]).unwrap(), 1);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
@@ -572,7 +658,7 @@ mod tests {
             .collect();
         let lines: Vec<&str> = text.lines().filter(|l| l.contains("database upgraded")).collect();
         assert_eq!(lines.len(), 1, "{text}");
-        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 12"), "{text}");
+        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 14"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

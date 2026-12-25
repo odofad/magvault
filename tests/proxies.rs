@@ -77,6 +77,12 @@ fn check(kind: &str, src: &Path, proxy: &Path) {
     assert!(said.contains("ok   V6") && said.contains("ok   S1"), "{said}");
 }
 
+/// What the `fps` filter says it did (serve reads the same line).
+fn filled(said: &str) -> &str {
+    let last = said.lines().rfind(|l| l.starts_with("[Parsed_fps_")).unwrap_or_default();
+    last.split_once("frames out; ").map_or("", |(_, counts)| counts)
+}
+
 const PICTURE: &str = "-c:v libx264 -preset ultrafast -pix_fmt yuv420p";
 
 #[test]
@@ -126,20 +132,29 @@ fn a_320p_proxy_keeps_to_the_sheet_whatever_the_camera_wrote() {
         let (proxy, said) = encode(&ffmpeg, &src, &profile("default-320p"));
         check("320p", &src, &proxy);
         assert!(said.contains("dup_frames=0\ndrop_frames=0\n"), "{name}: every frame once\n{said}");
+        assert_eq!(filled(&said), "0 frames dropped, 0 frames duplicated.", "{name}: every frame once\n{said}");
     }
 }
 
 #[test]
 fn a_gap_in_the_source_is_filled_so_the_time_stays_right() {
     let Some((dir, ffmpeg)) = tools("gap") else { return };
-    // 75 frames, 5 of them missing.
-    let args = format!(
-        "-f lavfi -i testsrc2=s=640x360:r=25:d=3 -vf select=not(between(n\\,40\\,44)) -fps_mode passthrough {PICTURE}"
-    );
-    let src = clip(&ffmpeg, &dir, "gap.mov", &args);
-    let (proxy, said) = encode(&ffmpeg, &src, &profile("default-320p"));
-    check("320p", &src, &proxy);
-    assert!(said.contains("frame=75\n") && said.contains("dup_frames=5\n"), "{said}");
+    // 75 frames, 5 of them missing; with B-frames too, which `-fps_mode cfr` alone gets wrong.
+    // The last one's picture starts 0.2 s after its sound: 5 more frames before it.
+    let sound = "-f lavfi -i sine=duration=3.2 -map 0 -map 1 -c:a aac";
+    let clips = [("gap", "", "", 75, 0), ("bframes", "", "-bf 2", 75, 0), ("late", "-itsoffset 0.2", sound, 80, 5)];
+    for (name, before, after, frames, padded) in clips {
+        let inputs = format!("{before} -f lavfi -i testsrc2=s=640x360:r=25:d=3");
+        let (more, codec) = if after.starts_with("-f ") { (after, "-bf 2") } else { ("", after) };
+        let args =
+            format!("{inputs} {more} -vf select=not(between(n\\,40\\,44)) -fps_mode passthrough {PICTURE} {codec}");
+        let src = clip(&ffmpeg, &dir, &format!("{name}.mov"), &args);
+        let (proxy, said) = encode(&ffmpeg, &src, &profile("default-320p"));
+        check("320p", &src, &proxy);
+        assert!(said.contains(&format!("frame={frames}\n")), "{name}: {said}");
+        assert_eq!(filled(&said), "0 frames dropped, 5 frames duplicated.", "{name}: {said}");
+        assert!(said.contains(&format!("dup_frames={padded}\ndrop_frames=0\n")), "{name}: {said}");
+    }
 }
 
 #[test]

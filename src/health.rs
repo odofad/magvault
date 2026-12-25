@@ -133,6 +133,7 @@ impl Writer {
     }
 
     /// A mag whose every hash a later reconcile found right has no integrity problem any more.
+    /// Times are whole seconds: in the same second the order is not known, so the problem stays.
     fn forgive(&mut self, db: &Db, log: &Log) {
         let verified = match db.take_verified() {
             Ok(v) => v,
@@ -142,7 +143,7 @@ impl Writer {
             let at = time::parse_iso(&at).unwrap_or(0);
             let line = in_mag(&folder);
             let before = self.integrity.len();
-            self.integrity.retain(|(when, l)| *l != line || *when > at);
+            self.integrity.retain(|(when, l)| *l != line || *when >= at);
             if self.integrity.len() < before {
                 log.info("health", &format!("{folder} checks out again: every hash is right"));
             }
@@ -419,14 +420,18 @@ mod tests {
         let log = Log::new(&s.cfg.paths.logs);
         let mut w = Writer::default();
         let event = |mag: &str, at: &str| (at.to_string(), format!("kind: integrity\nmag: {mag}\n"));
-        w.notice(vec![event("A", "2026-12-23T10:00:00Z"), event("B", "2026-12-23T12:00:00Z")]);
-        // B went wrong again after it was checked; C never had a problem.
-        for m in ["A", "B", "C"] {
+        w.notice(vec![
+            event("A", "2026-12-23T10:00:00Z"),
+            event("B", "2026-12-23T12:00:00Z"),
+            event("D", "2026-12-23T11:00:00Z"),
+        ]);
+        // B went wrong again after it was checked; C never had a problem; D in the same second.
+        for m in ["A", "B", "C", "D"] {
             s.db.record_verified(m, "2026-12-23T11:00:00Z").unwrap();
         }
         w.forgive(&s.db, &log);
         let left: Vec<&str> = w.integrity.iter().map(|(_, l)| l.as_str()).collect();
-        assert_eq!(left, ["integrity problem in mag B"]);
+        assert_eq!(left, ["integrity problem in mag B", "integrity problem in mag D"]);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

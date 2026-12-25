@@ -62,9 +62,9 @@ pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::A
 
 fn main_keys(w: u16) -> &'static str {
     if w >= 150 {
-        " Tab · ↑↓ · ←→ zmag · c copy · e evict · b bin · u pulls · f project · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard"
+        " Tab ↑↓ ←→ · c copy · v/V check · e evict · b bin · u pulls · f proj · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard"
     } else {
-        " Tab ↑↓ ←→ · c copy · e evict · b bin · u pulls · f proj · a auto · i/x in/out · n new · s snap · p health · F1 · Esc"
+        " Tab ↑↓ ←→ · c copy · v/V check · e evict · b bin · u pulls · f proj · a auto · i/x · n new · s · p health · F1 · Esc"
     }
 }
 
@@ -249,6 +249,7 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
             let start = (z.csel + 1).saturating_sub(room);
             for (i, (p, folder, size)) in rows.iter().enumerate().skip(start).take(room) {
                 let note = match p.status {
+                    PlacementStatus::Complete if p.check_asked => Span::styled("check waits", warn()),
                     PlacementStatus::Complete => Span::styled(z.data.state_word(&p.mag_id), dim()),
                     PlacementStatus::Copying => Span::styled("copying", warn()),
                     PlacementStatus::Failed | PlacementStatus::Suspect => {
@@ -267,7 +268,7 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
         }
     }
     pad_to(&mut lines, area, 2);
-    lines.push(Line::raw(" ← → switch zmag"));
+    lines.push(Line::raw(cut(" ← → switch zmag   v check a copy   V all of them", w)));
     let remote = z.data.tabs.iter().filter(|t| t.remote()).map(|t| t.id.as_str()).collect::<Vec<_>>();
     lines.push(match remote.as_slice() {
         [] => Line::raw(""),
@@ -306,13 +307,25 @@ fn ops_pane(f: &mut Frame, area: Rect, z: &Zmags) {
             lines.push(Line::raw(format!(" {}{tail}", bar(pct, bw))));
         }
         None => {
-            lines.push(Line::styled(" No copy running.", dim()));
+            lines.push(checks_line(z, w));
             lines.push(last_finished(z, w));
         }
     }
     lines.push(queued_line(z, w));
     lines.push(pulls_line(z, w));
     f.render_widget(Paragraph::new(lines).block(pane("3 Operations", false)), area);
+}
+
+/// The checks still to come on the zmags mounted here, when no copy runs.
+fn checks_line(z: &Zmags, w: usize) -> Line<'static> {
+    let of = |t: &Tab| (t.usable() && z.data.checks_of(&t.id) > 0).then(|| (t.id.clone(), z.data.checks_of(&t.id)));
+    match z.data.tabs.iter().find_map(of) {
+        Some((id, n)) => {
+            let text = format!(" ▶ Checking the copies on {id}: {n} to go · every file's hash · V there stops it");
+            Line::raw(cut(&text, w))
+        }
+        None => Line::styled(" No copy running.", dim()),
+    }
 }
 
 fn last_finished(z: &Zmags, w: usize) -> Line<'static> {
@@ -451,6 +464,9 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
             "",
             "  c copies the selected mag to the selected zmag: rsync of the whole mag",
             "    directory by serve, then every file is checked against its SHA-256.",
+            "  v checks every file of the selected mag's copy on the selected zmag again;",
+            "    V does it for every copy on that zmag, and pressed again stops the rest.",
+            "    A copy found damaged is suspect: c copies the mag there again.",
             "  e evicts the selected mag to cold once it has verified copies on two zmags;",
             "    it stays on the server (hot & cold) until b, the recycle bin, clears it.",
             "  i imports the zmags on attached drives; x ejects the selected zmag, or forgets",

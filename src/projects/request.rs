@@ -514,6 +514,7 @@ mod tests {
                 "log-revert",
                 "export-create",
                 "export-add",
+                "export-check",
                 "mag-move",
                 "mag-copy",
                 "mag-remove",
@@ -530,6 +531,8 @@ mod tests {
                 "mag-pull",
                 "pull-cancel",
                 "zmag-forget",
+                "zmag-check",
+                "zmag-check-stop",
                 "drive-failing",
                 "profile-save",
                 "profile-delete",
@@ -652,7 +655,10 @@ mod tests {
         let name = match action {
             RequestAction::KeyAdd | RequestAction::KeyRevoke => "cart-p",
             RequestAction::ReaderKeyAdd | RequestAction::ReaderKeySet => "cuda",
-            RequestAction::ZmagCopy | RequestAction::ZmagForget => "zmag-01",
+            RequestAction::ZmagCopy
+            | RequestAction::ZmagForget
+            | RequestAction::ZmagCheck
+            | RequestAction::ZmagCheckStop => "zmag-01",
             RequestAction::ZmagAuto => "on",
             RequestAction::DriveFailing => "Z1Z91EMK",
             RequestAction::ExportCreate => "night-select",

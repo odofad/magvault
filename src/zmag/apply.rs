@@ -11,7 +11,7 @@ use super::store::{self, PlacementStatus};
 use super::{set_auto_backup, Auto};
 use crate::config::Config;
 use crate::db::Db;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::mag::store::MagStatus;
 use crate::projects::{Applied, ApplyCtx, Request, RequestAction};
 
@@ -34,6 +34,11 @@ fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Stri
         RequestAction::MagPull => return super::asks::ask(cfg, db, &b.mag, &b.reason, by, now),
         RequestAction::PullCancel => return super::asks::cancel(db, &b.pull, by, now),
         RequestAction::ZmagForget => return forget(db, &b.zmag),
+        RequestAction::ZmagCheck => {
+            let mags: Vec<String> = std::iter::once(&b.mag).chain(&b.also).filter(|m| !m.is_empty()).cloned().collect();
+            return super::check::ask(db, &b.zmag, &mags);
+        }
+        RequestAction::ZmagCheckStop => return super::check::stop(db, &b.zmag),
         RequestAction::DriveFailing => {
             store::mark_failing(db, &b.serial, &b.said, by, now)?;
             // For outside scripts (a message to whoever replaces drives), PLAN.md D29.
@@ -58,7 +63,16 @@ fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Stri
             Auto::Off => "auto-backup off: copies only when asked (c)".into(),
         });
     }
-    queue_copy(cfg, db, &b.mag, &b.zmag, by, now)
+    if b.also.is_empty() {
+        return queue_copy(cfg, db, &b.mag, &b.zmag, by, now);
+    }
+    // Several marked in the Library (PLAN.md D7): all queued, or none.
+    let n = b.also.len() + 1;
+    for m in std::iter::once(&b.mag).chain(&b.also) {
+        queue_copy(cfg, db, m, &b.zmag, by, now)
+            .map_err(|e| Error::with(e.kind(), format!("{}; none of the {n} copies was queued", e.msg())))?;
+    }
+    Ok(format!("copies of {n} mags to {} queued: rsync of each whole mag, then a hash check", b.zmag))
 }
 
 /// A whole-mag copy of `mag` to `zmag`, queued.
@@ -277,6 +291,25 @@ mod tests {
         let maybe = req(RequestAction::ZmagAuto, "", "on").render().replace("name: on", "name: maybe");
         let bad = Request::parse(&maybe).unwrap_err().into_msg();
         assert!(bad.contains("takes on or off"), "{bad}");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn copies_of_several_mags_are_all_queued_or_none() {
+        let s = testkit::server("zmag-apply-several");
+        testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
+        testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one")]);
+        testkit::mag(&s.db, N, P, &[("A/C1.MP4", b"one")]);
+        store::seen(&s.db, "zmag-01", Role::Primary, "g1", 100, "t0").unwrap();
+        let log = crate::log::Log::new(&s.cfg.paths.logs);
+        let both = Request::zmag_copy(M, "zmag-01").unwrap().with_mags(&[N.into()]);
+        let why = crate::projects::apply(&s.cfg, &s.db, &log, &both, "odofad").unwrap_err();
+        assert!(why.msg().ends_with("nothing to copy; none of the 2 copies was queued"), "{}", why.msg());
+        assert!(!store::has_open_job(&s.db, M, "zmag-01").unwrap(), "the first one neither");
+        std::fs::create_dir_all(s.cfg.paths.mags.join(testkit::folder(N))).unwrap();
+        let (said, _) = crate::projects::apply(&s.cfg, &s.db, &log, &both, "odofad").unwrap();
+        assert!(said.starts_with("copies of 2 mags to zmag-01 queued"), "{said}");
+        assert!([M, N].iter().all(|m| store::has_open_job(&s.db, m, "zmag-01").unwrap()));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
