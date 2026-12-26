@@ -5,6 +5,7 @@
 //! helper creates the pool and mounts it, and the new zmag shows in the contents pane.
 
 use super::{Action, App, Sub, Tab, ZAct};
+use crate::tui::nav;
 use crate::tui::widgets::Note;
 use crate::tui::widgets::{bad, cut, dim, pane, sel, warn, wrap};
 use crate::util::human;
@@ -155,8 +156,7 @@ impl App {
             KeyCode::Tab | KeyCode::BackTab => {
                 c.pane = if c.pane == Pane::Drives { Pane::Confirm } else { Pane::Drives }
             }
-            KeyCode::Up => c.sel = c.sel.saturating_sub(1),
-            KeyCode::Down => c.sel = (c.sel + 1).min(c.drives.len().saturating_sub(1)),
+            to if nav::moves(to) => c.sel = nav::step(to, c.sel, c.drives.len()),
             KeyCode::Char(' ') if c.pane == Pane::Drives && c.drives.get(c.sel).is_some_and(|d| d.failing) => {
                 let d = c.drives.get(c.sel)?;
                 self.status = Some(Note::warn(format!("{} ({}) is SMART failing; it is not used", d.name, d.serial)));

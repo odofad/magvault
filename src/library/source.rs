@@ -67,7 +67,7 @@ impl Database<'_> {
     /// A database error.
     pub fn search(&self, query: &str) -> Result<Vec<super::search::Hit>> {
         let cams = crate::profiles::load_cameras(&self.cfg.paths.cameras).profiles;
-        super::search::run(&self.db, &cams, query)
+        super::search::run(&self.db, &cams, &crate::cliplog::Lists::load(self.cfg)?, query)
     }
 
     /// One mag's details; `None` for a mag that is not there.

@@ -2,6 +2,7 @@
 //! probe a card and run a step (Pull, Sync, Prepare, Clean, a Job card change) while the
 //! TUI stays on screen.
 
+use super::playlink::{Out, PlayLink};
 use super::*;
 use crate::cardinfo::Requirements;
 use crate::client::client_ingest::ClientArgs;
@@ -17,6 +18,8 @@ enum Bg {
     Done(std::result::Result<String, String>, Option<String>),
     /// serve's answer to a Job card change (project label, answer).
     JobCard(String, std::result::Result<String, String>),
+    /// From Logging's thread to the server.
+    Logging(loglink::Heard),
 }
 
 /// Read everything again on a worker thread: the gate calls (up to two minutes each) and
@@ -120,6 +123,22 @@ struct Session<'a> {
     /// What a step reports (the `out` sink and the job pane).
     otx: Sender<out::Msg>,
     orx: Receiver<out::Msg>,
+    /// Logging's thread to the server; none without one.
+    link: Option<Sender<loglink::Ask>>,
+}
+
+/// Start Logging's thread; it ends when the TUI drops the sender it gets here.
+fn spawn_link(tx: &Sender<Bg>, cc: &ClientConfig) -> Option<Sender<loglink::Ask>> {
+    let link = loglink::Link::new(cc)?;
+    let (ask, asks) = channel();
+    let tx = tx.clone();
+    std::thread::spawn(move || {
+        link.run(&asks, &|h| {
+            // The TUI has quit: nobody is waiting for this.
+            let _ = tx.send(Bg::Logging(h));
+        })
+    });
+    Some(ask)
 }
 
 pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
@@ -136,10 +155,14 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
     // Everything the shared code prints goes to the TUI while it runs.
     out::set_sink(Some(otx.clone()));
     interrupt::install();
-    let s = Session { cc, scan_roots, log, tx, otx, orx };
+    // A player that goes while it is written to is an error on the screen, not the end of the TUI.
+    interrupt::ignore_sigpipe();
+    let link = spawn_link(&tx, cc);
+    let s = Session { cc, scan_roots, log, tx, otx, orx, link };
     spawn_refresh(&s.tx, cc, &s.scan_roots, None);
     let mut terminal = ratatui::init();
     let mut looks = Looks::new(cc);
+    let mut play = PlayLink::new(cc, Log::new(&cc.logs));
     let res = (|| -> Result<()> {
         loop {
             if looks.due(&app, cc) {
@@ -149,7 +172,13 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                 app.job_msg(m);
             }
             while let Ok(m) = rx.try_recv() {
+                if matches!(m, Bg::Logging(loglink::Heard::Fetched(Ok(())))) {
+                    play.new_catalogue();
+                }
                 s.background(&mut app, m);
+            }
+            if s.player(&mut app, &mut play).is_break() {
+                return Ok(());
             }
             terminal.draw(|f| view::draw(f, &app))?;
             if !event::poll(Duration::from_millis(100))? {
@@ -160,12 +189,13 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
                 continue;
             }
             let Some(action) = app.on_key(k) else { continue };
-            if s.perform(&mut app, action).is_break() {
+            if s.act(&mut app, &mut play, action).is_break() {
                 return Ok(());
             }
         }
     })();
     ratatui::restore();
+    interrupt::default_sigpipe();
     out::set_sink(None);
     res
 }
@@ -194,6 +224,7 @@ impl Session<'_> {
                 self.refresh(app);
             }
             Bg::Preview(p, r) => app.set_preview(p, r),
+            Bg::Logging(h) => super::logging::heard(self.cc, app, &self.log, h),
             Bg::Done(r, prepared) => {
                 while let Ok(m) = self.orx.try_recv() {
                     app.job_msg(m);
@@ -213,11 +244,34 @@ impl Session<'_> {
         }
     }
 
+    /// The player's turn: what it said, a key pressed in its window among it. `Break` ends the TUI.
+    fn player(&self, app: &mut App, play: &mut PlayLink) -> ControlFlow<()> {
+        play.tick(app).into_iter().try_for_each(|o| {
+            let action = match o {
+                Out::Key(k) => app.on_key(k),
+                Out::Tell(r) => Some(Action::Logging(super::logging::LogAct::Keep(vec![*r], None))),
+            };
+            action.map_or(ControlFlow::Continue(()), |a| self.act(app, play, a))
+        })
+    }
+
+    /// Do what a key asked for, here or of the player. `Break` ends the TUI.
+    fn act(&self, app: &mut App, play: &mut PlayLink, action: Action) -> ControlFlow<()> {
+        if let Action::Play(p) = action {
+            play.press(&mut app.logbook.deck, p);
+            return ControlFlow::Continue(());
+        }
+        self.perform(app, action)
+    }
+
     /// Do what a key asked for. `Break` ends the TUI.
     fn perform(&self, app: &mut App, action: Action) -> ControlFlow<()> {
         match action {
             Action::Quit => return ControlFlow::Break(()),
             Action::Refresh => self.refresh(app),
+            // The player's: `act` has it.
+            Action::Play(_) => {}
+            Action::Logging(act) => super::logging::perform(self.cc, app, self.link.as_ref(), act),
             Action::Probe(path) => spawn_probe(&self.tx, self.cc, &self.scan_roots, path, app.snap.cameras.clone()),
             Action::Cancel => interrupt::request(),
             Action::PrepareCancelled(what) => self.log.info("usb", &what),
@@ -230,8 +284,8 @@ impl Session<'_> {
             Action::SetSave(changes) => {
                 let r = crate::config::save_settings(self.cc, &changes).map_err(|e| e.into_msg());
                 match &r {
-                    Ok(said) => self.log.info("settings", &format!("path.conf saved: {}", said.join("; "))),
-                    Err(e) => self.log.warn("settings", &format!("path.conf not saved: {e}")),
+                    Ok(said) => self.log.info("settings", &format!("saved: {}", said.join("; "))),
+                    Err(e) => self.log.warn("settings", &format!("not saved: {e}")),
                 }
                 super::settings::load(self.cc, &mut app.settings);
                 app.settings_saved(r);
@@ -357,7 +411,7 @@ mod tests {
     fn session(cc: &ClientConfig) -> Session<'_> {
         let (tx, _) = channel();
         let (otx, orx) = channel();
-        Session { cc, scan_roots: Vec::new(), log: Log::new(&cc.logs), tx, otx, orx }
+        Session { cc, scan_roots: Vec::new(), log: Log::new(&cc.logs), tx, otx, orx, link: None }
     }
 
     #[test]

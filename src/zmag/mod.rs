@@ -4,7 +4,7 @@
 //!
 //! What runs unprivileged lives here: reading pools, their state and snapshots (`zfs`),
 //! SMART output and raw drives (`drives`), the database rows (`store`), the whole-mag
-//! copies and auto-backup inside serve (`copy`), and serve's requests (`apply`). What needs
+//! copies and auto-backup inside serve (`copy`), the database's copies (`dbcopy`), and serve's requests (`apply`). What needs
 //! root (create, scrub, replace, SMART, snapshot hold / release / destroy) goes through the
 //! root helper with the sudo password every time (`helper`).
 
@@ -12,6 +12,7 @@ pub mod apply;
 pub mod asks;
 pub mod check;
 pub mod copy;
+pub mod dbcopy;
 pub mod drives;
 pub mod helper;
 pub mod onzmag;
@@ -110,6 +111,16 @@ pub fn manifest_text(id: &str, role: Role, created: &str, mags: &[String]) -> St
         s.push_str(&format!("mag: {m}\n"));
     }
     s
+}
+
+/// The mags in a manifest ([`manifest_text`]), by UUID.
+///
+/// # Errors
+/// It is of a newer version, or of something else.
+pub fn manifest_mags(text: &str) -> crate::error::Result<Vec<String>> {
+    crate::textfile::versioned(text, MANIFEST_FORMAT).map_err(crate::error::Error::new)?;
+    let kv = crate::textfile::parse_config(text);
+    Ok(kv.into_iter().filter(|(k, v)| k == "mag" && crate::util::uuid_ok(v)).map(|(_, v)| v).collect())
 }
 
 /// Where a zmag program is for the main program's read-only queries (`zmag/zfs.rs`): on

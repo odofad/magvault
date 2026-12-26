@@ -22,6 +22,10 @@ pub enum Event {
     MagCommitted,
     ProxiesDone,
     MagLogged,
+    MagClaimed,
+    MagReleased,
+    ClaimExpired,
+    ClaimCleared,
     ZmagCopyDone,
     MagPulled,
     ExportStarted,
@@ -36,6 +40,10 @@ impl Event {
             Event::MagCommitted => "mag-committed",
             Event::ProxiesDone => "proxies-done",
             Event::MagLogged => "mag-logged",
+            Event::MagClaimed => "mag-claimed",
+            Event::MagReleased => "mag-released",
+            Event::ClaimExpired => "claim-expired",
+            Event::ClaimCleared => "claim-cleared",
             Event::ZmagCopyDone => "zmag-copy-done",
             Event::MagPulled => "mag-pulled",
             Event::ExportStarted => "export-started",
@@ -50,6 +58,8 @@ impl Event {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Problem {
     EncodeFailed,
+    /// A proxy that is done does not play.
+    ProxyBroken,
     CopyFailed,
     Integrity,
     DriveFailing,
@@ -60,6 +70,7 @@ impl Problem {
     pub fn as_str(self) -> &'static str {
         match self {
             Problem::EncodeFailed => "encode-failed",
+            Problem::ProxyBroken => "proxy-broken",
             Problem::CopyFailed => "copy-failed",
             Problem::Integrity => "integrity",
             Problem::DriveFailing => "drive-failing",

@@ -12,6 +12,7 @@ use crate::library::source::MagDetail;
 use crate::mag::store::{MagState, MagStatus, ProjectMag};
 use crate::projects::Request;
 use crate::tui::input::TextInput;
+use crate::tui::nav;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -337,8 +338,7 @@ impl Library {
         let p = self.picker.as_mut()?;
         match k.code {
             KeyCode::Esc => self.picker = None,
-            KeyCode::Up => p.sel = p.sel.saturating_sub(1),
-            KeyCode::Down => p.sel = (p.sel + 1).min(n.saturating_sub(1)),
+            c if nav::moves_beside_text(c) => p.sel = nav::step(c, p.sel, n),
             KeyCode::Enter => {
                 let p = p.clone();
                 let to = self.targets().get(p.sel).map(|t| (t.id.clone(), t.label()))?;
@@ -423,9 +423,8 @@ impl Library {
             }
             (false, KeyCode::Char('/')) => s.typing = true,
             // Another mag found: Clips and Details follow it.
-            (false, KeyCode::Up | KeyCode::Down) => {
-                let up = k.code == KeyCode::Up;
-                let to = if up { s.sel.saturating_sub(1) } else { (s.sel + 1).min(s.hits.len().saturating_sub(1)) };
+            (false, c) if nav::moves(c) => {
+                let to = nav::step(c, s.sel, s.hits.len());
                 let moved = to != s.sel;
                 s.sel = to;
                 return Some(moved);
@@ -450,7 +449,7 @@ impl Library {
     /// Up / Down in the pane. `true`: another project or mag is selected, so its lists are
     /// read again.
     pub fn move_sel(&mut self, d: i32) -> bool {
-        let step = |at: usize, len: usize| (at as i32 + d).clamp(0, len.saturating_sub(1) as i32) as usize;
+        let step = |at: usize, len: usize| nav::go(at, d, len);
         self.note = None;
         match self.pane() {
             Pane::Projects => {

@@ -71,13 +71,13 @@ Removed with D35 (Phase 8a, 22 December 2026): the client has no Library screen,
 
 ### Settings screen (client)
 
-What the client may change in its own `path.conf` (PLAN.md "Settings module", client).
+What the client may change in its own `path.conf` and `magvault.conf` (PLAN.md "Settings module", client).
 `magvault settings` was added in Phase 5 (G10).
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | the proxy cache, server host and user, each checked | `magvault settings` | done |
-| Enter, Ctrl+S | edit a value; save into the client's `path.conf` (logged) | `magvault settings set <key> <value>…` | done |
+| — | the proxy cache, server host and user; how proxies are fetched, how much the cache holds, the mirrored projects, playing by itself; each checked | `magvault settings` | done |
+| Enter, Ctrl+S | edit a value; save into the client's own files (logged) | `magvault settings set <key> <value>…` | done |
 | `r`, Esc, F1, `d` | read again, dashboard (both ask if unsaved), help, details | — | n/a |
 
 ## Server TUI (`magvault ui`, server config)
@@ -99,6 +99,7 @@ What the client may change in its own `path.conf` (PLAN.md "Settings module", cl
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
 | — | dashboard view: server running or not (the screens say "server running"; the gate and `magvault status` keep "serve alive"), counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
 | — | the Snapshots row (admin, on ZFS): what the daily snapshots hold, the newest's age, amber with what is wrong (D36) | `magvault snapshots` | same |
+| — | the copies of the database, and bringing back a lost one (admin) | `magvault database`, `magvault database restore` | CLI only: the screens need a database. The dashboard block comes with Phase 9 (D16); a lost copy is in the health file |
 | `f` | Snapshots of mags and proxies (admin): each, and what each choice would free | `magvault snapshots` | same |
 | `f`, Enter | free the selected choice's space (asks, sudo password) | `magvault snapshots clear --older-than <days>` or `--all` `[--yes]` | the CLI takes any number of days |
 | `f`, `s` | set up the nightly timer (sudo password) | `magvault snapshots setup` | same |
@@ -120,17 +121,30 @@ What the client may change in its own `path.conf` (PLAN.md "Settings module", cl
 
 ### Logging screen
 
-The server TUI only in this pass (PLAN.md "Logging module"; the client view comes later).
-Every change is a request to serve, as in the Project manager. `magvault logging` was added
-in Phase 5 (G7); Phase 8 extends it with the screen (D9 fields, `logging picks|species|values`).
+One screen on the server and on clients (PLAN.md "Logging module", D41, D60). Every change is a
+request to serve, as in the Project manager; a client keeps it in its outbox until serve has it.
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | mags with logged counts and the complete mark; a mag's clips with their logging | `magvault logging`, `logging show <mag>` | done |
-| field edits | a clip's whole logging (`log-clip`, autosave) | `magvault logging set <mag> <clip> <field>=<value>…` | done |
+| — | mags with logged counts and the complete mark; a mag's clips with their names, logging and notes | `magvault logging`, `logging show <mag>` | done |
+| `i` `p` `w` `b` `e` `o` `t`, `1`–`5`, `s` `a` `h` `g` `d`, `r` | a clip's fields (`log-items`) | `magvault logging set <mag> <clip> <field>=<value>…` | done |
+| `m`, `Shift+↓` | the same value on several clips | one `logging set` per clip | n/a (a script's loop) |
+| `Enter`, `n` | take what the clip before suggests; the next unlogged clip, in the next mag when this one has none | — | n/a (screen only) |
+| typing in the animals | search the species catalogue | `magvault logging species <words>` | done |
+| `x` | a note on the clip, or from the Mags pane on the mag (`note-add`) | `magvault logging note <mag> [<clip>] <text>` | done |
+| Mag pane, `Enter` | the mag's camera operator (`log-mag`) | `magvault logging operator <mag> <name>` | done |
 | leaving a clip, mag or the screen | the mag card gets the logging (`log-card`) | sent by `logging set` after the fields | done |
-| `c` | mark the mag complete / open again (`log-complete`, `log-reopen`), asking as the screen asks | `magvault logging complete\|open <mag> [--yes]` | done |
-| `v` | revert to the mag card backup (`log-revert`) | `magvault logging revert <mag> [--yes]` | done |
+| `c` | mark the mag complete, once every clip is logged; again when it was edited after (`log-complete`) | `magvault logging complete <mag>` | done |
+| `v` | open a complete mag again, asking (`log-reopen`) | `magvault logging open <mag> [--yes]` | done |
+| `u` | let the mag go, so another logger can go on with it (`log-release`) | `magvault logging release <mag>` | done |
+| `y` | the animals an outside tool offers, on the clip or the marked ones (`log-items`) | `magvault logging set <mag> <clip> animals=…` | done |
+| Mags pane, `i` | server: what a tool offers for the whole mag, looked through and applied (`log-import`) | `magvault logging imports [<mag>]`, `logging import <mag>` | done |
+| — | client: the changes that wait, and those serve refused with the reason (the screen names the last one) | `magvault logging outbox`, `outbox again <n>`, `outbox drop <n>` | the CLI lists them |
+| — | client: the catalogue is fetched when the screen opens, then every 2 minutes; what waits is sent by itself | `magvault logging fetch`, `logging send` | same |
+| `Space` `j` `k` `l` `←` `→` `[` `]` `.` | client: play the selected clip in the player's window, and the sound that is heard | — | n/a (screen only) |
+| — | client: proxies are fetched as Settings say; the pane shows how full the cache is | `magvault logging proxies` (the cache's mags), `logging proxies <mag>` (all of one mag's, now) | done |
+| — | client: a proxy that does not play, also after it was fetched again, is reported (`proxy-fault`) | — | n/a (found by playing) |
+| `Ctrl+Z` | the last change in the mag goes back, on every clip it was made on | — | n/a (screen only) |
 
 ### Library screen
 
@@ -278,7 +292,7 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 
 | Gap | TUI | Command |
 |---|---|---|
-| G7 | the Logging screen (first pass, server) | `magvault logging`: list, show, set, complete, open, revert |
+| G7 | the Logging screen (server) | `magvault logging`: list, show, species, set, note, operator, complete, open |
 | G8 | the Library screens (first pass, server and client) | `magvault mags` (list, show, pull on a client) and `magvault exports` (list, show, new, add, start), through serve or the gate |
 | G9 | the Export bins browser (server) | `magvault bins [list]`, `bins show <export>` |
 | G10 | the Settings screens (server admin, client) | `magvault settings [show]`, `settings set <key> <value>…`: the server sends `settings-save` to serve; a client saves its own file, logged |

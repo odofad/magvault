@@ -1,0 +1,1239 @@
+format: painteddog-species/1
+build: 20261225.2
+region: Southern Africa | AGO BWA LSO MOZ MWI NAM SWZ ZAF ZMB ZWE
+source: odofad/painteddog-species-list 2f1e064e329ac74fddbaf088f772d7681df99edc
+credit: SpeciesNet 4.0 | Google LLC | Apache-2.0 | https://github.com/google/cameratrapai | LICENSE-speciesnet
+credit: Mammal Diversity Database v2.5 (2026) | Mammal Diversity Database | CC-BY-4.0 | https://doi.org/10.5281/zenodo.21654811 | LICENSE-mdd
+# The Painted Dog species list. Made by scripts/release.py; do not edit by hand.
+# A retired id is an other id of the animal that replaced it. A not-picked animal stays,
+# for old clips, but loggers can no longer pick it.
+# id | name | scientific name | other names | other ids
+7a5a9437-883c-4a5b-b7f9-1d90ec457f46 | Aardvark | Orycteropus afer | Antbear |
+fa0d7796-5b11-450d-b15c-d49fdfe89d0e | Aardwolf | Proteles cristata | Southern Aardwolf |
+f68f5d10-aaab-49b2-a774-6b7b5028cc17 | Accipiter_Species | Accipiter |  |
+70593171-87a7-4256-a9ce-577f064b8490 | Accipitridae_Family | Accipitridae |  |
+bee0b5fb-7fa8-4242-87fd-18bf30007a4d | Accipitriformes_Order | Accipitriformes |  |
+f5f32134-1e45-4ca7-9593-a46d55a8fc37 | Acinonyx_Species | Acinonyx |  |
+2017ec54-2bbd-4444-9082-cc34ee380cc7 | Acridotheres_Species | Acridotheres |  |
+6d7d01e2-6be3-46bb-93ab-7193ad1eea66 | Acrocephalidae_Family | Acrocephalidae |  |
+22d752c9-d009-406a-b4b3-dafb57c12674 | Acrocephalus_Species | Acrocephalus |  |
+9e0b9966-155b-4f54-920c-6308ae5e481a | Actitis_Species | Actitis |  |
+c8ecdc8a-bcb5-4f24-af00-78d183c908fe | Aepyceros_Species | Aepyceros |  |
+70e54e73-6558-8dff-bf87-aafd6b242ca5 | African_Black_White-toothed_Shrew | Crocidura nigrofusca | African Black Shrew |
+650f28c6-0c25-4c66-bf85-35a3bd622c75 | African_Brush-tailed_Porcupine | Atherurus africanus |  |
+9732cefb-6a08-49f6-b61e-b9a9054368c4 | African_Buffalo | Syncerus caffer | cape buffalo; buffalo; East African Buffalo; Lake Chad Buffalo; Virunga Buffalo; Mountain Buffalo; Dwarf Forest Buffalo; Red Buffalo; Forest Buffalo |
+127278f5-8bf3-4f85-ba19-99e097f17f46 | African_Civet | Civettictis civetta | civet |
+e58aadc1-4831-8447-819c-6d347034b46a | African_Clawless_Otter | Lutra capensis | Cape Clawless Otter |
+55631055-3e0e-4b7a-9612-dedebe9f78b0 | African_Elephant | Loxodonta africana | savanna elephant; bush elephant; elephant; ellie; African Savanna Elephant; African Bush Elephant |
+0e3fb4e5-5cf4-847c-b138-9e4fbab4ee94 | African_Giant_Free-tailed_Bat | Tadarida ventralis | Giant Free-tailed Bat; Giant African Free-tailed Bat; Giant Guano Bat; Giant African Guano Bat; Transvaal Free-tailed Bat |
+8f9f148d-b152-467d-be08-bfed6cf291c8 | African_Giant_Squirrel | Protoxerus stangeri | Forest Giant Squirrel |
+86fbd4d3-e5ff-8e45-93a1-535671ee2dc3 | African_Giant_White-toothed_Shrew | Crocidura olivieri | African Giant Shrew; Olivier's Shrew |
+99516caa-c7ca-41d9-998a-fcc9ee189dae | African_Golden_Cat | Caracal aurata |  |
+3a8f6da9-0910-49a0-bfa8-c5217d15e2d9 | African_Goshawk | Accipiter tachiro |  |
+5a883b19-fd58-8b30-85d9-b5fba2a81e3e | African_Grass_Rat | Arvicanthis niloticus | African Arvicanthis; Nile Grass Rat; Unstriped Grass Rat |
+26802666-ac92-4322-a0f9-dc28a394d3f5 | African_Green_Pigeon | Treron calvus |  |
+75a70d08-a426-4254-ac0b-f7a3b5f30f85 | African_Harrier-hawk | Polyboroides typus |  |
+6a6ef0d0-309a-46cb-b9a1-bca994d0d5ba | African_Palm_Civet | Nandinia binotata |  |
+24751740-f6cc-4de2-9ba5-02cbb104053a | African_Reed-warbler | Acrocephalus baeticatus |  |
+d07fdf54-b3e5-46da-93a7-65fa5dda1055 | African_Savanna_Hare | Lepus victoriae |  |
+63c4bc58-2e01-8a7c-8a42-847f59bf37f5 | African_Shaggy_Rat | Dasymys incomtus | Common Dasymys |
+a062581a-24fc-860f-ab4a-1be900c9a95f | African_Sheath-tailed_Bat | Coleura afra | Mozambique Sheath-tailed Bat |
+6a1939d2-145b-4f2e-a93e-27b26cbe3a4c | African_Straw-coloured_Fruit-bat | Eidolon helvum | African Straw-colored Fruit Bat; Pale Xantharpy; Straw-colored Flying Fox; Straw-colored Fruit Bat |
+ecb2620e-7de8-4561-a71a-09afa2f03eb9 | African_Striped_Weasel | Poecilogale albinucha |  |
+34e82023-6e1e-4af8-9d68-021ba82f0660 | African_Thrush | Turdus pelios |  |
+3cfdfa4a-00a9-8eb8-900f-7a40cfe90f64 | African_Trident_Bat | Triaenops afer | Chewbacca Bat |
+1a6656de-4b64-4a70-bf08-c6d60735d75f | African_Wading_Rat | Colomys goslingi | East African Wading Rat; African Water Rat; Velvet Mouse; Velvet Wading Rat |
+61278e26-737f-853d-9572-8778ec06f0eb | African_White-tailed_Rat | Mystromys albicaudatus | Southern African Hamster; White-tailed Mouse |
+d620e25c-eed1-40f1-8101-6d3b33f3a723 | African_Wild_Cat | Felis silvestris lybica |  |
+979cb74b-38b3-4d88-b828-c6091e64564a | African_Wild_Dog | Lycaon pictus | painted dog; painted wolf; cape hunting dog; Painted Hunting Dog |
+106bd85f-36f0-87f1-b81d-bf5a9ff21808 | African_Wildcat | Felis lybica | Desert Cat; Asiatic (Asian) Steppe Wildcat; Indian Desert Cat |
+dfa16672-a1cc-48be-8a15-3eea9fa8b68d | African_Wood-owl | Strix woodfordii |  |
+0c9c4643-7a62-8945-82b6-89cecd995ec4 | African_Yellow_Bat | Scotophilus dinganii | African Yellow House Bat; Dingan's Bat; Yellow-bellied House Bat |
+8cf08fcc-3b62-85a7-a7fd-7f060ecd9c57 | Afro-Australian_Fur_Seal | Arctocephalus pusillus | Brown Fur Seal; Cape Fur Seal; South African Fur Seal; Australian Fur Seal; Tasmanian Fur Seal; Victorian Fur Seal |
+ca04e983-f675-4907-a2bb-b358d77b746e | Afrosoricida_Order | Afrosoricida |  |
+b3a3aaf6-dd72-4fdc-95ca-bcb282bca698 | Agamidae_Family | Agamidae |  |
+3f9f0f1f-0fd7-4828-897e-c2451bdeea4d | Agelastes_Species | Agelastes |  |
+2a1155e9-0398-4ff0-b04d-63885917b12a | Alaudidae_Family | Alaudidae |  |
+2f34d07d-2bcf-42bc-b060-ccc8185e78d9 | Alcedinidae_Family | Alcedinidae | kingfisher |
+461a5674-6d1d-41d3-a29b-253f6c41970a | Alcelaphus_Species | Alcelaphus |  |
+38b60c23-c68d-4999-b009-8ff5737d6bc6 | Alethe_Species | Alethe |  |
+5aa2367c-3116-4174-a9c2-ca154d166c6d | Alopochen_Species | Alopochen |  |
+f34a10c8-bedc-8fdb-9d83-c6d8a42c51dc | Alpaca | Lama pacos |  |
+23a6f03b-b3d0-471b-a67d-88f10cb64e59 | Amphibian | Amphibia |  |
+1f4eed2a-5e3c-46ad-88b4-9b0c852b4395 | Anas_Species | Anas |  |
+f0a9f1ed-a1be-4faa-a68c-a370560ac4eb | Anatidae_Family | Anatidae |  |
+f4c5deec-83db-8e92-b7cb-ffc6d3ca7ac1 | Anchietas_Serotine | Neoromicia anchietae | Anchieta's Bat; Miombo Pipistrelle; Anchieta's Pipistrelle |
+c33997ce-0dea-8809-b87d-6a65b8bb92bf | Angolan_African_Dormouse | Graphiurus angolensis |  |
+8cdac330-463c-8a30-a00f-f0194876539d | Angolan_Brush-furred_Rat | Lophuromys angolensis |  |
+6ebab52f-5d76-42b5-96e4-3f11fab7ddd7 | Angolan_Colobus | Colobus angolensis | Angola Colobus; Angolan Black-and-white Colobus; Adolf Friedrich's Angolan Black-and-white Colobus; Ruwenzori Black-and-white Colobus; Cordier's Angolan Colobus; Tanzanian Black-and-white Colobus; Peters's Angolan Black-and-white Colobus; Powell-Cotton's Angolan Colobus; Prigogine's Black-and-white Colobus; Prigogine's Angolan Black-and-white Colobus; Sclater's Angolan Colobus; Sharpe's Angolan Colobus; Southern Highlands Angolan Colobus; Mahale Angola Colobus |
+dc8a609a-f9d2-8d0c-9138-d34a8353fc72 | Angolan_Cusimanse | Crossarchus ansorgei | Angolan Mongoose; Ansorge's Cusimanse |
+2e89d7c6-7704-839e-b940-6321060ad1cb | Angolan_Dwarf_Galago | Galagoides kumbirensis |  |
+b467c433-1771-8a49-8b66-34dc8bd3681e | Angolan_Epauletted_Fruit_Bat | Epomophorus angolensis |  |
+465bae8b-0a3c-882e-b47d-ad37c0721fba | Angolan_Free-tailed_Bat | Mops condylurus | Angolan Mops Bat; Knob-tailed Mops Bat; Knob-tailed Nyctinome |
+df965275-9d1a-855b-9016-3c6accf998fc | Angolan_Genet | Genetta angolensis | Miombo Genet |
+7a2be8fa-6241-84b8-a429-72d6ef891cc6 | Angolan_Groove-toothed_Swamp_Rat | Pelomys campanae | Angolan Pelomys; Bell Groove-toothed Swamp Rat |
+a80065be-3b52-8291-a4d5-b8121d96f31d | Angolan_Long-eared_Serotine | Laephotis angolensis | Angolan Long-eared Bat |
+c6387d1f-e762-8418-abad-d7b469307fe3 | Angolan_Multimammate_Mouse | Mastomys angolensis | Angolan Meadow Mouse; Angolan Myomyscus |
+4cbbcff8-0b86-8a5f-98cd-855f6ca51660 | Angolan_Shaggy_Rat | Dasymys nudipes | Angolan Dasymys; Angolan Marsh Rat; Angolan Water Rat |
+4f67fd5f-47f6-8981-85cf-7823cab124e1 | Angolan_Slender_Mongoose | Herpestes flavescens | Kaokoveld Slender Mongoose; Black Mongoose; Larger Red Mongoose |
+130edda4-433c-8a38-b04c-16b79f1d7610 | Angolan_Soft-furred_Fruit_Bat | Myonycteris angolensis | Angolan Fruit Bat; Angolan Rousette |
+4d62e50e-d4a8-8bd6-b0e3-d3281a449eab | Angolan_Vlei_Rat | Otomys anchietae | Anchieta's Vlei Rat |
+87e44c75-9490-860a-857e-ac8da766517f | Angolan_Wing-gland_Bat | Cistugo seabrae | Angolan Hairy Bat; Seabra's Wing-gland Bat |
+618d20db-7ddd-842f-b8b3-1ec1cbce6d33 | Angolan_Wood_Mouse | Hylomyscus carillus | Angolan Hylomyscus |
+b360a5d6-536f-84c9-a227-d888a4c8dfc4 | Angoni_Vlei_Rat | Otomys angoniensis |  |
+68f8c298-fa59-464b-be1a-394b12448230 | Anhinga_Species | Anhinga |  |
+7cdefb04-ca43-4a33-96c9-0da9ec95aa30 | Anhingidae_Family | Anhingidae |  |
+1f689929-883d-4dae-958c-3d57ab5b6c16 | Animal |  |  |
+495b0cc6-ee2b-47fa-954b-a37f536c4198 | Anomaluridae_Family | Anomaluridae |  |
+ad620a8b-2d12-4ea9-802f-5a8ac04c335c | Anomalurus_Species | Anomalurus |  |
+df83b4bd-56a4-4817-8827-d5591919e225 | Anous_Species | Anous |  |
+144412b0-32ff-8ba8-bebd-f77cc357e501 | Ansells_Epauletted_Fruit_Bat | Epomophorus anselli | Ansell's Dawn Bat |
+cd5513f9-2be5-8545-a421-7ee626851b33 | Ansells_Mole-rat | Fukomys anselli | Ansell's Mole Rat |
+53900399-47c1-8422-9baa-86da15d97249 | Ansells_White-toothed_Shrew | Crocidura ansellorum | Ansell's Shrew |
+1eba40ac-e5f8-80b0-968b-9f18ee2fed09 | Ansells_Wood_Mouse | Hylomyscus anselli | Ansell's Hylomyscus |
+3550a216-e193-426d-adde-868758239012 | Anser_Species | Anser |  |
+4e436540-aacc-409b-ad26-b31658bed1e3 | Anseriformes_Order | Anseriformes |  |
+ca29f59b-6379-827f-b080-f7b6491a57fc | Ansorges_Brush-furred_Rat | Lophuromys ansorgei |  |
+2af56a6c-2e23-87d0-97da-ef4a9451cc17 | Ansorges_Free-tailed_Bat | Mops ansorgei | Ansorge's Wrinkle-lipped Bat |
+104e5c7c-854e-8f48-a81c-c7c40163616d | Antarctic_Fur_Seal | Arctocephalus gazella | Kerguelen Fur Seal |
+7caf5d6a-7bd6-8ec6-b4c1-e0990104a0b7 | Antarctic_Minke_Whale | Balaenoptera bonaerensis | Southern Minke Whale |
+0918a5b2-7685-4c8d-9d09-d3fd9b63650c | Anthropoides_Species | Anthropoides |  |
+8294fe7d-d5e8-4028-b13e-f9f2ce0806b4 | Anthus_Species | Anthus |  |
+de65898c-1186-475d-a212-56b6365b6e00 | Antidorcas_Species | Antidorcas |  |
+3dd0cacb-70fc-449b-8b9b-274b65ccff2b | Antrostomus_Species | Antrostomus |  |
+2abead20-5976-4011-8f8d-58a708420727 | Aonyx_Species | Aonyx |  |
+55a8036e-24ea-4da8-94f6-0267b86932ff | Aplopelia_Species | Aplopelia |  |
+ed0606ef-2f7e-47a8-bf20-cc764e3ea77c | Apodemus_Species | Apodemus |  |
+4abf727d-f7e4-464b-9d07-f914049fe28b | Apodidae_Family | Apodidae |  |
+223fe077-c1af-4d6d-8719-919aebd7a5d1 | Aquila_Species | Aquila |  |
+4b2afbe1-1f24-4ee6-9f2e-3fe5f5845412 | Arachnids | Arachnida |  |
+82557fe4-2c1e-45ff-9920-c6407a348bf3 | Archers_Robin-chat | Dessonornis archeri | archer's robin-chat |
+34340856-d6b4-49b8-af33-ec65a7a3ea30 | Ardea_Species | Ardea |  |
+07c593cb-bfa3-4cdd-9cdf-403f0c3e62ed | Ardeidae_Family | Ardeidae |  |
+977b46b1-bf1c-4314-a7c2-c7848485e7a4 | Ardenna_Species | Ardenna |  |
+6dee5510-841e-4756-9586-e539b21c29b7 | Ardeola_Species | Ardeola |  |
+dc4c0a03-8435-4a0f-afb8-657072a83977 | Ardeotis_Species | Ardeotis |  |
+094465cb-d9b5-8695-ae45-38d34c2b02f5 | Arends_Golden_Mole | Carpitalpa arendsi |  |
+20805cd9-ed25-8602-85c8-eb617d1e5a3a | Arnouxs_Beaked_Whale | Berardius arnuxii | New Zealand Beaked Whale; Southern Four-toothed Whale |
+a27d3983-76a1-4d2d-b080-18747cd77dcb | Artiodactyla_Order | Artiodactyla |  | 797b2c80-4b99-45ec-b73f-5fd62bbb93a8
+e4612192-6c74-46b1-b786-ded5e3c410df | Asio_Species | Asio |  |
+889060b7-647b-4641-81bb-097110bcfed0 | Atelerix_Species | Atelerix |  |
+2119cbf7-7648-4434-9d61-1430d8e2113c | Atherurus_Species | Atherurus |  |
+6786b22e-203b-4a7f-a13e-7320c24db9d4 | Atilax_Species | Atilax |  |
+fc7df387-4ffb-8964-90bc-4c3b0374de72 | Atlantic_Humpback_Dolphin | Sousa teuszii | Atlantic Humpbacked Dolphin; Teusz's Dolphin |
+1a9ea3a3-0e69-8b79-beab-8d4e8ea5f59d | Atlantic_Spotted_Dolphin | Stenella frontalis | Bridled Dolphin; Cuvier's Porpoise; Spotted Porpoise |
+c58da361-68da-477b-b5e9-da668d18ec7b | Baboon_Species | Papio |  |
+809d3757-2642-48ae-965f-14ba15bd1f57 | Baglafecht_Weaver | Ploceus baglafecht |  |
+96df8560-5f7d-40b7-96df-66353df34d3c | Balearica_Species | Balearica |  |
+fc8f4ecb-79d6-8964-b343-dc5dc55e93a2 | Banana_Serotine | Afronycteris nanus | Banana Bat; Banana Pipistrelle |
+959d9eaf-e359-41c5-a9e5-220667e52a9b | Banded_Mongoose | Mungos mungo |  |
+6a7404de-e7b4-4561-942d-83672b26562a | Barbican_A_Gorge_Grise | Gymnobucco bonapartei |  |
+b4bcb206-cceb-8d3d-8920-741961827a9a | Barbours_Pygmy_Rock_Mouse | Petromyscus barbouri | Barbour's Rock Mouse; Namaqua Pygmy Rock Mouse |
+f64c3cbb-8dca-4532-baf7-d005626313d4 | Barn_Swallow | Hirundo rustica |  |
+a45906ce-5938-433a-bc82-4d0e60d2ebab | Bat | Chiroptera |  |
+723584af-fbd4-4839-84be-cd89acacc070 | Bat-eared_Fox | Otocyon megalotis |  |
+595c43ff-0d4c-49d6-824d-9df0182de3fb | Bateleur | Terathopius ecaudatus |  |
+227ca59a-9a0d-87d4-8d4f-713fd1da4d9b | Bates_Slit-faced_Bat | Nycteris arge |  |
+98c1669d-97fa-4c66-9259-d02b0615da29 | Bathyergidae_Family | Bathyergidae |  |
+6b5dcf68-4991-49c1-bed8-158cf094911a | Bay_Duiker | Cephalophus dorsalis | Western Black-backed Duiker; Eastern Black-backed Duiker; Eastern Bay Duiker; Western Bay Duiker |
+2e399a80-fdfc-4538-b648-80c6903e0267 | Bdeogale_Species | Bdeogale |  |
+9cb6d375-04f9-895c-9f6e-68ac7b0ba79e | Beatrixs_Butterfly_Bat | Glauconycteris beatrix | Beatrix's Bat |
+da5e4ae5-92bb-8cc9-9cb2-48ebeea0e7c3 | Beecrofts_Anomalure | Anomalurus beecrofti | Beecroft's Flying Squirrel; Beecroft's Scaly-tailed Flying Squirrel; Beecroft's Scaly-tailed Squirrel |
+613c8501-c45f-8b3d-8815-aae99fe88505 | Bergmans_Collared_Fruit_Bat | Myonycteris relicta | East African Little Collared Fruit Bat |
+cbd29955-3c42-88cb-af48-d5394c22baf2 | Bicolored_African_White-toothed_Shrew | Crocidura fuscomurina | Bicolored Musk Shrew; Tiny Musk Shrew |
+2d0f5290-9368-4754-91b4-39004ff4913f | Big-eared_Swamp_Rat | Malacomys longipes | Common Swamp Rat; Common Malacomys; Long-footed Swamp Rat |
+b1352069-a39c-4a84-a949-60044271c0c1 | Bird | Aves |  |
+152e91ce-cadc-43ef-9d7a-084b7f752ebe | Black-backed_Jackal | Canis mesomelas | silver-backed jackal; jackal |
+c2e9d0b5-ddf4-47a6-a534-5e4938cdd21e | Black-bellied_Bustard | Lissotis melanogaster |  |
+1e85ccd2-c936-8ea4-b16f-ef8927524385 | Black-bellied_Pangolin | Phataginus tetradactylus | Long-tailed Pangolin |
+e6f0ad52-67ec-4161-a975-c6129cabf337 | Black-casqued_Hornbill | Ceratogymna atrata |  |
+47a78eb2-8df1-4632-8148-387c7c3ab180 | Black-chested_Snake-eagle | Circaetus pectoralis |  |
+2f59b4c2-2f9e-4c37-a201-42fdb64184e2 | Black-crowned_Night-heron | Nycticorax nycticorax |  |
+249cae46-0a84-43db-be08-404a6695c171 | Black-eared_Ground-thrush | Geokichla camaronensis |  |
+d68e8941-425a-8ee0-85bd-8e7ba9f50e9b | Black-footed_Cat | Felis nigripes | Small Spotted Cat; Anthill Tiger |
+013f7a52-bde5-411e-ab7b-66c4a4981e29 | Black-fronted_Duiker | Cephalophus nigrifrons |  |
+d8e879d6-1028-4aae-947b-37b6d7505780 | Black-headed_Gull | Larus ridibundus |  |
+4d7f39fd-79c4-4989-8982-4ba2c580ac38 | Black-headed_Heron | Ardea melanocephala |  |
+cc281e22-fc61-46df-8b58-a5879de1db39 | Black-legged_Mongoose | Bdeogale nigripes | Black-footed Mongoose |
+4c12d727-86c3-8617-8284-cec5c5e75d06 | Black-tailed_Thallomys | Thallomys nigricauda | Black-tailed Rat; Black-tailed Tree Rat |
+dd375353-f213-406c-8506-4fc118958a73 | Black_And_Red_Bush_Squirrel | Paraxerus lucifer |  |
+42563449-bfc8-8870-ad2f-b35c6abc82e3 | Black_Colobus | Colobus satanas | Bioko Black Colobus; Gabon Black Colobus |
+71474eaf-198e-49fc-b39c-599989a62707 | Black_Cuckoo | Cuculus clamosus |  |
+fdead9ba-c38d-4e6f-9a41-81f3996d77a0 | Black_Guineafowl | Agelastes niger |  |
+fa3a7f4a-912a-4ff9-b82c-95b27f3d39fb | Black_Rhinoceros | Diceros bicornis | black rhino; hook-lipped rhinoceros; Prehensile-lipped Rhinoceros |
+31892e7c-51dd-4fde-b4f6-af4f97723348 | Black_Sparrowhawk | Accipiter melanoleucus |  |
+81e3c81d-c394-4878-a1bd-2d0bf0d56173 | Black_Stork | Ciconia nigra |  |
+e79a4440-5f61-4e45-a297-8f4a1b251b02 | Black_Wildebeest | Connochaetes gnou | white-tailed gnu; Swartwildebees |
+506f3c6c-aec0-818e-a22a-74aa4eb8a263 | Blackish_White-toothed_Shrew | Crocidura nigricans | Blackish Shrew; Black White-toothed Shrew |
+db7ffef4-ceec-810a-badb-1202c7e188b8 | Blainvilles_Beaked_Whale | Mesoplodon densirostris | Cow-fish; Dense-beaked Whale; Tropical Beaked Whale |
+1d6fe0c7-5f6e-85d1-b966-94696f2e044d | Blasius_Horseshoe_Bat | Rhinolophus blasii | Peak-saddle Horseshoe Bat |
+63acab16-0bc8-4b32-b676-80a35547a693 | Bleda_Species | Bleda |  |
+da6a6c59-245d-4560-9724-3b36c074951d | Blesbok | Damaliscus pygargus | bontebok |
+da1cdf1a-2259-4f65-8218-e57bb5d6834b | Blue-headed_Wood-dove | Turtur brehmeri |  |
+699df7aa-3e86-4459-b755-2d4058529dea | Blue-spotted_Wood-dove | Turtur afer |  |
+201833bf-b466-455b-80b2-422145589a7a | Blue-throated_Brown_Sunbird | Cyanomitra cyanolaema |  |
+8b114dad-7d10-4a1e-bd16-0c26e85ca916 | Blue-winged_Teal | Spatula discors |  |
+90da5343-aede-43b0-a768-d4bb3e10616b | Blue_Crane | Anthropoides paradiseus |  |
+82401638-0e0c-4f83-a50b-efc7707e3524 | Blue_Duiker | Philantomba monticola |  |
+13997909-c989-4400-9c2d-b9524976269c | Blue_Monkey | Cercopithecus mitis | Diademed Guenon; Diademed Monkey; White-throated Guenon; Elgon Blue Monkey; Pousargues' Monkey; Boutourlini's Blue Monkey; Doggett's Silver Monkey; White-throated Samango; Lomami River Blue Monkey; Golden Monkey; Kolb's Monkey; Samango; Manyara Monkey; Pluto Monkey; Moloney's White-collared Monkey; Tanzania Sykes' Monkey; Rump-spotted Monkey; Stuhlmann's Blue Monkey; Zammarano's Monkey; Schouteden's Blue Monkey; Sykes' Monkey; Zanzibar Sykes's Monkey; Stairs's Monkey; Stairs's White-collared Monkey |
+d7e086bd-2e97-86a2-8800-3b53f6719063 | Blue_Whale | Balaenoptera musculus | Blue Rorqual; Sibbald's Rorqual; Sulphur-bottom Whale; Northern Blue Whale; Pygmy Blue Whale; Antarctic Blue Whale; Southern Blue Whale; Northern Indian Ocean Blue Whale |
+fc1bec19-041b-868e-9298-fd51ff67897b | Bocages_Fat_Mouse | Steatomys bocagei | Bocage's African Fat Mouse |
+e9d6cdf1-36b5-8fec-8a46-73160ac9f032 | Bocages_Mole-rat | Fukomys bocagei | Angolan Mole-rat; Bocage's Mole Rat |
+0e65a2e7-37cc-8fc9-b715-c80d6c65d48e | Bocages_Myotis | Myotis bocagii | Bocage's Banana Bat; Bocage's Hairy Bat; Bocage's Mouse-eared Bat; Rufous Hairy Bat; Rufous Mouse-eared Bat; Rufous Mouse-eared Myotis; Rufous Myotis |
+a54086b4-d7dd-84ec-a396-a68ce54bc00b | Bocages_Rock_Rat | Aethomys bocagei | Bocage's Aethomys; Bocage's Veld Rat |
+8d02d93a-7cfb-497e-850f-59898a145949 | Boehms_Bush_Squirrel | Paraxerus boehmi | boehm's bush squirrel |
+c0c0ec03-7117-8c3c-bff1-a6da680b4037 | Boehms_Gerbil | Gerbilliscus boehmi |  |
+e780d2d3-8822-4c68-b031-1970885663c3 | Bohor_Reedbuck | Redunca redunca | Nagor Reedbuck; Senegal Reedbuck; Western Reedbuck; Nigerian Reedbuck; Sudan Reedbuck; Common Reedbuck; Western Bohor Reedbuck; Sudan Bohor Reedbuck; Eastern Bohor Reedbuck; Abyssinian Bohor Reedbuck; Sudan Bohor Reedbuck; Nigerian Bohor Reedbuck |
+66b14639-bbd6-4d4e-8b67-fe391eeb40a2 | Booted_Eagle | Hieraaetus pennatus |  |
+dfea7f7a-a241-4cc7-bd09-140baec73491 | Bos_Species | Bos |  |
+dab6316a-d4b4-4743-940e-e8534810156a | Bostrychia_Species | Bostrychia |  |
+269385be-d73f-4d93-b854-527a82265264 | Botaurus_Species | Botaurus |  |
+8cf3fce2-0078-4347-9e46-5324fd12f8ed | Bovidae_Family | Bovidae |  |
+77e1d4d1-f212-8ff1-825a-a011bdd02eef | Brants_African_Climbing_Mouse | Dendromus mesomelas | Brants's Climbing Mouse |
+8153785f-15e4-8da1-8b75-b1c1ed8d7b97 | Brants_Whistling_Rat | Otomys brantsii |  |
+3a4acc3a-7565-4706-9b31-6c89df14130a | Breve_A_Poitrine_Fauve | Pitta angolensis |  |
+2f334ca2-c314-8955-8e57-66f3faebbd86 | Broad-faced_Fruit_Bat | Plerotes anchietae | Anchieta's Broad-faced Fruit Bat; Benguela Fruit Bat; D'Anchieta's Fruit Bat |
+00716cb9-b23c-88e6-8ce0-3880e510ce93 | Broad-headed_Serotine | Afropipistrellus crassulus | Broad-headed Pipistrelle |
+330a97e8-e3d8-4280-ace0-b5adee2ffcfc | Brown-capped_Weaver | Ploceus insignis |  |
+4ac361f5-73ef-4773-bed5-f309e919fc1b | Brown-chested_Alethe | Chamaetylas poliocephala |  |
+044f1882-218f-47d6-ae20-4dcb3005bb87 | Brown_Hyaena | Parahyaena brunnea | brown hyena; strandwolf |
+06c15985-fbe7-4da4-9972-22c03280eaf0 | Brown_Noddy | Anous stolidus |  |
+ff803ff7-ed2b-4520-9304-99b408657f47 | Brown_Rat | Rattus norvegicus | Common Rat; Domestic Rat; Fancy Rat; Lab Rat; Norway Rat; Sewer Rat |
+f92f3ce2-a429-86ff-b5b8-21c1905ee903 | Brush-tailed_Hairy-footed_Gerbil | Gerbilliscus vallinus |  |
+7e78e166-6c30-805f-a4a6-475b4dba0b83 | Brydes_Whale | Balaenoptera brydei | Ordinary Bryde's Whale; Large Bryde's Whale |
+01987235-7d75-4708-ba4d-07db816d4866 | Bubo_Species | Bubo |  |
+422b9fdd-2372-41c9-aa77-54df951583b5 | Bubulcus_Species | Bubulcus |  |
+be331d42-a7bc-48c7-a3bf-e90dc30e5bc6 | Bucerotidae_Family | Bucerotidae |  |
+3fe76d2b-5962-4c29-a8c7-0efb3600c126 | Bucerotiformes_Order | Bucerotiformes |  |
+0cea47a4-9b86-48d6-811a-64bd7498d3fe | Bucorvus_Species | Bucorvus |  |
+fbff49ee-3f4d-54c3-bad4-5c65b684a194 | Bufonidae_Family | Bufonidae | toad |
+c8169745-a7b6-4ae0-9c42-7f3293996f39 | Bunolagus_Species | Bunolagus |  |
+20bf8e7e-b957-45dd-9e2e-42eac4b59549 | Buphagidae_Family | Buphagidae | oxpecker |
+646f9de0-feda-4634-8fe2-a8fd6986f4f3 | Buphagus_Species | Buphagus |  |
+806b2fff-88a9-4e42-bdd6-2f58c7efd4d0 | Burhinidae_Family | Burhinidae |  |
+c1ff3dd8-f970-402e-9a8f-41a3487ebdda | Burhinus_Species | Burhinus |  |
+b18690c8-a11a-4029-8029-fb280d40e7f7 | Bush_Hyrax | Heterohyrax brucei | Yellow-spotted Hyrax |
+1ae5230b-5168-4491-ad4e-19583eb21b52 | Bushbuck | Tragelaphus scriptus | Northern Bushbuck; Western Bushbuck; Harnessed Bushbuck; Harnessed Antelope; Central Bushbuck; Nile Bushbuck; Lake Tana Bushbuck; Senegal Bushbuck; Kabinda Bushbuck; Abyssinian Bushbuck; Kewel |
+6130285b-ff22-4602-b7e8-ef92e3a527da | Bushpig | Potamochoerus larvatus |  |
+f1df05f2-b5c5-86fc-9983-a41a79fbfa03 | Bushveld_Gerbil | Gerbilliscus leucogaster |  |
+7bd4a311-b630-8aa7-b38e-91fbd8b2fad0 | Bushveld_Horseshoe_Bat | Rhinolophus simulator |  |
+0b82a09c-693e-8e38-895e-a8aea24652c1 | Bushveld_Sengi | Elephantulus intufi | Bushveld Elephant-shrew |
+7ee8462e-c856-4ff3-89d0-13fe7a136150 | Bushy-tailed_Mongoose | Bdeogale crassicauda |  |
+2c07aefe-b1d3-440e-81ab-789af532dfd8 | Buteo_Species | Buteo |  |
+4c4446c6-5fc0-4c4b-b083-764970572f14 | Buteogallus_Species | Buteogallus |  |
+48be8b97-349a-43f0-9112-8ec0102455a0 | Butorides_Species | Butorides |  |
+4a7126ec-2b0b-426d-bafd-356219eb487a | Butterflies_And_Moths | Lepidoptera |  |
+94b1749c-2da2-43b5-bad8-505a17a11c7c | Bycanistes_Species | Bycanistes |  |
+795e14af-e4f7-872a-8cd9-5043f8933d3f | Callewaerts_Mouse | Mus callewaerti |  |
+15470927-a6a0-4663-9bba-205a6d2d1377 | Calonectris_Species | Calonectris |  |
+c0e52a72-aaea-4fe0-9838-054cd0a57867 | Campephagidae_Family | Campephagidae |  |
+3184697f-51ad-4608-9a28-9edb5500159c | Canine_Family | Canidae |  |
+99cfa4c6-acfa-4970-81bd-0e5cb9175eb6 | Canirallus_Species | Canirallus |  |
+d3d5325f-b055-4925-b875-5cd28af54215 | Canis_Species | Canis |  |
+2238647d-1c2b-8913-b9ad-7d91c21e8c31 | Cape_Dune_Mole-rat | Bathyergus suillus | Cape Dune Blesmol; Large Cape Dune Mole-rat; Cape Dune Mole Rat |
+8f617e2b-cd4b-46ec-8a87-aad0ef6978b6 | Cape_Fox | Vulpes chama | Silver Fox |
+10b9d274-ec00-473a-ba9d-05f85f94d8ec | Cape_Genet | Genetta tigrina | South African Large-spotted Genet |
+e86b9dfb-e5d4-8547-a0a2-930cbed17275 | Cape_Gerbil | Gerbilliscus afer |  |
+2df8ff34-ed16-8175-b145-e24452a78486 | Cape_Golden_Mole | Chrysochloris asiatica |  |
+ca79a481-7751-466f-83ac-7799efcd2aca | Cape_Grey_Mongoose | Herpestes pulverulentus | Cape Gray Mongoose |
+36eab111-51a1-8dfa-8048-c95f83faf589 | Cape_Grysbok | Raphicerus melanotis | Southern Grysbok |
+09c232d8-2dcd-4331-9f6f-59e2fea5f357 | Cape_Hare | Lepus capensis | hare; Arabian Hare; East African Hare; South African Hare |
+9ca34415-f198-865e-9184-ff8739aebdce | Cape_Horseshoe_Bat | Rhinolophus capensis | Southern Africa Horseshoe Bat |
+669f6679-c063-8e42-9767-2d7f246a8259 | Cape_Mole-rat | Georychus capensis | Cape Blesmol; Cape Mole Rat |
+3e764b23-9c39-4172-a386-09ecf92dffc5 | Cape_Porcupine | Hystrix africaeaustralis | porcupine; Cape Crested Porcupine; South African Porcupine; Southern African Porcupine |
+981cb2c6-be18-4b47-9e37-e115d1a597a6 | Cape_Robin-chat | Dessonornis caffer |  |
+e9aebe0a-609c-8573-b415-2ab800a6585f | Cape_Rock_Sengi | Elephantulus edwardii | Cape Rock Elephant-shrew; Cape Sengi; Cape Elephant-shrew |
+56999294-44fd-81ba-a136-eea3ef885cc8 | Cape_Serotine | Laephotis capensis | Cape Bat; Cape House Bat; Cape Pipistrelle Bat |
+7265fff1-daa9-8034-967c-526c1b2253f2 | Cape_Shaggy_Rat | Dasymys capensis | Cape Dasymys |
+46227211-3a2f-804d-9943-0daf939b8123 | Cape_Short-tailed_Gerbil | Desmodillus auricularis | Namaqua Gerbil |
+21d00abd-a68f-8c69-9a6d-235d8d51febc | Cape_Spiny_Mouse | Acomys subspinosus |  |
+5e34edec-101e-444d-92f5-b6e0d87a89b6 | Capra_Species | Capra |  |
+733ccf0d-f1b3-4586-8064-bd346ca7e8f1 | Caprimulgidae_Family | Caprimulgidae |  |
+2acc196f-040f-4352-8281-44d51c22bd7f | Caprimulgiformes_Order | Caprimulgiformes |  |
+62612a95-5df3-43cc-b03c-d826fe76392d | Caprimulgus_Species | Caprimulgus |  |
+2e0df4cb-9598-4ef4-bfdf-e0bb36923e39 | Caracal | Caracal caracal | rooikat; Red Lynx; Caracal Lynx |
+10ade100-b9c0-4e57-b09b-4df4a638e22d | Caracal_Species | Caracal |  |
+eeeb5d26-2a47-4d01-a3de-10b33ec0aee4 | Carnivorous_Mammal | Carnivora |  |
+be3d8a4c-b1b4-8536-8161-0623af5612a5 | Carolines_Mole-rat | Fukomys vandewoestijneae | Caroline's Mole Rat |
+8508a048-c3b3-4db4-b70a-203c3bccef43 | Cassins_Hawk-eagle | Aquila africana | cassin's hawk-eagle |
+179743c1-e668-402a-995e-755061b4f10c | Casuariidae_Family | Casuariidae |  |
+df8514b0-10a5-411f-8ed6-0f415e8153a3 | Cat_Family | Felidae |  |
+ce2e0e86-5580-4ab4-974a-4970753a140f | Cattle_Egret | Bubulcus ibis |  |
+3ee1dcba-a01c-4e0d-869c-e9af1036df9f | Central_African_Oyan | Poiana richardsonii | African Linsang; Richardson's Linsang |
+0eafaff8-c854-8818-af2d-f69099c03981 | Central_African_Potto | Perodicticus edwardsi | Cameroon Potto; Milne-Edwards's Potto; Central Potto |
+1d6eb46f-0fd5-44e8-a321-b3251775e3a8 | Centropus_Species | Centropus |  |
+3e34492e-b6d2-4db9-925d-301beb639cad | Cephalophus_Species | Cephalophus |  |
+87258424-6f4e-4f89-9a00-04ad08cc5e35 | Ceratogymna_Species | Ceratogymna |  |
+5e3ad6b6-2cbc-45e8-87fa-b2c064205a8b | Ceratotherium_Species | Ceratotherium |  |
+feb9186e-13c5-4806-8852-5768d3dcde79 | Cercopithecidae_Family | Cercopithecidae |  |
+739de84b-ae2b-4857-afbb-75a3d14325d2 | Cercopithecus_Species | Cercopithecus |  |
+61796a31-3a86-4582-b110-b72747aed64d | Cercotrichas_Species | Cercotrichas |  |
+a7a4b478-39f7-87de-9f4a-6dfdaa733276 | Cervenys_Horseshoe_Bat | Rhinolophus cervenyi |  |
+627c919c-29bc-439b-acde-62b3cd31f8a8 | Cervidae_Family | Cervidae |  |
+e2c05c2b-ec3e-495b-af51-dc56ce99f337 | Chacma_Baboon | Papio ursinus | baboon; cape baboon; Mountain Baboon; Gray-footed Chacma Baboon; Namibian Chacma Baboon; Southern Chacma Baboon |
+279c0bca-d98c-4d69-a839-f8c42fcf8974 | Chamaetylas_Species | Chamaetylas |  |
+db99fec5-44fc-47cd-835a-3d6b995b21ed | Charadriidae_Family | Charadriidae |  |
+7f6303e2-4ecb-4138-88a7-1a617c319eb4 | Charadriiformes_Order | Charadriiformes |  |
+bbc17742-a5af-4a50-a6c5-ece02575260f | Charadrius_Species | Charadrius |  |
+5a9b1344-2dd5-4162-9d85-77ee4648ad9c | Cheetah | Acinonyx jubatus |  |
+0f296edb-7563-4b7c-b1ab-56dd71b6dbac | Chequered_Sengi | Rhynchocyon cirnei | Chequered Elephant-shrew; Chequered Giant Sengi |
+dfe3ab79-ec34-8118-9e3d-ba1e74ed0ee8 | Chestnut_African_Climbing_Mouse | Dendromus mystacalis | Chestnut Climbing Mouse |
+5ff4999d-7a3c-4ad8-bf3e-3664fd25a71f | Chimpanzee | Pan troglodytes | Common Chimpanzee; Robust Chimpanzee; Central Chimpanzee; Eastern Chimpanzee; Nigeria-Cameroon Chimpanzee; Western Chimpanzee |
+f16bc48e-6f8e-40cc-a376-413e8e32acc1 | Chlorocebus_Species | Chlorocebus |  |
+a79e3a83-9d33-4eba-aff8-051c4a1a1c05 | Ciconia_Species | Ciconia |  |
+1fa5e162-3333-465a-a3c7-79ebe4faf8bc | Ciconiidae_Family | Ciconiidae |  |
+aac36033-9819-4394-96a6-283c968cd586 | Ciconiiformes_Order | Ciconiiformes |  |
+43f62739-55f9-4ac2-a44a-6f4e38b2ec79 | Cinnyris_Species | Cinnyris |  |
+0505787f-29b1-46c9-baac-b338ef05f8c0 | Circaetus_Species | Circaetus |  |
+0f573826-2fed-4e60-abe5-dd6a2551a446 | Circus_Species | Circus |  |
+2d8b34b0-d130-429b-932a-c4e4720dd674 | Cisticola_Species | Cisticola |  |
+b5fa8475-0740-4304-9ff0-be299eadaadf | Cisticolidae_Family | Cisticolidae |  |
+de7c35cc-387c-486d-bcf6-36b9feddcff7 | Civet_Genet_Family | Viverridae |  |
+ff153e50-1cde-4812-b4be-39f166756b7b | Civettictis_Species | Civettictis |  |
+f9ef899b-40da-827b-86f8-5e1bb2a0d089 | Climbing_Shrew | Suncus megalurus | Climbing Dwarf Shrew |
+d2f1237c-88cc-8c48-8ef4-6ad8eba76cd4 | Clymene_Dolphin | Stenella clymene | Atlantic Spinner Dolphin; Helmet Dolphin; Senegal Dolphin; Short-snouted Spinner Dolphin |
+82ac70b3-ea50-8d5d-af60-5cca51024e92 | Coetzees_Soft-furred_Mouse | Praomys coetzeei | Coetzee's Praomys |
+05d68493-53f7-8878-abe1-ab2d289c8dd1 | Cohens_Horseshoe_Bat | Rhinolophus cohenae |  |
+2be46377-a47e-4b59-a2b1-1816d1d1ab97 | Colobus_Species | Colobus |  |
+b7726fc8-e49b-4b90-aa3c-9ba5906327b1 | Colomys_Species | Colomys |  |
+6e68ca7d-f5c6-410b-8fea-b4583ed32bb4 | Colubridae_Family | Colubridae |  |
+308cdc64-ae9d-4397-8a14-01b77aae7236 | Columba_Species | Columba |  |
+a92f5ecb-13d3-44b1-837f-d085d2e2ea19 | Columbidae_Family | Columbidae |  |
+b1744e87-8f4e-4a8d-8c26-dda6c9e5fbcc | Columbiformes_Order | Columbiformes |  |
+eef10d4e-fffc-8d71-99eb-137cd8024fd6 | Commersons_Dolphin | Cephalorhynchus commersonii | Black-and-white Dolphin; Piebald Dolphin; Skunk Dolphin; Kerguelen Islands Commerson's Dolphin |
+2fd91d27-9832-4332-989a-3f90844cd362 | Common_Barn_Owl | Tyto alba |  |
+0cd34685-ab6c-8da9-8fe9-7eb023a532c4 | Common_Bottlenose_Dolphin | Tursiops truncatus | Black Porpoise; Bottlenose Dolphin; Black Sea Bottlenose Dolphin |
+7cac48a2-188f-86c7-b868-15c9bd450ba3 | Common_Butterfly_Bat | Glauconycteris argentata | Silvered Butterfly Bat; Silvery Butterfly Bat; Silvered Bat |
+ce9b5485-84cc-447b-afb7-2720c5d4b49f | Common_Chaffinch | Fringilla coelebs |  |
+4d29815c-2b61-4595-a520-2441af567d64 | Common_Duiker | Sylvicapra grimmia | grey duiker; bush duiker; Gray Duiker; Grimm's Duiker; Sahel Duiker; Chad Crowned Duiker; Crowned Duiker |
+3e8412c2-8b79-4116-8cb1-a0ca3a8f856c | Common_Dwarf_Mongoose | Helogale parvula | dwarf mongoose |
+6ffe2064-cabd-4fcb-8c1b-f168bf381aab | Common_Eland | Tragelaphus oryx | eland; Cape Eland; East African Eland; Livingstone's Eland |
+75e7ac24-a298-4a2f-bc12-9a153b08b7e6 | Common_Fallow_Deer | Dama dama | European Fallow Deer |
+2f9b82b1-6c95-84eb-a719-448c3fd6e57e | Common_Fat_Mouse | Steatomys pratensis | Common African Fat Mouse |
+e8aa6988-3e61-4555-886c-c2f8640b16bc | Common_Fiscal | Lanius collaris |  |
+afa5f0f8-3a37-4381-97c9-d3832046ef59 | Common_Genet | Genetta genetta | Common Small-spotted Genet |
+6589eed8-7241-40d2-b542-18a6a4e79409 | Common_Kestrel | Falco tinnunculus |  |
+797b00a8-5498-86d6-bb05-8429c767c08e | Common_Killer_Whale | Orcinus orca | Orca |
+eac8f0b7-a10a-8f7f-bee1-519aaa6cdcc6 | Common_Minke_Whale | Balaenoptera acutorostrata | Lesser Rorqual; Little Piked Whale; Sharp-headed Finner Whale; North Atlantic Minke Whale; North Pacific Minke Whale |
+083b0d3e-c738-8b26-b5fc-a93aea8af4ca | Common_Mole-rat | Cryptomys hottentotus | African Mole-rat; Common Blesmol; Hottentot Mole-rat; Southern African Mole-rat; Common Mole Rat |
+c75a9ece-492e-4bc4-9129-792d8f734554 | Common_Myna | Acridotheres tristis |  |
+e2cbac0d-b4aa-4875-adc2-b1276c9276d3 | Common_Ostrich | Struthio camelus | ostrich |
+500770e1-10ba-8a32-a3e6-53385f559386 | Common_Pygmy_Rock_Mouse | Petromyscus collinus |  |
+3ac589d6-a591-41f0-adc7-37bde833fb11 | Common_Slender_Mongoose | Herpestes sanguineus | slender mongoose |
+8a50bd14-97f4-4f76-8e6c-5edeeb5be43f | Common_Starling | Sturnus vulgaris |  |
+ccd7d6d7-8eb2-4fdb-a6d6-f1970847e449 | Common_Warthog | Phacochoerus africanus | warthog |
+09fbf931-bbf0-4959-9df6-1082db578281 | Common_Wildebeest | Connochaetes taurinus | blue wildebeest; brindled gnu; wildebeest; Blouwildebees; Gnu; White-bearded Wildebeest; Johnston's Wildebeest |
+701a5093-4208-8620-9c9f-1b583fa799df | Congo_Clawless_Otter | Lutra congica |  |
+a6eb7782-31fd-4b28-9389-18a34a1f5714 | Congo_Forest_Mouse | Deomys ferrugineus | Congo Forest Rat; Rusty Link Rat |
+7295b36a-5249-8ab4-9e0f-6c73b0c08060 | Congo_Golden_Mole | Huetia leucorhina |  |
+f7936a36-e0bd-439e-9c84-80dcb962ff5a | Congo_Rope_Squirrel | Funisciurus congicus |  |
+a0da2de2-06b5-8aac-b8a1-ef270c630e95 | Congo_Wading_Rat | Colomys lumumbai | Lumumba's Wading Rat |
+66c297d2-b23c-8f7c-b761-194e9bbb98cc | Congolese_Brush-furred_Rat | Lophuromys rita |  |
+144c6e23-1ba2-4ae5-869e-2f7245a90023 | Connochaetes_Species | Connochaetes |  |
+923580b3-bed1-4332-ad61-bc9572cc5be8 | Coracias_Species | Coracias |  |
+bb39ae3d-a601-46c7-9f1a-0a664631b8da | Coraciidae_Family | Coraciidae |  |
+0fb2af32-3905-45e4-b1cb-ce3d0ff5744f | Coraciiformes_Order | Coraciiformes |  |
+b7011933-4542-4b5d-8a99-bf195744b5f2 | Corvidae_Family | Corvidae |  |
+e237b8d3-997f-4f3b-8736-8c3958f8182c | Corvus_Species | Corvus |  |
+43157fe8-ddd5-4c80-b79b-285d66a7af4c | Corythaeola_Species | Corythaeola |  |
+2e9be24e-20a1-472f-890b-a4f00cf72604 | Cossypha_Species | Cossypha |  |
+99ad5f44-3c3d-8b20-b149-b3c021867a81 | Crabeater_Seal | Lobodon carcinophaga |  |
+cd6c81a7-01d1-8f3a-81b5-33c9836e4494 | Crawford-Cabrals_Shaggy_Rat | Dasymys cabrali | Cabral's Dasymys; Cabral's Shaggy Rat; Crawford-Cabral's Dasymys |
+209951b2-56ae-43c4-82d6-c439f1dd9490 | Crested_Francolin | Dendroperdix sephaena |  |
+f6b73aea-0c84-47dd-bae2-6af516f57942 | Cricetomys_Species | Cricetomys |  |
+a5fc7382-e913-48c8-bcc2-e4b78ec44209 | Crocodile | Crocodylus niloticus | Nile crocodile; croc |
+6022a7ae-0103-5ba9-aeb3-ef9f3db4e956 | Crocodylia_Order | Crocodylia |  |
+0cbb9997-5dfe-5dcd-a1eb-c370e4b6075f | Crocodylidae_Family | Crocodylidae |  |
+e9258b32-ecad-5c4f-b98f-dbfabb0a0517 | Crocodylus_Species | Crocodylus |  |
+4aff88e8-10cb-4705-93a2-77d4362f3b48 | Crocuta_Species | Crocuta |  |
+6cb1e1b0-cc58-4d8b-9057-70093dcf1b82 | Crossarchus_Species | Crossarchus |  |
+73ab4815-9fe8-4a21-8975-31f6c84c3ec5 | Crowned_Eagle | Stephanoaetus coronatus |  |
+bb8fd324-167e-4246-a00e-d17f692e58ae | Crowned_Hornbill | Lophoceros alboterminatus |  |
+be5adc7a-0b88-4898-8d01-ed4f2f0d707e | Crowned_Lapwing | Vanellus coronatus |  |
+6987ea6e-ac8c-8bef-9960-256e633696d6 | Crowned_Monkey | Cercopithecus pogonias | Crested Guenon; Crowned Guenon; Black-footed Guenon; Black-footed Crowned Monkey; Golden-bellied Crowned Monkey; Gray's Crowned Monkey; Gray's Guenon |
+34a13cbd-5772-423e-857d-e34405b1011a | Cryptomys_Species | Cryptomys |  |
+1b700f2e-68c4-8129-a3fb-3731f2eb19e7 | Cuanza_Vlei_Rat | Otomys cuanzensis |  |
+a396ddf1-16f5-44f2-bd24-963f8ed14ca6 | Cuculidae_Family | Cuculidae |  |
+e1611340-3c84-4b07-bf10-c63586882ab8 | Cuculiformes_Order | Cuculiformes |  |
+2af822fc-e8e2-41d4-a0ba-9fd820b333e5 | Cuculus_Species | Cuculus |  |
+9647a0fa-9f63-8b52-8438-f0c630736b64 | Cuviers_Beaked_Whale | Ziphius cavirostris | Goose-beaked Whale; Goosebeak Whale |
+877ff6d9-1ba2-41f3-a4b6-ce2effd5dc75 | Cyanomitra_Species | Cyanomitra |  |
+fea8a8fd-7280-4f7f-8dc2-1d72d749f546 | Cygnus_Species | Cygnus |  |
+23ea8607-991b-45aa-bd23-4b6202d2d5fe | Cynictis_Species | Cynictis |  |
+f99b1ec1-fcee-4939-9e4e-2f96cea0df0f | Dama_Species | Dama |  |
+c7459e3d-af7a-4c5d-b5a0-0036fe488717 | Damaliscus_Species | Damaliscus |  |
+0f5bde64-aeb0-84df-a582-0ce0d8066285 | Damara_Dik-dik | Madoqua damarensis | Neusbokkie; Bloubokkie |
+598c794d-2549-81af-9955-cf2c9c501dae | Damara_Ground_Squirrel | Geosciurus princeps | Kaokoveld Ground Squirrel; Mountain Ground Squirrel |
+d1c1273c-ca72-8344-8ff7-13be8003add6 | Damara_Horseshoe_Bat | Rhinolophus damarensis |  |
+00c99226-ea86-86d9-b019-1f5c2eadee27 | Damara_Mole-rat | Fukomys damarensis | Botswanan Mole-rat; Damaraland Blesmol; Damara Mole Rat |
+880152bd-62d1-88a7-9fb0-7fd1523756c8 | Damara_Woolly_Bat | Kerivoula argentata | Silvery Woolly Bat |
+a7843694-2730-8603-a0c1-cf75e966f994 | Dark-footed_Mouse_Shrew | Myosorex cafer | Dark-footed Forest Shrew |
+ebc1992a-8223-8792-ac44-f255b8c5201b | Darlings_Horseshoe_Bat | Rhinolophus darlingi |  |
+0aadd9fd-6a9a-8823-8eb4-a4a07ab442f3 | De_Brazzas_Monkey | Cercopithecus neglectus | De Brazza's Guenon; Schlegel's Guenon |
+471fd492-cc90-81fa-99a1-829b73e78281 | De_Wintons_Golden_Mole | Cryptochloris wintoni |  |
+8fcdaf0d-f118-88bd-a719-0c8c2b77e088 | De_Wintons_Long-eared_Serotine | Laephotis wintoni | De Winton's Long-eared Bat |
+6408d9f7-89e5-8401-8d4b-9d1b9220fbce | Deckens_Horseshoe_Bat | Rhinolophus deckenii | Eastern Africa Horseshoe Bat |
+436ffb3f-1feb-8d24-842c-669bd37c40c5 | Delicate_Montane_Mouse | Montemys delectorum | Delicate Soft-furred Mouse; Delectable Soft-furred Mouse; Delicate Praomys; East African Praomys |
+a82d3d26-5320-49d5-a869-8557cc299775 | Demidoffs_Dwarf_Galago | Galagoides demidoff | demidoff's dwarf galago; Demidoff's Dwarf Bushbaby; Prince Demidoff's Bushbaby; Bioko Dwarf Galago; Calabar Dwarf Galago; Congo Dwarf Galago; Kasai Dwarf Galago; Uele Dwarf Galago |
+54e654cb-7134-40c5-8632-c26934de2ee7 | Dendrocygna_Species | Dendrocygna |  |
+6ca621af-3c66-45c9-b6e3-d14e26f59f46 | Dendrohyrax_Species | Dendrohyrax |  |
+2eee9f91-0a72-4fc9-9cc4-0f343ea8dbac | Dendroperdix_Species | Dendroperdix |  |
+590b8aaa-8956-4d1f-8cc1-5cc566ff1ec5 | Dendropicos_Species | Dendropicos |  |
+1cf04ae4-5c1b-8a90-ad06-9e85410b1153 | Dents_Horseshoe_Bat | Rhinolophus denti |  |
+c6d7e985-2f59-4125-9f48-9e374b8740df | Deomys_Species | Deomys |  |
+83dce689-96d3-8638-84e6-65052736710f | Desert_Pygmy_Mouse | Mus indutus |  |
+a71bd912-374a-4568-9f5b-652752712e75 | Dessonornis_Species | Dessonornis |  |
+da2aa854-d917-4998-a176-6b021669da1a | Diceros_Species | Diceros |  |
+cbac269c-4dd7-4b6b-9d0f-c6d44b8444a0 | Dicruridae_Family | Dicruridae |  |
+573121b7-e535-4014-ad26-005610cbfc45 | Dicrurus_Species | Dicrurus |  |
+0d859923-9aae-4510-bfe0-1c066996f5ed | Dik-dik_Species | Madoqua |  |
+145bdf28-e0fe-8b57-94b2-93c0912be1bc | Dja_Slit-faced_Bat | Nycteris major | Ja Slit-faced Bat |
+80325187-92fb-8594-b68d-e5511a0dabc6 | Dobsons_Epauletted_Fruit_Bat | Epomophorus dobsonii |  |
+2ff9f804-4efb-8eb5-90fd-bfd4b3283296 | Domestic_Bactrian_Camel | Camelus bactrianus | Two-Humped Camel; Double-Humped Camel; Asiatic Camel |
+9212982e-8a58-4775-a6ac-e9a43110d8f5 | Domestic_Cat | Felis catus | Cat |
+aca65aaa-8c6d-4b69-94de-842b08b13bd6 | Domestic_Cattle | Bos taurus | Cattle; Cow; Bull; European Cattle; Zebu; Zebu Cattle; Humped Cattle; Indicine Cattle; Brahma; Brahman; Brahman Cattle; Indicine Cattle; Taurine Cattle; Sanga Cattle |
+cae9534f-f302-4229-9e11-b91138333d92 | Domestic_Chicken | Gallus gallus domesticus |  |
+3d80f1d6-b1df-4966-9ff4-94053c7a902a | Domestic_Dog | Canis familiaris | Dog; Dingo; Feral Dog; New Guinea Singing Dog; Village Dog |
+8a766598-fcfe-4c06-b899-7213f9b20dfa | Domestic_Donkey | Equus asinus | Domestic Ass; Ass; Donkey; Burro |
+6da67487-77b9-8151-bdea-fa527e605ddf | Domestic_Ferret | Mustela furo | Ferret |
+189cdd40-b83d-48d1-a4fa-e43a104f2a23 | Domestic_Goat | Capra aegagrus hircus | Goat; Cretan Goat; Cretan Ibex; Kri-kri; Agrimi |
+4173d2d9-1d0e-42cd-bf66-f295e62a7c08 | Domestic_Goose | Anser anser domesticus |  |
+3e249f76-8307-815b-9e0a-ce9174ece190 | Domestic_Guinea_Pig | Cavia porcellus | Guinea Pig; Domestic Cavy; Cavy |
+5109acb4-e503-4147-a175-a3c6aa71f1e3 | Domestic_Horse | Equus caballus | Horse; Feral Horse |
+b1e08fbb-d8b6-47b1-8559-a39c73f1f0ae | Domestic_Mule | Equus mulus |  |
+c150a21e-952d-4665-8a62-a319841c5a56 | Domestic_Pig | Sus domesticus | Hog; Pig; Swine |
+0de8422e-f59d-4802-9e93-ab8559e43e55 | Domestic_Sheep | Ovis aries | Sheep; Mouflon; European Mouflon |
+ac06c171-1942-8dba-a269-4d587b95f009 | Domestic_Yak | Bos grunniens |  |
+2fa61dc5-b9c6-433a-bf41-6a4549c07e3a | Dromaius_Species | Dromaius |  |
+eb3e6146-87c9-404a-b494-ffe8020fb1da | Ducula_Species | Ducula |  |
+d9ad4811-db41-8f1e-8364-79cacf0a8d25 | Dugong | Dugong dugon | Sea Cow; Sea Pig |
+05add09e-b9e0-8929-9d85-48690ef35aae | Dune_Hairy-footed_Gerbil | Gerbilliscus tytonis | Namib Dune Gerbil |
+7e5b0107-141a-82fd-9113-7d0e20e24d79 | Dusky_Dolphin | Aethalodelphis obscurus | Beakless Dolphin; African Dusky Dolphin; Fitzroy's Dolphin; South American Dusky Dolphin; Chilean Dusky Dolphin; Peruvian Dusky Dolphin; New Zealand Dusky Dolphin |
+d1cb8e34-57cd-8c0c-97a1-de13311e3caf | Dusky_Pipistrelle | Pipistrellus hesperidus | African Pipistrelle |
+31ec172f-b559-86e6-be55-94c3ed61d60d | Dusky_Sengi | Elephantulus fuscus | Dusky Elephant-shrew; Peters's Short-snouted Sengi; Peters's Short-snouted Elephant-shrew; Zambezi Sengi; Zambezi Elephant-shrew |
+2059230f-e150-432e-a9c9-a92a197a9624 | Dusky_Turtle-dove | Streptopelia lugens |  |
+2a997016-5f60-89e9-b645-90032b5cb854 | Duthies_Golden_Mole | Chlorotalpa duthieae |  |
+153a99af-d00f-4e7e-b402-369f4373d4e8 | Dwarf_Hornbill | Lophoceros camurus |  |
+bfcad75c-f749-831b-b6b7-0fb103ec9970 | Dwarf_Slit-faced_Bat | Nycteris nana |  |
+15572913-2a7d-8d86-ac6e-c32e0394de2a | Dwarf_Sperm_Whale | Kogia sima | Owen's Pygmy Whale; Snub-nosed Cachalot |
+a8a71c0b-8023-8a81-b43a-4dbd708faabb | Dybowskis_Three-toed_Grass_Rat | Mylomys dybowskii | African Groove-toothed Rat; Common Groove-toothed Rat; Common Mylomys; Dybowski's Mylomys; Mill Rat |
+ce6b7acc-c25e-8462-8281-a82a656205b7 | East_African_Groove-toothed_Swamp_Rat | Pelomys fallax | Creek Groove-toothed Swamp Rat; Creek Pelomys; East African Pelomys |
+563e915a-d41d-8c91-9d90-df8db19c1058 | Eastern_Arc_Vlei_Rat | Otomys sungae | Sunga Vlei Rat |
+1206b3a3-afb1-83ec-89d0-3d3220eaaf0e | Eastern_Arc_Wood_Mouse | Hylomyscus arcimontensis | Arc Mountain Wood Mouse; Eastern Arc Hylomyscus; Arc Mountain Hylomyscus |
+86f5b978-4f30-40cc-bd08-be9e3fba27a0 | Eastern_Gray_Squirrel | Sciurus carolinensis |  |
+d861940f-439e-8bcd-810c-a411de86b541 | Eastern_Greenish_Yellow_Bat | Scotophilus viridis | Green House Bat; Lesser Yellow House Bat |
+ddfe3815-3df5-8b29-8915-b31e12355817 | Eastern_Rock_Sengi | Elephantulus myurus | Eastern Rock Elephant-shrew; Transvaal Sengi; Transvaal Elephant-shrew |
+31609f4b-f233-88b1-b685-ffb968b591ff | Eastern_Woermanns_Fruit_Bat | Megaloglossus woermanni | Woermann's Bat; Woermann's Fruit Bat; Woermann's Long-tongued Fruit Bat |
+e558323d-864f-4a39-bdf4-6cc6bdb1f538 | Egretta_Species | Egretta |  |
+39b49c4c-786a-8467-98a1-3182393fb32f | Egyptian_Free-tailed_Bat | Nyctinomus aegyptiacus | Egyptian Guano Bat; Egyptian Nyctinome |
+4f20e9f2-cdf0-458a-9110-69588acfabd2 | Egyptian_Goose | Alopochen aegyptiaca |  |
+341cda2b-34df-4391-a61e-ba063bbe2f9a | Egyptian_Mongoose | Herpestes ichneumon | large grey mongoose; ichneumon; Large Gray Mongoose |
+d0769894-ce7d-8eff-84bc-32b6e250babb | Egyptian_Rousette | Rousettus aegyptiacus | Egyptian Fruit Bat |
+48f39ad5-cbb2-84b9-a408-c7310e03ede3 | Egyptian_Slit-faced_Bat | Nycteris thebaica | Cape Long-eared Bat; Cape Slit-faced Bat; Common Slit-faced Bat; Geoffroy's Nycteris |
+4abae79c-7206-8a72-9b4b-387dfa70c205 | Egyptian_Tomb_Bat | Taphozous perforatus | African Taphozous; Geoffroy's Tomb Bat; Lesser Tomb Bat; Perforated Taphozous Bat |
+18fe9636-f388-4c2d-825f-77692a727166 | Eidolon_Species | Eidolon |  |
+27d52b2b-58f5-52be-b796-88e5a497d5f2 | Elapidae_Family | Elapidae | mamba; cobra |
+338af0f6-3c5b-460a-ae72-19e2b8403da6 | Elephantidae_Family | Elephantidae |  |
+94f32268-07ba-89e3-b4a4-555ce2534b9d | Eloquent_Horseshoe_Bat | Rhinolophus eloquens |  |
+5f0ecd17-fe64-42db-af26-ac05702a99f5 | Emerald-spotted_Wood-dove | Turtur chalcospilos |  |
+838ac2b0-6be6-4e8d-a309-9b4e4efbbdbb | Eptesicus_Species | Eptesicus |  |
+1d31187b-4161-43cd-9f2e-48b4fb4fb49c | Equidae_Family | Equidae |  |
+9d29c3e7-3233-4e2d-9926-ae21c8675c52 | Equus_Species | Equus |  |
+b2bee46f-4db4-4829-9842-7231be3eb8bd | Estrildidae_Family | Estrildidae |  |
+0bec93c9-51fe-82c3-a8df-c90a9fe9d9a2 | Etendeka_Round-eared_Sengi | Macroscelides micus | Etendeka Round-eared Elephant-shrew |
+c55ddb5f-4a97-4f78-87a3-ac8a7f2ed4c8 | Eulipotyphla_Order | Eulipotyphla |  |
+495463d5-747e-456c-99a7-313ace3b691c | Euoticus_Species | Euoticus |  |
+c9810a4a-bdad-4c42-a336-1cfaebb09680 | Eupodotis_Species | Eupodotis |  |
+43e731f6-47cc-4ae0-9909-82ff3de1f1d1 | Eurasian_Buzzard | Buteo buteo |  |
+f3ab16f0-fe9d-4fa7-9fec-920343a1e762 | Eurasian_Hoopoe | Upupa epops |  |
+b1bc4e3c-31d7-4178-aa9f-dd30f63c19ea | Eurillas_Species | Eurillas |  |
+6f9e9ef6-4175-44aa-b8d1-9fd4bf1b3214 | Eurocephalus_Species | Eurocephalus |  |
+327c889b-5034-4bb7-a0d5-941e4334e688 | European_Bee-eater | Merops apiaster |  |
+06d6654b-44f3-437a-9cda-8797da0f2e38 | European_Pied_Flycatcher | Ficedula hypoleuca |  |
+5a565886-156e-4b19-a017-6a5bbae4df0f | European_Rabbit | Oryctolagus cuniculus | Domestic Rabbit; Wild Rabbit |
+c8cabb27-1a18-4532-9780-cc855f982d2d | European_Stonechat | Saxicola rubicola |  |
+63c8d085-9113-4b8c-afa8-7986f93752ac | European_Storm-petrel | Hydrobates pelagicus |  |
+c3a047e8-c2df-4d49-babf-b1cd3951fd3c | Falco_Species | Falco |  |
+22b90177-18fb-4063-9e8a-e2e202c45fdd | Falcon | Falconiformes |  |
+7a09bccc-ed3e-44c0-98d0-67175f198c3b | Falconidae_Family | Falconidae |  |
+3d2a9f19-a4ee-8b89-89e6-6b3d8aa8906d | False_Killer_Whale | Pseudorca crassidens | False Pilot Whale |
+afc421e0-c873-8d5a-8b5c-4434f09869a3 | Feline_Genet | Genetta felina | South African Small-spotted Genet |
+bb2c0674-6b2b-430f-8762-df186ec71098 | Felis_Species | Felis |  |
+beb5ad27-b9a2-4c6c-9d53-d23123fbaf03 | Ficedula_Species | Ficedula |  |
+25887806-cbed-898b-bc06-c6b369729107 | Fin_Whale | Balaenoptera physalus | Common Rorqual; Finback; Fin-backed Whale; Finner; Herring Whale; Razorback; Northern Fin Whale; Southern Fin Whale |
+ba17b36e-69d6-487b-a50a-a99adc93346d | Fire-crested_Alethe | Alethe castanea |  |
+a17a9c95-9301-4c9c-884a-cbfc11fa743b | Fire-footed_Rope_Squirrel | Funisciurus pyrropus | Red-legged Rope Squirrel |
+3cbf10fd-9ab2-8af6-9363-2e18d0258d0f | Flat-headed_African_Dormouse | Graphiurus platyops | Rock Dormouse |
+699f6d38-8a0d-45e7-a1dc-e41da5794242 | Forest_Giant_Pouched_Rat | Cricetomys emini | Emin's Giant Pouched Rat |
+837b9391-b201-41ad-a24a-b0549588efd8 | Four-toed_Hedgehog | Atelerix albiventris | African Pygmy Hedgehog; Central African Hedgehog; White-bellied Hedgehog |
+6a52a4b5-bb68-40e1-aa1b-ec82e1b90de8 | Four-toed_Sengi | Petrodromus tetradactylus | Four-toed Elephant-shrew |
+267e0285-6b6f-47e7-a757-baefa3eadb42 | Francolinus_Species | Francolinus |  |
+7305568e-2960-860c-95a6-0163672d0836 | Franquets_Epauletted_Fruit_Bat | Epomops franqueti |  |
+e8438ad7-bcd5-8051-9929-e0451c280fad | Frasers_Dolphin | Lagenodelphis hosei | Bornean Dolphin; Fraser's Porpoise; Hose's Dolphin; Sarawak Dolphin; Shortsnout Dolphin |
+2864ea4c-d7ef-82d2-be67-6b1b9d481a08 | Frasers_White-toothed_Shrew | Crocidura poensis | Fraser's Shrew; Fraser's Musk Shrew |
+cf5052dc-7032-4a99-9a31-0e3f3dde1c3c | Fregetta_Species | Fregetta |  |
+0123b31e-944d-4bc3-aa0c-0021a1579f74 | Fringilla_Species | Fringilla |  |
+f86acf46-57c9-4748-bb22-fce75cd57e13 | Fringillidae_Family | Fringillidae |  |
+96632fbc-d0d0-4880-9df7-f747f6f5ec11 | Frogs | Anura |  |
+03154a5c-93fd-43da-8300-ff08a2de38e0 | Fulica_Species | Fulica |  |
+39db7c78-36f6-42d0-82b7-a05eaf6be4c1 | Funisciurus_Species | Funisciurus |  |
+97a23212-1b39-832e-b3a4-101259012c17 | Fynbos_Golden_Mole | Amblysomus corriae |  |
+2ebde086-2800-8590-b5c8-63e3aeee8f80 | Fynbos_Vlei_Rat | Otomys karoensis |  |
+e302416e-3f46-8ef9-b2a8-6228fa70b03a | Gabon_Squirrel_Galago | Sciurocheirus gabonensis | Gabon Allen's Galago; Gabon Bushbaby; Gray's Squirrel Galago |
+76b788a2-d128-431e-a829-01fc3bf52fb9 | Galagidae_Family | Galagidae |  |
+07d531ba-10b2-4a89-a499-32dd1da1c550 | Galago_Species | Galago |  |
+aa5f839e-54d5-49a4-92be-fe72ee097252 | Galagoides_Species | Galagoides |  |
+dd39c5d5-2a38-475b-84ab-c2b8df1a5089 | Galerida_Species | Galerida |  |
+837e12c2-f30c-4875-afeb-32d51938f139 | Galliformes_Order | Galliformes |  |
+869277f7-0ea9-4872-8a8b-0b54f2d1425f | Gallinago_Species | Gallinago |  |
+84c788d7-f1cf-404d-94a4-b0465aadec4e | Gallinula_Species | Gallinula |  |
+97588860-0545-4fea-a5ce-3e298d12588c | Gallirex_Species | Gallirex |  |
+e94dc728-b517-4cb5-8b73-e4ae6128434c | Gallus_Species | Gallus |  |
+240999dc-5c03-854e-b01a-59fad08fb371 | Gambian_Sun_Squirrel | Heliosciurus gambianus |  |
+85ae8325-57dd-4fcb-bd1a-5b304226d6e5 | Garnetts_Greater_Galago | Otolemur garnettii | garnett's greater galago |
+5b91403b-7361-4bb0-bf42-9a1687a88198 | Gastropods | Gastropoda |  |
+b32404d2-0550-85b0-8d8f-982ca5adc09d | Gayal | Bos frontalis | Domestic Gaur; Mithan |
+6038ccfc-94bd-4f04-9ec8-77a4f1fb78fe | Gemsbok | Oryx gazella | oryx; Southern Oryx |
+9e251a37-cef9-4bf9-b876-2ca1279dc613 | Genetta_Species | Genetta |  |
+40559480-9c55-4631-bda6-53af3ad6f159 | Geokichla_Species | Geokichla |  |
+7a7e013a-4ec9-8a3d-ab1d-51bd58835f37 | Gervais_Beaked_Whale | Mesoplodon europaeus | European Beaked Whale; Gulf Stream Beaked Whale |
+72b2f44c-3fa6-8d4a-ab0a-0267bc10e2af | Giant_Golden_Mole | Chrysospalax trevelyani |  |
+0763523f-9416-40ac-bda5-b12fa62bc871 | Giant_Ground_Pangolin | Smutsia gigantea | Giant Pangolin |
+671928e5-ffba-8459-bfef-c02e91d66df5 | Giant_Otter-shrew | Potamogale velox |  |
+3ebd9071-9391-8c16-bf88-a3809503c05b | Giant_Roundleaf_Bat | Macronycteris gigas | Giant Leaf-nosed Bat |
+b28d74f9-945f-47e9-b03e-6843a2724593 | Giraffa_Species | Giraffa |  |
+2dca052b-dff5-4cc9-8072-1282c5713286 | Giraffe | Giraffa camelopardalis | Northern Giraffe; Nubian Giraffe; Baringo Giraffe; Ugandan Giraffe; Kordofan Giraffe; Rothschild Giraffe; Nigerian Giraffe; West African Giraffe |
+b26bef75-99b7-47c9-8ece-d01a458999d1 | Giraffidae_Family | Giraffidae |  |
+0fd14370-e615-4a4e-8812-94fe75f5bf64 | Gliridae_Family | Gliridae |  |
+fb582f4e-e5bb-814c-b884-6cacbfb26662 | Golden_Angwantibo | Arctocebus aureus | Golden Potto |
+ab11ccc8-6ea5-425e-8063-0af1478b363b | Gonolek_A_Ventre_Blanc | Laniarius aethiopicus |  |
+3bbcc93a-343c-4c70-9b9b-d74fec748b92 | Gonolek_De_Luhder | Laniarius luehderi |  |
+6fcfa976-d335-4ad2-8aa7-d22be6411068 | Gorilla_Species | Gorilla |  |
+77660c99-b071-84d4-b0c2-bcfb5d4de756 | Gorongosa_Gerbil | Gerbilliscus inclusus |  |
+3f64201b-416b-837e-acd2-9ef59db3848a | Grandidiers_Free-tailed_Bat | Mops leucogaster | Madagascan White-bellied Free-tailed Bat |
+aef360c5-af16-853c-b08e-5a9e8d4a4827 | Grandidiers_Serotine | Afropipistrellus grandidieri | Grandidier's Pipistrelle; Dobson's Pipistrelle; Yellow Pipistrelle |
+e17a3a71-ce59-88ff-8d71-58d872c96dce | Grants_Golden_Mole | Eremitalpa granti | Namib Golden Mole |
+3be561bf-1faf-82f7-a74e-f2eca3346dbd | Grants_Rock_Rat | Micaelamys granti | Grant's Aethomys; Grant's Micaelamys; Grant's Rock Mouse |
+5fe76912-3bb2-4b2a-bc8e-b86e17662b51 | Graphiurus_Species | Graphiurus |  |
+85641abe-d234-832c-8e6d-beb028155f13 | Gray-bellied_Mouse | Mus triton | Gray-bellied Pygmy Mouse |
+6a7496a4-701f-874d-9724-555e452bdce1 | Gray_African_Climbing_Mouse | Poemys melanotis |  |
+f67142c8-738e-8d75-8983-b9cdb5268c34 | Grays_Beaked_Whale | Mesoplodon grayi | Scamperdown Whale; Southern Beaked Whale |
+dc08964e-6bf6-4018-a0c5-1190681043b7 | Great_Blue_Turaco | Corythaeola cristata |  |
+1744bcc8-f0f4-4c2d-9deb-094edd5f56a4 | Great_White_Egret | Ardea alba |  | f8db21f0-6b79-4444-8be4-b87906d56e6a
+59327267-b1b8-4551-b418-82916844667e | Greater_Blue-eared_Starling | Lamprotornis chalybaeus |  |
+c9f817d7-62f1-43bd-8188-351abebd3e0c | Greater_Cane_Rat | Thryonomys swinderianus | Cutting-grass; Grass Cutter; Marsh Cane Rat |
+638766a8-01d7-80da-9ef6-259276d5800b | Greater_Dwarf_Shrew | Suncus lixa |  |
+d2e4f2d3-7182-48d1-a866-535904fe7692 | Greater_Kudu | Tragelaphus strepsiceros | kudu; Cape Kudu; Zambezi Kudu; Northern Kudu; Western Kudu |
+a9eaf8be-83e3-80d7-ac02-74f7506c1121 | Greater_Long-fingered_Bat | Miniopterus inflatus | Greater Bent-winged Bat |
+db5794a3-d031-82ce-a0d2-cfa5a9f97cc0 | Greater_Long-tailed_Pouched_Rat | Beamys major | Greater Pouched Rat |
+b0f0086f-4c69-836d-999f-57db574be0b0 | Greater_Red_White-toothed_Shrew | Crocidura flavescens | Greater Red Musk Shrew |
+aba411ba-5201-8d95-b02c-448627c0de65 | Green_Bush_Squirrel | Paraxerus poensis |  |
+2b6ec142-0ee8-47e3-bbdb-6a2c8ad292b9 | Green_Woodhoopoe | Phoeniculus purpureus |  |
+29855510-27e8-457c-950e-7a179c3d5945 | Grey-cheeked_Hornbill | Bycanistes subcylindricus |  |
+42ece0a5-f175-4923-9817-998c26376547 | Grey-throated_Rail | Canirallus oculeus |  |
+cc1599eb-c2a6-4af0-b75b-f62de531b3bc | Grey-winged_Francolin | Scleroptila afra |  |
+5aa2382d-7b13-43e6-8266-10e6382da531 | Grey_Crowned-crane | Balearica regulorum | crowned crane |
+e97aa997-d74b-4588-bd1b-995799dca1b6 | Grey_Greenbul | Eurillas gracilis |  |
+bf17d25e-6f62-4525-a07e-ef0e5b8fdb46 | Grey_Heron | Ardea cinerea |  |
+0847ba9c-84d1-457d-91c7-13c2b28c03cb | Grey_Rhebok | Pelea capreolus | Rhebok; Gray Ribbok; Vaal Rhebuck |
+7f0a85a3-474c-86df-9239-6d61e9fc45eb | Griselda_Striped_Grass_Mouse | Lemniscomys griselda | Griselda Lemniscomys |
+4b928f66-65b9-8326-8c85-a8ffdf284518 | Ground_Pangolin | Smutsia temminckii | Temminck's Pangolin; Cape Pangolin |
+84e4c9ca-7e55-4034-ad3f-3fd686a3db0c | Gruidae_Family | Gruidae |  |
+bbd297bf-d8d3-4119-9aa8-d7f00072e38b | Gruiformes_Order | Gruiformes |  |
+30015f2a-5598-461d-bc33-1eb2cef56f1a | Guineafowl_Family | Numididae |  |
+2fef7b89-712b-8b1c-9cb1-16be342b09ef | Gunnings_Golden_Mole | Neamblysomus gunningi |  |
+65ff4a2c-51f9-417d-9476-456ef6eb55a5 | Guttera_Species | Guttera |  |
+a680b1d8-778d-447b-86e8-2ea887d6eacf | Gymnobucco_Species | Gymnobucco |  |
+af9fb856-8005-45f0-99a6-131395648bd4 | Gyps_Species | Gyps | vulture |
+2b5776e4-b417-4548-aa65-0edfb4be280e | Hadada_Ibis | Bostrychia hagedash | hadeda |
+4efd4552-4ed7-4874-b9b8-e352601f0931 | Haematopodidae_Family | Haematopodidae |  |
+c390d92b-28ca-428c-87f4-d57962c11d2f | Haematopus_Species | Haematopus |  |
+6b332013-859e-8ef1-b3d9-fe3f6c987153 | Hairy_Slit-faced_Bat | Nycteris hispida | Hairy Long-eared Bat |
+605e8db6-732e-4c33-8331-9fd37b657ddf | Halcyon_Species | Halcyon |  |
+fa3fdc48-eebb-4e59-a33a-23e2da4ebfa4 | Haliaeetus_Species | Haliaeetus | fish eagle |
+30491a19-b18b-899d-98ef-a5bdedd6b414 | Hammer-headed_Fruit_Bat | Hypsignathus monstrosus |  |
+969df30d-cd74-40b6-86f7-c195687853b0 | Harlequin_Quail | Coturnix delegorguei |  |
+a6c4ef9a-d23f-49ca-97c6-4f859df0066e | Hartebeest | Alcelaphus buselaphus | red hartebeest; Lichtenstein's hartebeest; Lelwel Hartebeest; Western Hartebeest; Coke's Hartebeest; Swayne's Hartebeest; Tora Hartebeest; Kongoni; Kanki; Korkay; Bubal Hartebeest |
+1bec402e-f98b-440c-bdf3-9ac196403fbb | Harveys_Duiker | Cephalophus harveyi | harvey's duiker; Natal Red Duiker |
+f8cef269-15ce-8fea-9083-1df964775bd6 | Haymans_Epauletted_Fruit_Bat | Epomophorus intermedius | Hayman's Dwarf Epauletted Fruit Bat; Hayman's Lesser Epauletted Fruit Bat |
+5a2361e8-1b10-82fa-8566-acebb3c54387 | Heather_White-toothed_Shrew | Crocidura erica | Heather Shrew; Angolan White-toothed Shrew |
+dd32c983-7d7f-8ebb-86aa-3b655ab5d553 | Heavisides_Dolphin | Cephalorhynchus heavisidii | Benguela Dolphin; Haviside's Dolphin; South African Dolphin |
+0c9d2b9d-497a-83a3-848a-f3c45c5bbf5e | Hectors_Beaked_Whale | Mesoplodon hectori | Skew-beaked Whale |
+c8cad892-4ee6-4d93-827f-af1352216489 | Hedgehog_Family | Erinaceidae |  |
+037a7b16-b566-8001-a7fb-b3fb739ba30f | Heinrichs_Wood_Mouse | Hylomyscus heinrichorum | Heinrich's Hylomyscus |
+54dc0c9e-ed93-4a9b-9a5c-6a1c3037dba1 | Heliosciurus_Species | Heliosciurus |  |
+83133617-8358-4910-82ee-4c23e40ba3dc | Helmeted_Guineafowl | Numida meleagris | guineafowl |
+185d83c5-8112-449f-8312-8f9767e2e78b | Helogale_Species | Helogale |  |
+652398dc-e64a-4ed5-a53c-7e7f72f248ed | Heron_A_Dos_Vert | Butorides striata |  |
+4817416f-3ae2-4bfa-828c-6d54379f78a6 | Herpestes_Species | Herpestes |  |
+860a038e-607d-4ed2-a70c-bc665c107543 | Herpestidae_Family | Herpestidae |  |
+872fd98e-1806-4df4-9b81-0cd2e99a2522 | Heterohyrax_Species | Heterohyrax |  |
+f2cdfbc5-c017-85a1-830a-b5b075d4e15e | Heuglins_Horseshoe_Bat | Rhinolophus acrotis |  |
+6b3ddc68-4ee7-8140-9f5a-b307a8a8dfe9 | Hewitts_Red_Rock_Hare | Pronolagus saundersiae |  |
+bc6d9735-9365-408f-932a-34ad65855f8b | Hieraaetus_Species | Hieraaetus |  |
+455f14fe-5be4-8f00-955b-99f5b4ef3866 | Highveld_Gerbil | Gerbilliscus brantsii | Brant's Gerbil |
+88fcbcba-394a-8a76-8a5e-2ae4f7edccbb | Highveld_Golden_Mole | Amblysomus septentrionalis |  |
+3222ad43-c2c8-8091-8ac2-e39281938777 | Highveld_Mole-rat | Cryptomys pretoriae | Highveld Mole Rat |
+dc92e1cb-b8d2-4986-b399-2e7b4837f9ed | Hildebrandts_Francolin | Pternistis hildebrandti | hildebrandt's francolin |
+dd981f60-5bea-8c2a-b22a-f2c22a1307d3 | Hildegardes_Broad-headed_Mouse | Zelotomys hildegardeae | Hildegarde's Zelotomys |
+d0571da1-d670-490c-8afa-59a68c4a67a7 | Himantopus_Species | Himantopus |  |
+a6d5168a-10b6-46df-b498-f8f3b910ca5a | Himantornis_Species | Himantornis |  |
+a00549b1-bd5d-8063-b605-c8980a799cf4 | Hindes_Lesser_House_Bat | Scotoecus hindei |  |
+0d0ca9d5-4906-4df7-88f4-f44a42cfa492 | Hippopotamidae_Family | Hippopotamidae |  |
+7631afd3-ab8e-4e88-9243-2c21386595eb | Hippopotamus | Hippopotamus amphibius | hippo; Common Hippopotamus |
+13b9800b-a9be-4dea-b50f-e75a34834d68 | Hippopotamus_Species | Hippopotamus |  |
+11aa8702-e501-48ed-8222-b7c67649500b | Hippotragus_Species | Hippotragus |  |
+939f09ba-1955-4d78-bb40-dc07ba58be17 | Hirundinidae_Family | Hirundinidae |  |
+6fc3e17e-ada7-4549-802a-1f6c6977acba | Hirundo_Species | Hirundo |  |
+ac4b195d-b48e-456d-aacb-02a9b5823243 | Hominidae_Family | Hominidae |  |
+a4f40e31-17f6-45b7-8b9d-e32af92a24df | Honey_Badger | Mellivora capensis | ratel |
+37f234b2-a053-80df-8421-6eb544386b9a | Hottentot_Golden_Mole | Amblysomus hottentotus | Zulu Golden Mole; Drakensberg Golden Mole; Meester's Golden Mole |
+633ed171-ca0b-8008-9ac3-2f43b8f157d2 | Hourglass_Dolphin | Cephalorhynchus cruciger | Sea Skunk; Springer; Wilson's Dolphin |
+fa946dd2-42b8-41eb-a2a0-f5f2e4418d0b | House_Mouse | Mus musculus |  |
+a20363a5-1283-4e73-b09c-aeb71e53ddef | House_Rat | Rattus rattus | Roof Rat; Black Rat; Common House Rat; Ship Rat |
+fcf9131d-f0b5-4d5c-ad6e-405a59071edc | House_Sparrow | Passer domesticus |  |
+91fe8e44-ae2d-83dd-a24d-23732bcfc160 | Humpback_Whale | Megaptera novaeangliae | Bunch Whale; Hump Whale; Hunchback Whale |
+f55c75ce-01c6-4de0-bcd6-dbd32f92fc6a | Hyaenidae_Family | Hyaenidae |  |
+e2e0bb6c-3c02-4424-b515-d0995d09241b | Hybomys_Species | Hybomys |  |
+07cbe4f4-b8ec-475b-811f-750c6d79d513 | Hydrobates_Species | Hydrobates |  |
+577b3d84-426e-4e95-bb9f-efeca191fba9 | Hydrobatidae_Family | Hydrobatidae |  |
+1b93b8de-60c7-4dfb-97c1-1185879e879a | Hyemoschus_Species | Hyemoschus |  |
+4f105e46-71e4-4d8a-a1dc-568f4cd65d55 | Hylomyscus_Species | Hylomyscus |  |
+3929d0fc-1c8d-4f88-ac7c-32a0575e5337 | Hyracoidea_Order | Hyracoidea |  |
+29f2ed40-b1db-4aea-acee-79ac548796e6 | Hyrax_Family | Procaviidae |  |
+2a0223ce-bf36-4acd-996a-20ecdaa472ac | Hystrix_Species | Hystrix |  |
+f1ce44f4-b313-4843-a8bd-e7dc8fe99206 | Ichneumia_Species | Ichneumia |  |
+458cd2c6-29a1-4f13-9546-de3e4521aad4 | Ictonyx_Species | Ictonyx |  |
+c134e0ab-cf96-45ec-bae6-60b94995f71b | Impala | Aepyceros melampus | McDonald's Antelope; Black-faced Impala |
+3b674163-db79-8b19-b56b-69aa07a59b67 | Indian_Humpback_Dolphin | Sousa plumbea |  |
+6c36b30b-c029-4f1f-8716-e428ede89949 | Indicator_Species | Indicator |  |
+d6180f53-42ed-45ce-a0dc-0625c19a52e6 | Indicatoridae_Family | Indicatoridae |  |
+a2dc9910-3be6-86bc-a4e2-fb751aa2d243 | Indo-Pacific_Bottlenose_Dolphin | Tursiops aduncus | Indian Ocean Bottlenose Dolphin; Bottlenose Dolphin |
+9fb844bd-26d1-49f1-a829-0025a48d3bdb | Insect | Insecta |  |
+2d7b0be0-fb33-8990-9a92-573162289099 | Intermediate_Slit-faced_Bat | Nycteris intermedia |  |
+0405d5d4-de4b-4272-b6ee-141f7fd5c573 | Iringa_Akalat | Sheppardia lowei |  |
+ae029cf2-abec-40ea-965c-724ff6b36f64 | Ixobrychus_Species | Ixobrychus |  |
+7ec1bb79-71ec-4adf-af09-6860cb64dfae | Jacanidae_Family | Jacanidae |  |
+2d1a59a9-6eb4-8db6-993a-88d25a68d6b3 | Jacksons_Soft-furred_Mouse | Praomys jacksoni | Jackson's Praomys |
+fc9bcf48-83b9-48db-8646-063440d6427b | Jamesons_Red_Rock_Hare | Pronolagus randensis | jameson's red rock hare |
+aa0624fb-ee17-8220-9cf8-583f08c90eec | Johnstons_African_Dormouse | Graphiurus johnstoni |  |
+473d76bc-fe80-8134-a317-3312aa30dd0b | Julianas_Golden_Mole | Neamblysomus julianae |  |
+d9c9c8b1-b96a-46dd-b1bc-03b069c2b4c3 | Jynx_Species | Jynx |  |
+2608045b-34f8-8fc8-9770-2151ed496736 | Kafue_Mole-rat | Fukomys kafuensis | Kafue Mole Rat |
+f49d83b2-d5c0-87e8-865a-27d159fcfba3 | Kaisers_Rock_Rat | Aethomys kaiseri | Kaiser's Aethomys; Kaiser's Veld Rat |
+8bf95874-4c12-8dc9-94b5-a748e3ca5d87 | Karoo_Four-striped_Grass_Rat | Rhabdomys intermedius | Karoo Rhabdomys |
+df235e3a-5906-8a4d-ae21-b113722d9f7f | Karoo_Rock_Sengi | Elephantulus pilicaudus | Karoo Rock Elephant-shrew |
+00eed5a4-5afa-8163-89c5-b401c10aab5b | Karoo_Round-eared_Sengi | Macroscelides proboscideus | Karoo Round-eared Elephant-shrew; Round-eared Sengi; Round-eared Elephant-shrew; Short-eared Sengi; Short-eared Elephant-shrew |
+8868b052-827f-831b-bf51-478166c09bbf | Karoo_Vlei_Rat | Otomys unisulcatus | Bush Vlei Rat; Karoo Bush Rat |
+98747177-030c-88fc-80c1-fc14a7e4cd5a | Kellens_African_Dormouse | Graphiurus kelleni |  |
+4b8d118e-7805-8aed-aa07-ff9857a623b4 | Kenyan_Big-eared_Free-tailed_Bat | Tadarida lobata | Big-eared Free-tailed Bat; Big-eared Guano Bat; Big-eared Kenyan Guano Bat; Big-eared Kenya Free-tailed Bat; Eastern Africa Free-tailed Bat |
+1b922e54-6d68-468a-906a-8909318efbe7 | Kinda_Baboon | Papio kindae | Kinda Yellow Baboon |
+94f893d8-9b8b-4f93-92e3-841feadce53b | Kirks_Dik-dik | Madoqua kirkii | kirk's dik-dik |
+93f2252f-2d33-8f91-9212-71ea51be2d00 | Kivu_African_Climbing_Mouse | Dendromus nyasae |  |
+95a14da6-e52a-4b7c-ad5f-eebca60a0e30 | Klipspringer | Oreotragus oreotragus |  |
+9fd2d544-74eb-4a9b-b8f5-268ed2bd0742 | Kobus_Species | Kobus |  |
+38296099-8b9b-4f18-9615-6d589384b04d | Kori_Bustard | Ardeotis kori |  |
+2be5dfb7-c017-88bf-88d0-d8f0290422d9 | Krebs_Fat_Mouse | Steatomys krebsii | Krebs's African Fat Mouse |
+52abca2d-4be4-8592-954f-b1a2199bd766 | Kruger_Serotine | Afronycteris rautenbachi | Kruger Tail-gland Bat |
+c736cf60-71e3-8086-bfa8-2cfa1517d91c | KwaZulu_Natal_Four-striped_Grass_Rat | Rhabdomys chakae | KwaZulu Natal Rhabdomys |
+4096d6cf-06f3-81ce-af4b-f02922a709e6 | KwaZulu_Natal_Vlei_Rat | Otomys laminatus | Laminate Vlei Rat |
+2ced2cc5-6a9e-4162-9643-060e973a24b7 | Lagomorpha_Order | Lagomorpha |  |
+c73fe013-e1fc-4c52-a5d3-05a0293dfce1 | Lamprotornis_Species | Lamprotornis |  |
+5df6323b-51cb-48e4-bd8c-d5f0e25e436a | Laniarius_Species | Laniarius |  |
+a11bd2c2-9e14-450f-a12f-87b6f055823a | Laniidae_Family | Laniidae |  |
+67362df3-beeb-44d0-8b8e-27a12d77c205 | Lanius_Species | Lanius |  |
+dbfd1813-3c1e-87f6-8435-25d82c0e36fa | Lappet-eared_Free-tailed_Bat | Mops major | Giant Gland-tailed Bat; Lappet-eared Wrinkle-lipped Bat; Large Wrinkle-lipped Bat |
+4860388c-66b2-852c-a859-351588a3bfe6 | Large-eared_Giant_Mastiff_Bat | Otomops martiensseni | Giant Mastiff Bat; Large-eared Free-tailed Bat; Martienssen's Free-tailed Bat; Martienssen Bat; Martienssen's Big-eared Bulldog Bat |
+1269c75c-11cb-8337-88db-20608a051906 | Large-eared_Slit-faced_Bat | Nycteris macrotis | Vinson's Slit-faced Bat |
+e33e9444-e982-4c05-a7d1-cce2972f5f8e | Large-spotted_Genet | Genetta maculata | Rusty-spotted Genet; Central African Large-spotted Genet |
+001bb61e-3865-89a5-bc3e-5f4df9efc274 | Large_Slit-faced_Bat | Nycteris grandis |  |
+2526338c-45d5-4f01-abf7-07a80e462f00 | Laridae_Family | Laridae |  |
+0aaa1719-0a45-4dc2-9af0-08f1e8aa792d | Larus_Species | Larus |  |
+ef893f66-f7ef-4758-9117-ab63b05bdaa0 | Laughing_Dove | Spilopelia senegalensis |  |
+f169792b-a8c2-8ba4-976d-29498268864a | Le_Sueurs_Wing-gland_Bat | Cistugo lesueuri | Le Sueur's Hairy Bat; Lesueur's Wing-gland Bat |
+f1fcdfbb-721d-8793-9051-7d7f9a31b3f5 | Least_Dwarf_Shrew | Suncus infinitesimus |  |
+5cfec765-a06f-87c2-8b79-1dba31b4065a | Least_Groove-toothed_Swamp_Rat | Pelomys minor | Least Pelomys |
+12c1f80f-a476-893a-bf07-ecc881ba78ba | Least_Soft-furred_Mouse | Praomys minor | Least Praomys |
+d31370e6-ad8c-4682-9379-d074d5a148f5 | Leiotrichidae_Family | Leiotrichidae |  |
+fc5d1de6-020c-4da5-875f-0f33053c3e51 | Lemon_Dove | Aplopelia larvata |  |
+aa73e0ac-973d-461d-914a-d2fa6e4b98a4 | Leopard | Panthera pardus | Panther |
+bf8e9400-19f8-8d02-8c7d-71683b78b84a | Leopard_Seal | Hydrurga leptonyx | Sea Leopard |
+8a90c138-7a9a-47cf-ba62-6b6948662fe2 | Leopard_Tortoise | Stigmochelys pardalis |  |
+f1bc9cb8-241d-42b6-9ed3-f29b8f67e5dc | Leptailurus_Species | Leptailurus |  |
+9a5d6ef5-887d-4060-8ef8-b7e54a7303de | Lepus_Species | Lepus |  |
+c5734460-e8a4-4278-a86d-230f522aa03f | Lesser_Black-backed_Gull | Larus fuscus |  |
+059b9219-6e57-4bb8-b9b0-fbff9f29124e | Lesser_Cane_Rat | Thryonomys gregorianus | Savanna Cane Rat |
+b5012451-b1e1-8943-9769-e7bbcf61f37d | Lesser_Dwarf_Shrew | Suncus varilla | Termite Shrew |
+17f01cbb-20e6-8512-b8f9-6d7fa27c7900 | Lesser_Epauletted_Fruit_Bat | Epomophorus pusillus | Peter's Dwarf Epauletted Fruit Bat; Peters's Lesser Epauletted Fruit Bat |
+254f2f88-d3b0-812e-b784-8939295a8d0d | Lesser_Gray-brown_White-toothed_Shrew | Crocidura silacea | Lesser Gray-brown Musk Shrew; Lesser Gray-brown Shrew |
+307c1933-2c68-412b-9e18-f6a397ef3119 | Lesser_Honeyguide | Indicator minor |  |
+9ec482f2-786f-80e1-bc26-18f32e2ba65b | Lesser_Long-fingered_Bat | Miniopterus fraterculus | Lesser Bent-winged Bat |
+41818fda-1301-8f79-8175-33d28ce6b767 | Lesser_Red_White-toothed_Shrew | Crocidura hirta | Lesser Red Musk Shrew |
+5fad5187-5dc1-803f-8bb5-856c942caaf1 | Lesser_Woolly_Bat | Kerivoula lanosa |  |
+93f540cf-6488-8459-807e-53d6aece8e78 | Light-winged_Lesser_House_Bat | Scotoecus albofuscus | Thomas' House Bat; Thomas's Lesser House Bat |
+c58f6ac1-5a59-41cc-9db1-4eb2ffd9866a | Lilac-breasted_Roller | Coracias caudatus |  |
+71bbc3e2-156a-49f9-8a23-c242a3f0869e | Limosa_Species | Limosa |  |
+ddf59264-185a-4d35-b647-2785792bdf54 | Lion | Panthera leo | lioness |
+cea9906c-52bb-43ad-9915-b6b3a530a5db | Lissotis_Species | Lissotis |  |
+3f7cd1ad-c68f-849f-b13e-956d849fa578 | Little_Collared_Fruit_Bat | Myonycteris torquata |  |
+78be79e6-fb59-8999-a82d-f1e2bdf1036c | Little_Epauletted_Fruit_Bat | Epomophorus labiatus | Ethiopian Epauletted Fruit Bat |
+3629d6bc-ecb8-8ff8-a961-3d377dcc5759 | Little_Free-tailed_Bat | Mops pumilus | Lesser Free-tailed Bat; Little Wrinkle-lipped Bat; White-bellied Free-tailed Bat |
+d26238c3-959f-4a2f-9e61-cd113699922b | Little_Greenbul | Eurillas virens |  |
+82c07d7c-80cb-425c-899f-6d8cd80ad60f | Little_Sparrowhawk | Accipiter minullus |  |
+efecc9f1-32a8-87bc-a6a2-f123bb3a925a | Littledales_Whistling_Rat | Otomys littledalei |  |
+4ed1a506-8096-40f3-ac79-a16894fa26d7 | Livingstones_Turaco | Tauraco livingstonii | livingstone's turaco |
+0af344ad-6657-42c4-85d8-03fd2106a22a | Lizards_And_Snakes | Squamata |  |
+1ae2340f-6141-4032-aeef-1410c918c73e | Locustellidae_Family | Locustellidae |  |
+5e6d327f-e2be-80fc-8fb1-e69baba1776f | Long-crested_Free-tailed_Bat | Mops chapini | Chapin's Free-tailed Bat; Chapin's Wrinkle-lipped Bat; Crested Free-tailed Bat; Crested Wrinkle-lipped Bat; Long-crested Gland-tailed Bat; Long-crested Wrinkle-lipped Bat; Pale Free-tailed Bat; Shortridge's Free-tailed Bat |
+9dffcb51-bbda-8e20-b91f-1b6459d34f60 | Long-eared_Desert_Mouse | Malacothrix typica | Gerbil Mouse; Large-eared African Desert Mouse; Long-eared Mouse |
+73973052-ecb6-8684-8bbc-18f8fb571571 | Long-finned_Pilot_Whale | Globicephala melas | Atlantic Pilot Whale; Caaing Whale; Common Blackfish; Common Pilot Whale; Northern Pilot Whale; Pothead Whale; North Atlantic Long-finned Pilot Whale; Southern Long-finned Pilot Whale |
+13d2918d-fa52-8ab9-91ce-0289f133fa8e | Long-haired_Fruit_Bat | Stenonycteris lanosa | Long-haired Rousette |
+3b0ae87d-0cb4-46c4-822b-c65047e69a88 | Long-nosed_Mongoose | Herpestes naso |  |
+0d8ddd4a-8aeb-81fe-afbd-20d56842facf | Long-tailed_Mouse_Shrew | Myosorex longicaudatus | Long-tailed Forest Shrew |
+c0449b3c-1796-8349-a661-5d0effdda5fc | Long-tailed_Serotine | Cnephaeus hottentotus | Hottentot Bat; Long-tailed House Bat |
+820d1eb2-e995-8723-9721-1bde3b2f51f2 | Longmans_Beaked_Whale | Indopacetus pacificus | Indo-Pacific Beaked Whale; Tropical Bottlenose Whale |
+7a4ac086-28c4-4f8c-a674-9d83a2c95548 | Lophocebus_Species | Lophocebus |  |
+9d05f515-8e17-4168-acb7-92e6a01a55bf | Lophoceros_Species | Lophoceros |  |
+e6e88a5a-8d88-413e-a040-683c1fac5c35 | Lophotis_Species | Lophotis |  |
+0a50037d-9f52-42d1-b50b-3f607b67fbde | Lophuromys_Species | Lophuromys |  |
+aaa9fbc7-160a-473d-8f9e-2a999ace7733 | Lord_Derbys_Scaly-tailed_Squirrel | Anomalurus derbianus | lord derby's scaly-tailed squirrel; Lord Derby's Anomalure; Derby's Flying Squirrel; Lord Derby's Flying Squirrel; Lord Derby's Scaly-tailed Flying Squirrel |
+67dafff0-a59b-4fbd-a0f4-d17c7851ef0f | Lorisidae_Family | Lorisidae |  |
+71ddec7f-2f64-800f-adc6-ae9f8b2de40f | Lorraines_African_Dormouse | Graphiurus lorraineus |  |
+5f9ae823-7207-4ba7-bbfd-5227f275b560 | Lowland_Akalat | Sheppardia cyornithopsis |  |
+c0a74c9c-dc3d-8a91-ab2e-ff229755fb68 | Lowveld_Serotine | Neoromicia hlandzeni |  |
+a58bbd45-1dcf-46f0-9af6-579869da63ad | Loxodonta_Species | Loxodonta |  |
+46a07632-6c99-40b5-ad5d-9af1982a0991 | Ludwigs_Bustard | Neotis ludwigii | ludwig's bustard |
+6b29af18-52b5-8db7-879e-69fb0874455e | Lunda_Rope_Squirrel | Funisciurus bayonii |  |
+5aa84098-fc48-462b-920b-38042e0a5ae7 | Lybiidae_Family | Lybiidae |  |
+000f61aa-c02a-46f4-b7a7-81fe76a9212f | Lycaon_Species | Lycaon |  |
+62ad7110-7785-8c4e-9da0-184a56a8f8f5 | Maasai_Giraffe | Giraffa tippelskirchi | Kilimanjaro Giraffe; Rhodesian Giraffe; Thornicroft Giraffe |
+04e4ca6a-5fe9-8943-a23c-1513071954ef | Machados_Butterfly_Bat | Glauconycteris machadoi |  |
+74516041-68ba-8a37-9f33-9668b886ba16 | Machangus_Brush-furred_Rat | Lophuromys machangui |  |
+ec8ba946-25e6-461e-8acc-cc58510a6e30 | Macroscelidea_Order | Macroscelidea |  |
+95845694-3969-4de2-bdac-8fb3610a5dbb | Macroscelididae_Family | Macroscelididae |  |
+1f9e1b80-2cf4-48c3-a8fb-1e016f17d96d | Macrosphenidae_Family | Macrosphenidae |  |
+af2aa9f9-68e6-49dc-8394-c3702ff54c7f | Madagascar_Cuckoo | Cuculus rochii |  |
+7a3ce555-d62a-82aa-ae84-790136d4b7d4 | Maendeleo_Horseshoe_Bat | Rhinolophus maendeleo | Tanzanian Horseshoe Bat |
+e6bf6e4c-b14f-8472-acbc-cd1504185ab6 | Mahali_Mole-rat | Cryptomys mahali | Mahali Mole Rat |
+53752d73-540e-8076-b5d9-2d02519c6663 | Makwassie_White-toothed_Shrew | Crocidura maquassiensis | Makwassie Musk Shrew |
+5fad1b77-82ad-478b-89fe-ed28f2ebb20f | Malacomys_Species | Malacomys |  |
+69817307-0751-451d-b02f-82f685a1100e | Malaconotidae_Family | Malaconotidae |  |
+624f2388-d3e3-4ab1-ae98-f968a6c9ac10 | Malacostracan | Malacostraca |  |
+0138f54d-9bb0-8af4-a079-a8d1fed3b675 | Malagasy_Free-tailed_Bat | Tadarida fulminans | Madagascan Large Free-tailed Bat; Madagascar Large Free-tailed Bat; Large Free-tailed Bat; Large Guano Bat; Lightning Guano Bat; Madagascan Large Guano Bat |
+94ff1bf6-0241-876f-a0e9-1f8b12f3d886 | Malbrouck_Monkey | Chlorocebus cynosuros | Malbrook |
+3eb4472d-b8da-4bd8-9533-7b9b4e844f6a | Mallard | Anas platyrhynchos |  |
+f2d233e3-80e3-433d-9687-e29ecc7a467a | Mammal | Mammalia |  |
+6261dd34-fa97-8726-8fb8-15932fcec8a6 | Marleys_Golden_Mole | Amblysomus marleyi |  |
+0c721cf4-86b3-423d-b8a2-8276a66f2969 | Marsh_Mongoose | Atilax paludinosus | Water Mongoose |
+66cd76bc-0578-857c-98e7-7abb82aa4eb0 | Mashona_Mole-rat | Fukomys darlingi | Darling's Mole-rat; Mashona Mole Rat |
+0b5d565f-fb55-83a7-adde-7cb19cc4d04b | Matabeleland_Mole-rat | Cryptomys nimrodi | Matabeleland Mole Rat |
+5dc12c4f-8a06-8be0-8e9d-087d0ea506d2 | Mauritian_Little_Mastiff_Bat | Mormopterus acetabulosus | Mauritian Free-tailed Bat; Natal Free-tailed Bat |
+062ddaf0-edbe-8756-b5e6-6c7b188d71b9 | Mauritian_Tomb_Bat | Taphozous mauritianus |  |
+bd937297-a927-8cab-88d6-c4cbc0997f8d | Mechows_Mole-rat | Fukomys mechowii | Angolan Giant Mole-rat; Giant Mole-rat; Mechow's Mole Rat |
+8ff5f9db-dbd5-4ad3-a834-22ade546c36b | Meerkat | Suricata suricatta | suricate; Slender-tailed Meerkat; Gray Meerkat |
+2004a530-7b26-8a91-a27c-286e629aff0e | Meesters_Mouse_Shrew | Myosorex meesteri | Meester's Forest Shrew |
+720421dc-0fa2-4c70-ab3f-a8ee5684b45f | Megaceryle_Species | Megaceryle |  |
+5d37050c-12e5-40b5-98d2-573564ecc6c4 | Melaenornis_Species | Melaenornis |  |
+acceebec-c880-479b-b813-56f6d5804d74 | Melaniparus_Species | Melaniparus |  |
+44fa97d0-4cc9-4916-8a81-8c2b1c029181 | Melierax_Species | Melierax |  |
+f1707339-3221-832e-a062-c04a6f201edf | Mellers_Mongoose | Rhynchogale melleri |  |
+6ee241d4-47bd-4d06-8af5-e6d740e343ed | Mellivora_Species | Mellivora |  |
+2e1d0423-cbb9-4908-8770-5a56fce8b50d | Melocichla_Species | Melocichla |  |
+b7c5ccfb-e4b8-8fa9-a89d-b494a6d7152b | Melon-headed_Whale | Peponocephala electra | Electra Dolphin; Little Killer Whale; Many-toothed Blackfish |
+9753522a-de9e-4944-a3e4-f97b4698e017 | Meropidae_Family | Meropidae |  |
+c004d29f-3212-4aad-b951-d719d0fa8c6e | Merops_Species | Merops |  |
+4c05a688-5990-87d9-a972-26d42ea6d7fd | Mesic_Four-striped_Grass_Rat | Rhabdomys dilectus | Mesic Rhabdomys |
+5a4663ca-4bb8-8ba9-a53e-7086157a30e4 | Micklems_Mole-rat | Fukomys micklemi | Micklem's Mole Rat |
+8f833e34-90df-84fd-8ea4-472960a75ec0 | Midas_Free-tailed_Bat | Mops midas | Midas Bat; Midas Groove-cheeked Bat; Midas Mops Bat; Sundevall's Free-tailed Bat |
+53aad83f-ff63-4f20-8dfe-af13f50bf8b2 | Millipede | Diplopoda |  |
+2bf9d9eb-cd83-8228-9cb0-0d226b38bb89 | Minor_Epauletted_Fruit_Bat | Epomophorus minor |  |
+55d9e880-393d-4616-98cc-69d80b9f10ff | Mirafra_Species | Mirafra |  |
+90a17cbd-537a-88a3-943c-0120d960f2db | Moloneys_Mimic_Bat | Mimetillus moloneyi | Moloney's Flat-headed Bat; Moloney's Flat-headed Vesper Bat; Thomas's Mimic Bat |
+88146485-6983-44ef-bf69-e56707e5eea8 | Monarchidae_Family | Monarchidae |  |
+f398a757-d214-8fa8-8646-c2f6d7e90ad8 | Monards_African_Climbing_Mouse | Dendromus leucostomus |  |
+cf7f4286-fe54-8577-9d0a-82423385dd3d | Monards_African_Dormouse | Graphiurus monardi |  |
+7701dc40-d39a-4e62-9531-477bf41c56d1 | Monitor_Species | Varanus |  |
+c7a385b1-e23f-4c7b-84ba-c92ae575f336 | Monticola_Species | Monticola |  |
+1158da85-792a-80c7-a721-e91041a44769 | Moonshine_White-toothed_Shrew | Crocidura luna | Greater Gray-brown Musk Shrew; Moonshine Shrew |
+a77bd03b-d642-4cc2-bbfc-2f6eaa39c10c | Moorhen | Gallinula chloropus |  |
+fc061fd6-5be0-4f5e-8238-f4b255f18b58 | Motacilla_Species | Motacilla |  |
+1d23e7d6-0cb2-41ac-aca0-3878e19a0364 | Motacillidae_Family | Motacillidae |  |
+8eebe6b6-3303-8c49-bad3-2633df0ef77b | Mount_Mabu_Horseshoe_Bat | Rhinolophus mabuensis |  |
+b530f01c-f560-48f8-9770-d7f277ebff9b | Mountain_Reedbuck | Redunca fulvorufula | Southern Mountain Reedbuck; Chandler's Mountain Reedbuck; East African Mountain Reedbuck; Western Mountain Reedbuck; Adamawa Reedbuck; Adamaoua Mountain Reedbuck |
+e178c377-987c-4c7d-ac56-6adcea8d75e1 | Mountain_Zebra | Equus zebra | Hartmann's zebra; cape mountain zebra; Hartmann's Mountain Zebra |
+94863373-27f2-4f4f-a498-2d0d46ca3115 | Mourning_Collared-dove | Streptopelia decipiens |  |
+b84a242f-46e8-4523-8c7f-c75b0a2ed4e4 | Mouse-deer_Family | Tragulidae |  |
+5fdeaed4-3fd1-4c3e-929e-a6180bfbe818 | Moustached_Grass-warbler | Melocichla mentalis |  |
+bd42604b-3278-4fd4-b2e5-fbfff0fe7dea | Moustached_Monkey | Cercopithecus cephus | Mustached Monkey; Moustached Guenon; Gray-tailed Mustached Monkey; Red-tailed Mustached Monkey; White-nosed Mustached Monkey |
+563b2d9d-89b2-83d6-97a0-324bc0043461 | Mozambican_Horseshoe_Bat | Rhinolophus mossambicus |  |
+d2776133-b6e3-83c6-9deb-bca8d17120a4 | Mozambican_Long-fingered_Bat | Miniopterus mossambicus | Mozambican Bent-winged Bat; Mozambique Long-fingered Bat |
+48b8f8b1-6f3c-81bc-84b3-eb3e2574aa83 | Mozambique_Dwarf_Galago | Paragalago granti | Grant's Bushbaby; Grant's Dwarf Galago; Grant's Galago; Grant's Lesser Galago; Mozambique Lesser Galago |
+6178b287-7bd0-85f0-bf1f-b98cc57f3e46 | Mozambique_Thicket_Rat | Grammomys cometes | Mozambique Grammomys; Mozambique Woodland Mouse; Selous's Thicket Rat; Selous's Grammomys |
+5842f5bf-07be-4550-a3aa-982c0f54a1d9 | Mungos_Species | Mungos |  |
+9880b662-dc21-453b-aa2f-dd97338f623b | Muridae_Family | Muridae |  |
+c69c386d-fa84-45c0-bd28-f5d1ee19873c | Mus_Species | Mus |  |
+186e4834-b0f4-4fe9-8ae9-0b19102c0114 | Muscicapidae_Family | Muscicapidae |  |
+414421f4-a6b3-4080-8d73-b4f63a77b8c0 | Musophaga_Species | Musophaga |  |
+452006dc-9be3-4db1-bee9-68a9c6dfad7c | Musophagidae_Family | Musophagidae | lourie; go-away |
+990b2ef5-cf71-46a3-b98b-d36d3a92aaee | Musophagiformes_Order | Musophagiformes |  |
+b4c6e803-bc68-8553-b3b6-5f2c6174c8fe | Mutable_Sun_Squirrel | Heliosciurus mutabilis |  |
+bdd7a334-6fb4-417f-b660-3777c1c74df6 | Mute_Swan | Cygnus olor |  |
+33c1655b-02ac-46cb-af48-9f23a4be466b | Mycteria_Species | Mycteria |  |
+561aafe7-3a00-480a-b5bb-b28ab5342316 | Myiagra_Species | Myiagra |  |
+89432dc1-6d3c-4eb4-8791-7208b164c406 | Myotis_Species | Myotis |  |
+b963f457-5fac-8953-8058-5cfe3cfb3728 | Namaqua_Dune_Mole-rat | Bathyergus janetta | Namaquan Dune Blesmol; Small Dune Mole-rat; Namaqua Dune Mole Rat |
+ab94364d-1779-8884-8a07-8bf450f395fa | Namaqua_Rock_Rat | Micaelamys namaquensis | Namaqua Aethomys; Namaqua Micaelamys; Namaqua Rock Mouse |
+0b235e14-a8a6-8025-9c5d-f9643670e21d | Namib_Long-eared_Serotine | Laephotis namibensis | Namibian Long-eared Bat |
+7d5f2cc8-7c02-84b7-8bd3-cd068b62f363 | Namib_Round-eared_Sengi | Macroscelides flavicaudatus | Namib Round-eared Elephant-shrew; Round-eared Sengi; Round-eared Elephant-shrew; Short-eared Sengi; Short-eared Elephant-shrew |
+f47eac9e-2997-88f9-9b1a-a9f94ae90c83 | Namuli_Horseshoe_Bat | Rhinolophus namuli |  |
+c1a453a1-9772-43ae-a94d-901011086507 | Nandinia_Species | Nandinia |  |
+d4f847f8-cfde-4b7a-9610-a90e6d2b7c14 | Nandiniidae_Family | Nandiniidae |  |
+c870ac96-c169-8b1e-b19f-e9a4dd3da96f | Natal_Long-fingered_Bat | Miniopterus natalensis | Natal Bent-winged Bat |
+5695466c-479c-827e-b7ec-3d4071a57473 | Natal_Mole-rat | Cryptomys natalensis | Natal Mole Rat |
+47b1008c-cb0d-843c-8910-a9f9993fa920 | Natal_Multimammate_Mouse | Mastomys natalensis | Natal Mastomys |
+f525d1c5-9fcf-43c6-82d9-eb7a8a39d611 | Natal_Red_Duiker | Cephalophus natalensis |  |
+33600b2c-2b07-8208-9b2e-e825640f6764 | Natal_Red_Rock_Hare | Pronolagus crassicaudatus | Greater Red Rock Hare |
+06e75465-ffae-8f2e-93d9-7adbaacb1755 | Neaves_Mouse | Mus neavei |  |
+e10f8d4a-0e3b-433b-9825-e4a52d4d0859 | Nectarinia_Species | Nectarinia |  |
+c851ef14-20f5-41a5-a93c-479ae63c01b0 | Nectariniidae_Family | Nectariniidae |  |
+9b0f8018-e078-486e-bbc8-cf21ad5c7f79 | Neocossyphus_Species | Neocossyphus |  |
+cf2a3970-b976-49a0-ae01-e3def314d165 | Neotis_Species | Neotis |  |
+313c6f5a-39c9-4fdd-9984-ae5d822776a9 | Nesomyidae_Family | Nesomyidae |  |
+001795ae-1963-47f2-91cc-9dd627643a06 | Nesotragus_Species | Nesotragus |  |
+66dbc400-1b72-8faf-96e4-2d703dc64a0c | Nguru_Spiny_Mouse | Acomys ngurui | Coastal Forest Spiny Mouse |
+bc889fe5-ce55-85be-9f73-a065372ffb3d | Nigerian_Free-tailed_Bat | Mops nigeriae | Nigerian Wrinkle-lipped Bat |
+9a2fa705-12e2-427f-9784-e56281d1aaaf | Nigrita_Species | Nigrita |  |
+0f814d32-8871-4838-8c63-3c457a4a0b74 | Nile_Monitor | Varanus niloticus | leguaan; water monitor |
+27b48398-f1bd-4248-8844-b05e468b5634 | Nkulengu_Rail | Himantornis haematopus |  |
+27c27efe-ab3a-8902-9cff-413749e22a2a | Noacks_Roundleaf_Bat | Hipposideros ruber | Noack's Leaf-nosed Bat |
+e176fbc1-0956-87ec-a0ed-58ce6a7ab18c | Noki | Petromus typicus | Dassie Rat; Rock Rat |
+0f342dd8-6de1-8288-80f4-71ed431a3eae | Northern_Silvery_Mole-rat | Heliophobius kapiti | Silky Mole-rat; Silky Mole Rat; Northern Silky Mole Rat |
+bd0b8f26-e304-8832-9421-3572226a2ef5 | Northern_Talapoin_Monkey | Miopithecus ogouensis | Gabon Talapoin Monkey |
+277c1292-8e80-4de1-a630-239ba0f7416d | Northern_Wheatear | Oenanthe oenanthe |  |
+2263ba9c-2cbd-45ca-a36c-9deb3dbbd45e | Numenius_Species | Numenius |  |
+f64a0c11-6282-4035-9fa5-e6e50d1b367e | Numida_Species | Numida |  |
+7bfdcb3a-386b-4e47-9780-3fea47fa4e6e | Nyala | Tragelaphus angasii |  |
+df4aa78f-2117-47c6-a823-8a615bd197be | Nycticorax_Species | Nycticorax |  |
+5823eb08-b051-8a41-bd21-3a1fb84e2fed | Nyika_African_Climbing_Mouse | Poemys nyikae | Nyika Climbing Mouse |
+59ffe5ea-5064-86a4-a394-6a64d891f05c | Nyika_Mouse_Shrew | Myosorex gnoskei | Nyika Burrowing Shrew |
+0baae8e6-f4e5-8b73-81b0-70b95443b1d9 | Nyika_Rock_Rat | Aethomys nyikae | Nyika Aethomys; Nyika Veld Rat |
+9e912d33-4609-414d-8624-4e01912ba592 | Oceanitidae_Family | Oceanitidae |  |
+690057cb-d789-4b29-8591-4c4430997a1e | Oenanthe_Species | Oenanthe |  |
+93dadbb1-d55a-45b7-b791-41574aa97fd8 | Oenomys_Species | Oenomys |  |
+9f332b69-49c6-43a1-aa71-c8888bc58d29 | Old_World_Porcupine_Family | Hystricidae |  |
+960937e2-b4d1-48ee-9b98-eff15a64bd14 | Olive_Thrush | Turdus olivaceus |  |
+7924adfc-97b2-414b-b8d4-13dd0a4d3a58 | Olive_Woodpecker | Dendropicos griseocephalus |  |
+ff5d8cc6-cede-44ad-a01e-116de332845f | Orange_Ground-thrush | Geokichla gurneyi |  |
+a0068633-29ad-4da4-bd09-896499053f38 | Oreotragus_Species | Oreotragus |  |
+e9fd5b93-7210-40db-9655-ad10ecf40cfb | Oribi | Ourebia ourebi | Oorbietjie; Western Oribi; Sudan Oribi; Central Oribi; Southern Oribi |
+b0ca9c24-13da-4db0-936c-bfe547c5fbbe | Oriental_Honey-buzzard | Pernis ptilorhynchus |  |
+7a3ba773-42aa-4b29-8574-a1efcdcbb6b3 | Oriolidae_Family | Oriolidae |  |
+f418ecfb-c902-44de-9329-769987addf15 | Oriolus_Species | Oriolus |  |
+487b65f9-284c-4ba1-b0ee-af2ee8392508 | Orycteropodidae_Family | Orycteropodidae |  |
+408daddb-c2ab-497c-b794-6eb281cc3e3a | Orycteropus_Species | Orycteropus |  |
+8352ea2e-b0a9-4055-892f-242d48cf9625 | Oryctolagus_Species | Oryctolagus |  |
+f1d29627-02a1-4f7a-8c45-e6d9ab0d10d0 | Oryx_Species | Oryx |  |
+56e584a1-c6e2-4556-9d03-303cfef4d56e | Otididae_Family | Otididae |  |
+51d41bf4-5625-4b8f-bbb0-e974f01ae5bc | Otidiformes_Order | Otidiformes |  |
+e5befc97-d3ea-4173-9d1c-942fe9122a12 | Otocyon_Species | Otocyon |  |
+f2329c4e-8250-4066-8918-7be0e4d70a7e | Otolemur_Species | Otolemur |  |
+761cbfee-5bfc-42a1-8344-69e48b4467f5 | Otus_Species | Otus |  |
+0bd6290b-2989-4ec8-8922-78e48fc0cd14 | Ourebia_Species | Ourebia |  |
+64d84054-8cc7-4ce5-883d-29085e456481 | Ovis_Species | Ovis |  |
+35141382-0130-4e4d-b4ed-d7196b43eee1 | Owl | Strigiformes |  |
+9077d1da-b2e4-8dca-bce2-0bbc7c4a2f09 | Paeba_Hairy-footed_Gerbil | Gerbilliscus paeba | Pygmy Gerbil; Pygmy Hairy-footed Gerbil |
+813da807-eeb6-4b47-9705-c95905c52122 | Pan_Species | Pan |  |
+d65e533d-db2d-859a-b77a-4de48187bd24 | Panglobal_Common_Dolphin | Delphinus delphis | Atlantic Dolphin; Common Dolphin; Criss-cross Dolphin; Pacific Dolphin; Saddle-backed Dolphin; Short-beaked Saddleback Dolphin; White-bellied Porpoise; Black Sea Common Dolphin; Short-beaked Common Dolphin; Long-beaked Common Dolphin |
+b1cefdc9-af34-4f28-b077-1186dd6b5072 | Pangolin_Family | Manidae |  |
+fbb23d07-6677-43db-b650-f99ac452c50f | Panthera_Species | Panthera |  |
+f16971e7-a8c8-80c7-9211-4c2bbc00d192 | Pantropical_Spotted_Dolphin | Stenella attenuata | Bridled Dolphin; Narrow-snouted Dolphin; Slender-beaked Dolphin; Spotted Porpoise; White-spotted Dolphin; Offshore Pantropical Spotted Dolphin; Coastal Pantropical Spotted Dolphin; Graffman's Dolphin |
+6947722d-adaa-4f2b-8622-5d4ef9c76dda | Parahyaena_Species | Parahyaena |  |
+74081fcd-8dd2-4aab-bf4e-bbe2cefb3f07 | Paraxerus_Species | Paraxerus |  |
+e3a57bb6-783b-4063-854c-aeedf31a6b94 | Paridae_Family | Paridae |  |
+9d26963f-33c3-440b-b770-4ddda13e1f1b | Parus_Species | Parus |  |
+c8d53025-3def-4134-8401-b720cdb317bb | Passer_Species | Passer |  |
+01c343f4-7aca-40e9-9006-1367b2ac68cd | Passeridae_Family | Passeridae |  |
+0b62f436-aced-4b92-ad12-4700b7185c79 | Passeriformes_Order | Passeriformes |  |
+e3841215-01dc-46e6-9dea-c15001f8e260 | Pedetes_Species | Pedetes |  |
+c526179d-0cb0-4cb2-892a-fb05ecd5744f | Pedetidae_Family | Pedetidae |  |
+9e8dc724-c819-4a76-bc9f-ba98b36894e2 | Pelea_Species | Pelea |  |
+968d7de9-01a8-47d0-834e-0c47303c44b0 | Pelecanidae_Family | Pelecanidae |  |
+2fda876e-ce41-4b2c-871c-14c19e28fe4f | Pelecaniformes_Order | Pelecaniformes |  |
+d8387817-1b3b-4626-bcb0-808d697cbccd | Pelecanus_Species | Pelecanus |  |
+94c9651f-a922-4b73-bd07-1fcbed2c2a92 | Peliperdix_Species | Peliperdix |  |
+dc648cac-1e8a-49ce-bc75-110f4fe7a9f5 | Pellorneidae_Family | Pellorneidae |  |
+c9458d94-dc59-4fb2-bc08-c12ee47a3bf8 | Pels_Fishing-owl | Scotopelia peli | pel's fishing-owl |
+57a28501-f1fe-8398-83eb-9788bd9a24df | Pels_Pouched_Bat | Saccolaimus peli | Black-hawk Bat; Giant Pouched Bat |
+4d493cfe-e923-8195-82a4-69e199421583 | Percivals_Trident_Bat | Cloeotis percivali | African Trident-nosed Bat; East African Trident Bat; Percival's Short-eared Bat; Percival's Short-eared Trident Bat; Short-eared Trident Bat |
+8c9ba5cf-b98b-4b25-8543-9fcf0e69aed3 | Peregrine_Falcon | Falco peregrinus |  |
+2543e3c2-bdd1-41a6-9bd0-014e3733b0d8 | Perissodactyla_Order | Perissodactyla |  |
+9fe151e9-c037-4fa5-8755-383c9363b787 | Pernis_Species | Pernis |  |
+d69d8e1d-f0e7-41c8-a0c5-40fbf24327fa | Perodicticus_Species | Perodicticus |  |
+2887c19f-ee9f-8b3f-b37d-eeef71858450 | Peters_Epauletted_Fruit_Bat | Epomophorus crypturus | Smaller Epauletted Fruit Bat |
+81df61b5-d37a-8e16-ad3d-336877ac9b5e | Peters_Horseshoe_Bat | Rhinolophus lobatus |  |
+62937835-ba6a-49cd-8e00-2040a21c8459 | Peters_Hybomys | Hybomys univittatus | peters' hybomys; Peters's Striped Mouse; Peters's Hybomys |
+b7f4854c-b8f6-4d69-900d-9882fade07d7 | Petrodromus_Species | Petrodromus |  |
+6f966816-84d0-4900-8625-dc4fa8f3c941 | Phacochoerus_Species | Phacochoerus |  |
+d2e07906-1966-4c0c-9240-58beef3819a8 | Phalacrocoracidae_Family | Phalacrocoracidae |  |
+ab105a35-7961-44b5-8585-3ffc5c4e1875 | Phalacrocorax_Species | Phalacrocorax |  |
+4eae4c62-e867-465a-a1f3-536791efa6c4 | Phasianidae_Family | Phasianidae |  |
+acc571ec-55fc-4254-933b-481a95d6128e | Phataginus_Species | Phataginus |  |
+8b5e5f7d-bd68-4d15-94d0-96fe3a4a813c | Philantomba_Species | Philantomba |  |
+58bbfcec-c72c-4e59-a980-214cd62f9bd5 | Phocidae_Family | Phocidae |  |
+0ac3d88f-47f3-4f9f-b954-45e91dd33191 | Phoeniculidae_Family | Phoeniculidae |  |
+a2fbb42d-c818-42fe-830f-9f0b6a892927 | Phoeniculus_Species | Phoeniculus |  |
+fb4f77e7-d232-4a22-8666-35747bc561ef | Pholidota_Order | Pholidota |  |
+75553a3c-b38e-4b6c-90ea-38ab09eb7cb6 | Phyllastrephus_Species | Phyllastrephus |  |
+606e5d59-19ea-41df-9030-bda019c4d2fc | Phylloscopidae_Family | Phylloscopidae |  |
+23aff9c6-bcff-4560-a72d-0d23e80119f3 | Phylloscopus_Species | Phylloscopus |  |
+92feeef9-a442-4473-a84e-eb6ffcaf75fe | Picidae_Family | Picidae |  |
+3df936ae-8137-40a3-889e-59772d50755c | Piciformes_Order | Piciformes |  |
+deb6fcf0-60e6-4038-9b3c-ba7354b5dd71 | Pigeon_Rameron | Columba arquatrix |  |
+9442c9bb-4380-4783-8f92-967271c22873 | Piliocolobus_Species | Piliocolobus |  |
+d4817787-1c5b-4dfe-9251-03c759845951 | Pintade_Huppee | Guttera pucherani |  |
+61b697dd-4da9-803a-90a5-da915de94ad1 | Pitmans_White-toothed_Shrew | Crocidura pitmani | Pitman's Shrew |
+9619e395-2b9c-4531-b9ac-aa338e079689 | Pitta_Species | Pitta |  |
+ffbfae35-9b08-430a-b72f-6710a0325b43 | Pittidae_Family | Pittidae |  |
+dd39bbd5-077c-482e-9d33-bd176116c870 | Plains_Zebra | Equus quagga | Burchell's zebra; common zebra; zebra; Painted Quagga; Chapman's Zebra; Crawshay's Zebra; Damara Zebra; Grant's Zebra; Quagga; Zambezi Zebra |
+4ffcc46b-2896-4338-a188-49283e990f20 | Platalea_Species | Platalea |  |
+c2597dd3-5c74-4756-9967-202773e51869 | Plegadis_Species | Plegadis |  |
+43d141f4-47f1-494e-b589-178df6366a95 | Ploceidae_Family | Ploceidae |  |
+d64de75d-f682-471e-8e94-6f128a9fa9d0 | Ploceus_Species | Ploceus |  |
+31ef4fb6-290e-43b8-8d1e-aef63eff86f4 | Plumed_Guineafowl | Guttera plumifera |  |
+0ffb6df6-8271-4f1f-b16f-5f9f217c0504 | Podicipedidae_Family | Podicipedidae |  |
+f3c2072e-c967-4641-9e6e-aea6b4cfe548 | Podicipediformes_Order | Podicipediformes |  |
+f88bb349-e574-4d3f-9502-ac7d87980115 | Poecilogale_Species | Poecilogale |  |
+3f113e14-e229-4333-8c2e-4c89e56a0f37 | Pogonocichla_Species | Pogonocichla |  |
+994b3e97-81e2-4a32-8338-8104e89ca194 | Poiana_Species | Poiana |  |
+cb5e9efe-bd01-40ef-bc27-a0f4d2fa28c0 | Polyboroides_Species | Polyboroides |  |
+be517a45-bf87-44d3-b244-a6f67baed089 | Porphyrio_Species | Porphyrio |  |
+1afe3d8c-9a47-4490-bed2-d8595508962f | Porzana_Species | Porzana |  |
+9ab7529a-903c-4d38-8af1-64943b448b60 | Potamochoerus_Species | Potamochoerus |  |
+6fc0aefc-6272-4f87-8606-8494d112aaeb | Praomys_Species | Praomys |  |
+37a6a0b2-66bc-4846-a4c0-d6acb15eb777 | Primate | Primates |  |
+3828528d-e97b-4925-816f-9bf1a2a07eba | Proboscidea_Order | Proboscidea |  |
+2b78b7e2-d244-426e-83e8-6d7014270d75 | Procavia_Species | Procavia |  |
+3619739c-4538-4000-841f-5bdc97572461 | Procellariidae_Family | Procellariidae |  |
+e2ad46d2-7c53-4373-8078-b7cf56647e0c | Procellariiformes_Order | Procellariiformes |  |
+e4544a0e-291f-455e-b0eb-4aeada1fa610 | Pronolagus_Species | Pronolagus |  |
+011b5a17-269d-4714-9615-196c76fc21da | Proteles_Species | Proteles |  |
+af802f6b-f21f-4eee-94df-71b4c9836c41 | Protoxerus_Species | Protoxerus |  |
+51d0868a-a525-4b50-a8ab-da4c9ab2d83e | Psittacidae_Family | Psittacidae |  |
+df4e6032-5805-42ba-bead-720522446800 | Psittaciformes_Order | Psittaciformes |  |
+c3916ead-ac66-4683-b990-b5985181cced | Pternistis_Species | Pternistis |  |
+fe832aa2-8622-4acb-9716-1b36aae4455c | Pterodroma_Species | Pterodroma |  |
+49abd4c9-8941-4a49-9fc8-076ea2ff8703 | Pteropodidae_Family | Pteropodidae |  |
+90cad78f-e9b2-479a-848c-1bc30388958e | Puku | Kobus vardonii |  |
+7e19b4de-3bce-4ad0-94d1-7b8621c73895 | Purple_Swamphen | Porphyrio porphyrio |  |
+ad1b17a6-8805-4159-9305-ac9fd57b9329 | Putty-nosed_Monkey | Cercopithecus nictitans | Greater Spot-nosed Guenon; Greater White-nosed Monkey; Putty-nosed Guenon; White-nosed Guenon; Bioko Putty-nosed Monkey; Eastern Putty-nosed Monkey; Nigerian Putty-nosed Monkey; Red-rumped Putty-nosed Monkey; Stampfli's Putty-nosed Monkey |
+6053cac5-648f-42d5-b5f8-b486f16af2cd | Pycnonotidae_Family | Pycnonotidae |  |
+9a01dc97-665d-4022-8d25-07c5e793fc2f | Pycnonotus_Species | Pycnonotus |  |
+54d8286a-ede6-8212-8766-82a209d2c938 | Pygmy_Killer_Whale | Feresa attenuata | Slender Blackfish; Slender Pilot Whale |
+bdf23abe-9419-4ed2-bc55-c9e8b6645285 | Pygmy_Mouse | Mus minutoides | Sub-Saharan Pygmy Mouse; South African Pygmy Mouse; Tiny Pygmy Mouse |
+19f3b071-6d13-87b8-985c-d70c7c12c7e1 | Pygmy_Right_Whale | Caperea marginata | Western Australian Whale |
+e2da9489-5ff3-87fa-b87c-2b9583d691e5 | Pygmy_Sperm_Whale | Kogia breviceps | Lesser Cachalot; Lesser Sperm Whale; Short-headed Sperm Whale |
+537b1cea-8015-5885-9678-35648017dbdb | Pythonidae_Family | Pythonidae |  |
+deaf5677-d5ef-4647-9800-1a2b0c010499 | Quail_Species | Coturnix |  |
+6c09fa63-2acc-4915-a60b-bd8cee40aedb | Rabbit_And_Hare_Family | Leporidae |  |
+0c6d29ce-41a3-4a49-b548-9f2fb340f3f0 | Rallidae_Family | Rallidae |  |
+07324088-05ec-46f4-88d2-5df035162851 | Rallus_Species | Rallus |  |
+091f8a13-1607-8f9e-a318-f4a141597c75 | Ramaris_Beaked_Whale | Mesoplodon eueu |  |
+bd1f2d88-7e64-4f2a-9170-43005cee2b8c | Raphicerus_Species | Raphicerus |  |
+00049ff0-2ffa-4d82-8cf3-c861fbbfa9d5 | Rattus_Species | Rattus |  |
+4bdeabcc-5d59-4b08-bcc5-ad8d71bed131 | Recurvirostra_Species | Recurvirostra |  |
+376bd6ba-d7a0-4925-adc2-3b848fae0d0a | Recurvirostridae_Family | Recurvirostridae |  |
+b81a660b-8fdb-4aa9-8aa7-89d7fe22bcff | Red-tailed_Bristlebill | Bleda syndactylus |  |
+9a77fbb7-1f1d-45c0-b6ef-5b987f0670a5 | Red-tailed_Monkey | Cercopithecus ascanius | Red-tailed Guenon; Black-cheeked Red-tailed Monkey; Black-nosed Red-tailed Monkey; Katanga Red-tailed Monkey; Schmidt's Red-tailed Monkey; Yellow-nosed Red-tailed Monkey |
+efaa7c26-2800-4dc7-8e8a-f581f394dc71 | Red_Bush_Squirrel | Paraxerus palliatus |  |
+9a52e12e-aa3c-4b25-9f1d-13b9d71106e7 | Red_River_Hog | Potamochoerus porcus |  |
+1d64bd22-2a16-8dc4-a044-0863e00ef2e6 | Red_Rock_Rat | Aethomys chrysophilus | Red Aethomys; Red Veld Aethomys; Red Veld Rat |
+9ffddc4a-0add-8421-9da1-c0aa7e32e45f | Reddish-gray_White-toothed_Shrew | Crocidura cyanea | Reddish-gray Shrew |
+4385382e-2007-4b12-a150-54e63bbfee0d | Redness_Tree_Squirrel | Funisciurus anerythrus | Thomas's Rope Squirrel; Redless Tree Squirrel |
+34078f5f-1006-4a79-a62d-e5f0477abb53 | Reedbuck_Species | Redunca |  |
+902a7b82-841f-8f08-84a3-56e8717a9a5e | Rendalls_Serotine | Pseudoromicia rendalli | Rendall's Pipistrelle |
+739a105e-d883-4ff8-9282-7ec44018e6a0 | Reptile | Reptilia |  |
+da1c91cc-61eb-4afb-962c-590995ca9beb | Rhinoceros_Family | Rhinocerotidae | rhino |
+6abb2b09-6797-451d-bf39-b54cdc3d3ddf | Rhinolophidae_Family | Rhinolophidae |  |
+09c06793-4426-49a9-bcf6-a2fff0e1ab61 | Rhinolophus_Species | Rhinolophus |  |
+d706b62d-665c-4cbc-a64c-c3887a94a36b | Rhipidura_Species | Rhipidura |  |
+8fb6232c-58c1-43af-bd91-9f167d97882f | Rhipiduridae_Family | Rhipiduridae |  |
+10087b2e-63f7-4f57-bab2-817be5084d46 | Rhynchocyon_Species | Rhynchocyon |  |
+d2309561-3fe4-4e7d-88ee-429be08ef393 | Ribboned_Rope_Squirrel | Funisciurus lemniscatus |  |
+60d846d9-aaca-47bd-bb26-3e9d60ab7592 | Ring-necked_Dove | Streptopelia capicola |  |
+b45ca625-7fe3-814b-bc4a-595f373ac1e9 | Rissos_Dolphin | Grampus griseus | Grampus; Gray Dolphin; Gray Grampus; Risso's Grampus; White-headed Grampus |
+584d7898-020d-4fca-ae51-42c0760c9e0f | Riverine_Rabbit | Bunolagus monticularis | Bushman Hare |
+0c81e77b-f701-4a89-841d-77a63dd78a30 | Roan_Antelope | Hippotragus equinus | Bastergemsbok; Gwanki; Korongo; Kwalataseta |
+a0b99712-0f6a-8951-87f0-a9ae0d437c8f | Roberts_Flat-headed_Bat | Sauromys petrophilus | Flat-headed Free-tailed Bat; Rock-dwelling Flat-headed Bat; Rock-loving Flat-headed Bat |
+9300851f-35be-89b5-8b6c-abf774278d31 | Roberts_Shaggy_Rat | Dasymys robertsii | Roberts's Dasymys |
+57b0f612-6149-8d64-a499-992496cbdb6f | Robust_Golden_Mole | Amblysomus robustus |  |
+4b7d3cff-8c0a-49b3-a8c0-a2e28f156818 | Rock_Dove | Columba livia |  |
+ebe71a3a-68bb-48bd-b3d9-b6b311882cee | Rock_Hyrax | Procavia capensis | dassie; rock dassie; rock rabbit; Klipdassie; Abyssinian Hyrax; Cape Hyrax; Johnston Hyrax; Kaokoveld Hyrax; Western Hyrax |
+90d950db-2106-4bd9-a4c1-777604c3eada | Rodent | Rodentia |  |
+4299492e-80b1-81d9-8cf5-66550b28607a | Roosevelts_White-toothed_Shrew | Crocidura roosevelti | Roosevelts Shrew |
+4cc6c63c-c493-8223-aab1-048bf3b0f302 | Rosevears_Striped_Grass_Mouse | Lemniscomys roseveari | Rosevear's Lemniscomys |
+5c5096b1-cb49-4186-98b8-6486f3f0be19 | Ross_Turaco | Musophaga rossae | ross's turaco |
+6f1ccb50-9bb4-8283-a231-10e2b0c56568 | Rough-haired_Golden_Mole | Chrysospalax villosus |  |
+f75c3586-acad-8629-b1fd-6aea9899c462 | Rough-toothed_Dolphin | Steno bredanensis | Slopehead |
+22c7e839-3ccc-8f2b-b02c-80e4ea1b3771 | Rowleys_Vlei_Rat | Otomys rowleyi |  |
+8bc17f22-385f-8a5b-84c4-460880fdda52 | Rudds_Bristle-furred_Rat | Uranomys ruddi | Rudd's Mouse; White-bellied Brush-furred Rat |
+3ecad944-afa5-4d6e-ab53-8a5dd477057a | Rufous-nosed_Rat | Oenomys hypoxanthus | Common Rufous-nosed Rat; Common Oenomys; Common Rufous-toothed Rat |
+00188c49-d8e4-8a39-9f49-15a92e58b46d | Rupicolous_African_Dormouse | Graphiurus rupicola | Namaqua Rock Dormouse; Stone Dormouse |
+d0f6c183-f339-892c-a99d-142e4a99286e | Ruppells_Bat | Vansonia rueppellii | Rüppell's Pipistrelle; Rüppell's Pipistrelle Bat |
+b6fc0dae-fc4b-8893-8000-70faa87d2636 | Ruppells_Horseshoe_Bat | Rhinolophus fumigatus | Abyssinian Horseshoe Bat; Smoky Horseshoe Bat |
+00696dba-0531-8e69-bf64-430feda8fe77 | Rusty_Pipistrelle | Pipistrellus rusticus | Rustic Pipistrelle; Rusty Bat; Rusty Pipistrelle Bat |
+2032f6c0-3537-4316-a0d7-1e754d42ed80 | Sable_Antelope | Hippotragus niger | Swartwitpens; Black-black Sable; Giant Sable; Southern Sable Antelope; Roosevelt's Sable Antelope |
+911930ec-9eac-431f-b4a6-a52a67c96bab | Sagittariidae_Family | Sagittariidae |  |
+a6f9096b-aa20-410c-805a-a62f924e0b28 | Sagittarius_Species | Sagittarius |  |
+55a78a40-c93c-8d30-ae1e-aa7203e18570 | Sakeji_Horseshoe_Bat | Rhinolophus sakejiensis |  |
+6be3adbb-fbf9-8fd9-be3c-ad12fddaa92c | Sanborns_Epauletted_Fruit_Bat | Epomophorus grandis |  |
+818bd843-941e-4b4e-9278-96ec51bc61be | Sarothrura_Species | Sarothrura |  |
+da6a652f-fb45-493c-ac78-23de0b9f65c3 | Saxicola_Species | Saxicola |  |
+ef915504-f0cd-4e41-9cfa-b8f3e134e8ad | Scaly_Francolin | Pternistis squamatus |  |
+182dcad2-4fdd-4386-807d-8ff3eaa21f4a | Schalows_Turaco | Tauraco schalowi | schalow's turaco |
+43ac16aa-9e56-894e-bee9-2f7812374020 | Schlieffens_Serotine | Nycticeinops schlieffenii | Schlieffen's Twilight Bat; Schlieffen's Bat |
+8b9f8c1b-f54f-892c-9199-3dfab283a33f | Schrebers_Yellow_Bat | Scotophilus nigrita | Giant House Bat; Giant Brown House Bat; Giant Yellow House Bat; Giant Brown Bat; Schreber's Brown Bat |
+6a737c13-1869-4e4e-9edb-2bfd9b78e5d1 | Scincidae_Family | Scincidae |  |
+e4d1e892-0e4b-475a-a8ac-b5c3502e0d55 | Sciuridae_Family | Sciuridae |  |
+88a54afe-71de-4833-b420-86630f9dfd86 | Sciurus_Species | Sciurus |  |
+fa88c8a7-75d0-8dd6-bc60-8f1cc3c1db8a | Sclaters_Golden_Mole | Chlorotalpa sclateri |  |
+5c2879bc-157e-8f01-bba2-588c4ad3a267 | Sclaters_Mouse_Shrew | Myosorex sclateri | Sclater's Tiny Mouse Shrew |
+d5093595-980d-47ea-9c62-47e718daf0b1 | Scleroptila_Species | Scleroptila |  |
+77422e63-73da-492f-ac71-994e247ad7f1 | Scolopacidae_Family | Scolopacidae |  |
+202a7a08-36d3-494b-bc27-d1268a3a2ab8 | Scotocercidae_Family | Scotocercidae |  |
+5c67eb8f-bb24-4d76-a696-d3d2e43222f0 | Scotopelia_Species | Scotopelia |  |
+2a454390-09b9-45dc-b747-00657e92cf8c | Scrub_Hare | Lepus saxatilis | hare; Savanna Hare |
+62e231a7-567c-4264-a621-4f690ba783a6 | Secretarybird | Sagittarius serpentarius | secretary bird |
+0be64754-9cad-851b-a73e-7c8f99765176 | Sei_Whale | Balaenoptera borealis | Coalfish Whale; Northern Rorqual; Pollack Whale; Rudophi's Rorqual; Northern Sei Whale; Southern Sei Whale |
+4a4d7b89-cc1e-814f-8e94-f8dec7d1cb0c | Selinda_Rock_Rat | Aethomys silindensis | Selinda Aethomys; Selinda Veld Rat |
+390058af-de10-88b7-b93b-94da0b5d4a1d | Selous_Mongoose | Paracynictis selousi |  |
+a7ea6b53-7a18-808f-80cf-fa60ac586529 | Selous_Spiny_Mouse | Acomys selousi |  |
+573c85b2-4dac-406f-bcd2-ab2448fd234c | Serval | Leptailurus serval |  |
+9cffaa71-f31f-46c6-bf27-1f2e7e3c18d1 | Servaline_Genet | Genetta servalina |  |
+eefcc088-b219-8da6-80b9-2e804863815c | Setzers_Hairy-footed_Gerbil | Gerbilliscus setzeri | Namib Brush-tailed Gerbil |
+04709c19-bfba-82ab-9371-d78681572dac | Setzers_Mouse | Mus setzeri | Setzer's Pygmy Mouse |
+d01ab860-9754-4e1b-a126-face12390a6a | Sharpes_Grysbok | Raphicerus sharpei | sharpe's grysbok; Northern Grysbok; Limpopo Grysbok |
+eeaed309-364a-87bf-a20b-9cd8c78bc8d2 | Shepherds_Beaked_Whale | Tasmacetus shepherdi | Tasman Beaked Whale; Tasman Whale; Tasmanian Beaked Whale |
+d4765415-9da6-4314-ac6b-a37cf8cf780f | Sheppardia_Species | Sheppardia |  |
+d0e704ad-ec46-8feb-808a-252dae6439b7 | Short-eared_Pygmy_Rock_Mouse | Petromyscus monticularis | Brukkaros Pygmy Rock Mouse |
+57a6ddae-2444-8dc3-a73f-4ec2e9f0ae1b | Short-finned_Pilot_Whale | Globicephala macrorhynchus | Pacific Pilot Whale; Southern Blackfish; Southern Pothead Whale |
+2ab4b645-92ca-8dae-8e15-16f131d9846f | Short-snouted_Sengi | Elephantulus brachyrhynchus | Short-snouted Elephant-shrew |
+2175f08a-4175-4b35-81bc-43d71f7eb2dc | Short-tailed_Shearwater | Ardenna tenuirostris |  |
+9dc96896-cdb7-8fe8-b2fd-4d47dec4f69b | Short-winged_Free-tailed_Bat | Mops brachypterus | Short-winged Mops Bat; Sierra Leone Free-tailed Bat; Sierra Leone Mops Bat; White-fingered Free-tailed Bat |
+853e3a0d-a25b-81da-b1f3-9dea7a54f06b | Shortridges_Multimammate_Mouse | Mastomys shortridgei | Shortridge's Mastomys |
+8e4213fb-a268-8f95-9bfe-2f9cdbb7929d | Shortridges_Pygmy_Rock_Mouse | Petromyscus shortridgei | Kaokoveld Pygmy Rock Mouse; Shortridge's Rock Mouse |
+ebea0d05-8a2f-875e-8f2c-674fc655783a | Shortridges_Thallomys | Thallomys shortridgei | Shortridge's Rat |
+6209ed45-5ed5-46b7-9e9f-991ea0965692 | Side-striped_Jackal | Canis adustus | jackal |
+607f8db2-a077-46b7-b9e4-35a746b98210 | Silvery-cheeked_Hornbill | Bycanistes brevis |  |
+32273fce-0804-8039-b7c7-7edc4b505fe3 | Single-striped_Grass_Mouse | Lemniscomys rosalia | Single-striped Lemniscomys; Single-striped Mouse |
+d9c50039-e19a-4e9f-915e-f67dfadb0caa | Sitatunga | Tragelaphus spekii | East African Sitatunga; Marsh Buck; Lake Victoria Sitatunga; Nkosi Island Sitatunga; Western Sitatunga; Western Marsh Buck; Nile Sitatunga; Nile Marsh Buck; Zambezi Sitatunga; Selous's Sitatunga; Zambezi Marsh Buck |
+006959ea-d591-404e-b457-505aaa7d80dc | Sittidae_Family | Sittidae |  |
+12eb667f-38cb-4f48-84dd-a0accc52716d | Slate-coloured_Boubou | Laniarius funebris |  |
+d12c6a16-9dba-4ee6-af38-80e9c2adb3a9 | Slender-billed_Greenbul | Stelgidillas gracilirostris |  |
+f5d6424c-c831-88dc-bb30-3bd882fa0c6b | Sloggetts_Vlei_Rat | Otomys sloggetti | Ice Rat; Sloggett's Rat |
+8d7030df-93cf-4251-99c9-dc951bd8b7a7 | Small-eared_Dormouse | Graphiurus microtis | Noack's African Dormouse; Large Savanna African Dormouse; Small-eared African Dormouse; Woodland Dormouse |
+24518214-4e34-8265-831e-1432a19133c7 | Small-footed_White-toothed_Shrew | Crocidura parvipes | Small-footed Shrew |
+2168758b-82c5-8bbd-bc9d-f9a2e2fa5b3d | Smithers_Horseshoe_Bat | Rhinolophus smithersi |  |
+b509dbd0-97bd-44cf-9aea-116e3796c328 | Smiths_Bush_Squirrel | Paraxerus cepapi | smith's bush squirrel |
+b9d7b381-dea6-8851-b491-85aaf9ec2c8f | Smiths_Red_Rock_Hare | Pronolagus rupestris |  |
+6f163a62-0b21-4a90-8ac3-9ef8aca06dc6 | Smutsia_Species | Smutsia |  |
+bf67d4d9-85ae-46c6-ad99-479d18c0692c | Snowy-crowned_Robin-chat | Cossypha niveicapilla |  |
+f2d47658-eb55-876d-a9b5-742151550d0e | Somali_Serotine | Neoromicia somalica | Somali Pipistrelle Bat; Somali Serotine Bat |
+26a96746-25c9-406e-b3a1-1658f81ae0af | Soricidae_Family | Soricidae |  |
+ac76dbcb-cff6-81e6-8c1b-b75ff79a8be8 | South_African_Ground_Squirrel | Geosciurus inauris |  |
+9766394f-2509-8dd2-b8b4-0e14825987b9 | South_African_Mouse_Shrew | Myosorex varius | Forest Shrew |
+7acca5d7-1c4d-89ad-8d03-2098891ccdec | South_African_Thicket_Rat | Grammomys dolichurus | Common Grammomys; Woodland Grammomys; Woodland Mouse; Woodland Thicket Mouse |
+f8205076-49a2-8a1a-97a0-4e4f2a1ab809 | South_East_African_Vlei_Rat | Otomys auratus |  |
+c860e1ec-3555-8d02-80fb-b1a4ca672fb7 | Southern_African_Hedgehog | Atelerix frontalis | Cape Hedgehog; South African Hedgehog |
+5a3e0fb2-733e-8bcf-9112-d8976cf3244d | Southern_African_Multimammate_Mouse | Mastomys coucha | Southern African Mastomys |
+4176b452-c078-8a55-b237-d746d4a44dbe | Southern_African_Pouched_Mouse | Saccostomus campestris | Cape Pouched Mouse |
+709a1dd1-1ad1-8c64-ba10-07483b2df84b | Southern_African_Spiny_Mouse | Acomys spinosissimus | Least Spiny Mouse; Southern Spiny Mouse |
+3e9c61aa-1e56-8ff2-9944-f431d3391b43 | Southern_African_Vlei_Rat | Otomys irroratus |  |
+47b5b91d-cda5-4a06-9bee-72295b1fb16d | Southern_Black-flycatcher | Melaenornis pammelaina |  |
+ca4e9a4b-1525-8770-aa2a-142d63f30a8f | Southern_Black_Crested_Mangabey | Lophocebus opdenboschi | Opdenbosch’s Crested Mangabey; Opdenbosch’s Mangabey; Southern Black Mangabey |
+09edfa5b-376b-8357-b62b-cf7c9968e600 | Southern_Bottlenose_Whale | Hyperoodon planifrons | Antarctic Bottlenose; Flatheaded Bottlenosed Whale; Flower's Bottle-nosed Whale; Pacific Beaked Whale |
+b8de3974-2e61-8d9f-bfb2-1db81f1c4025 | Southern_Bushbuck | Tragelaphus sylvaticus | Ethiopian Highlands Bushbuck; Eastern Coastal Bushbuck; Chobe Bushbuck; Cape Bushbuck; Limpopo Bushbuck; Zambezi Bushbuck; Uganda Bushbuck; Kavirondo Bushbuck; Maasai Bushbuck; Somali Bushbuck; Menelik's Bushbuck; Imbabala |
+6aa058b7-9d42-823a-888e-ed2fc2fa6add | Southern_Elephant_Seal | Mirounga leonina | South Atlantic Elephant Seal; Southern Sea Elephant |
+adb6e536-670c-8f20-9115-6bc1cdd184ed | Southern_Giant_Pouched_Rat | Cricetomys ansorgei |  |
+e767b4f8-81c2-8542-9181-3fd686e97b46 | Southern_Giraffe | Giraffa giraffa | South African Giraffe; Angolan Giraffe; Smoky Giraffe; Cape Giraffe |
+e8082989-aa2f-4aa6-a457-19adfd77fabc | Southern_Ground-hornbill | Bucorvus leadbeateri | ground hornbill |
+b23f7140-41a7-8938-a61b-962fe13030b6 | Southern_Lechwe | Kobus leche | Upemba Lechwe; Kafue Flats Lechwe; Kafue Lechwe; Black Lechwe; Red Lechwe |
+97eb199c-2c08-8d22-90b0-47b32a6844e1 | Southern_Lesser_Galago | Galago moholi | Mohol Galago; Moholi Bushbaby; Moholi Galago; South African Galago; South African Lesser Galago |
+3a9f0970-6ab5-4c79-992d-660005f7655f | Southern_Needle-clawed_Galago | Euoticus elegantulus | Elegant Galago; Elegant Needle-clawed Galago; Southern Needle-clawed Bushbaby; Western Needle-clawed Bushbaby; Western Needle-clawed Galago |
+c62da0b6-bc17-8c95-b888-06e5dc502dd1 | Southern_Reedbuck | Redunca arundinum | Common Reedbuck; Zambian Reedbuck |
+0808704e-d0ba-8796-9a60-24c206035bcb | Southern_Right-whale_Dolphin | Lissodelphis peronii | Mealy-mouthed Porpoise; Peron's Dolphin |
+c62369c4-0ad9-83e7-ac65-b0cd71af2fa1 | Southern_Right_Whale | Eubalaena australis |  |
+9e27b210-e42e-83bb-b5d4-c75fd1d5f2f0 | Southern_Savanna_Gerbil | Gerbilliscus validus |  |
+0101aaae-4c9e-8d10-97eb-a05b5317db29 | Southern_Silvery_Mole-rat | Heliophobius argenteocinereus | Silky Mole-rat; Silky Mole Rat; Southern Sikly Mole Rat |
+f0a4837c-1fe4-8839-b942-3c2cf27427c8 | Southern_Talapoin_Monkey | Miopithecus talapoin | Angolan Talapoin Monkey |
+74ea542e-855f-436c-980f-ab33014de432 | Southern_Tree_Hyrax | Dendrohyrax arboreus | Tree Dassie |
+8b07bdb4-0351-426e-9fc0-f0d8c59655b6 | Spatula_Species | Spatula |  |
+c18ec11f-4214-8534-bce6-46209f4bfff2 | Spectacled_African_Dormouse | Graphiurus ocularis | Gemsbokmuis; Namtap |
+78836020-166b-8bfb-98c8-acfca988d53b | Sperm_Whale | Physeter macrocephalus | Cachalot; Pot Whale; Spermacet Whale |
+2bb66954-24f0-4367-817d-a078b09c9376 | Spheniscidae_Family | Spheniscidae |  |
+5e30256e-1508-4ba7-b032-eeff98056f47 | Sphenisciformes_Order | Sphenisciformes |  |
+4f3bab8f-e476-4a66-958d-e325cefd2752 | Spider | Araneae |  |
+889f8b59-cb22-40ed-bd0b-583f7e0f319c | Spilopelia_Species | Spilopelia |  |
+87c48998-5970-8b5f-a9b1-e5449496b266 | Spinner_Dolphin | Stenella longirostris | Long-beaked Dolphin; Long-snouted Dolphin; Pantropical Spinner Dolphin; Gray's Spinner Dolphin; Central American Spinner Dolphin; Eastern Spinner Dolphin; Dwarf Spinner Dolphin |
+65e2d5da-28fd-88c2-8067-b6dd95c305cb | Spotted-necked_Otter | Hydrictis maculicollis |  |
+7a21e8fa-243b-8557-96b8-ef5c9f572876 | Spotted_Free-tailed_Bat | Mops bivittatus | Spotted Gland-tailed Bat; Spotted Wrinkle-lipped Bat |
+dce8d520-a3f6-4ed7-a434-bfe98f81a03d | Spotted_Hyaena | Crocuta crocuta | spotted hyena; hyena |
+ba9611a3-432b-472e-91d7-4578b6f78478 | Spotted_Thick-knee | Burhinus capensis |  |
+56687d14-5a22-4e2e-b23e-feb82a68f59a | Spring_Hare | Pedetes capensis | springhare; Southern African Springhare; South African Spring Hare; Southern African Springhaas |
+15d23ca7-886e-4336-ae87-e364c0f50d3a | Springbok | Antidorcas marsupialis | Cape Springbok; Kalahari Springbok; Angolan Springbok |
+9fb5a8a2-0dfd-49f2-80e9-6bc78048c532 | Square-tailed_Drongo | Dicrurus ludwigii |  |
+eac4580e-6f1b-8793-ac85-96ce45764c21 | Stanleys_Serotine | Laephotis stanleyi |  |
+c582e165-1d76-4520-bea6-f2c516fbb0a2 | Steenbok | Raphicerus campestris |  |
+d9257b2e-3e24-49a3-86e5-613e42caa632 | Stelgidillas_Species | Stelgidillas |  |
+b56531fb-dd26-444c-896e-606e3a20fdc7 | Stenostiridae_Family | Stenostiridae |  |
+4cf73316-2e84-4066-adad-b41de29ae023 | Stephanoaetus_Species | Stephanoaetus |  |
+8462836a-bd23-4c8e-8fe7-10003de2eca7 | Steppe_Eagle | Aquila nipalensis |  |
+b7d828cd-cdc5-557c-8018-ade5360d12f5 | Stigmochelys_Species | Stigmochelys |  |
+9d3c1487-1d47-846f-a5da-148f41f507dd | Strap-toothed_Whale | Mesoplodon layardii | Layard's Beaked Whale; Strap-toothed Beaked Whale |
+39d7c61c-abc9-400b-8371-768fc222f934 | Streptopelia_Species | Streptopelia |  |
+2ec9f24f-e0d5-4f0a-97b2-f89a17f20f6e | Striated_Heron | Butorides striatus |  |
+932d98e1-ff8c-4a3a-94c4-1bf237169d2b | Strigidae_Family | Strigidae |  |
+b3810368-735d-8377-bef3-981037a58e4d | Striped_Bush_Squirrel | Paraxerus flavovittis |  |
+28a19fb6-a04f-8b67-bc3e-081aa4ac0234 | Striped_Dolphin | Stenella coeruleoalba | Blue-white Dolphin; Euphrosyne Dolphin; Gray's Dolphin; Meyen's Dolphin; Streaker Porpoise; Whitebelly |
+2d955b28-00f5-8734-89b1-37181130214f | Striped_Roundleaf_Bat | Macronycteris vittata | Striped Leaf-nosed Bat |
+940dd938-f4f3-4c35-ad4c-681d954cf84d | Strix_Species | Strix |  |
+42e64ac8-eff7-4d79-8113-63017611128e | Struthio_Species | Struthio |  |
+c97423a1-bf30-432d-bc5e-84469a6b314d | Struthionidae_Family | Struthionidae |  |
+8b494152-2103-40f7-9d3a-c13f14c3e80e | Struthioniformes_Order | Struthioniformes |  |
+4e06478b-db13-4f90-9165-3a813f1e4da1 | Sturnidae_Family | Sturnidae |  |
+103ad4f6-8ff8-46e4-bb21-2736a4f31991 | Sturnus_Species | Sturnus |  |
+c9db7717-4321-8b6f-80f7-5c8e35e15a88 | Subantarctic_Fur_Seal | Arctocephalus tropicalis | Amsterdam Island Fur Seal |
+ac6a6bc6-a5f8-4a9f-9596-f34fb1f01ccf | Suidae_Family | Suidae |  |
+74d054dd-e808-449c-a4e5-976a85e5d7b5 | Suliformes_Order | Suliformes |  |
+5e004369-fd5f-4402-92ee-454122056175 | Suncus_Species | Suncus |  |
+61d300a7-5951-8c7c-87e8-bae94e049ce6 | Sundevalls_Roundleaf_Bat | Hipposideros caffer | Cape Leaf-nosed Bat; Common African Leaf-nosed Bat; Lesser Leaf-nosed bat; Sundevall's Leaf-nosed Bat |
+abf77408-5899-8e70-bbcc-ad114c2109ef | Sundevalls_Thallomys | Thallomys paedulcus | Acacia Rat; Acacia Thallomys |
+7b40cf9f-0dae-431d-a541-7d465845ff97 | Suni | Nesotragus moschatus | Zanzibar Suni; Coastal Suni; Mountain Suni; Livingstone's Suni |
+86dc57e4-af53-4640-afce-b0030e0cd617 | Suricata_Species | Suricata |  |
+a0c46acc-fd6a-45b2-9f11-b701129b2633 | Sus_Species | Sus |  |
+cb90a4d4-3e8d-4a31-b5ea-961f50bfc08b | Svynnertons_Bush_Squirrel | Paraxerus vexillarius | svynnerton's bush squirrel; Swynnerton's Bush Squirrel |
+abbcf1a7-7094-8dfb-8e3f-a2637dc75362 | Swamp_White-toothed_Shrew | Crocidura mariquensis | Swamp Musk Shrew |
+7fbf5731-efe6-847b-9612-6c296d371ab0 | Swinnys_Horseshoe_Bat | Rhinolophus swinnyi | Roberts's Horseshoe Bat; Gorongosa Horseshoe Bat; Least Horseshoe Bat |
+aa3f426e-86b9-4a8d-b9fc-30526afd0c3d | Sylvia_Species | Sylvia |  |
+28f44e27-eb9b-435d-9257-9ba0a1aaea2c | Sylvicapra_Species | Sylvicapra |  |
+d5c60891-ec16-428a-90e5-e92e3f061dcc | Sylviidae_Family | Sylviidae |  |
+873523d2-c3e0-48c9-8cf0-27897279982a | Syncerus_Species | Syncerus |  |
+704a9d6b-75ac-40f8-9e6f-4b6d73dacd4e | Synoicus_Species | Synoicus |  |
+ab9f1081-b1cf-4c62-bf00-c68d79ea7f91 | Tachybaptus_Species | Tachybaptus |  |
+ccfe2d28-5215-4886-a3dd-e0aa7bcf4430 | Tadorna_Species | Tadorna |  |
+75c4fca9-364b-4215-87d6-015d8a83057a | Tambourine_Dove | Turtur tympanistria |  |
+22fe42e3-92dc-8524-8ebe-75f316ae4ebc | Tanzanian_Vlei_Rat | Otomys lacustris | Lake Vlei Rat |
+3d7c660d-03cf-8224-878a-28ceb5095cbf | Target_Rat | Stochomys longicaudatus |  |
+4e635e54-1ce8-4e92-ae4b-42295b8a22f2 | Tauraco_Species | Tauraco |  |
+0767cebc-9633-4092-85ed-7cd8e4a508cd | Tawny_Eagle | Aquila rapax |  |
+832cb2fd-3361-852f-a9ff-abb7e5913dce | Temmincks_Myotis | Myotis tricolor | Cape Hairy Bat; Cape Myotis; Temminck's Hairy Bat; Temminck's Mouse-eared Bat; Three-colored Bat |
+6d26e961-9357-8dc7-ae57-4d32367f39f5 | Temmincks_Mysterious_Bat | Nycticeius aenobarbus |  |
+e98f4295-6a6b-4283-be43-f0a004416569 | Tenrecidae_Family | Tenrecidae |  |
+77bffa18-8335-4054-ac80-6c478a767f58 | Terathopius_Species | Terathopius |  |
+b8d01915-c527-4316-999a-d3160a3f1d5b | Terpsiphone_Species | Terpsiphone |  |
+0c5a74e4-c35d-80dd-a831-f7fe2e121062 | Tete_Rock_Rat | Aethomys ineptus | Tete Aethomys; Tete Veld Aethomys; Tete Veld Rat |
+f6d9559b-52a8-5aa1-a8ca-55e944b6b262 | Theraphosidae_Family | Theraphosidae |  |
+8c3a4d44-b86e-4678-b39c-bbc13b88aecd | Thick-tailed_Greater_Galago | Otolemur crassicaudatus | thick-tailed bushbaby; bushbaby; Brown Greater Galago; Garnett's Greater Galago; Greater Bushbaby; Greater Galago; Large-eared Greater Galago; Miombo Silver Galago; Northern Silver Galago; South African Thick-tailed Galago; Tanganyika Thick-Tailed Galago |
+057cead0-fcfd-8459-86f7-05ff04678b20 | Thin_Mouse_Shrew | Myosorex tenuis |  |
+d6820ab5-a498-49da-ad08-090b65ea896a | Thomas_Dwarf_Galago | Galagoides thomasi | thomas's dwarf galago; Thomas's Bushbaby; Thomas's Dwarf Bushbaby; Thomas's Galago |
+8c5f6dc5-9d03-8c53-8762-2340dad94a77 | Thomas_Mouse | Mus sorella | Sorella Pygmy Mouse |
+b6df373d-6416-833b-8cac-c87ea81fa776 | Thomas_Rock_Rat | Aethomys thomasi | Thomas's Aethomys; Thomas's Veld Rat |
+1578f6c9-f914-4f84-b660-65b3f83f5c1a | Threskiornis_Species | Threskiornis |  |
+5109a44b-6750-45b1-b543-ada8217bdbad | Threskiornithidae_Family | Threskiornithidae |  |
+584ddaa4-efd5-4611-b416-78e349f5aec6 | Thryonomyidae_Family | Thryonomyidae |  |
+0b0aa8aa-cc98-4a52-ae45-3bb2a373ea5b | Thryonomys_Species | Thryonomys |  |
+d8ef0fd4-579b-864e-aa95-3580ff280405 | Tiny_Fat_Mouse | Steatomys parvus | Tiny African Fat Mouse |
+e6b0c813-a58e-482c-a805-91ab759afa28 | Tockus_Species | Tockus |  |
+3f197683-19cb-46ed-af19-362c4bcc0bfd | Topi | Damaliscus lunatus | tsessebe; tiang; korrigum; Sassaby; Basterhartebeest; Serengeti Topi; Ruaha Topi; Common Tsessebe; Bangweulu Tsessebe; Coastal Topi; Uganda Topi |
+5ba8987f-b1fa-45f9-b64a-8ed826f0abc4 | Tortoise_Family | Testudinidae |  |
+46e6ff9c-ffab-4266-bb07-cce340411701 | Tragelaphus_Species | Tragelaphus |  |
+e48d899c-eb72-43c0-a64b-198d6d8d0bd8 | Treron_Species | Treron |  |
+b11cabf9-ab80-448f-bba7-966b0643a2df | Tringa_Species | Tringa |  |
+2cbdc785-51f3-4a14-8fd3-c2487e8400b2 | Trogonidae_Family | Trogonidae |  |
+1b3cc923-d236-46b9-adb3-f67164817234 | Trogoniformes_Order | Trogoniformes |  |
+5351aa59-81ba-4c9f-b453-f7a2830ae892 | True_Frogs | Ranidae |  |
+68c3e7db-a03b-83d3-9473-e944598cd56a | Trues_Beaked_Whale | Mesoplodon mirus |  |
+f7d316a3-0c5b-49b7-8bd7-7b116939caab | Trumpeter_Hornbill | Bycanistes bucinator |  |
+fced62b8-0f79-414a-b6c2-1e0c9d038b2e | Tubulidentata_Order | Tubulidentata |  |
+6d236f75-9fbb-888e-8190-687e5be5cb4f | Turbo_White-toothed_Shrew | Crocidura turba | Tumultuous Shrew; Turbo Shrew |
+f1675b99-08c4-46d4-a281-e7b8e2104a24 | Turdidae_Family | Turdidae |  |
+f81f48df-14e5-48b1-97dc-23ecdf6c058b | Turdoides_Species | Turdoides |  |
+10305f48-5dce-47ec-a3fe-17d9b96fddfa | Turdus_Species | Turdus |  |
+13bdcb4c-8b69-431d-92c3-43b982cffacc | Turnicidae_Family | Turnicidae |  |
+d20b480c-82ad-42ca-9798-17a692935cc7 | Turnix_Species | Turnix |  |
+4adcb4cf-9ed3-4596-9f56-931ed644007e | Turtle_Order | Testudines |  |
+a2360a17-94d9-4ee2-9739-363775834f3a | Turtur_Species | Turtur |  |
+cbab703f-e1f1-885e-90ec-62bfb0ffec51 | Typical_Striped_Grass_Mouse | Lemniscomys striatus | Striated Lemniscomys |
+c2d0a6a1-31d3-4259-8839-47155e9d7cf6 | Tyto_Species | Tyto |  |
+b2b8374e-bc9d-4146-a104-7ba93f74232f | Tytonidae_Family | Tytonidae |  |
+b77faa83-5794-8a28-afcf-8ff3c2935106 | Udzungwa_Vlei_Rat | Otomys uzungwensis |  |
+0304e460-2e30-42d0-97a1-1f5a5fe893aa | Upupa_Species | Upupa |  |
+ac7bf440-daf9-4595-94f6-834b4451cfb4 | Upupidae_Family | Upupidae |  |
+ab545853-33d1-847e-bdf0-0af4b6c289be | Van_Zyls_Golden_Mole | Cryptochloris zyli |  |
+0f02f0ca-4d10-4a5c-b68e-6224957694ba | Vanellus_Species | Vanellus |  |
+07c2099d-e586-447e-af63-970f2596d820 | Vangidae_Family | Vangidae |  |
+f429cf4c-10a5-500e-b7c2-d6a4dc07d720 | Varanidae_Family | Varanidae |  |
+2e1c362d-b9a9-86de-89bb-2559c737c54c | Variegated_Butterfly_Bat | Glauconycteris variegata | Butterfly Bat; Leaf-winged Bat |
+5a97d95e-e735-8cfd-afa7-9de13de394ee | Vernays_African_Climbing_Mouse | Dendromus vernayi |  |
+0c9e7cff-05ee-8965-affa-69326791da14 | Verreauxs_Meadow_Mouse | Myomyscus verreauxi | Verreaux's Myomyscus; Verreaux's White-footed Rat; White-footed Mouse |
+0c72ac0d-6ed4-40f4-90ba-215dd1a7de8e | Vervet_Monkey | Chlorocebus pygerythrus | vervet; Black-chinned Vervet Monkey; Hilgert's Vervet Monkey; Pemba Vervet Monkey; Reddish-Green Vervet Monkey; Wittu Islands Vervet Monkey |
+cced8367-14e0-49ef-80cd-0e63bfa240bc | Vespertilionidae_Family | Vespertilionidae |  |
+ecd3a085-fee5-8e67-920d-071fcc334869 | Vincents_Bush_Squirrel | Paraxerus vincenti | Selinda Mountain Squirrel |
+fa89bd8f-4f52-808e-877f-c116cfc63081 | Visagies_Golden_Mole | Chrysochloris visagiei |  |
+78761f5e-64a3-46eb-b4f1-c966cc1ce630 | Vulpes_Species | Vulpes |  |
+a94ebe79-26cc-8aa3-9867-68f8e7bfad78 | Wahlbergs_Epauletted_Fruit_Bat | Epomophorus wahlbergi |  |
+578e82fe-ae7e-4a36-a00d-3ee7779c7899 | Water_Chevrotain | Hyemoschus aquaticus |  |
+b0f1b993-d62c-4b55-b833-5e575a15df05 | Waterbuck | Kobus ellipsiprymnus | Common Waterbuck; Ellipsen Waterbuck; Defassa Waterbuck |
+80d82668-81f1-4ffe-96a5-2325ce78ecf1 | Weasel_Family | Mustelidae |  |
+a5a84a39-1964-82c6-8d05-833cbe43d30e | Weddell_Seal | Leptonychotes weddellii | Weddell's Seal |
+f3d180bc-e797-813f-9373-e7d6e2369bd2 | Welwitschs_Myotis | Myotis welwitschii | Welwitsch's Bat; Welwitsch's Hairy Bat; Welwitsch's Mouse-eared Bat |
+b9a21fdf-fa4b-84b7-83ec-3835e226690a | West-central_Four-striped_Grass_Rat | Rhabdomys bechuanae | West-central South African Rhabdomys; West-central South African Four-striped Grass Rat |
+425d6c2a-1069-80d1-a48f-0b862083df13 | West_African_Manatee | Trichechus senegalensis | African Manatee |
+d3739ec9-6c1a-4e77-8640-175cde6bf021 | Western_Gorilla | Gorilla gorilla | Lowland Gorilla; Cross River Gorilla; Western Lowland Gorilla |
+3a1dc8c0-e561-818a-ab36-25642f951c83 | Western_Rainforest_Thicket_Rat | Thamnomys poensis | Western Rainforest Grammomys |
+830af8b9-34bb-89f3-bf88-99d6b63d8eae | Western_Rock_Sengi | Elephantulus rupestris | Western Rock Elephant-shrew; Smith's Rock Sengi; Smith's Rock Elephant-shrew |
+8b85bbb1-17e3-4da6-8a80-017686f7c510 | Western_Tree_Hyrax | Dendrohyrax dorsalis | Beecroft's Tree Hyrax |
+80f1a85d-5077-4c32-8a8e-ad50074468ef | White-bellied_Bustard | Eupodotis senegalensis |  |
+ab10c22c-2e20-4090-8bb4-e34be88d9571 | White-bellied_Duiker | Cephalophus leucogaster | Gaboon Duiker; Eastern White-bellied Duiker; Western White-bellied Duiker; Uele White-bellied Duiker |
+275ad6f6-caea-8ab4-869e-b65b81efce16 | White-bellied_Free-tailed_Bat | Mops niveiventer | White-bellied Mops Bat |
+2f336cdf-a62f-4587-a516-6e6c74d07353 | White-bellied_Pangolin | Phataginus tricuspis | African White-bellied Pangolin; African Tree Pangolin; Three-cusped Pangolin; Common African Pangolin; Tree Pangolin |
+a9348d61-f328-46e4-a099-07d06b551ae8 | White-bellied_Storm-petrel | Fregetta grallaria |  |
+42e35859-044e-8f86-9ba7-1b20ee3a13e6 | White-bellied_Yellow_Bat | Scotophilus leucogaster | Cretzschmar's Brown Bat; Lesser Yellow House Bat; White-bellied House Bat |
+633cdf4c-e7b3-440d-b25d-71c0df5e885a | White-breasted_Nigrita | Nigrita fusconotus |  |
+55f0ddfa-047b-4971-956f-ddfac7a9f394 | White-chested_Alethe | Chamaetylas fuelleborni |  |
+6a15a2e4-f730-4bb6-8577-f00d91819363 | White-eyed_Slaty-flycatcher | Melaenornis fischeri |  |
+4400eb51-4a85-4119-b6fe-0f333e2b53aa | White-necked_Raven | Corvus albicollis |  |
+a9792565-196e-4cc0-977e-d1c52b04bd3a | White-spotted_Flufftail | Sarothrura pulchra |  |
+b81ecc6d-929f-4e63-82af-1e6137d6710a | White-starred_Robin | Pogonocichla stellata |  |
+8a99a58b-6268-4eea-ae58-e758c3d0f4d3 | White-tailed_Hornbill | Bycanistes fistulator |  |
+37b83705-ecdf-406d-923a-12a736fd56f3 | White-tailed_Mongoose | Ichneumia albicauda |  |
+debd5066-c971-89e2-b4c2-64d562cf07d8 | White-throated_Lesser_House_Bat | Scotoecus albigula | White-bellied Lesser House Bat |
+2a0f122c-5abf-87d6-baac-80fe2910fa74 | White-winged_Serotine | Pseudoromicia tenuipinnis | Slender-winged Pipistrelle Bat; White-winged Bat |
+d59da409-557c-46ad-9373-390ee218142f | White_Rhinoceros | Ceratotherium simum | white rhino; square-lipped rhinoceros; Northern White Rhinoceros; Southern While Rhinoceros |
+667fb393-8c7e-4d2b-8149-e1679d1a1195 | White_Stork | Ciconia ciconia |  |
+180d0da5-5eca-8bbb-8451-b6da8a03bebc | Whytes_Mole-rat | Fukomys whytei | Malawian Mole-rat; Whyte's Mole Rat |
+96debe9f-7452-42c9-87ae-2e6b37f78025 | Wild_Cat | Felis silvestris | European Wildcat; Caucasian Wildcat |
+91bf26a0-e24d-8c3d-9b15-6c8933bd7f3a | Willans_Vlei_Rat | Otomys willani |  |
+1af60be6-2632-8c38-98e0-a8d47546b8b9 | Wilsons_Long-fingered_Bat | Miniopterus wilsoni |  |
+6b05ea90-4148-43cc-9646-27152b787364 | Woodland_Dormouse | Graphiurus murinus | Forest African Dormouse |
+e2bc5cf7-2b78-884e-b99b-64770841f3be | Woodland_Thicket_Rat | Grammomys surdaster | Gray-headed Thicket Rat; Gray-headed Grammomys; Common Grammomys; Woodland Grammomys; Woodland Mouse |
+a7a4d309-156a-88aa-ae98-7e64ec89e79a | Woods_Slit-faced_Bat | Nycteris woodi | Wood's Long-eared Bat |
+d0dfef6d-9250-859b-86b0-41844836ed48 | Woosnams_Broad-headed_Mouse | Zelotomys woosnami | Woosnam's Zelotomys |
+db954e16-fa38-8142-b8c0-71af6d23f7d7 | Xeric_Four-striped_Grass_Rat | Rhabdomys pumilio | Four-striped Field Mouse; Four-striped Grass Mouse; Four-striped Grass Rat; Xeric Four-striped Rhabdomys |
+b9d71614-e824-48df-93bd-162af5675912 | Xerus_Species | Xerus |  |
+3b799133-6737-4df0-bf8b-da20ded02732 | Yellow-backed_Duiker | Cephalophus silvicultor | Western Yellow-backed Duiker; Eastern Yellow-backed Duiker |
+e3a52bdf-0bff-486c-bc16-08616df035f4 | Yellow-lored_Bristlebill | Bleda notatus |  |
+84163799-8cdf-4e84-89bc-7ea3d759407f | Yellow-necked_Francolin | Pternistis leucoscepus |  |
+817d638b-6351-4078-a7ac-c67646404708 | Yellow-spotted_Brush-furred_Rat | Lophuromys flavopunctatus | Buff-spotted Brush-furred Rat; Ethiopian Buff-spotted Brush-furred Rat |
+561b8fe5-75e9-439a-8f24-54fbb7f885be | Yellow-streaked_Greenbul | Phyllastrephus flavostriatus |  |
+890f1772-b71f-41cf-a278-89ac3960e271 | Yellow-whiskered_Greenbul | Eurillas latirostris |  |
+d8b3a56a-5463-8301-b1c8-a88ee43526f2 | Yellow-winged_False-vampire | Lavia frons | African Yellow-winged Bat; Yellow-winged Bat |
+a6179f10-d4f7-472d-8c38-2c54910d1e04 | Yellow_Baboon | Papio cynocephalus | Central Yellow Baboon; Northern Yellow Baboon |
+a51fd282-2db6-4945-bebe-d64e52153bcf | Yellow_Crowned-wagtail | Motacilla flava |  |
+bb8fa94f-f674-8e95-b23b-ecf5268c9fbd | Yellow_Golden_Mole | Calcochloris obtusirostris |  |
+0d32fbce-678b-4de7-94d6-224f16426448 | Yellow_Mongoose | Cynictis penicillata |  |
+278a778b-2ec4-84ee-b586-77c0863f5802 | Zambian_Mole-rat | Fukomys amatus | Zambian Mole Rat |
+9f8530d8-5f67-436f-a987-07799e04a39b | Zapornia_Species | Zapornia |  |
+dff1abeb-acb4-4ea0-909b-9b4895f7d88d | Zorilla | Ictonyx striatus | Striped Polecat |
+7ab8a30f-53ed-40df-9607-9d5cd6a266a6 | Zosteropidae_Family | Zosteropidae |  |
+ea8dcdbf-d556-4452-918d-379e4d73cacf | Zosterops_Species | Zosterops |  |
+13dc1eac-06fd-838f-bdde-60d880e09855 | Zulu_Serotine | Neoromicia zuluensis | Aloe Bat; Aloe Serotine; Zulu Pipistrelle Bat |

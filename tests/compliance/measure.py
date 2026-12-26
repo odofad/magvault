@@ -291,8 +291,10 @@ MEASURES = {
     "kind_literals": ("§14", "project kinds as string literals",
                       lambda: grep(r"""['"](real|temp)['"]""", exclude=SCHEMA, in_strings=True)),
     "action_literals": ("§14", "request actions as string literals",
-                        # A column read by name (`text("requirements")`) is not an action.
-                        lambda: grep(r'(?<!text\()(?<!opt_text\()"(create|merge|approve|rename|requirements|close|reopen|encoder-[a-z]+|job-[a-z]+)"', in_strings=True)),
+                        # A column read by name (`text("requirements")`) is not an action, nor is a
+                        # word of the player's own protocol (`close`).
+                        lambda: grep(r'(?<!text\()(?<!opt_text\()"(create|merge|approve|rename|requirements|close|reopen|encoder-[a-z]+|job-[a-z]+)"',
+                                     exclude=("src/player/",), in_strings=True)),
     "meta_key_literals": ("§14", "meta keys spelled outside src/db.rs",
                           lambda: grep(r"""['"](schema_version|encoder_paused|encoder_backend|encoder_ffmpeg|encoder_settings)['"]""",
                                        exclude=("src/db/",), in_strings=True)),
@@ -335,6 +337,8 @@ MEASURES = {
     "shared_keys_in_screens": ("§20", "F1 handled in a screen, not in the shared key layer (tui/server/keys.rs, tui/client/keys.rs)",
                                lambda: grep(r"KeyCode::F\(1\)", files=tui_files("src/tui/server/") + tui_files("src/tui/client/"),
                                             exclude=("src/tui/server/keys.rs", "src/tui/client/keys.rs"))),
+    "list_moves_by_hand": ("§20", "↑ and ↓ read outside src/tui/nav.rs, so PgUp, PgDn, Home and End do not work there (use nav::moves)",
+                           lambda: grep(r"KeyCode::(Up|Down)\b", files=tui_files("src/tui/"), exclude=("src/tui/nav.rs",))),
     "requests_outside_tracker": ("§20", "server TUI requests sent to serve outside the loop's tracker (tui/server/run.rs)",
                                  lambda: grep(r"\bprojects::submit\(", files=tui_files("src/tui/server/"), exclude=("src/tui/server/run.rs",))),
     "requests_built_by_hand": ("§3", "requests made with Request::new outside src/projects/ (use its typed constructor)",

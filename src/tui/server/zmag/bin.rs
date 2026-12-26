@@ -7,6 +7,7 @@ use super::{Action, App, Ask, Sub, ZAct, ZData};
 use crate::mag::store::MagSize;
 use crate::projects::{Request, RequestAction};
 use crate::tui::input::TextInput;
+use crate::tui::nav;
 use crate::tui::widgets::Note;
 use crate::tui::widgets::{cut, dim, pane, sel};
 use crate::util::human;
@@ -71,8 +72,7 @@ impl App {
         match k.code {
             KeyCode::Esc => self.zmag.sub = Sub::Main,
             KeyCode::Char('r') => return Some(Action::Zmag(ZAct::Load)),
-            KeyCode::Up => b.sel = b.sel.saturating_sub(1),
-            KeyCode::Down => b.sel = (b.sel + 1).min(list.len().saturating_sub(1)),
+            c if nav::moves(c) => b.sel = nav::step(c, b.sel, list.len()),
             KeyCode::Char(' ') => {
                 let id = list.get(b.sel)?.id.clone();
                 match b.marked.iter().position(|m| *m == id) {

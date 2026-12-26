@@ -54,8 +54,18 @@ pub const LOCATIONS_CACHE: StateFile = StateFile { name: "locations.cache", what
 /// The server's people list, as last read (`magvault-people/1`, PLAN.md D39).
 pub const PEOPLE_CACHE: StateFile = StateFile { name: "people.cache", what: "the server's people list" };
 
+/// The server's catalogue (`magvault-catalogue/1`, PLAN.md D41): what this client logs from.
+pub const CATALOGUE: StateFile = StateFile { name: "catalogue-1.sqlite", what: "the server's catalogue" };
+
+/// The changes made in Logging here, a file each, until the catalogue has them
+/// (`magvault-outbox/1`, PLAN.md D41).
+pub const OUTBOX: StateFile = StateFile { name: "outbox", what: "Logging's changes on their way to the server" };
+
+/// The animals last picked in Logging here (`magvault-recent-animals/1`, PLAN.md D60).
+pub const RECENT_ANIMALS: StateFile = StateFile { name: "recent-animals.txt", what: "the animals last picked here" };
+
 /// Every client state file.
-pub const FILES: [StateFile; 10] = [
+pub const FILES: [StateFile; 13] = [
     TEMPS,
     DUMPS,
     ISSUES,
@@ -66,6 +76,9 @@ pub const FILES: [StateFile; 10] = [
     ASSIGNMENTS_CACHE,
     LOCATIONS_CACHE,
     PEOPLE_CACHE,
+    CATALOGUE,
+    OUTBOX,
+    RECENT_ANIMALS,
 ];
 
 /// The client's folder on a staging disk: what is on that disk travels with it.
@@ -110,7 +123,10 @@ mod tests {
                 "role.cache",
                 "assignments.cache",
                 "locations.cache",
-                "people.cache"
+                "people.cache",
+                "catalogue-1.sqlite",
+                "outbox",
+                "recent-animals.txt"
             ]
         );
         assert!(FILES.iter().all(|f| !f.what.is_empty()));

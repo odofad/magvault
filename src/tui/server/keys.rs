@@ -4,6 +4,7 @@
 
 use super::{Action, App, Module, Popup, Screen, MODULES, WAITING};
 use crate::projects::{Request, RequestAction};
+use crate::tui::nav;
 use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -27,7 +28,7 @@ impl App {
         // asks a question, where every key is the screen's.
         if self.at_rest() {
             match k.code {
-                KeyCode::F(1) => {
+                KeyCode::F(1) | KeyCode::Char('?') => {
                     self.popup = Some(Popup::Help);
                     return None;
                 }
@@ -64,10 +65,7 @@ impl App {
     fn at_rest(&self) -> bool {
         match self.screen {
             Screen::Dashboard | Screen::Projects | Screen::Encoder | Screen::Bins | Screen::Logs => true,
-            Screen::Logging => {
-                let l = &self.log;
-                !l.ask_discard && l.chooser.is_none() && l.edit.is_none() && !l.leaving
-            }
+            Screen::Logging => self.log.at_rest(),
             Screen::Library => {
                 let l = &self.lib;
                 l.naming.is_none() && l.picker.is_none() && !l.search.as_ref().is_some_and(|s| s.typing)
@@ -90,12 +88,8 @@ impl App {
         }
         match k.code {
             KeyCode::Char('q') => Some(Action::Quit),
-            KeyCode::Up => {
-                self.dsel = self.dsel.saturating_sub(1);
-                None
-            }
-            KeyCode::Down => {
-                self.dsel = (self.dsel + 1).min(self.menu().len() - 1);
+            c if nav::moves(c) => {
+                self.dsel = nav::step(c, self.dsel, self.menu().len());
                 None
             }
             KeyCode::Enter => {
@@ -130,7 +124,7 @@ impl App {
             }
             Module::Logging => {
                 self.screen = Screen::Logging;
-                self.log = super::logging::Logbook::default();
+                self.log = crate::tui::logging::Logbook::default();
                 Some(Action::LogLoad)
             }
             Module::Library => Some(self.open_library()),
@@ -230,6 +224,8 @@ mod tests {
 
     #[test]
     fn the_shared_keys_mean_the_same_on_every_screen_at_rest() {
+        // Logging's exceptions (PLAN.md D60): Space plays, the digits set the shot size,
+        // [ ] ← → move in the clip, and d is the description.
         let screens = [
             Screen::Dashboard,
             Screen::Projects,

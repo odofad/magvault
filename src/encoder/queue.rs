@@ -678,16 +678,18 @@ mod tests {
             facts: &Default::default(),
         };
         mags::insert(&db, &m).unwrap();
-        for (id, rel) in [("c1", "A/C1.MP4"), ("c2", "A/C2.MP4")] {
+        for (id, rel, number) in [("c1", "A/C1.MP4", 1), ("c2", "A/C2.MP4", 2)] {
             let c = mags::NewClip {
                 id,
                 mag_id: "m",
                 relative_path: rel,
+                number,
                 original_filename: rel,
                 size: 1,
                 checksum: id,
                 duration_ms: None,
                 fps: None,
+                recorded_fps: None,
                 width: None,
                 height: None,
                 audio_streams: None,

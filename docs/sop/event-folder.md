@@ -20,6 +20,7 @@ Status: tested on hardware, 23 December 2026.
 | `answers/admin/` | serve's answers to the admin | 0700 | not used |
 | `answers/producer/` | serve's answers to the producers | 2750 | `magvault-producer` |
 | `answers/<label>/` | serve's answers to one client key | 2750 | as `answers/` |
+| `imports/` | what outside scripts offer for Logging | 3770 | as `events/` (`magvault-scripts`) |
 | `readers/` | the catalogue for other programs, `share.txt` | 2750 | `magvault-readers` |
 | `library/` | the catalogue with the names of people, `share.txt` | 2750 | `magvault-library` |
 
@@ -35,7 +36,7 @@ Every folder above `event_folder` must let these accounts pass (`x`).
 EF=/srv/magvault/event_folder
 sudo chgrp magvault-spool "$EF/answers"
 sudo chgrp magvault-producer "$EF/inbox/producer" "$EF/answers/producer"
-sudo chgrp magvault-scripts "$EF/events"        # when outside scripts use them
+sudo chgrp magvault-scripts "$EF/events" "$EF/imports"   # when outside scripts use them
 ```
 
 `readers/` and `library/` get their groups when the first program gets read access (`docs/sop/read-access.md`).

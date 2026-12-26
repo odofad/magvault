@@ -23,7 +23,7 @@ Living documents stay in this folder. Historical reviews, test reports and mocku
 ## Subfolders
 
 - `audits/` — code audits, plan audits, technical reviews, readiness notes
-- `tests/` — hardware test reports, security reviews and phase closure reports; `tests/plans/` holds the plans for runs still to come
+- `tests/plans/` — the plans of the hardware tests up to 26 December 2026; newer plans, and all reports, are in `odofad/test-evidence`
 - `mockups/` — TUI mockups for each module (`logging.md` is redrawn for D39 before Phase 8)
 - `benchmark/` — the encoder benchmark scripts and their results (12 December 2026)
 
@@ -31,4 +31,4 @@ The family's shared documents (server layout, event folder, design principles, t
 
 `sop/`, `app-access.md`, `design-philosophy.md`, `formats.md` and `glossary.md` are public: they are on `main` too (`scripts/publish-main.sh`, PLAN.md D59). Everything else here is on `dev` only.
 
-PLAN.md at the repo root remains the behaviour and threat-model source of truth.
+`STATUS.md` at the repo root says where the work stands, on one page. PLAN.md beside it remains the behaviour and threat-model source of truth.

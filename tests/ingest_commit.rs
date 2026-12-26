@@ -157,7 +157,8 @@ fn a_verified_copy_is_committed_as_one_mag_of_a_real_project_with_its_320p_job()
     let job = queue::jobs(&s.db, 10).unwrap().pop().unwrap();
     assert_eq!((job.kind, job.clips_total), (JobType::P320, 2), "every clip of the mag");
     // The committed mag is what reconcile expects: files, card and database agree.
-    let rec = catalog::load_record(&s.db, &i.mag_uuid).unwrap().unwrap();
+    let rec =
+        catalog::load_record(&s.db, &magvault::cliplog::Lists::load(&s.cfg).unwrap(), &i.mag_uuid).unwrap().unwrap();
     let rep = magvault::reconcile::check_one(&s.cfg, &rec, Some(&details(&s).cam), true).unwrap();
     assert!(rep.integrity.is_empty() && rep.rewritten.is_empty(), "{rep:?}");
     // The card in mags/ has the mag's number in its project (PLAN.md D2), from the commit.

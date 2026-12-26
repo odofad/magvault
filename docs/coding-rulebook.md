@@ -191,7 +191,8 @@ Use the standard library. Do not add `thiserror` or `anyhow`; ratatui is the onl
 - One shared set of widgets.
 - Popups sized from wrapped lines.
 - Every TUI action has a CLI equivalent.
-- The shared keys (F1, `d`, and D8's set from Phase 8) are handled once, in the shared key layer, never in a screen (`shared_keys_in_screens`, 0).
+- A list moves through `tui::nav`, so every list takes the same keys (`list_moves_by_hand`).
+- The shared keys (F1, `?`, `d`) are handled once, in the shared key layer, never in a screen (`shared_keys_in_screens`, 0).
 - The server TUI sends requests to serve only through its tracker; a key that would send while a batch waits is refused with the one message (`requests_outside_tracker`, 0).
 - A help text has no closing line of its own; the popup adds it.
 

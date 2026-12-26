@@ -96,6 +96,7 @@ pub(super) const COMMANDS: &[Command] = &[
     free("init", help::INIT, |cli| done(super::init::run(cli))),
     both("ingest", help::INGEST, super::server::ingest, super::client::ingest),
     server("reconcile", help::RECONCILE, super::server::reconcile),
+    server("database", super::database::HELP, |c, cli| done(super::database::server_database(c, cli))),
     server("serve", help::SERVE, super::server::serve),
     // On a client the refusal is logged too, with the reason (encoder::NOT_CLIENT).
     both(
@@ -108,7 +109,12 @@ pub(super) const COMMANDS: &[Command] = &[
     server("authorized-keys", help::AUTHORIZED_KEYS, super::server::authorized_keys),
     server("project-log", help::PROJECT_LOG, super::server::project_log),
     server("bins", help::BINS, |c, cli| done(super::bins::server_bins(c, cli))),
-    server("logging", help::LOGGING, |c, cli| done(super::logging::server_logging(c, cli))),
+    both(
+        "logging",
+        help::LOGGING,
+        |c, cli| done(super::logging::server_logging(c, cli)),
+        super::outbox::client_logging,
+    ),
     server("profiles", help::PROFILES, |c, cli| done(super::profiles::server_profiles(c, cli))),
     server("keys", super::keys::HELP, |c, cli| done(super::keys::server_keys(c, cli))),
     server("zmags", super::zmags::HELP, |c, cli| done(super::zmags::server_zmags(c, cli))),
@@ -220,7 +226,7 @@ mod tests {
         );
         // Every server-only command, authorized-keys included (the audit found it missing
         // from the client's hand-kept refusal list).
-        for name in ["reconcile", "serve", "authorized-keys", "project-log", "bins", "logging", "zmags"] {
+        for name in ["reconcile", "serve", "authorized-keys", "project-log", "bins", "zmags"] {
             let c = find(name).unwrap();
             assert!(c.client().is_none(), "{name}");
             assert!(c.wrong_side(config::Mode::Client).starts_with(&format!("`{name}` is a server command")));

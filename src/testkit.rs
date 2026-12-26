@@ -7,6 +7,7 @@
 #![allow(clippy::unwrap_used)]
 
 use crate::cardinfo::Requirements;
+use crate::cliplog::Lists;
 use crate::config::Config;
 use crate::db::Db;
 use crate::log::Log;
@@ -121,19 +122,23 @@ pub fn mag(db: &Db, id: &str, project: &str, files: &[(&str, &[u8])]) {
         facts: &Default::default(),
     };
     mags::insert(db, &m).unwrap();
+    let mut number = 0;
     for (i, (rel, bytes)) in files.iter().enumerate() {
         let sha = sha256(bytes);
         let clip = rel.ends_with(".MP4").then(|| clip_id(id, i));
         if let Some(c) = &clip {
+            number += 1;
             let c = mags::NewClip {
                 id: c,
                 mag_id: id,
                 relative_path: rel,
+                number,
                 original_filename: &crate::probe::file_name(rel),
                 size: bytes.len() as u64,
                 checksum: &sha,
                 duration_ms: Some(1000),
                 fps: Some("25"),
+                recorded_fps: None,
                 width: Some(1920),
                 height: Some(1080),
                 audio_streams: Some(1),
@@ -171,7 +176,7 @@ pub fn mag_on_disk(s: &Server, id: &str, project: &str, files: &[(&str, &[u8])])
         let date = std::time::UNIX_EPOCH + std::time::Duration::from_secs(at);
         std::fs::File::options().write(true).open(&p).unwrap().set_modified(date).unwrap();
     }
-    let rec = crate::catalog::load_record(&s.db, id).unwrap().unwrap();
+    let rec = crate::catalog::load_record(&s.db, &crate::cliplog::Lists::load(&s.cfg).unwrap(), id).unwrap().unwrap();
     let card = crate::catalog::card_from_record(&rec, None).render().unwrap();
     std::fs::write(dir.join(crate::magcard::FILE_NAME), card).unwrap();
     dir
@@ -189,6 +194,52 @@ pub fn log_text(dir: &Path) -> String {
         rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "log")).collect();
     files.sort();
     files.iter().map(|f| std::fs::read_to_string(f).unwrap()).collect()
+}
+
+/// Two people of [`lists`].
+pub const JOHN: &str = "cce28b9f-0000-4000-8000-0000000000e1";
+pub const ANA: &str = "cce28b9f-0000-4000-8000-0000000000e2";
+
+/// The lists: John Smith and Ana on the people list, two locations, the shipped animals.
+pub fn lists() -> Lists {
+    use crate::lists::{self, species, Location, Person};
+    let person =
+        |id: &str, name: &str| Person { id: id.into(), name: name.into(), added_at: "t".into(), added_by: "op".into() };
+    let place = |name: &str, state| Location { name: name.into(), state, added_at: "t".into(), added_by: "op".into() };
+    Lists {
+        people: vec![person(ANA, "Ana"), person(JOHN, "John Smith")],
+        locations: vec![place("Mana-Pools", lists::State::InUse), place("Old-Camp", lists::State::Retired)],
+        species: species::catalogue().unwrap(),
+    }
+}
+
+/// The id of a shipped animal, by its name.
+pub fn animal(l: &Lists, name: &str) -> String {
+    crate::lists::species::find(&l.species, name).unwrap().id.to_string()
+}
+
+thread_local! {
+    static UNREADABLE: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// From now on this thread cannot read the files under `path` (a bad sector; root reads
+/// past any mode, so a mode cannot stand in for it). `None`: all can be read again.
+pub fn unreadable(path: Option<&Path>) {
+    UNREADABLE.with(|u| *u.borrow_mut() = path.map(Path::to_path_buf));
+}
+
+/// The error a drive gives for a file named to [`unreadable`].
+///
+/// # Errors
+/// `EIO` for such a file.
+pub fn read_fault(path: &Path) -> std::io::Result<()> {
+    const EIO: i32 = 5;
+    let bad = UNREADABLE.with(|u| u.borrow().as_ref().is_some_and(|b| path.starts_with(b)));
+    if bad {
+        Err(std::io::Error::from_raw_os_error(EIO))
+    } else {
+        Ok(())
+    }
 }
 
 #[cfg(test)]

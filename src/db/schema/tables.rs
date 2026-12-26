@@ -64,7 +64,9 @@ CREATE TABLE IF NOT EXISTS mags (
   kind              TEXT NOT NULL DEFAULT '' CHECK (kind IN ('','video','photo','mixed')),
   camera_operator   TEXT NOT NULL DEFAULT '',
   -- The project the card was shot for, chosen at ingest; a merge moves it to its target.
-  primary_project_id TEXT REFERENCES projects(id)
+  primary_project_id TEXT REFERENCES projects(id),
+  -- The logging changed after it was marked complete (schema 16): it wants a new sign-off.
+  logging_edited    INTEGER NOT NULL DEFAULT 0
 );
 
 -- Which projects a mag is in, and its number in each (schema 7, PLAN.md D3). A link is
@@ -90,20 +92,30 @@ CREATE TABLE IF NOT EXISTS clips (
   checksum          TEXT NOT NULL,
   duration_ms       INTEGER,
   fps               TEXT,
+  -- The rate it was recorded at, when the camera says it (schema 15, D39); `fps` is the
+  -- playback rate. Slow motion follows from the two until the logger corrects it.
+  recorded_fps      TEXT,
   width             INTEGER,
   height            INTEGER,
   audio_streams     INTEGER,
   audio_channels    TEXT,
   proxy_status      TEXT NOT NULL DEFAULT 'none' CHECK (proxy_status IN ('none','pending','ready','failed')),
   hq_status         TEXT NOT NULL DEFAULT 'none' CHECK (hq_status IN ('none','pending','ready','failed')),
+  -- Its place in the mag's manifest, from 1: never changed, never given again (D9).
+  clip_number       INTEGER NOT NULL,
+  -- Logging (schema 15, D39); words of `cliplog::values`, empty when not set. `location`
+  -- empty: the mag's.
+  clip_type         TEXT NOT NULL DEFAULT '',
+  shot_size         TEXT NOT NULL DEFAULT '',
+  location          TEXT NOT NULL DEFAULT '',
   description       TEXT,
   rating            INTEGER CHECK (rating BETWEEN 1 AND 5),
   slow_motion       INTEGER NOT NULL DEFAULT 0,
-  technical_note    TEXT,
-  shot_type         TEXT,
+  slow_motion_set   TEXT NOT NULL DEFAULT 'auto' CHECK (slow_motion_set IN ('auto','yes','no')),
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL,
-  UNIQUE (mag_id, relative_path)
+  UNIQUE (mag_id, relative_path),
+  UNIQUE (mag_id, clip_number)
 );
 
 CREATE TABLE IF NOT EXISTS files (
@@ -117,25 +129,52 @@ CREATE TABLE IF NOT EXISTS files (
   PRIMARY KEY (mag_id, relative_path)
 );
 
-CREATE TABLE IF NOT EXISTS tags (
-  name       TEXT PRIMARY KEY COLLATE NOCASE,
-  created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS clip_tags (
-  clip_id TEXT NOT NULL REFERENCES clips(id),
-  tag     TEXT NOT NULL REFERENCES tags(name),
-  PRIMARY KEY (clip_id, tag)
-);
-
-CREATE TABLE IF NOT EXISTS people (
-  name       TEXT PRIMARY KEY COLLATE NOCASE,
-  created_at TEXT NOT NULL
+-- A clip's movements, people (ids on the people list) and animals (ids of the species
+-- catalogue), in the order they were picked (schema 15, D39).
+CREATE TABLE IF NOT EXISTS clip_movements (
+  clip_id  TEXT NOT NULL REFERENCES clips(id),
+  position INTEGER NOT NULL,
+  movement TEXT NOT NULL,
+  PRIMARY KEY (clip_id, movement)
 );
 CREATE TABLE IF NOT EXISTS clip_people (
-  clip_id TEXT NOT NULL REFERENCES clips(id),
-  role    TEXT NOT NULL CHECK (role IN ('camera_operator','director_producer')),
-  name    TEXT NOT NULL REFERENCES people(name),
-  PRIMARY KEY (clip_id, role, name)
+  clip_id  TEXT NOT NULL REFERENCES clips(id),
+  position INTEGER NOT NULL,
+  person   TEXT NOT NULL,
+  PRIMARY KEY (clip_id, person)
+);
+CREATE TABLE IF NOT EXISTS clip_animals (
+  clip_id  TEXT NOT NULL REFERENCES clips(id),
+  position INTEGER NOT NULL,
+  animal   TEXT NOT NULL,
+  PRIMARY KEY (clip_id, animal)
+);
+
+-- What an outside tool offers for a mag's logging, while its import file is there (schema 17,
+-- D31). `confidence` in hundredths; NULL: the tool does not say.
+CREATE TABLE IF NOT EXISTS imports (
+  file    TEXT PRIMARY KEY,
+  source  TEXT NOT NULL,
+  mag_id  TEXT NOT NULL REFERENCES mags(id),
+  created TEXT NOT NULL,
+  sha256  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS import_values (
+  file       TEXT NOT NULL REFERENCES imports(file),
+  clip_id    TEXT NOT NULL REFERENCES clips(id),
+  animal     TEXT NOT NULL,
+  confidence INTEGER,
+  PRIMARY KEY (file, clip_id, animal)
+);
+
+-- Notes on a clip, or on the mag (`clip_id` empty): only ever added (schema 15, D41).
+CREATE TABLE IF NOT EXISTS notes (
+  id      INTEGER PRIMARY KEY,
+  mag_id  TEXT NOT NULL REFERENCES mags(id),
+  clip_id TEXT REFERENCES clips(id),
+  at      TEXT NOT NULL,
+  by      TEXT NOT NULL,
+  text    TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS clip_field_times (
@@ -274,6 +313,7 @@ CREATE TABLE IF NOT EXISTS copy_jobs (
 );
 
 CREATE INDEX IF NOT EXISTS clips_by_mag      ON clips(mag_id);
+CREATE INDEX IF NOT EXISTS notes_by_mag     ON notes(mag_id);
 CREATE INDEX IF NOT EXISTS files_by_clip     ON files(clip_id);
 CREATE INDEX IF NOT EXISTS placements_by_mag ON placements(mag_id);
 CREATE INDEX IF NOT EXISTS jobs_queue        ON encoder_jobs(status, priority DESC, created_at);

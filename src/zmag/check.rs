@@ -8,7 +8,7 @@ use super::store::{self, PlacementStatus};
 use super::zfs::Pool;
 use crate::config::Config;
 use crate::db::Db;
-use crate::error::{ErrorKind, Result};
+use crate::error::{Error, ErrorKind, Result};
 use crate::log::Log;
 use crate::mag::store::MagSize;
 use crate::time;
@@ -69,19 +69,26 @@ fn next(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) -> Result<()> {
         log.info("zmag", &format!("{}: its copy of {} is checked: every hash is right", pool.name, m.folder));
         return Ok(());
     };
-    // serve stops, or the zmag went away meanwhile: the check stays asked for.
-    let there = pool.mountpoint.as_ref().is_some_and(|d| super::onzmag::folder(d, Some(&m.folder)).is_ok());
-    if crate::interrupt::requested() || !there {
+    let Some(why) = fault(pool, &m, &e) else {
         log.info("zmag", &format!("{}: the check of {} was cut short; it starts over", pool.name, m.folder));
         return Ok(());
-    }
-    let why = if e.kind() == ErrorKind::Integrity { "does not match the stored SHA-256" } else { "cannot be read" };
+    };
     store::suspect(db, &pool.name, Some(&m.id), &format!("{why} (check)"))?;
     let what = format!("{}: its copy of {} {why} and no longer counts", pool.name, m.folder);
     // The files it is about, one a line.
     let files: Vec<String> = e.msg().lines().skip(1).map(|l| l.trim().to_string()).collect();
     log.error("zmag", &what, &if files.is_empty() { vec![e.msg().to_string()] } else { files });
     Ok(())
+}
+
+/// What [`reread`]'s error says of the copy; `None` when it says nothing: serve stops, or the
+/// zmag went away meanwhile.
+pub(super) fn fault(pool: &Pool, m: &MagSize, e: &Error) -> Option<&'static str> {
+    let there = pool.mountpoint.as_ref().is_some_and(|d| super::onzmag::folder(d, Some(&m.folder)).is_ok());
+    if crate::interrupt::requested() || !there {
+        return None;
+    }
+    Some(if e.kind() == ErrorKind::Integrity { "does not match the stored SHA-256" } else { "cannot be read" })
 }
 
 /// Read every file of the copy on the zmag itself and compare it with its stored hash.

@@ -19,6 +19,37 @@ if args == ["--version"]:
     print("rsync  version 0.0 (magvault test double)")
     sys.exit(0)
 
+# A single file, as a client fetches the catalogue: rsync -tz --timeout=60 SRC DST.
+if args[:2] == ["-tz", "--timeout=60"] and len(args) == 4:
+    try:
+        shutil.copy2(args[2], args[3] + ".part")
+        os.replace(args[3] + ".part", args[3])
+    except OSError as e:
+        sys.stderr.write(f"fake rsync: {e}\n")
+        sys.exit(23)
+    sys.exit(0)
+
+# Proxies, as a client fetches them: rsync -t --timeout=60 --from0 --files-from=- SRC/ DST/,
+# the names on stdin. Files that are here with the same size and time stay, without
+# --ignore-times; one the source lacks is said and passed over (exit 23), as rsync does.
+if args[:4] == ["-t", "--timeout=60", "--from0", "--files-from=-"]:
+    whole = args[4:5] == ["--ignore-times"]
+    src, dst = args[5:] if whole else args[4:]
+    code = 0
+    for rel in filter(None, sys.stdin.buffer.read().decode().split("\0")):
+        s, d = os.path.join(src, rel), os.path.join(dst, rel)
+        try:
+            a = os.stat(s)
+            b = os.stat(d) if os.path.exists(d) else None
+            if whole or b is None or (a.st_size, int(a.st_mtime)) != (b.st_size, int(b.st_mtime)):
+                os.makedirs(os.path.dirname(d), exist_ok=True)
+                shutil.copy2(s, d + ".part")
+                os.replace(d + ".part", d)
+        except OSError as e:
+            sys.stderr.write(f'rsync: [sender] link_stat "{s}" failed: {e.strerror} ({e.errno})\n')
+            code = 23
+    sys.exit(code)
+
 CHMOD = "--chmod=Dug=rwx,Fug=rw,o="
 files_from = None
 from0 = False

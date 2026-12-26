@@ -13,13 +13,14 @@ SERVER COMMANDS (config without `mode: client`)
   init        create a config directory, roots, profiles and the database (client: --mode client)
   ingest      verified copy of a camera card into mags/, with magcard, ASC MHL and database
   reconcile   compare magcards with the database (database wins for metadata)
+  database    the copies of the database, and bringing back a lost one (admin)
   serve       commit mags uploaded by clients; runs the encoder queue
   encoder     the encoder queue: status, pause, retry, cancel, priority, ad-hoc jobs (admin)
   gate        forced command for a client's SSH key (not run by hand)
   authorized-keys  the keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
   bins        the exports under bins/: status, one export's card and folder (read-only)
-  logging     log clips: a mag's clips and their fields, set, complete, revert
+  logging     log clips: a mag's clips and their fields, notes, complete
   profiles    camera and encoder profiles: list, show, set, new, copy, delete (admin)
   keys        client and reader keys: list, add, generate, change, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
@@ -519,29 +520,54 @@ EXAMPLE
 ";
 
 pub(super) const LOGGING: &str = "\
-magvault logging — clip logging (server)
+magvault logging — clip logging (server or client)
 
 What the Logging screen does. Each change is a request that serve applies and logs, and the
 mag card is written with it. A mag is named by its display name, folder or UUID, a clip by
-its path in the mag.
+its path in the mag or its number. A clip is logged when it has its type, a shot size, and
+a person (interview, presenter) or an animal (wildlife).
+
+On a client the mags are those of the catalogue last fetched, and a change waits in the
+client's outbox when the server cannot be reached.
 
 USAGE
   magvault logging [list]                 mags: project, clips logged, complete
-  magvault logging show <mag>             each clip: media, 320p, the fields set
+  magvault logging show <mag>             each clip: name, media, 320p, the fields set, notes
+  magvault logging species <words>        search the species catalogue
   magvault logging set <mag> <clip> <field>=<value>...
-                                          fields: description, technical_note, rating
-                                          (1-5), slow_motion (yes/no), shot_type (wide,
-                                          medium, close, aerial), tags, camera_operator,
-                                          director_producer (names separated by ;); an empty
-                                          value clears
-  magvault logging complete <mag>         sign the logging off (asks when clips are unlogged)
+                                          fields: type (interview, presenter, wildlife,
+                                          b-roll, establishing, voice-over, bts), size
+                                          (extreme-wide, wide, medium, tight,
+                                          extreme-close), movements (zoom, pan, tilt,
+                                          tracking, handheld, aerial), people, animals,
+                                          location, description, rating (1-5), slow_motion
+                                          (yes, no, auto); several movements, people or
+                                          animals separated by ;. People, animals and
+                                          locations are names on their lists. An empty
+                                          value clears; the other fields stay
+  magvault logging note <mag> [<clip>] <text>
+                                          add a note to the mag or the clip
+  magvault logging operator <mag> <name>  correct the mag's camera operator (\"\": none)
+  magvault logging complete <mag>         sign the logging off, once every clip is logged
   magvault logging open <mag>             open it again (asks)
-  magvault logging revert <mag>           back to the last backup of the mag card (asks)
+  magvault logging release <mag>          let the mag go, so another logger can go on with it
+  magvault logging imports [<mag>]        what outside tools offer: each mag, or a mag's values
+  magvault logging import <mag> [--min <0.80>] [--source <tool>] [--leave-out <clip>]...
+                                          server: add what a tool offers for the whole mag
+                                          (asks); nothing logged is replaced
+  magvault logging fetch                  client: the server's catalogue, now
+  magvault logging send                   client: send what waits in the outbox
+  magvault logging outbox                 client: what waits, and what serve refused
+  magvault logging outbox again <n>       send a refused change again
+  magvault logging outbox drop <n>        take a change away (asks)
+  magvault logging proxies                client: how proxies are fetched, and the mags whose
+                                          proxies are here
+  magvault logging proxies <mag>          client: fetch all of a mag's proxies, now
   --yes                 answer the question yes (no terminal: needed)
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE
-  magvault logging set 2026_12_03_Bamba_FX6_Mag04 A001/C001.MP4 rating=4 \"tags=dusk; crowd\"
+  magvault logging set 2026_12_03_Bamba_FX6_Mag04 14 type=wildlife size=wide \"animals=Lion\"
 ";
 
 pub(super) const MAGS: &str = "\

@@ -18,6 +18,8 @@ mod key {
     /// Mags whose every hash a reconcile read and found right, one `<ISO time> <folder>` a
     /// line, until serve has taken note of them.
     pub const VERIFIED: &str = "verified";
+    /// Mags with an integrity problem not put right yet, written as [`VERIFIED`].
+    pub const DAMAGED: &str = "damaged";
 }
 
 /// One `meta` value.
@@ -29,6 +31,12 @@ impl FromRow for MetaValue {
     fn from_row(row: &NamedRow) -> Result<Self> {
         Ok(MetaValue { value: row.text("value")? })
     }
+}
+
+/// `<ISO time> <folder>` lines read as folder and time.
+fn folders_and_times(text: &str) -> Vec<(String, String)> {
+    let one = |l: &str| l.split_once(' ').map(|(at, folder)| (folder.to_string(), at.to_string()));
+    text.lines().filter_map(one).collect()
 }
 
 /// What the running serve recorded about its encoder (all `None` before a serve ran).
@@ -109,8 +117,23 @@ impl Db {
         let Some(text) = self.meta(key::VERIFIED)? else { return Ok(Vec::new()) };
         // Only what was read: a mag recorded in between stays for the next call.
         self.execute("DELETE FROM meta WHERE key = ?1 AND value = ?2", &[key::VERIFIED.into(), text.as_str().into()])?;
-        let one = |l: &str| l.split_once(' ').map(|(at, folder)| (folder.to_string(), at.to_string()));
-        Ok(text.lines().filter_map(one).collect())
+        Ok(folders_and_times(&text))
+    }
+
+    /// The mags with an integrity problem not put right yet: folder and when it was seen.
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn damaged(&self) -> Result<Vec<(String, String)>> {
+        Ok(self.meta(key::DAMAGED)?.map(|t| folders_and_times(&t)).unwrap_or_default())
+    }
+
+    /// Replace the list [`Db::damaged`] gives.
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn set_damaged(&self, mags: &[(String, String)]) -> Result<()> {
+        self.set_meta(key::DAMAGED, &mags.iter().map(|(folder, at)| format!("{at} {folder}\n")).collect::<String>())
     }
 
     /// The encoder queue is paused.

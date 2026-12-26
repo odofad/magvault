@@ -11,7 +11,7 @@ use crate::error::Result;
 use crate::{log, projects, util};
 
 /// A row as `show` prints it: the key, the value, and its check.
-fn row(key: &str, value: &str, check: &RootCheck) -> String {
+fn row(width: usize, key: &str, value: &str, check: &RootCheck) -> String {
     let said = match check {
         RootCheck::Exists => "ok".to_string(),
         RootCheck::WillCreate => "created by the save".to_string(),
@@ -19,7 +19,7 @@ fn row(key: &str, value: &str, check: &RootCheck) -> String {
         RootCheck::Error(e) => format!("PROBLEM: {e}"),
     };
     let value = if value.is_empty() { "(not set)".to_string() } else { util::esc(value) };
-    format!("{key:<16}{value:<48}  {said}")
+    format!("{key:<width$}{value:<48}  {said}")
 }
 
 /// `set <key> <value> [<key> <value>]…` as (key, value) pairs.
@@ -45,7 +45,7 @@ pub(super) fn server_settings(cfg: &config::Config, cli: &mut Cli) -> Result<()>
     match pos.first().map(String::as_str) {
         None | Some("show") if pos.len() <= 1 => {
             for (k, v) in &now {
-                println!("{}", row(k, v, &roots::check(&cfg.dir, k, v)));
+                println!("{}", row(16, k, v, &roots::check(&cfg.dir, k, v)));
             }
             println!("Each running Magvault keeps the roots it started with: restart serve after a change.");
             Ok(())
@@ -103,12 +103,12 @@ pub(super) fn client_settings(cc: &ClientConfig, cli: &mut Cli) -> Result<()> {
             let log = log::Log::new(&cc.logs);
             match config::save_settings(cc, &changes) {
                 Ok(said) => {
-                    log.info("settings", &format!("path.conf saved: {}", said.join("; ")));
+                    log.info("settings", &format!("saved: {}", said.join("; ")));
                     println!("saved: {}", util::esc(&said.join("; ")));
                     Ok(())
                 }
                 Err(e) => {
-                    log.warn("settings", &format!("path.conf not saved: {}", e.msg()));
+                    log.warn("settings", &format!("not saved: {}", e.msg()));
                     Err(e)
                 }
             }
@@ -118,16 +118,12 @@ pub(super) fn client_settings(cc: &ClientConfig, cli: &mut Cli) -> Result<()> {
     }
 }
 
-/// The client's rows: its proxy cache, then (over SSH) the server host and user.
+/// The client's rows: its proxy cache and how it plays, then (over SSH) the server host and user.
 fn client_rows(cc: &ClientConfig) -> Vec<String> {
-    let (cache, ssh) = config::editable(cc);
-    let mut out = vec![row(config::PROXY_CACHE, &cache, &roots::check(&cc.dir, config::PROXY_CACHE, &cache))];
-    match ssh {
-        Some((host, user)) => {
-            out.push(row(config::SERVER_HOST, &host, &config::check_host(&host)));
-            out.push(row(config::SERVER_USER, &user, &config::check_user(&user)));
-        }
-        None => out.push("server is on this machine (no host or user to set)".into()),
+    let rows = config::editable(cc);
+    let mut out: Vec<String> = rows.iter().map(|(k, v)| row(25, k, v, &config::check_setting(&cc.dir, k, v))).collect();
+    if !rows.iter().any(|(k, _)| *k == config::SERVER_HOST) {
+        out.push("server is on this machine (no host or user to set)".into());
     }
     out
 }
@@ -158,7 +154,7 @@ mod tests {
         assert_eq!(server_changes(&dir, &now, &[(k.clone(), new.clone())]).unwrap(), [(k.clone(), new)]);
         assert!(server_changes(&dir, &now, &[("events".into(), "/x".into())]).is_err(), "not a root");
         assert!(server_changes(&dir, &now, &[(k, String::new())]).is_err(), "a path is required");
-        let shown = row("mags", "", &RootCheck::Error("a path is required".into()));
+        let shown = row(16, "mags", "", &RootCheck::Error("a path is required".into()));
         assert!(shown.contains("(not set)") && shown.ends_with("PROBLEM: a path is required"), "{shown}");
         let _ = std::fs::remove_dir_all(&srv.root);
     }
@@ -175,11 +171,11 @@ mod tests {
         let mut cli =
             super::super::args::parse_args(s(&["settings", "set", "server_host", "elever"]).into_iter()).unwrap();
         client_settings(&cc, &mut cli).unwrap();
-        assert!(crate::testkit::log_text(&cc.logs).contains("INFO   settings  path.conf saved: server_host: "));
+        assert!(crate::testkit::log_text(&cc.logs).contains("INFO   settings  saved: server_host: "));
         let mut cli =
             super::super::args::parse_args(s(&["settings", "set", "server_host", "bad host"]).into_iter()).unwrap();
         assert!(client_settings(&cc, &mut cli).is_err());
-        assert!(crate::testkit::log_text(&cc.logs).contains("WARN   settings  path.conf not saved: server_host: "));
+        assert!(crate::testkit::log_text(&cc.logs).contains("WARN   settings  not saved: server_host: "));
         let _ = std::fs::remove_dir_all(cc.dir.parent().unwrap());
     }
 }

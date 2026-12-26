@@ -71,12 +71,13 @@ pub enum Screen {
     JobCard,
     /// PLAN.md "Settings module", client (`settings`).
     Settings,
+    /// PLAN.md "Logging module" (`logging`).
+    Logging,
     Stub(Stub),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stub {
-    Logging,
     ServerDashboard,
 }
 
@@ -194,6 +195,11 @@ pub enum Popup {
         row: usize,
         error: Option<String>,
     },
+    /// Logging: open a complete mag again?
+    Reopen {
+        text: Vec<String>,
+        reqs: Vec<crate::projects::Request>,
+    },
     /// The card has no clips: pull its files only after a deliberate yes.
     Empty {
         args: Box<ClientArgs>,
@@ -307,6 +313,10 @@ pub enum Action {
         label: String,
         why: String,
     },
+    /// Logging: read, or keep a change.
+    Logging(super::logging::LogAct),
+    /// Logging's player.
+    Play(crate::tui::logging::player::Press),
     /// Settings: read the client's `path.conf` again.
     SetLoad,
     /// Settings: save these (key, value) changes into the client's `path.conf`.
@@ -372,6 +382,9 @@ pub struct App {
     pub clock: Option<i64>,
     /// The Settings screen.
     pub settings: crate::tui::settings::Settings,
+    /// The Logging screen, and what its thread last said.
+    pub logbook: crate::tui::logging::Logbook,
+    pub log_news: Option<String>,
 }
 
 pub const MENU: [(char, &str); 5] =
@@ -409,6 +422,8 @@ impl App {
             needs_sudo: true,
             clock: None,
             settings: Default::default(),
+            logbook: Default::default(),
+            log_news: None,
         }
     }
 

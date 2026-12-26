@@ -33,7 +33,7 @@ grep -q "^this key: producer" <<<"$(mc jobcard)" || { mc jobcard; fail "role pro
 out=$(mc jobcard Field --require-resolution HD) || fail "producer Job card change"
 grep -q "^Field now requires 25 fps · HD$" <<<"$out" || { echo "$out"; fail "Job card message"; }
 [ "$(sql "select requirements from projects where name='Field'")" = "fps=25 res=HD" ] || fail "Job card not applied (frame rate kept)"
-sql "select message from project_log where project_id=(select id from projects where name='Field')" | grep -q "^Requirements changed from 25 fps to 25 fps · HD by client key dit-a; later ingests" || fail "Job card change not in the project log with the key label"
+sql "select message from project_log where project_id=(select id from projects where name='Field')" | has "^Requirements changed from 25 fps to 25 fps · HD by client key dit-a; later ingests" || fail "Job card change not in the project log with the key label"
 grep -q "INFO   project   Job card by client key dit-a: Field now requires 25 fps · HD" "$SRV"/logs/*.log || fail "Job card change not in the server log"
 grep -q "INFO   project   Job card of Field: Field now requires 25 fps · HD" "$CLI"/logs/*.log || fail "Job card change not in the client log"
 expect_fail "the Job card cannot drop the frame rate" "a frame rate is required" gate "jobcard $(sql "select id from projects where name='Field'") res=SD" dit-a

@@ -542,6 +542,7 @@ pub fn put_in_staging(root: &Path, folder: &str, fill: impl FnOnce(&Path, &Path)
             &format!("rename {} → {}", esc(&st.dir.display().to_string()), esc(&target.display().to_string())),
         );
         std::fs::rename(&st.dir, &target).ctx(format!("cannot move into {}", root.display()))?;
+        crate::textfile::sync_dir(root);
         Ok(())
     })();
     st.finish(r.is_ok());
@@ -626,6 +627,8 @@ pub fn put_on_set(
             let _ = std::fs::rename(&mt, &sm.dir);
             return Err(Error::new(format!("cannot move the mag into place on the slave: {e}")));
         }
+        crate::textfile::sync_dir(&m);
+        crate::textfile::sync_dir(&s);
         if let Err(e) = fieldset::add_pending(set, folder) {
             // Undo on failure; the error below is reported, and leftovers are cleaned with incoming/.
             let _ = std::fs::rename(&mt, &sm.dir);

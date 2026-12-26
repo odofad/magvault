@@ -76,6 +76,17 @@ From the accepted compliance plan (Q3):
 
 The fast suite must still fail on any change to log wording, exit codes, or file formats.
 
+### On claude_vm
+
+- The fast suite takes about 20 minutes there and the full one about 36. The full one needs over 3 GB of free disk.
+- Its disk is slow to sync: mount a tmpfs on `target/tmp` first (`sudo mount -t tmpfs -o size=4G,mode=1777 tmpfs target/tmp`), or the unit tests seem to hang. The pre-push hook needs it too.
+- Run the suite as root with `HOME=/root` and `CARGO_HOME` of the user. Unmount after, and give `target` back to the user (`chown`).
+- Run it in the background. Change no source and compile nothing while it runs. Two contract recordings at once break each other.
+- Never check the repository out under `/tmp`: Magvault refuses staging there, and one unit test fails for that reason alone.
+- A machine without rsync or ssh-keygen: put `tests/fake-bin` first in `PATH`. `tests/proxies.rs` needs ffmpeg, ffprobe and python3; without them it says SKIPPED and passes.
+- The request format's reference file is written again with `MAGVAULT_WRITE_REQUEST_GOLDEN=1 cargo test --lib request_files_stay`. The test fails that once; the next run passes.
+- After `scripts/publish-main.sh`, check that tree out in a folder of its own: it must build, and pass Clippy and `cargo test`, without `tests/`.
+
 ## 9. Hardware retests
 
 A hardware retest on elever (and rafiki when client paths are involved) is required after touching:
@@ -104,6 +115,7 @@ The retest covers the real paths named in `docs/test-checklist.md` and the phase
 These rules apply to every hardware test, whoever runs it (a person or a bot). The test prompt names the steps; these rules hold whether or not the prompt repeats them.
 
 **Before**
+- Write the plan in `odofad/test-evidence`, under `magvault/plans/` (PLAN.md D62). The owner says yes to that test before anything is installed.
 - Back up the binaries, the config, `/etc/magvault` and the database (`sqlite3 .backup`, never a file copy of a live database) into `/home/magvault/backup-<date>-pre<commit>/`, and take a ZFS snapshot of the database dataset (`db@pre-<commit>`).
 - Build from the named commit, install, restart serve, and record the sha256 of every installed binary (and of `/proc/<serve pid>/exe`).
 - Record the starting state the test depends on (pools, drives by serial, mags and their status).

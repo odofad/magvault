@@ -79,6 +79,7 @@ pub fn build_record(
             })
             .collect(),
         logging: Vec::new(),
+        note_rows: Vec::new(),
     }
 }
 

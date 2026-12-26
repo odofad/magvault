@@ -10,6 +10,7 @@ use super::zmag::{Pw, PwKey};
 use super::*;
 use crate::config::Config;
 use crate::readers::Access;
+use crate::tui::nav;
 use crate::tui::widgets::{good, wrap_line, Note};
 use crate::zmag::helper::{Give, May, Op};
 
@@ -108,8 +109,7 @@ impl App {
 fn rest_key(r: &mut Readers, k: KeyEvent) -> Option<Action> {
     let at = r.access.readers.get(r.sel).cloned();
     match k.code {
-        KeyCode::Up => r.sel = r.sel.saturating_sub(1),
-        KeyCode::Down => r.sel = (r.sel + 1).min(r.access.readers.len().saturating_sub(1)),
+        c if nav::moves(c) => r.sel = nav::step(c, r.sel, r.access.readers.len()),
         KeyCode::Char('a') => r.step = Step::Account(String::new()),
         // The helper makes this one: nothing to look up first.
         KeyCode::Char('m') => r.step = Step::People(crate::readers::READER_USER.into()),

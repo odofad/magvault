@@ -59,7 +59,9 @@ fn internal(rel: &str) -> bool {
 
 /// Every later copy is verified against the hashes stored at ingest (PLAN.md "Hashing"):
 /// exactly the expected files (Magvault's own `magcard.txt`, `ascmhl/`, `.magvault/` are
-/// allowed alongside), each with the expected size and SHA-256.
+/// allowed alongside), each with the expected size and SHA-256. The copy is written out to its
+/// drive first and read back from there: what is verified survives a power cut, or a drive
+/// pulled out.
 pub fn verify_tree(dir: &Path, expected: &[(&str, u64, &str)], label: &str, ui: &dyn Ui) -> Result<()> {
     crate::log::dbg(
         "verify",
@@ -79,6 +81,7 @@ pub fn verify_tree(dir: &Path, expected: &[(&str, u64, &str)], label: &str, ui: 
 }
 
 fn verify_tree_inner(dir: &Path, expected: &[(&str, u64, &str)], label: &str, ui: &dyn Ui) -> Result<()> {
+    crate::sys::flush_file_system(dir).ctx("cannot write the copy out to its drive")?;
     let copied = probe::walk(dir).ctx("cannot list the copied files")?;
     let copied: Vec<_> = copied.into_iter().filter(|f| !internal(&f.rel)).collect();
     let want: BTreeMap<&str, (u64, &str)> = expected.iter().map(|(r, s, h)| (*r, (*s, *h))).collect();

@@ -54,10 +54,12 @@ pub struct ClientConfig {
     pub staging: PathBuf,
     pub logs: PathBuf,
     pub cameras: PathBuf,
-    /// `proxy_cache`: the Library's local copies of the server's 320p proxies, as
-    /// `<proxy_cache>/db/<mag folder>/<clip path>.<ext>` (PLAN.md "Library module", client).
+    /// `proxy_cache`: this client's copies of the server's 320p proxies, as
+    /// `<proxy_cache>/db/<mag folder>/<clip path>.<ext>` (PLAN.md D41).
     /// Default: `client-proxies/` beside staging.
     pub proxy_cache: PathBuf,
+    /// How it fills, and how Logging plays from it.
+    pub playing: super::Playing,
     /// None = no server configured (offline only).
     pub server: Option<ServerLink>,
     pub usb_helper: PathBuf,
@@ -88,6 +90,7 @@ impl ClientConfig {
             logs: dir.join("logs"),
             cameras: dir.join("cameras"),
             proxy_cache: dir.join(DEFAULT_PROXY_CACHE),
+            playing: Default::default(),
             server: None,
             usb_helper: dir.join("helper"),
             debug: false,
@@ -123,7 +126,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
         text = std::fs::read_to_string(&mv_conf).ctx(format!("cannot read {}", mv_conf.display()))?;
         unknown.extend(unknown_keys(&mv_conf, &text, CLIENT_SETTINGS_KEYS));
     }
-    let ClientSettings { debug, committer_wait, staging_autoclean, display, ffprobe, ffmpeg } =
+    let ClientSettings { debug, committer_wait, staging_autoclean, display, playing, ffprobe, ffmpeg } =
         ClientSettings::parse(&text, &mv_conf)?;
     crate::probe::configure_ffprobe(ffprobe.as_deref());
     crate::encoder::configure_ffmpeg(ffmpeg.as_deref());
@@ -139,6 +142,7 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
             Some(p) => resolve(&dir, &p),
             None => default_proxy_cache(&resolve(&dir, &staging)),
         },
+        playing,
         server,
         usb_helper: get("usb_helper").map(|h| resolve(&dir, &h)).unwrap_or_else(|| PathBuf::from(DEFAULT_HELPER)),
         dir,
@@ -207,10 +211,10 @@ pub fn check_user(v: &str) -> super::roots::RootCheck {
     RootCheck::Exists
 }
 
-/// What the client's Settings show: the proxy cache (as used: the default when `path.conf`
-/// names none), and the server host and user (`None` with the local test transport, whose
-/// gate is not reached over SSH).
-pub fn editable(cc: &ClientConfig) -> (String, Option<(String, String)>) {
+/// What the client's Settings show, as (key, value): the proxy cache (as used: the default
+/// when `path.conf` names none), how it fills and plays, and the server host and user (not
+/// with the local test transport, whose gate is not reached over SSH).
+pub fn editable(cc: &ClientConfig) -> Vec<(&'static str, String)> {
     let ssh = match &cc.server {
         Some(ServerLink::Local { .. }) => None,
         Some(ServerLink::Ssh { user, host, .. }) => Some((host.clone(), user.clone())),
@@ -221,40 +225,67 @@ pub fn editable(cc: &ClientConfig) -> (String, Option<(String, String)>) {
         .ok()
         .and_then(|t| textfile::parse_config(&t).into_iter().rev().find(|(k, _)| k == PROXY_CACHE).map(|(_, v)| v))
         .filter(|v| !v.is_empty());
-    (raw.unwrap_or_else(|| cc.proxy_cache.display().to_string()), ssh)
+    let mut out = vec![(PROXY_CACHE, raw.unwrap_or_else(|| cc.proxy_cache.display().to_string()))];
+    out.extend(super::PLAYING_KEYS.map(|k| (k, cc.playing.value(k))));
+    if let Some((host, user)) = ssh {
+        out.extend([(SERVER_HOST, host), (SERVER_USER, user)]);
+    }
+    out
 }
 
-/// Save the client's Settings changes into its `path.conf` (its own file; nothing goes to
-/// the server). Every change is checked first; the proxy cache folder is created when
+/// A value's check, by its key.
+pub fn check_setting(config: &Path, key: &str, value: &str) -> super::roots::RootCheck {
+    match key {
+        SERVER_HOST => check_host(value),
+        SERVER_USER => check_user(value),
+        _ => super::check_playing(key, value).unwrap_or_else(|| super::roots::check(config, key, value)),
+    }
+}
+
+/// Save the client's Settings changes into its `path.conf` and `magvault.conf` (its own files;
+/// nothing goes to the server). Every change is checked first; the proxy cache folder is created when
 /// missing. Returns what changed, as `key: old → new`.
 ///
 /// # Errors
 /// A key the screen does not edit, a value with an error, or a file that cannot be written.
 pub fn save_settings(cc: &ClientConfig, changes: &[(String, String)]) -> Result<Vec<String>> {
     use super::roots::RootCheck;
-    let (cache, ssh) = editable(cc);
-    let (host, user) = ssh.unwrap_or_default();
+    let now = editable(cc);
     let mut said = Vec::new();
     for (k, v) in changes {
-        let (check, old) = match k.as_str() {
-            PROXY_CACHE => (super::roots::check(&cc.dir, k, v), &cache),
-            SERVER_HOST => (check_host(v), &host),
-            SERVER_USER => (check_user(v), &user),
-            _ => crate::bail!("{k:?} is not a client setting"),
+        let Some((_, old)) = now.iter().find(|(known, _)| known == k) else {
+            crate::bail!("{k:?} is not a client setting");
         };
-        if let RootCheck::Error(e) = check {
+        if let RootCheck::Error(e) = check_setting(&cc.dir, k, v) {
             crate::bail!("{k}: {e}; nothing was saved");
         }
-        said.push(format!("{k}: {old} → {}", v.trim()));
+        let shown = |v: &str| if v.is_empty() { "(none)".to_string() } else { v.to_string() };
+        said.push(format!("{k}: {} → {}", shown(old), shown(v.trim())));
     }
     if let Some((_, v)) = changes.iter().find(|(k, _)| k == PROXY_CACHE) {
         let p = super::roots::resolved(&cc.dir, v);
         std::fs::create_dir_all(&p).ctx(format!("cannot create {}", p.display()))?;
     }
-    let path = cc.dir.join("path.conf");
-    let text = std::fs::read_to_string(&path).ctx(format!("cannot read {}", path.display()))?;
-    textfile::atomic_write(&path, textfile::set_keys(&text, changes).as_bytes())?;
+    let is_playing = |c: &&(String, String)| super::PLAYING_KEYS.contains(&c.0.as_str());
+    let (playing, paths): (Vec<_>, Vec<_>) = changes.iter().partition(is_playing);
+    if !paths.is_empty() {
+        let path = cc.dir.join("path.conf");
+        let text = std::fs::read_to_string(&path).ctx(format!("cannot read {}", path.display()))?;
+        textfile::atomic_write(&path, textfile::set_keys(&text, &owned(&paths)).as_bytes())?;
+    }
+    if !playing.is_empty() {
+        let mut text = super::read_conf(&cc.dir)?;
+        if text.is_empty() {
+            text = "format: magvault/1\n".into();
+        }
+        let path = cc.dir.join(super::CONF_FILE);
+        textfile::atomic_write(&path, textfile::set_keys(&text, &owned(&playing)).as_bytes())?;
+    }
     Ok(said)
+}
+
+fn owned(changes: &[&(String, String)]) -> Vec<(String, String)> {
+    changes.iter().copied().cloned().collect()
 }
 
 /// `client-proxies/` beside the staging folder (`/home/magvaultclient/staging` →
@@ -384,10 +415,10 @@ mod tests {
         let dir = crate::testkit::scratch("config-client-save");
         write(&dir, "path.conf", &format!("{CLIENT_PATHS}# a note\nserver_host: courage\n"));
         let cc = load_client(&dir).unwrap();
-        assert_eq!(
-            editable(&cc),
-            (dir.join(DEFAULT_PROXY_CACHE).display().to_string(), Some(("courage".into(), "magvaultclient".into())))
-        );
+        let shown = editable(&cc);
+        assert_eq!(shown[0], (PROXY_CACHE, dir.join(DEFAULT_PROXY_CACHE).display().to_string()));
+        assert_eq!(shown[1], (super::super::PROXY_FETCH, "as-you-play".into()));
+        assert_eq!(shown[5..], [(SERVER_HOST, "courage".into()), (SERVER_USER, "magvaultclient".to_string())]);
         let e = save_settings(&cc, &[(SERVER_USER.into(), "Bad".into())]).unwrap_err();
         assert!(e.msg().contains("server_user: a user name"), "{}", e.msg());
         assert!(save_settings(&cc, &[("staging".into(), "x".into())])
@@ -400,7 +431,13 @@ mod tests {
         assert!(dir.join("px").is_dir(), "created");
         let text = std::fs::read_to_string(dir.join("path.conf")).unwrap();
         assert!(text.contains("# a note\nserver_host: courage\nproxy_cache: px\nserver_user: dit\n"), "{text}");
-        assert_eq!(editable(&load_client(&dir).unwrap()).0, "px", "as path.conf has it");
+        assert_eq!(editable(&load_client(&dir).unwrap())[0].1, "px", "as path.conf has it");
+        // How it plays is in the other file, which may not be there yet.
+        let said = save_settings(&cc, &[("proxy_cache_gb".into(), "9".into())]).unwrap();
+        assert_eq!(said, ["proxy_cache_gb: 50 → 9"]);
+        assert_eq!(std::fs::read_to_string(dir.join("path.conf")).unwrap(), text, "untouched");
+        let cc = load_client(&dir).unwrap();
+        assert_eq!((cc.playing.limit_gb, cc.unknown_keys.len()), (9, 0));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -31,22 +31,28 @@ impl FromRow for SearchMag {
     }
 }
 
-/// A clip with what Logging holds of it: description, technical note, shot type, tags and
-/// people, newline-separated.
+/// A clip with what Logging holds of it. The people and animals are ids: the search turns
+/// them into the names the lists have now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchClip {
     pub mag_id: String,
+    /// Type, size, movements, location, description and notes, newline-separated.
     pub text: String,
+    pub people: Vec<String>,
+    pub animals: Vec<String>,
 }
 
 impl FromRow for SearchClip {
     fn from_row(r: &NamedRow) -> Result<Self> {
-        let text = ["description", "technical_note", "shot_type", "tags", "people"]
+        let text = ["clip_type", "shot_size", "movements", "location", "description", "notes"]
             .iter()
             .map(|c| r.opt_text(c).map(Option::unwrap_or_default))
             .collect::<Result<Vec<String>>>()?
             .join("\n");
-        Ok(SearchClip { mag_id: r.text("mag_id")?, text })
+        let ids = |c: &str| -> Result<Vec<String>> {
+            Ok(r.opt_text(c)?.unwrap_or_default().lines().map(str::to_string).collect())
+        };
+        Ok(SearchClip { mag_id: r.text("mag_id")?, text, people: ids("people")?, animals: ids("animals")? })
     }
 }
 
@@ -70,9 +76,11 @@ pub fn search_mags(db: &Db) -> Result<Vec<SearchMag>> {
 /// A database error.
 pub fn search_clips(db: &Db) -> Result<Vec<SearchClip>> {
     db.query_as(
-        "SELECT c.mag_id, c.description, c.technical_note, c.shot_type,
-                (SELECT GROUP_CONCAT(t.tag, char(10)) FROM clip_tags t WHERE t.clip_id = c.id) AS tags,
-                (SELECT GROUP_CONCAT(p.name, char(10)) FROM clip_people p WHERE p.clip_id = c.id) AS people
+        "SELECT c.mag_id, c.clip_type, c.shot_size, c.location, c.description,
+                (SELECT GROUP_CONCAT(m.movement, char(10)) FROM clip_movements m WHERE m.clip_id = c.id) AS movements,
+                (SELECT GROUP_CONCAT(n.text, char(10)) FROM notes n WHERE n.clip_id = c.id) AS notes,
+                (SELECT GROUP_CONCAT(p.person, char(10)) FROM clip_people p WHERE p.clip_id = c.id) AS people,
+                (SELECT GROUP_CONCAT(a.animal, char(10)) FROM clip_animals a WHERE a.clip_id = c.id) AS animals
            FROM clips c",
         &[],
     )
@@ -81,6 +89,7 @@ pub fn search_clips(db: &Db) -> Result<Vec<SearchClip>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cliplog::{ClipType, Movement, Note, Size, Value};
     use crate::testkit;
 
     #[test]
@@ -89,14 +98,24 @@ mod tests {
         let (p, m) = ("cce28b9f-0000-4000-8000-0000000000a1", "cce28b9f-0000-4000-8000-0000000000b1");
         testkit::project(&s.db, p, "Bamba", crate::projects::Kind::Real, Some(25));
         testkit::mag(&s.db, m, p, &[("A/C1.MP4", b"one")]);
-        s.db.execute("UPDATE clips SET description = 'lion at dusk', shot_type = 'wide'", &[]).unwrap();
-        s.db.execute("INSERT INTO tags (name, created_at) VALUES ('pride', 't')", &[]).unwrap();
-        s.db.execute("INSERT INTO clip_tags (clip_id, tag) SELECT id, 'pride' FROM clips", &[]).unwrap();
+        let clip = testkit::clip_id(m, 0);
+        let person = "cce28b9f-0000-4000-8000-0000000000e1".to_string();
+        let log = [
+            Value::Type(Some(ClipType::BRoll)),
+            Value::Size(Some(Size::Wide)),
+            Value::Movements(vec![Movement::Pan]),
+            Value::People(vec![person.clone()]),
+            Value::Description("lion at dusk".into()),
+        ];
+        crate::mag::store::save_values(&s.db, &clip, &log, "op", "t").unwrap();
+        let note = Note { at: "t".into(), by: "op".into(), text: "wind".into() };
+        crate::mag::store::add_note(&s.db, m, Some(&clip), &note).unwrap();
         let mags = search_mags(&s.db).unwrap();
         assert_eq!((mags[0].projects.as_str(), mags[0].camera_profile_id.as_str()), ("Bamba", "sony-pxw-fs5"));
         let clips = search_clips(&s.db).unwrap();
         assert_eq!(clips[0].mag_id, m);
-        assert_eq!(clips[0].text, "lion at dusk\n\nwide\npride\n");
+        assert_eq!(clips[0].text, "b-roll\nwide\npan\n\nlion at dusk\nwind");
+        assert_eq!((clips[0].people.clone(), clips[0].animals.len()), (vec![person], 0));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

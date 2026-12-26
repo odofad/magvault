@@ -1,0 +1,368 @@
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: create
+name: Night
+notes: smart: FAILING_NOW
+requirements: fps=25
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: merge
+project: cce28b9f-0000-4000-8000-0000000000a1
+target: cce28b9f-0000-4000-8000-0000000000a2
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: approve
+project: cce28b9f-0000-4000-8000-0000000000a1
+name: Night
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: rename
+project: cce28b9f-0000-4000-8000-0000000000a1
+name: Night
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: requirements
+project: cce28b9f-0000-4000-8000-0000000000a1
+requirements: fps=25
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: close
+project: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: reopen
+project: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: encoder-open
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: encoder-pause
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: encoder-resume
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: job-retry
+job: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: job-cancel
+job: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: job-requeue
+job: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: job-requeue-320p
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: job-priority
+job: cce28b9f-0000-4000-8000-0000000000a1
+priority: 2
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: job-new
+mag: cce28b9f-0000-4000-8000-0000000000a1
+profile: 320p
+priority: 2
+file: A/C1.MP4
+file: A/C2.MP4
+---
+format: magvault-request/2
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: log-items
+item: cce28b9f-0000-4000-8000-0000000000a1
+item: cce28b9f-0000-4000-8000-0000000000a2
+type: wildlife
+size: wide
+movement: zoom
+movement: pan
+person: 
+animal: cce28b9f-0000-4000-8000-0000000000a1
+location: Mana-Pools
+description: The big male
+rating: 3
+slow_motion: auto
+---
+format: magvault-request/2
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: note-add
+mag: cce28b9f-0000-4000-8000-0000000000a1
+text: who is this: ranger or guest?
+---
+format: magvault-request/2
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: proxy-fault
+item: cce28b9f-0000-4000-8000-0000000000a1
+text: who is this: ranger or guest?
+---
+format: magvault-request/2
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: log-mag
+mag: cce28b9f-0000-4000-8000-0000000000a1
+operator: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: log-card
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: log-complete
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: log-reopen
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/2
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: log-release
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/2
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: log-import
+mag: cce28b9f-0000-4000-8000-0000000000a1
+item: cce28b9f-0000-4000-8000-0000000000a1
+item: cce28b9f-0000-4000-8000-0000000000a2
+import: speciesnet abababababababababababababababababababababababababababababababab 0.80
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: export-create
+project: cce28b9f-0000-4000-8000-0000000000a1
+name: night-select
+export: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: export-add
+export: cce28b9f-0000-4000-8000-0000000000a1
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: export-check
+export: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-move
+project: cce28b9f-0000-4000-8000-0000000000a1
+target: cce28b9f-0000-4000-8000-0000000000a2
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-copy
+target: cce28b9f-0000-4000-8000-0000000000a2
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-remove
+project: cce28b9f-0000-4000-8000-0000000000a1
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: settings-save
+setting: bins /srv/bins
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: key-add
+name: cart-p
+public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKWl4vXVRGxLhPaCj0nJgjQIwdHYWJ9oFsOXpc7KjLMm
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: key-revoke
+name: cart-p
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: reader-key-add
+name: cuda
+public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKWl4vXVRGxLhPaCj0nJgjQIwdHYWJ9oFsOXpc7KjLMm
+folders: mags,proxies
+kbps: 5000
+pulls: yes
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: reader-key-set
+name: cuda
+folders: mags,proxies
+kbps: 5000
+pulls: yes
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: zmag-copy
+name: zmag-01
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: zmag-auto
+name: on
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-evict
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-unevict
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-purge
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-pull
+mag: cce28b9f-0000-4000-8000-0000000000a1
+reason: species run
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: pull-cancel
+pull: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: zmag-forget
+name: zmag-01
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: zmag-check
+name: zmag-01
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: zmag-check-stop
+name: zmag-01
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: drive-failing
+name: Z1Z91EMK
+notes: smart: FAILING_NOW
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: profile-save
+kind: encoder
+profile: 320p
+new: yes
+from: default-320p
+value: name Review 540
+value: height 540
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: profile-delete
+kind: encoder
+profile: 320p
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: location-add
+name: Night
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: location-retire
+name: Night
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: person-add
+name: Night
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: person-rename
+person: cce28b9f-0000-4000-8000-0000000000a1
+name: Night
+---

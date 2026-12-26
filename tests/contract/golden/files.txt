@@ -6,7 +6,7 @@ format: magvault-synced/1
 20250522_E2E-Field_A7SIII_mixed_<UUID>
 
 === <W>/cli/staging/20250521_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-21
@@ -40,7 +40,10 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+
+# notes
+# at | by | relative_path | text
 
 === <W>/cli/staging/20250521_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
@@ -108,7 +111,7 @@ spaces in name
 </ascmhldirectory>
 
 === <W>/cli/staging/20250521_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-21
@@ -142,10 +145,13 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+
+# notes
+# at | by | relative_path | text
 
 === <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-22
@@ -181,7 +187,10 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+
+# notes
+# at | by | relative_path | text
 
 === <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
@@ -249,7 +258,7 @@ spaces in name
 </ascmhldirectory>
 
 === <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-22
@@ -285,7 +294,10 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+
+# notes
+# at | by | relative_path | text
 
 === <W>/client/.cameras.cache.lock  (1 file(s))
 
@@ -615,6 +627,12 @@ format: magvault/1
 debug: no
 # Seconds ingest and sync wait for a server whose committer (magvault serve) is down.
 committer_wait: 120
+# Proxies for Logging: as-you-play, whole-mag or mirror (of the projects named), and how many
+# GB of them are kept. logging_autoplay_seconds: play a clip once selected this long (0: off).
+proxy_fetch: as-you-play
+proxy_cache_gb: 50
+# mirror_projects: Project-A, Project-B
+logging_autoplay_seconds: 0
 # Remove a staged mag once two backups exist (server + field set); never the only copy.
 staging_autoclean: yes
 # What the operator sees (stored values stay ISO / UTC).
@@ -1035,6 +1053,8 @@ debug: no
 # ffprobe: /usr/bin/ffprobe
 # ffmpeg when it is not on PATH:
 # ffmpeg: /usr/bin/ffmpeg
+# Hours a mag stays reserved for its logger after the last value set.
+claim_hours: 4
 encoder: cpu
 producer_keys: dit-a
 zmag_auto_backup: off
@@ -1126,7 +1146,7 @@ spaces in name
 </ascmhldirectory>
 
 === <W>/srv/bins/Cuts/20250520_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250520_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-20
@@ -1160,7 +1180,13 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | Wildlife_Lion+African-Wild-Dog+1_Wide_001 | wildlife | wide | pan; zoom |  | Lion (<UUID>); African_Wild_Dog (<UUID>); Cheetah (<UUID>) |  |  | yes | dusk at the river
+
+# notes
+# at | by | relative_path | text
+<TIME> | root | PRIVATE/M4ROOT/CLIP/C0001.MP4 | who is this ranger?
+<TIME> | root |  | wind all day
 
 === <W>/srv/bins/Cuts/exportcard.txt  (1 file(s))
 format: magvault-exportcard/2
@@ -1192,7 +1218,7 @@ notes:
 
 === <W>/srv/db/exports.lock  (1 file(s))
 
-=== <W>/srv/event_folder/answers/admin/<UUID>.result  (43 file(s))
+=== <W>/srv/event_folder/answers/admin/<UUID>.result  (47 file(s))
 format: magvault-outcome/1
 status: ok
 project: 
@@ -1311,7 +1337,12 @@ message: Dusk (T) merged into Field: 1 mag(s); 1 mag(s) do not meet its requirem
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SIII_mixed_<UUID>: saved rating, slow_motion, tags
+message: PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SIII_mixed_<UUID>: saved rating
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SIII_mixed_<UUID>: saved type, size, movements, animals, description, rating, slow_motion
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1351,7 +1382,17 @@ message: full check of Cuts queued: 4 mag(s), every file's hash; Export bins say
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
+message: import speciesnet: 1 value(s) added to 1 clip(s) of 20250520_E2E-Field_A7SIII_mixed_<UUID>
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: note added to 20250520_E2E-Field_A7SIII_mixed_<UUID>
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: note added to PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1362,6 +1403,11 @@ format: magvault-outcome/1
 status: ok
 project: <UUID>
 message: real project Spare created (requires 50 fps)
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
+message: the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1475,6 +1521,16 @@ format: magvault-requirements/1
 === <W>/srv/event_folder/answers/serve.alive  (1 file(s))
 stopped <EPOCH>
 
+=== <W>/srv/event_folder/claims/.lock  (1 file(s))
+
+=== <W>/srv/event_folder/claims/20250520_E2E-Field_A7SIII_mixed_<UUID>.claim  (1 file(s))
+format: magvault-claim/1
+mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
+holder: uid:0
+name: root
+since: <TIME>
+until: <TIME>
+
 === <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000001-mag-committed.txt  (1 file(s))
 format: magvault-event/1
 seq: 1
@@ -1553,9 +1609,18 @@ files: 6
 bytes: 380044
 by: <USER>@<HOST>
 
-=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000006-export-started.txt  (1 file(s))
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000006-mag-claimed.txt  (1 file(s))
 format: magvault-event/1
 seq: 6
+event: mag-claimed
+at: <TIME>
+mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
+holder: uid:0
+by: root
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000007-export-started.txt  (1 file(s))
+format: magvault-event/1
+seq: 7
 event: export-started
 at: <TIME>
 export: Cuts
@@ -1566,28 +1631,15 @@ clips: 2
 cold_pulls: 0
 by: root
 
-=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000007-export-done.txt  (1 file(s))
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000008-export-done.txt  (1 file(s))
 format: magvault-event/1
-seq: 7
+seq: 8
 event: export-done
 at: <TIME>
 export: Cuts
 export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
 mags: 1
-
-=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000008-export-started.txt  (1 file(s))
-format: magvault-event/1
-seq: 8
-event: export-started
-at: <TIME>
-export: Cuts
-export_id: <UUID>
-export_path: <W>/srv/bins/Cuts
-mag: 20250523_E2E-Field_A7SIII_mixed_<UUID>
-clips: 2
-cold_pulls: 0
-by: root
 
 === <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000009-export-started.txt  (1 file(s))
 format: magvault-event/1
@@ -1597,7 +1649,7 @@ at: <TIME>
 export: Cuts
 export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
-mag: 20250522_E2E-Field_A7SIII_mixed_<UUID>
+mag: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 clips: 2
 cold_pulls: 0
 by: root
@@ -1610,20 +1662,23 @@ at: <TIME>
 export: Cuts
 export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
-mag: 20250521_E2E-Field_A7SIII_mixed_<UUID>
+mag: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 clips: 2
 cold_pulls: 0
 by: root
 
-=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000011-export-done.txt  (1 file(s))
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000011-export-started.txt  (1 file(s))
 format: magvault-event/1
 seq: 11
-event: export-done
+event: export-started
 at: <TIME>
 export: Cuts
 export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
-mags: 4
+mag: 20250521_E2E-Field_A7SIII_mixed_<UUID>
+clips: 2
+cold_pulls: 0
+by: root
 
 === <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000012-export-done.txt  (1 file(s))
 format: magvault-event/1
@@ -1635,9 +1690,19 @@ export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
 mags: 4
 
-=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000013-export-removed.txt  (1 file(s))
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000013-export-done.txt  (1 file(s))
 format: magvault-event/1
 seq: 13
+event: export-done
+at: <TIME>
+export: Cuts
+export_id: <UUID>
+export_path: <W>/srv/bins/Cuts
+mags: 4
+
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000014-export-removed.txt  (1 file(s))
+format: magvault-event/1
+seq: 14
 event: export-removed
 at: <TIME>
 export: Cuts
@@ -1645,9 +1710,9 @@ export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
 mags: 4
 
-=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000014-export-started.txt  (1 file(s))
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000015-export-started.txt  (1 file(s))
 format: magvault-event/1
-seq: 14
+seq: 15
 event: export-started
 at: <TIME>
 export: Cuts
@@ -1658,9 +1723,9 @@ clips: 2
 cold_pulls: 0
 by: root
 
-=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000015-export-done.txt  (1 file(s))
+=== <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000016-export-done.txt  (1 file(s))
 format: magvault-event/1
-seq: 15
+seq: 16
 event: export-done
 at: <TIME>
 export: Cuts
@@ -1670,7 +1735,7 @@ mags: 1
 
 === <W>/srv/event_folder/inbox/admin/seq  (1 file(s))
 format: magvault-seq/1
-43
+47
 
 === <W>/srv/event_folder/inbox/dit-a/seq  (1 file(s))
 format: magvault-seq/1
@@ -1699,7 +1764,7 @@ answers: <W>/srv/event_folder/answers
 health: <W>/run/health
 
 === <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250520_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-20
@@ -1734,7 +1799,13 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | Wildlife_Lion+African-Wild-Dog+1_Wide_001 | wildlife | wide | pan; zoom |  | Lion (<UUID>); African_Wild_Dog (<UUID>); Cheetah (<UUID>) |  |  | yes | dusk at the river
+
+# notes
+# at | by | relative_path | text
+<TIME> | root | PRIVATE/M4ROOT/CLIP/C0001.MP4 | who is this ranger?
+<TIME> | root |  | wind all day
 
 === <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.lock  (1 file(s))
 
@@ -1804,7 +1875,7 @@ spaces in name
 </ascmhldirectory>
 
 === <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250520_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-20
@@ -1838,7 +1909,13 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | Wildlife_Lion+African-Wild-Dog+1_Wide_001 | wildlife | wide | pan; zoom |  | Lion (<UUID>); African_Wild_Dog (<UUID>); Cheetah (<UUID>) |  |  | yes | dusk at the river
+
+# notes
+# at | by | relative_path | text
+<TIME> | root | PRIVATE/M4ROOT/CLIP/C0001.MP4 | who is this ranger?
+<TIME> | root |  | wind all day
 
 === <W>/srv/mags/20250521_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
@@ -1906,7 +1983,7 @@ spaces in name
 </ascmhldirectory>
 
 === <W>/srv/mags/20250521_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-21
@@ -1940,10 +2017,13 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+
+# notes
+# at | by | relative_path | text
 
 === <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-22
@@ -1979,7 +2059,10 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+
+# notes
+# at | by | relative_path | text
 
 === <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.lock  (1 file(s))
 
@@ -2049,7 +2132,7 @@ spaces in name
 </ascmhldirectory>
 
 === <W>/srv/mags/20250522_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-22
@@ -2083,7 +2166,10 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+
+# notes
+# at | by | relative_path | text
 
 === <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
@@ -2151,7 +2237,7 @@ spaces in name
 </ascmhldirectory>
 
 === <W>/srv/mags/20250523_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-23
@@ -2186,10 +2272,13 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+
+# notes
+# at | by | relative_path | text
 
 === <W>/usb/FIELD-B_M/20250523_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-23
@@ -2224,7 +2313,10 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+
+# notes
+# at | by | relative_path | text
 
 === <W>/usb/FIELD-B_M/20250523_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
@@ -2292,7 +2384,7 @@ spaces in name
 </ascmhldirectory>
 
 === <W>/usb/FIELD-B_M/20250523_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-23
@@ -2327,7 +2419,10 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+
+# notes
+# at | by | relative_path | text
 
 === <W>/usb/FIELD-B_M/magvault-backup.txt  (1 file(s))
 format: magvault-backup/1
@@ -2343,7 +2438,7 @@ host: test
 20250523_E2E-Field_A7SIII_mixed_<UUID> | synced | <TIME>
 
 === <W>/usb/FIELD-B_S/20250523_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.<TODAYC>-<HHMMSS>.backup  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-23
@@ -2378,7 +2473,10 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+
+# notes
+# at | by | relative_path | text
 
 === <W>/usb/FIELD-B_S/20250523_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
@@ -2446,7 +2544,7 @@ spaces in name
 </ascmhldirectory>
 
 === <W>/usb/FIELD-B_S/20250523_E2E-Field_A7SIII_mixed_<UUID>/magcard.txt  (1 file(s))
-format: magvault-magcard/2
+format: magvault-magcard/3
 mag_uuid: <UUID>
 mag_folder: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 shoot_date: 2025-05-23
@@ -2481,7 +2579,10 @@ PRIVATE/M4ROOT/CLIP/C0001M01.XML | 19 | fab26655d5d2996498ecdf77fba2cb277643e759
 PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684a3bb566166dfd85f1c2bbf6d0 | <TIME>
 
 # logging
-# relative_path | rating | slow_motion | shot_type | tags | camera_operator | director_producer | description | technical_note
+# relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
+
+# notes
+# at | by | relative_path | text
 
 === <W>/usb/FIELD-B_S/magvault-backup.txt  (1 file(s))
 format: magvault-backup/1

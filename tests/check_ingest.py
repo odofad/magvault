@@ -69,12 +69,13 @@ text = open(os.path.join(mag, "magcard.txt"), encoding="utf-8").read()
 header, rest = text.split("\n# projects\n", 1)
 projects_part, rest = rest.split("\n# manifest\n", 1)
 manifest_part, logging_part = rest.split("\n# logging\n", 1)
+assert "\n# notes\n" in logging_part
 h = dict(line.split(": ", 1) if ": " in line else (line.rstrip(":"), "") for line in header.strip().splitlines())
 for k in ["format", "mag_uuid", "mag_folder", "shoot_date",
           "camera_profile_id", "camera_model", "file_format", "gamma", "gamut", "source_label", "ingested_by",
           "ingested_at", "updated_at", "notes"]:
     assert k in h, k
-assert h["format"] == "magvault-magcard/2"
+assert h["format"] == "magvault-magcard/3"
 assert not any(k.startswith("project_") for k in h), h  # /1's project lines are the # projects section (D3)
 prows = [l for l in projects_part.splitlines() if l and not l.startswith("#")]
 assert len(prows) == 1, prows
@@ -102,7 +103,7 @@ for rel, (size, sha, mtime) in manifest.items():
     assert sha == hashlib.sha256(b).hexdigest(), rel
 assert " note with spaces .txt" in "".join(manifest), "leading/trailing spaces preserved"
 assert [l for l in logging_part.splitlines() if l and not l.startswith("#")] == []
-ok("magcard.txt: header complete, the project with the mag's number and name, manifest = relative paths + correct SHA-256, empty logging section")
+ok("magcard.txt: header complete, the project with the mag's number and name, manifest = relative paths + correct SHA-256, empty logging and notes sections")
 
 # ---- ASC MHL -------------------------------------------------------------------------
 names = sorted(os.listdir(os.path.join(mag, "ascmhl")))

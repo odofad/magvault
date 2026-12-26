@@ -1,11 +1,13 @@
 //! A mag as the database knows it, and the magcard rendered from it
 //! (database is authoritative for metadata: PLAN.md "Conflict handling").
 
+use crate::cliplog::names::SlowOnCard;
+use crate::cliplog::{clip_name, Lists};
 use crate::db::Db;
 use crate::error::Result;
 use crate::mag::names::Camera;
 use crate::mag::store::MagFacts;
-use crate::magcard::{CardProject, LoggingRow, MagCard, ManifestRow, FORMAT};
+use crate::magcard::{CardProject, LoggingRow, MagCard, ManifestRow, NoteRow, FORMAT, OLDER_FORMATS};
 use crate::profiles::CameraProfile;
 
 #[derive(Debug, Clone)]
@@ -39,6 +41,8 @@ pub struct MagRecord {
     pub facts: MagFacts,
     pub manifest: Vec<ManifestRow>,
     pub logging: Vec<LoggingRow>,
+    /// The notes added in Logging, to the mag and its clips (D39).
+    pub note_rows: Vec<NoteRow>,
 }
 
 /// Header values that must match between card and database. `camera_model` is derived
@@ -88,6 +92,7 @@ pub fn card_from_record(r: &MagRecord, camera: Option<&CameraProfile>) -> MagCar
     c.set("notes", &r.notes);
     c.manifest = r.manifest.clone();
     c.logging = r.logging.clone();
+    c.notes = r.note_rows.clone();
     c
 }
 
@@ -151,7 +156,12 @@ pub fn find_mag(db: &Db, cams: &[CameraProfile], key: &str) -> Result<Option<Str
     Ok(names.find(key.trim_end_matches('/')).map(str::to_string))
 }
 
-pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
+/// A mag as the database has it. `lists` names the people and animals of its logging, as they
+/// are named now.
+///
+/// # Errors
+/// A database error.
+pub fn load_record(db: &Db, lists: &Lists, mag_id: &str) -> Result<Option<MagRecord>> {
     let Some(m) = crate::mag::store::get(db, mag_id)? else {
         return Ok(None);
     };
@@ -171,6 +181,7 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
         .into_iter()
         .map(|f| ManifestRow { rel: f.rel, size: f.size, sha256: f.sha256, mtime: f.mtime })
         .collect();
+    let (logging, note_rows) = load_logging(db, lists, mag_id, &m.facts.location)?;
     Ok(Some(MagRecord {
         project_status: project.status().as_str().to_string(),
         project_kind: project.kind.as_str().to_string(),
@@ -193,17 +204,32 @@ pub fn load_record(db: &Db, mag_id: &str) -> Result<Option<MagRecord>> {
         mixed_cameras: m.mixed_cameras,
         facts: m.facts,
         manifest,
-        logging: load_logging(db, mag_id)?,
+        logging,
+        note_rows,
     }))
 }
 
-/// Logging rows for clips that have any logging field set, ordered by path.
-fn load_logging(db: &Db, mag_id: &str) -> Result<Vec<LoggingRow>> {
-    Ok(crate::mag::store::mag_logs(db, mag_id)?
+/// The card's logging lines, one for each clip with any field set, by clip number, and its
+/// notes. `mag_location` names the clips that have no location of their own.
+fn load_logging(db: &Db, lists: &Lists, mag_id: &str, mag_location: &str) -> Result<(Vec<LoggingRow>, Vec<NoteRow>)> {
+    let clips = crate::mag::store::mag_logs(db, mag_id)?;
+    let row = |(c, log): &(crate::mag::store::Clip, crate::cliplog::ClipLog)| {
+        let slow = log.slow_motion.is_slow(crate::probe::slowed(c.recorded_fps.as_deref(), c.fps.as_deref()));
+        let name = clip_name(log, c.number, mag_location, lists);
+        lists.card_row(&c.relative_path, name, log, if slow { SlowOnCard::Yes } else { SlowOnCard::No })
+    };
+    let logging = clips.iter().filter(|(_, log)| !log.is_blank()).map(row).collect();
+    let path = |id: &str| clips.iter().find(|(c, _)| c.id == id).map(|(c, _)| c.relative_path.clone());
+    let notes = crate::mag::store::notes_of(db, mag_id)?
         .into_iter()
-        .filter(|(_, l)| l.is_logged())
-        .map(|(c, l)| l.to_row(&c.relative_path))
-        .collect())
+        .map(|n| NoteRow {
+            at: n.note.at,
+            by: n.note.by,
+            rel: n.clip.as_deref().and_then(path).unwrap_or_default(),
+            text: n.note.text,
+        })
+        .collect();
+    Ok((logging, notes))
 }
 
 /// A client card's facts (D37, D39, D40), as the database takes them: a location in folder
@@ -225,11 +251,12 @@ fn check_facts(f: &MagFacts) -> Result<()> {
 /// A mag record from a `magcard.txt` written by a client (server commit of an upload).
 /// Every header value is checked; the manifest is taken as written (it is verified against
 /// the files before anything is committed). A client's card names one project, its first
-/// (a `/1` card, from a client not yet updated, is read too); numbers are serve's to give.
+/// (an older card, from a client not yet updated, is read too); numbers are serve's to give.
 pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
     let get = |k: &str| card.get(k).unwrap_or("").to_string();
-    if ![FORMAT, crate::magcard::FORMAT_1].contains(&get("format").as_str()) {
-        crate::bail!("magcard format must be {FORMAT} (or {})", crate::magcard::FORMAT_1);
+    let format = get("format");
+    if format != FORMAT && !OLDER_FORMATS.contains(&format.as_str()) {
+        crate::bail!("magcard format must be {FORMAT} (or {})", OLDER_FORMATS.join(", "));
     }
     let Some(first) = card.first_project() else { crate::bail!("magcard names no project") };
     for (k, v) in &card.header {
@@ -265,9 +292,22 @@ pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
         },
         manifest: card.manifest.clone(),
         logging: Vec::new(),
+        note_rows: Vec::new(),
     };
     check_record(&rec)?;
     Ok(rec)
+}
+
+/// The mag card is the folder's: its folder, its UUID at the end and its shoot day at the
+/// front (D37: never a part found by position in the middle).
+pub fn card_names_folder(rec: &MagRecord, folder: &str) -> bool {
+    let Some(n) = crate::shared::rules::mag_folder(folder) else { return false };
+    let fact = |named: Option<&str>, card: &str| named.is_none_or(|v| v == card);
+    rec.folder == folder
+        && n.uuid == rec.mag_uuid
+        && n.date == rec.shoot_date.replace('-', "")
+        && fact(n.location, &rec.facts.location)
+        && fact(n.kind, &rec.facts.kind)
 }
 
 /// A client card's record, checked value by value before anything is committed.
@@ -333,7 +373,7 @@ mod tests {
         let s = testkit::server("catalog-card");
         testkit::project(&s.db, P, "Night", Kind::Temp, Some(25));
         testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one"), ("A/C1.XML", b"<x/>")]);
-        let rec = load_record(&s.db, M).unwrap().unwrap();
+        let rec = load_record(&s.db, &Lists::load(&s.cfg).unwrap(), M).unwrap().unwrap();
         let cam = testkit::camera(&s, "sony-pxw-fs5");
         let _ = std::fs::remove_dir_all(&s.root);
         MagCard::parse(&card_from_record(&rec, Some(&cam)).render().unwrap()).unwrap()
@@ -361,7 +401,7 @@ mod tests {
             assert_eq!(again.get(k), card.get(k), "{k}");
         }
         // A client not yet updated writes /1: its project is read the same way.
-        let v1 = card.render().unwrap().replace("magvault-magcard/2", "magvault-magcard/1").replace(
+        let v1 = card.render().unwrap().replace("magvault-magcard/3", "magvault-magcard/1").replace(
             &format!(
                 "# projects\n# {}\n{P} | Night | 1 | 2026_12_01_Night_FS5_Mag01\n",
                 crate::magcard::PROJECTS_COLUMNS
@@ -381,7 +421,7 @@ mod tests {
         testkit::project(&s.db, R, "Lions At Home", Kind::Real, Some(25));
         testkit::mag(&s.db, M, P, &[("A/C1.MP4", b"one")]);
         crate::mag::store::link_mag(&s.db, M, R, "2026-12-02T00:00:00Z", "op").unwrap();
-        let rec = load_record(&s.db, M).unwrap().unwrap();
+        let rec = load_record(&s.db, &Lists::load(&s.cfg).unwrap(), M).unwrap().unwrap();
         let card = card_from_record(&rec, Some(&testkit::camera(&s, "sony-pxw-fs5")));
         let rows: Vec<_> = card.projects.iter().map(|p| (p.name.as_str(), p.number, p.display_name.as_str())).collect();
         assert_eq!(
@@ -453,20 +493,21 @@ mod tests {
         let s = testkit::server("catalog-record");
         testkit::project(&s.db, P, "Night", Kind::Real, Some(25));
         testkit::mag(&s.db, M, P, &[("B/C2.MP4", b"two"), ("A/C1.MP4", b"one")]);
-        let rec = load_record(&s.db, M).unwrap().unwrap();
+        let rec = load_record(&s.db, &Lists::load(&s.cfg).unwrap(), M).unwrap().unwrap();
         assert_eq!((rec.project_name.as_str(), rec.project_kind.as_str()), ("Night", Kind::Real.as_str()));
         assert_eq!(rec.project_status, crate::projects::store::ProjectStatus::Open.as_str());
         assert_eq!(rec.manifest.iter().map(|m| m.rel.as_str()).collect::<Vec<_>>(), ["A/C1.MP4", "B/C2.MP4"]);
         assert!(rec.logging.is_empty(), "no clip is logged yet");
-        // Logging is written by a later phase; this row is what it will write.
         s.db.exec(&format!("UPDATE clips SET rating = 4 WHERE mag_id = '{M}' AND relative_path = 'B/C2.MP4'")).unwrap();
-        let rec = load_record(&s.db, M).unwrap().unwrap();
+        let rec = load_record(&s.db, &Lists::load(&s.cfg).unwrap(), M).unwrap().unwrap();
         assert_eq!(rec.logging.len(), 1);
         assert_eq!(
             (rec.logging[0].rel.as_str(), rec.logging[0].rating.as_str(), rec.logging[0].slow_motion.as_str()),
-            ("B/C2.MP4", "4", "0")
+            ("B/C2.MP4", "4", "no")
         );
-        assert!(load_record(&s.db, "cce28b9f-0000-4000-8000-0000000000ff").unwrap().is_none());
+        assert!(load_record(&s.db, &Lists::load(&s.cfg).unwrap(), "cce28b9f-0000-4000-8000-0000000000ff")
+            .unwrap()
+            .is_none());
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

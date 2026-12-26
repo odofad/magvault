@@ -76,6 +76,18 @@ pub fn take_mag_number(db: &Db, project: &str) -> Result<i64> {
     Ok(n)
 }
 
+/// `project`'s mag number `n` is in use (a restore): the next one is after it.
+///
+/// # Errors
+/// A database error.
+pub fn number_taken(db: &Db, project: &str, n: i64) -> Result<()> {
+    db.execute(
+        "UPDATE projects SET next_mag_number = MAX(next_mag_number, ?2) WHERE id = ?1",
+        &[project.into(), (n + 1).into()],
+    )
+    .map(drop)
+}
+
 crate::text_enum! {
     /// `projects.status`.
     pub enum ProjectStatus {

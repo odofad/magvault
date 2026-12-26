@@ -11,13 +11,14 @@ SERVER COMMANDS (config without `mode: client`)
   init        create a config directory, roots, profiles and the database (client: --mode client)
   ingest      verified copy of a camera card into mags/, with magcard, ASC MHL and database
   reconcile   compare magcards with the database (database wins for metadata)
+  database    the copies of the database, and bringing back a lost one (admin)
   serve       commit mags uploaded by clients; runs the encoder queue
   encoder     the encoder queue: status, pause, retry, cancel, priority, ad-hoc jobs (admin)
   gate        forced command for a client's SSH key (not run by hand)
   authorized-keys  the keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
   bins        the exports under bins/: status, one export's card and folder (read-only)
-  logging     log clips: a mag's clips and their fields, set, complete, revert
+  logging     log clips: a mag's clips and their fields, notes, complete
   profiles    camera and encoder profiles: list, show, set, new, copy, delete (admin)
   keys        client and reader keys: list, add, generate, change, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
@@ -70,11 +71,12 @@ $ magvault about
          |_|               |__|  |_|
 
    M A G V A U L T      archive system for camera media mags
-
 Version    0.1.0, built from commit <COMMIT> of <DATE>
-Copyright  © 2026 Painted Dog TV (Pty) Ltd
-Licence    Apache License 2.0, the LICENSE file in the source
-Source     https://github.com/odofad/magvault
+Copyright  © 2026 Painted Dog TV (Pty) Ltd.
+Licence    Apache License 2.0 (the LICENSE file); the source: https://github.com/odofad/magvault
+Animals    the Painted Dog species list, build <BUILD>, made from:
+           SpeciesNet 4.0, © Google LLC, Apache-2.0
+           Mammal Diversity Database v2.5 (2026), © Mammal Diversity Database, CC-BY-4.0
 Family     MagPlay (player), Vitalstatistix (machine health), MagStudio (rules, backups)
 
 Built from 163 Rust crates, each under its own licence:
@@ -344,6 +346,33 @@ EXAMPLE
 --- stderr
 --- exit 0
 
+### help database
+$ magvault help database
+--- stdout
+magvault database — the copies of the database, and bringing back a lost one (admin)
+
+serve copies the database once a day and keeps two weeks of copies in backups/ beside it;
+the newest three are on every mounted zmag too. Before an update changes the database's
+form, it is copied first.
+
+USAGE
+  magvault database [list]
+  magvault database restore [--from <file>] [--yes]
+
+restore is for a database that is lost or damaged. Stop serve first. It takes the newest
+copy that is whole (or the one named with --from), then reads every mag card on the server
+and on the mounted zmags, so what was ingested, logged or moved after the copy is there
+too. With no copy at all it is made from the mag cards alone; what no card has is then
+lost: project requirements, export lists, closed projects and the "logging complete" marks.
+The database that was there is set aside, not deleted. No mag is changed.
+
+EXAMPLE
+  sudo systemctl stop magvault-serve
+  magvault database restore
+  sudo systemctl start magvault-serve
+--- stderr
+--- exit 0
+
 ### help encoder
 $ magvault help encoder
 --- stdout
@@ -607,29 +636,54 @@ EXAMPLE
 ### help logging
 $ magvault help logging
 --- stdout
-magvault logging — clip logging (server)
+magvault logging — clip logging (server or client)
 
 What the Logging screen does. Each change is a request that serve applies and logs, and the
 mag card is written with it. A mag is named by its display name, folder or UUID, a clip by
-its path in the mag.
+its path in the mag or its number. A clip is logged when it has its type, a shot size, and
+a person (interview, presenter) or an animal (wildlife).
+
+On a client the mags are those of the catalogue last fetched, and a change waits in the
+client's outbox when the server cannot be reached.
 
 USAGE
   magvault logging [list]                 mags: project, clips logged, complete
-  magvault logging show <mag>             each clip: media, 320p, the fields set
+  magvault logging show <mag>             each clip: name, media, 320p, the fields set, notes
+  magvault logging species <words>        search the species catalogue
   magvault logging set <mag> <clip> <field>=<value>...
-                                          fields: description, technical_note, rating
-                                          (1-5), slow_motion (yes/no), shot_type (wide,
-                                          medium, close, aerial), tags, camera_operator,
-                                          director_producer (names separated by ;); an empty
-                                          value clears
-  magvault logging complete <mag>         sign the logging off (asks when clips are unlogged)
+                                          fields: type (interview, presenter, wildlife,
+                                          b-roll, establishing, voice-over, bts), size
+                                          (extreme-wide, wide, medium, tight,
+                                          extreme-close), movements (zoom, pan, tilt,
+                                          tracking, handheld, aerial), people, animals,
+                                          location, description, rating (1-5), slow_motion
+                                          (yes, no, auto); several movements, people or
+                                          animals separated by ;. People, animals and
+                                          locations are names on their lists. An empty
+                                          value clears; the other fields stay
+  magvault logging note <mag> [<clip>] <text>
+                                          add a note to the mag or the clip
+  magvault logging operator <mag> <name>  correct the mag's camera operator ("": none)
+  magvault logging complete <mag>         sign the logging off, once every clip is logged
   magvault logging open <mag>             open it again (asks)
-  magvault logging revert <mag>           back to the last backup of the mag card (asks)
+  magvault logging release <mag>          let the mag go, so another logger can go on with it
+  magvault logging imports [<mag>]        what outside tools offer: each mag, or a mag's values
+  magvault logging import <mag> [--min <0.80>] [--source <tool>] [--leave-out <clip>]...
+                                          server: add what a tool offers for the whole mag
+                                          (asks); nothing logged is replaced
+  magvault logging fetch                  client: the server's catalogue, now
+  magvault logging send                   client: send what waits in the outbox
+  magvault logging outbox                 client: what waits, and what serve refused
+  magvault logging outbox again <n>       send a refused change again
+  magvault logging outbox drop <n>        take a change away (asks)
+  magvault logging proxies                client: how proxies are fetched, and the mags whose
+                                          proxies are here
+  magvault logging proxies <mag>          client: fetch all of a mag's proxies, now
   --yes                 answer the question yes (no terminal: needed)
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE
-  magvault logging set 2026_12_03_Bamba_FX6_Mag04 A001/C001.MP4 rating=4 "tags=dusk; crowd"
+  magvault logging set 2026_12_03_Bamba_FX6_Mag04 14 type=wildlife size=wide "animals=Lion"
 --- stderr
 --- exit 0
 
@@ -2076,7 +2130,11 @@ error: "events" is not a path.conf root (mags, proxies, bins, db, logs, cameras,
 ### settings (client)
 $ mc settings
 --- stdout
-proxy_cache     <W>/cli/client-proxies  created by the save
+proxy_cache              <W>/cli/client-proxies  created by the save
+proxy_fetch              as-you-play                                       ok
+proxy_cache_gb           50                                                ok
+mirror_projects          (not set)                                         ok
+logging_autoplay_seconds 0                                                 ok
 server is on this machine (no host or user to set)
 --- stderr
 --- exit 0
@@ -2085,7 +2143,7 @@ server is on this machine (no host or user to set)
 $ mc settings set server_user Bad
 --- stdout
 --- stderr
-error: server_user: a user name (lower-case letters, digits, _ -); nothing was saved
+error: "server_user" is not a client setting
 --- exit 1
 
 ### zmags (list)
@@ -2297,18 +2355,62 @@ mag                                           project                   logged  
 --- exit 0
 
 ### logging set
-$ ms logging set 20250520_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 rating=4 tags=dusk; crowd slow_motion=yes
+$ ms logging set 20250520_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 type=wildlife size=wide movements=pan; zoom animals=lion; painted dog description=dusk at the river rating=4 slow_motion=yes
 --- stdout
-PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SIII_mixed_<UUID>: saved rating, slow_motion, tags
+PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SIII_mixed_<UUID>: saved type, size, movements, animals, description, rating, slow_motion
 the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
 --- stderr
 --- exit 0
+
+### logging set: an animal not in the catalogue
+$ ms logging set 20250520_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 animals=Unicorn
+--- stdout
+--- stderr
+error: "Unicorn" is not in the species catalogue
+--- exit 1
+
+### logging set: cleared, by the clip's number
+$ ms logging set 20250520_E2E-Field_A7SIII_mixed_<UUID> 1 rating=
+--- stdout
+PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SIII_mixed_<UUID>: saved rating
+the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
+--- stderr
+--- exit 0
+
+### logging species
+$ ms logging species painted
+--- stdout
+African_Wild_Dog                  Lycaon pictus                     painted dog, painted wolf, cape hunting dog, Painted Hunting Dog
+Plains_Zebra                      Equus quagga                      Burchell's zebra, common zebra, zebra, Painted Quagga, Chapman's Zebra, Crawshay's Zebra, Damara Zebra, Grant's Zebra, Quagga, Zambezi Zebra
+--- stderr
+--- exit 0
+
+### logging note: the clip
+$ ms logging note 20250520_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 who is this ranger?
+--- stdout
+note added to PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SIII_mixed_<UUID>
+--- stderr
+--- exit 0
+
+### logging note: the mag
+$ ms logging note 20250520_E2E-Field_A7SIII_mixed_<UUID> wind all day
+--- stdout
+note added to 20250520_E2E-Field_A7SIII_mixed_<UUID>
+--- stderr
+--- exit 0
+
+### logging operator: not on the list
+$ ms logging operator 20250520_E2E-Field_A7SIII_mixed_<UUID> Nobody Known
+--- stdout
+--- stderr
+error: "Nobody Known" is not on the people list
+--- exit 1
 
 ### logging set: not a field
 $ ms logging set 20250520_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 mood=calm
 --- stdout
 --- stderr
-error: "mood" is not a logging field (description, technical_note, rating, slow_motion, shot_type, tags, camera_operator, director_producer)
+error: "mood" is not a logging field (type, size, movements, people, animals, location, description, rating, slow_motion)
 --- exit 1
 
 ### logging show
@@ -2317,30 +2419,70 @@ $ ms logging show 20250520_E2E-Field_A7SIII_mixed_<UUID>
 mag      2025_05_20_Field_A7SIII_Mag01
 folder   20250520_E2E-Field_A7SIII_mixed_<UUID>
 project  Field
+location E2E-Field
+operator none
 logged   1 of 2 clips
+claim    being logged by <USER>, until <TIME> UTC at the latest
+  note              <TIME> root: wind all day
 
 PRIVATE/M4ROOT/CLIP/C0001.MP4  (1920x1080 · 25 fps · 0:10 · proxy pending)
-  rating            4
+  name              Wildlife_Lion+African-Wild-Dog_Wide_001
+  type              Wildlife
+  size              Wide
+  movements         Pan; Zoom
+  animals           Lion; African_Wild_Dog
+  description       dusk at the river
   slow_motion       yes
-  tags              crowd; dusk
+  note              <TIME> root: who is this ranger?
 
 PRIVATE/M4ROOT/CLIP/C0002.MP4  (3840x2160 · 25 fps · 0:04 · proxy pending)
+  name              Clip_002
 --- stderr
 --- exit 0
 
-### logging complete: unlogged clips, no --yes
+### logging imports: none
+$ ms logging imports
+--- stdout
+no import waits
+--- stderr
+--- exit 0
+
+### logging imports
+$ ms logging imports
+--- stdout
+2025_05_20_Field_A7SIII_Mag01                 speciesnet          2 value(s) for 1 item(s)
+--- stderr
+--- exit 0
+
+### logging imports: a mag
+$ ms logging imports 20250520_E2E-Field_A7SIII_mixed_<UUID>
+--- stdout
+speciesnet · 2 value(s) for 1 item(s) · created <TIME>
+  001  PRIVATE/M4ROOT/CLIP/C0001.MP4   Lion                               0.99  logged
+  001  PRIVATE/M4ROOT/CLIP/C0001.MP4   Cheetah                            0.91
+--- stderr
+--- exit 0
+
+### logging import: not that sure
+$ ms logging import 20250520_E2E-Field_A7SIII_mixed_<UUID> --min 0.95 --yes
+--- stdout
+--- stderr
+error: nothing in it is new and 0.95 sure or more (see `magvault logging imports 2025_05_20_Field_A7SIII_Mag01`)
+--- exit 1
+
+### logging import
+$ ms logging import 20250520_E2E-Field_A7SIII_mixed_<UUID> --yes
+--- stdout
+import speciesnet: 1 value(s) added to 1 clip(s) of 20250520_E2E-Field_A7SIII_mixed_<UUID>
+--- stderr
+--- exit 0
+
+### logging complete: unlogged clips
 $ ms logging complete 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 --- stderr
-error: mark the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> complete with 1 of 2 clips logged (the unlogged clips stay as they are): add --yes to go ahead; nothing was done
+error: 1 of 2 clips of 20250520_E2E-Field_A7SIII_mixed_<UUID> are logged: every clip needs its type, size and subject first (see `logging show`)
 --- exit 1
-
-### logging revert --yes
-$ ms logging revert 20250520_E2E-Field_A7SIII_mixed_<UUID> --yes
---- stdout
-logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> reverted to its mag card of <TODAYC>-<HHMMSS>: 1 clip(s) changed
---- stderr
---- exit 0
 
 ### mags (one project)
 $ ms mags --project Field
@@ -2639,9 +2781,22 @@ $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 ### client logging refused
 $ mc logging
 --- stdout
+mag                                           project                   logged    complete
+2025_05_20_Field_A7SIII_Mag01                 Field                     1/2       
+2025_05_21_Field_A7SIII_Mag02                 Field                     0/2       
+2025_05_22_Field_A7SIII_Mag04                 Field                     0/2       
+2025_05_23_Field_A7SIII_Mag03                 Field                     0/2       
 --- stderr
-error: `logging` is a server command; this config directory is a client (`mode: client`)
---- exit 1
+--- exit 0
+
+### client logging proxies: an empty cache
+$ mc logging proxies
+--- stdout
+fetch    as you play
+cache    <W>/cli/client-proxies
+holds    0 B of 50 GB
+--- stderr
+--- exit 0
 
 ### client mags show (through the gate)
 $ mc mags show 20250520_E2E-Field_A7SIII_mixed_<UUID>

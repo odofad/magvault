@@ -16,6 +16,7 @@ use super::{Action, App, Popup, Screen};
 use crate::config::Config;
 use crate::projects::{Request, RequestAction};
 use crate::tui::input::{typed_key, TextInput, Typed};
+use crate::tui::nav;
 use crate::tui::widgets::Note;
 use crate::zmag::helper::Op;
 use crate::zmag::Auto;
@@ -306,14 +307,13 @@ impl App {
             KeyCode::Tab | KeyCode::BackTab => {
                 z.pane = if z.pane == Pane::Mags { Pane::Contents } else { Pane::Mags };
             }
-            KeyCode::Up | KeyCode::Down => {
-                let down = k.code == KeyCode::Down;
+            to if nav::moves(to) => {
                 let n = match z.pane {
                     Pane::Mags => z.shown().len(),
                     Pane::Contents => z.zmag().map_or(0, |t| z.data.contents(&t.id).len()),
                 };
                 let at = if z.pane == Pane::Mags { &mut z.msel } else { &mut z.csel };
-                *at = if down { (*at + 1).min(n.saturating_sub(1)) } else { at.saturating_sub(1) };
+                *at = nav::step(to, *at, n);
             }
             KeyCode::Left | KeyCode::Right => {
                 let n = z.data.tabs.len().max(1);

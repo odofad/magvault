@@ -215,7 +215,8 @@ pub fn recheck(db: &Db, log: &Log, target: &Project, mags: &[(String, String)], 
 /// A failure is logged; the database is the authority and `reconcile` repairs the card.
 fn rewrite_cards(cfg: &Config, db: &Db, log: &Log, mags: &[(String, String)]) {
     for (id, folder) in mags {
-        let r = catalog::load_record(db, id)
+        let r = crate::cliplog::Lists::load(cfg)
+            .and_then(|lists| catalog::load_record(db, &lists, id))
             .and_then(|rec| rec.ok_or_else(|| Error::new("not in the database".into())))
             .and_then(|rec| crate::reconcile::rewrite_from_db(cfg, &cfg.paths.mags.join(folder), &rec));
         if let Err(e) = r {
@@ -236,7 +237,23 @@ pub struct ApplyCtx<'a> {
     pub db: &'a Db,
     pub log: &'a Log,
     pub by: &'a str,
+    /// The sender's stable id ([`super::spool::Sender::id`]), for the claims.
+    pub id: &'a str,
     pub now: &'a str,
+}
+
+/// Who a request comes from: the name kept with what it changes, and the sender's stable id.
+#[derive(Debug, Clone, Copy)]
+pub struct Who<'a> {
+    pub by: &'a str,
+    pub id: &'a str,
+}
+
+/// serve itself, or a test: its name is its id.
+impl<'a> From<&'a str> for Who<'a> {
+    fn from(by: &'a str) -> Who<'a> {
+        Who { by, id: by }
+    }
 }
 
 /// What applying a request did, whatever its module.
@@ -263,14 +280,15 @@ impl Applied {
 }
 
 /// Apply one request. Returns the message and the project it concerns.
-pub fn apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str) -> Result<(String, String)> {
+pub fn apply<'a>(cfg: &Config, db: &Db, log: &Log, r: &Request, from: impl Into<Who<'a>>) -> Result<(String, String)> {
+    let Who { by, id } = from.into();
     let now = time::iso_utc(time::now_secs());
     let now = now.as_str();
     // Rolled back on any error, a failed COMMIT included (E1: serve's connection stayed in
     // the transaction and every later request failed until serve restarted).
-    let applied = db.transaction(|db| apply_tx(&ApplyCtx { cfg, db, log, by, now }, r))?;
+    let applied = db.transaction(|db| apply_tx(&ApplyCtx { cfg, db, log, by, id, now }, r))?;
     rewrite_cards(cfg, db, log, &applied.cards);
-    Ok((after_commit(&ApplyCtx { cfg, db, log, by, now }, r, applied.message), applied.project))
+    Ok((after_commit(&ApplyCtx { cfg, db, log, by, id, now }, r, applied.message), applied.project))
 }
 
 /// The file work of a request, once its transaction has committed.
@@ -322,7 +340,7 @@ fn apply_tx(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
     if let Some(applied) = module_apply(cx, r) {
         return applied;
     }
-    let ApplyCtx { cfg, db, log, by, now } = *cx;
+    let ApplyCtx { cfg, db, log, by, now, .. } = *cx;
     project_apply(cfg, db, log, r, by, now).map(|(message, project, cards)| Applied { message, project, cards })
 }
 

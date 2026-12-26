@@ -11,6 +11,9 @@ use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+pub mod recorded;
+pub use recorded::slowed;
+
 // No junk filter (PLAN.md "Mag rules"): every file on the card is copied, including
 // SALVAGE.TMP, AppleDouble `._*` and `.DS_Store`. Only Magvault's own additions
 // (magcard.txt, ascmhl/, .magvault/) are told apart, and only inside a mag folder.

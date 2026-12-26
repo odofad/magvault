@@ -3,7 +3,7 @@
 //! client config directory (`server`, `client`), which refuse a command of the other side.
 //! `args` is the parser, `help` holds the help texts, and the rest is one file per command
 //! group (`projects`, `encoder`, `staging`, `usb`, `bins`, `logs`, `settings`, `zmags`,
-//! `keys`, `logging`, `library` for `mags` and `exports`, `profiles`, `init`, `cards`).
+//! `keys`, `logging` (`logimports`; `outbox` and `logproxies` on a client), `library` for `mags` and `exports`, `profiles`, `init`, `cards`).
 
 mod args;
 mod bins;
@@ -11,6 +11,7 @@ mod cards;
 mod client;
 mod commands;
 mod common;
+mod database;
 mod encoder;
 pub mod help;
 mod init;
@@ -18,7 +19,10 @@ mod keys;
 mod library;
 mod lists;
 mod logging;
+mod logimports;
+mod logproxies;
 mod logs;
+mod outbox;
 mod profiles;
 mod projects;
 mod readers;

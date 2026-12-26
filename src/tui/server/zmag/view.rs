@@ -8,7 +8,7 @@ use crate::tui::input::Focus;
 use crate::tui::widgets::{bar, cut, dim, good, pane, popup_frame, sel, warn};
 use crate::util::human;
 use crate::zmag::store::Station;
-use crate::zmag::store::{CopyJobStatus, PlacementStatus};
+use crate::zmag::store::{CopyJobStatus, CopyStep, PlacementStatus};
 use crate::zmag::Auto;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Modifier, Style};
@@ -294,15 +294,14 @@ fn ops_pane(f: &mut Frame, area: Rect, z: &Zmags) {
     let mut lines = vec![auto];
     match d.jobs.iter().find(|j| j.status == CopyJobStatus::Running) {
         Some(j) => {
-            let head = format!(
-                " ▶ {} → {}   rsync · whole mag directory · hash check after copy",
-                short(&z.data.names, &j.folder),
-                j.zmag_id
-            );
+            let (doing, done) = match j.step() {
+                CopyStep::Copying(n) => ("rsync · whole mag directory · hash check after copy", n),
+                CopyStep::Checking(n) => ("copied · checking every file's hash", n),
+            };
+            let head = format!(" ▶ {} → {}   {doing}", short(&z.data.names, &j.folder), j.zmag_id);
             lines.push(Line::raw(cut(&head, w)));
-            let pct = if j.bytes_total > 0 { (j.bytes_done * 100 / j.bytes_total).min(100) } else { 0 };
-            let tail =
-                format!("  {pct:>3}%  {} / {}", human(j.bytes_done.max(0) as u64), human(j.bytes_total.max(0) as u64));
+            let pct = j.step().percent(j.bytes_total);
+            let tail = format!("  {pct:>3}%  {} / {}", human(done.max(0) as u64), human(j.bytes_total.max(0) as u64));
             let bw = w.saturating_sub(tail.chars().count() + 2);
             lines.push(Line::raw(format!(" {}{tail}", bar(pct, bw))));
         }
@@ -494,6 +493,18 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
 mod tests {
     use super::super::fixtures::*;
     use crate::tui::server::tests::screen;
+
+    #[test]
+    fn a_copy_being_checked_says_so_and_starts_again_at_zero() {
+        let mut a = zmag_app();
+        let mut d = a.zmag.data.clone();
+        let j = d.jobs.iter_mut().find(|j| j.status == super::CopyJobStatus::Running).unwrap();
+        j.bytes_done = j.bytes_total + j.bytes_total / 4;
+        a.zmag.set_data(d);
+        let s = screen(&a, 150, 42);
+        assert!(crate::tui::testing::row_has(&s, "→ zmag-02   copied · checking every file's hash"), "{s}");
+        assert!(crate::tui::testing::row_has(&s, " 25%  53.0 GB / 212.0 GB"), "{s}");
+    }
 
     #[test]
     fn the_main_view_at_both_sizes() {

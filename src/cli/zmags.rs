@@ -9,7 +9,7 @@ use super::args::{confirmed, Cli, Yes};
 use crate::error::{Error, Result};
 use crate::mag::store::MagSize;
 use crate::projects::{Request, RequestAction};
-use crate::zmag::store::{CopyJobStatus, PlacementStatus};
+use crate::zmag::store::{CopyJobStatus, CopyStep, PlacementStatus};
 use crate::zmag::view::{self as data, Place, Tab, ZData};
 use crate::{config, util};
 
@@ -396,8 +396,11 @@ fn job_lines(d: &ZData) -> Vec<String> {
         .iter()
         .filter(|j| matches!(j.status, CopyJobStatus::Queued | CopyJobStatus::Running))
         .map(|j| {
-            let pct = (j.bytes_done * 100).checked_div(j.bytes_total).unwrap_or(0);
-            format!("{} → {} {} {pct}%", d.name(&j.folder), j.zmag_id, j.status)
+            let doing = match j.step() {
+                CopyStep::Copying(_) => j.status.as_str(),
+                CopyStep::Checking(_) => "checking",
+            };
+            format!("{} → {} {doing} {}%", d.name(&j.folder), j.zmag_id, j.step().percent(j.bytes_total))
         })
         .collect();
     let mut out =

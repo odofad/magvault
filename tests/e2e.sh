@@ -36,7 +36,7 @@ CFG="$W/config"
 DATA="$W/data"
 mv_() { "$MV" --config "$CFG" "$@"; }
 # The first line of a magcard's `# projects` section (uuid | name | number | display name),
-# and its uuid and name (magvault-magcard/2, PLAN.md D3).
+# and its uuid and name (PLAN.md D3).
 card_project() { awk '/^# projects$/{p=1;next} p&&/^# /{next} p&&/^$/{exit} p{print;exit}' "$1"; }
 card_puuid() { card_project "$1" | awk -F' [|] ' '{print $1}'; }
 card_pname() { card_project "$1" | awk -F' [|] ' '{print $2}'; }
@@ -55,9 +55,9 @@ INC="$DATA/mags/.incoming"
 mags_entries() { ls -A "$1" | grep -vx '.incoming' || true; }   # .incoming lives in mags/ and is not a mag
 pass "config dir, roots (incoming = mags/.incoming), starter profiles, database"
 "$MV" --config "$CFG" init >/dev/null && pass "init is idempotent"
-[ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select value from meta where key='schema_version'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 14 ] || fail "schema version"
+[ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select value from meta where key='schema_version'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 17 ] || fail "schema version"
 mkreal "$CFG" "$DATA" ACME_Campaign_2025 24
-pass "schema 3; real project ACME_Campaign_2025 created through serve (Project manager request)"
+pass "schema 17; real project ACME_Campaign_2025 created through serve (Project manager request)"
 
 echo "== unknown config keys (E3)"
 printf 'vaapi_devcie: /dev/dri/renderD129\n' >> "$CFG/magvault.conf"
@@ -138,8 +138,8 @@ db.execute("update mags set notes='Corrected in database', gamma='S-Log2' where 
 db.execute("update projects set name='ACME Campaign 2025'")
 cid = db.execute("select c.id from clips c join mags m on m.id=c.mag_id where m.folder=? order by relative_path limit 1", (sys.argv[2],)).fetchone()[0]
 db.execute("update clips set description='Sun setting behind the stage', rating=4 where id=?", (cid,))
-db.execute("insert into tags(name, created_at) values ('sunset','x')")
-db.execute("insert into clip_tags(clip_id, tag) values (?, 'sunset')", (cid,))
+db.execute("update clips set clip_type='b-roll', shot_size='wide' where id=?", (cid,))
+db.execute("insert into clip_movements(clip_id, position, movement) values (?, 1, 'pan')", (cid,))
 db.commit()
 EOF
 cp "$DATA/mags/$FOLDER/magcard.txt" "$W/card-before.txt"
@@ -147,7 +147,7 @@ out=$(mv_ reconcile "$FOLDER"); echo "$out"
 grep -q "rewritten $FOLDER" <<<"$out" || fail "card not rewritten"
 CARDF="$DATA/mags/$FOLDER/magcard.txt"
 grep -q '^notes: Corrected in database$' "$CARDF" && grep -q '^gamma: S-Log2$' "$CARDF" && [ "$(card_pname "$CARDF")" = "ACME Campaign 2025" ] || fail "card not from DB"
-grep -q '^PRIVATE/M4ROOT/CLIP/A001_C001.mov | 4 | 0 |  | sunset |  |  | Sun setting behind the stage | $' "$CARDF" || { sed -n '/# logging/,$p' "$CARDF"; fail "logging section"; }
+grep -q '^PRIVATE/M4ROOT/CLIP/A001_C001.mov | Broll_Wide_001 | b-roll | wide | pan |  |  |  | 4 | no | Sun setting behind the stage$' "$CARDF" || { sed -n '/# logging/,$p' "$CARDF"; fail "logging section"; }
 BK=( "$DATA/mags/$FOLDER/.magvault/"magcard.*.backup )
 [ "${#BK[@]}" = 1 ] && cmp -s "${BK[0]}" "$W/card-before.txt" || fail "backup"
 pass "metadata and logging rewritten from DB; old card backed up as ${BK[0]##*/}"
@@ -211,7 +211,7 @@ msg = db.execute("select level, message from project_log where project_id=?", (p
 assert msg[0][0] == "INFO" and msg[0][1].startswith(f"Temp project created with mag {sys.argv[2]} (by "), msg
 assert [m[0] for m in msg[1:]] == ["WARN"], msg  # the card is 23.976 fps long-GOP: requirement warning
 EOF
-card_project "$DATA/mags/$TF/magcard.txt" | grep -qE ' [|] Night shoot [|] 1 [|] [0-9_]+_Night_shoot_[A-Za-z0-9]+_Mag01$' && grep -qx "project_requirements: fps=25 gop=intra" "$DATA/mags/$TF/magcard.txt" || fail "temp magcard keys"
+card_project "$DATA/mags/$TF/magcard.txt" | has -E ' [|] Night shoot [|] 1 [|] [0-9_]+_Night_shoot_[A-Za-z0-9]+_Mag01$' && grep -qx "project_requirements: fps=25 gop=intra" "$DATA/mags/$TF/magcard.txt" || fail "temp magcard keys"
 grep -q "Night shoot (T)  requires 25 fps · intra  · 1 warning(s) in the project log$" <<<"$(mv_ projects)" || { mv_ projects; fail "projects lists the temp with (T), no warnings counted for INFO lines"; }
 out=$(mv_ ingest --location E2E-Field "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-date 2025-05-22 --yes 2>&1) || { echo "$out"; fail "second mag into the temp"; }
 grep -q "Night shoot (T) \[" <<<"$out" || { echo "$out"; fail "known temp reused"; }
@@ -255,7 +255,7 @@ mkdir "$DATA2/mags/$ORPHAN_NAME"
 set +e; out=$(m2 reconcile --all); rc=$?; set -e
 [ $rc = 1 ] && grep -q "^INTEGRITY $ORPHAN_NAME  folder in mags/ has no database record" <<<"$out" || { echo "$out"; fail "orphan not reported"; }
 [ -d "$DATA2/mags/$ORPHAN_NAME" ] || fail "orphan folder was touched"
-log2 | grep -q "ERROR  system    Folder in mags/ with no database record: $ORPHAN_NAME" || fail "orphan not logged"
+log2 | has "ERROR  system    Folder in mags/ with no database record: $ORPHAN_NAME" || fail "orphan not logged"
 pass "orphan folder → INTEGRITY, exit 1, logged, left in place"
 rmdir "$DATA2/mags/$ORPHAN_NAME"
 m2 reconcile --all >/dev/null || fail "still failing after the orphan was removed"
@@ -296,41 +296,41 @@ wait_rsync() { # until the copy runs (--files-from), not the `rsync --version` b
 }
 n0=$(count_mags2)
 
-start_bg "$SLOW_LONG" "$BIG"; wait_rsync || fail "rsync did not start"; sleep 0.5
+start_bg "$SLOW_LONG" "$BIG"; wait_rsync || { cat "$W/bg.err"; fail "rsync did not start"; }; sleep 0.5
 kill -INT -- -"$BG_PID"                       # whole process group, as Ctrl+C at a terminal does
 set +e; { wait "$BG_PID"; } 2>/dev/null; rc=$?; set -e
 [ $rc != 0 ] || fail "ingest finished before the signal; raise MAGVAULT_E2E_BIG_MB"
 grep -q "interrupted by operator (SIGINT)" "$W/bg.err" || { cat "$W/bg.err"; fail "no interrupt message"; }
 [ -z "$(inc_left "$INC2")" ] || fail "incoming not clean after Ctrl+C: $(inc_left "$INC2")"
-log2 | grep -A2 "ERROR  ingest" | grep -q "interrupted by operator (SIGINT)" || fail "Ctrl+C not logged as ERROR"
+log2 | grep -A2 "ERROR  ingest" | has "interrupted by operator (SIGINT)" || fail "Ctrl+C not logged as ERROR"
 [ "$(count_mags2)" = "$n0" ] || fail "a mag was committed"
 pass "Ctrl+C: staging, .files and .lock removed, ERROR logged, nothing committed"
 
-start_bg "$SLOW_LONG" "$BIG"; wait_rsync || fail "rsync did not start"; sleep 0.5
+start_bg "$SLOW_LONG" "$BIG"; wait_rsync || { cat "$W/bg.err"; fail "rsync did not start"; }; sleep 0.5
 kill -TERM "$BG_PID"                          # Magvault only: it must stop rsync itself
 set +e; { wait "$BG_PID"; } 2>/dev/null; rc=$?; set -e
 [ $rc != 0 ] && grep -q "interrupted by operator (SIGTERM)" "$W/bg.err" || { cat "$W/bg.err"; fail "SIGTERM not handled"; }
-log2 | grep -A2 "ERROR  ingest" | grep -q "interrupted by operator (SIGTERM)" || fail "SIGTERM not logged as ERROR"
+log2 | grep -A2 "ERROR  ingest" | has "interrupted by operator (SIGTERM)" || fail "SIGTERM not logged as ERROR"
 sleep 0.5
 pgrep -f "rsync.*$INC2" >/dev/null && fail "rsync still running after SIGTERM"
 [ -z "$(inc_left "$INC2")" ] || fail "incoming not clean after SIGTERM: $(inc_left "$INC2")"
 pass "SIGTERM to Magvault alone: rsync stopped, incoming clean, ERROR logged"
 
-start_bg "$SLOW_LONG" "$BIG"; wait_rsync || fail "rsync did not start"; sleep 0.5
+start_bg "$SLOW_LONG" "$BIG"; wait_rsync || { cat "$W/bg.err"; fail "rsync did not start"; }; sleep 0.5
 kill -KILL -- -"$BG_PID"                      # crash / power loss: nothing can clean up
 set +e; { wait "$BG_PID"; } 2>/dev/null; set -e
 LEFT=$(ls "$INC2")
 [ -n "$LEFT" ] && [ -e "$INC2/.$LEFT.files" ] && [ -e "$INC2/.$LEFT.lock" ] || fail "expected a leftover folder, .files and .lock"
 m2 "${ING[@]}" "$SMALL" > /dev/null 2> "$W/after.err"
 grep -q "from an interrupted ingest" "$W/after.err" && grep -qF "$INC2/$LEFT/ + $INC2/.$LEFT.files" "$W/after.err" || { cat "$W/after.err"; fail "no warning on screen"; }
-log2 | grep -A1 "WARN   ingest" | grep -qF "$INC2/$LEFT/ + $INC2/.$LEFT.files" || fail "WARN not logged with folder and list"
+log2 | grep -A1 "WARN   ingest" | has -F "$INC2/$LEFT/ + $INC2/.$LEFT.files" || fail "WARN not logged with folder and list"
 [ -d "$INC2/$LEFT" ] || fail "leftover must not be cleaned automatically"
 pass "kill -9: next ingest warns on screen and logs WARN naming $LEFT and its .files list; left for manual cleanup"
 rm -rf "${INC2:?}/$LEFT" "$INC2/.$LEFT.files" "$INC2/.$LEFT.lock"
 
 echo "== two ingests at the same time: no false warning"
 warns_before=$(log2 | grep -c "WARN   ingest" || true)
-start_bg "$SLOW_SHORT" "$BIG"; wait_rsync || fail "rsync did not start"
+start_bg "$SLOW_SHORT" "$BIG"; wait_rsync || { cat "$W/bg.err"; fail "rsync did not start"; }
 m2 "${ING[@]}" "$SMALL" > /dev/null 2> "$W/concurrent.err"
 set +e; { wait "$BG_PID"; } 2>/dev/null; rc=$?; set -e
 [ $rc = 0 ] || { cat "$W/bg.err"; fail "background ingest failed"; }

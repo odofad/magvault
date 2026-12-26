@@ -91,7 +91,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     };
     f.render_widget(Paragraph::new(lines).block(pane("4 Recent activity", false)), recent);
     f.render_widget(
-        Paragraph::new(" ↑↓ Enter open · i ingest · y sync · r refresh · d details · h server dashboard · s settings · F1 help · q quit")
+        Paragraph::new(" ↑↓ Enter open · i ingest · g logging · y sync · r refresh · d details · h server · s settings · F1 help · q quit")
             .style(dim()),
         foot,
     );
@@ -104,8 +104,6 @@ fn modules_pane(f: &mut Frame, menu: Rect, app: &App) {
         lines.push(Line::raw(format!("{}[{k}] {name}", sel(i == app.dash_sel))));
         lines.push(Line::raw(""));
     }
-    lines.push(Line::styled(" g h: later phases", dim()));
-    lines.push(Line::raw(""));
     lines.push(Line::styled(" ↑↓ move   Enter open", dim()));
     lines.push(Line::styled(" y sync   r refresh", dim()));
     lines.push(Line::styled(" d details   F1 help", dim()));

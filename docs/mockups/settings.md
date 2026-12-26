@@ -226,4 +226,5 @@ Server (admin only):
 Client:
 - Rows: proxy cache, server host, server user. Host and user are "limited edit": a host name or address only (never starting with `-`, as it goes on ssh's command line; empty = no server, offline only) and a Unix user name. The SSH key and the transport are not changed here. With the local test transport the host and user are not shown.
 - The proxy cache shows as `path.conf` has it; when it names none, the default (`client-proxies/` beside staging).
-- A save writes the client's own `path.conf` directly (nothing goes to the server), only the changed lines, creates the proxy cache folder, and is logged in the client's log. It is used from the next start of magvault; the answer says so in the right pane.
+- Since step 3 of D60 also, from the client's `magvault.conf`: how proxies are fetched, how many GB the cache may hold, the mirrored projects, and the seconds before a clip plays by itself.
+- A save writes the client's own files directly (nothing goes to the server), only the changed lines, creates the proxy cache folder, and is logged in the client's log. It is used from the next start of magvault; the answer says so in the right pane.

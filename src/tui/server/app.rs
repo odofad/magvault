@@ -33,9 +33,10 @@ pub enum Screen {
 
 impl Screen {
     /// `d` shows or hides the details (UUIDs, paths) here. The Zmag manager uses `d` for
-    /// its own actions; the Profile Editor has no details.
+    /// its own actions; the Profile Editor has no details; in Logging `d` is the description
+    /// (PLAN.md D60).
     pub fn has_details(self) -> bool {
-        !matches!(self, Screen::Zmag | Screen::Profiles)
+        !matches!(self, Screen::Zmag | Screen::Profiles | Screen::Logging)
     }
 }
 
@@ -231,8 +232,6 @@ pub enum Action {
     Profiles(super::profiles::ProfAct),
     /// Logging: read the mag list (and the selected mag's clips).
     LogLoad,
-    /// Logging: read this mag's clips.
-    LogClips(String),
     /// Logging: send these (autosave, mag card) without waiting, then read this mag's
     /// clips, if any.
     LogSend(Vec<Request>, Option<String>),
@@ -258,7 +257,9 @@ pub struct App {
     /// 5a74744, finding 5).
     pub jfollow: bool,
     /// The Logging screen.
-    pub log: super::logging::Logbook,
+    pub log: crate::tui::logging::Logbook,
+    /// Where this account's last picked animals are kept; none in the tests.
+    pub recent_file: Option<std::path::PathBuf>,
     /// The Library screen.
     pub lib: super::library::Library,
     /// The Export bins browser.
@@ -372,7 +373,8 @@ impl App {
             show_tech: false,
             jsel: 0,
             jfollow: true,
-            log: super::logging::Logbook::default(),
+            log: crate::tui::logging::Logbook::default(),
+            recent_file: None,
             lib: super::library::Library::default(),
             bins: super::bins::Bins::default(),
             settings: super::settings::Settings::default(),

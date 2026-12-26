@@ -12,6 +12,7 @@ use crate::library::bins::{self, Bin, BinStatus, DiskLine};
 use crate::projects::Request;
 use crate::tui::input::cycle_in;
 use crate::tui::library::{Library, Pane as LibPane, Selected};
+use crate::tui::nav;
 use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
@@ -104,9 +105,8 @@ impl App {
                 b.pane = cycle_in(&PANES, b.pane, if k.code == KeyCode::Tab { 1 } else { -1 });
                 None
             }
-            KeyCode::Up | KeyCode::Down => {
-                let d: i32 = if k.code == KeyCode::Up { -1 } else { 1 };
-                let i = (b.sel as i32 + d).clamp(0, b.list.len().saturating_sub(1) as i32) as usize;
+            c if nav::moves(c) => {
+                let i = nav::step(c, b.sel, b.list.len());
                 b.note = None;
                 (i != b.sel).then(|| {
                     b.sel = i;

@@ -27,7 +27,7 @@ else
 fi
 N1=$(name_of "$F1" 320p)
 [ -n "$N1" ] && [ "$N1" != "$F1" ] || fail "the job's mag has its display name ($N1)"
-ms encoder show "$(job_of "$F1" 320p)" | grep -qx "  folder    $F1" || fail "encoder show: the folder line"
+ms encoder show "$(job_of "$F1" 320p)" | has -x "  folder    $F1" || fail "encoder show: the folder line"
 grep -q "  320p   $N1  Field  default-320p  waiting  prio +0  1 clip(s)" <<<"$st" || { echo "$st"; fail "status: waiting 320p job of $N1"; }
 pass "encoder status: backend ($([ "$GPU" = 1 ] && echo GPU || echo "CPU, GPU not usable")), queue PAUSED, waiting jobs listed"
 
@@ -40,7 +40,7 @@ mkclip "$E1/PRIVATE/M4ROOT/CLIP/C0002.MP4"
 out=$(ms ingest --location E2E-Field "$E1" --project EncTest --camera sony-a7siii --shoot-date 2026-12-03 --yes </dev/null 2>&1) || { echo "$out"; fail "EncTest ingest"; }
 EF=$(awk '/^ingested /{print $2}' <<<"$out")
 J320=$(job_of "$EF" 320p); [ -n "$J320" ] || fail "no 320p job for $EF"
-ms encoder priority "${J320:0:8}" 9 | grep -q "^320p job ${J320:0:8} for $EF: priority 9$" || fail "priority"
+ms encoder priority "${J320:0:8}" 9 | has "^320p job ${J320:0:8} for $EF: priority 9$" || fail "priority"
 grep -qx "encoder queue resumed" <<<"$(ms encoder resume)" || fail "resume"
 wait_job "$J320" done 120
 JF1=$(job_of "$F1" 320p); wait_job "$JF1" done 120
@@ -92,7 +92,7 @@ s1=$(sed -n 's/^seq: //p' "$mc"); s2=$(sed -n 's/^seq: //p' "$pd"); [ "$s1" -lt 
 grep -q "INFO   events    event files for outside scripts are written to $EV" "$SRV"/logs/*.log || fail "serve names the events folder"
 grep -qF "INFO   events    event $s2 proxies-done written: $(basename "$pd")" "$SRV"/logs/*.log || fail "a published event is logged"
 pass "event files: mag-committed and proxies-done in the events folder (magvault-event/1, seq in order, 2750 / 0640)"
-[ "$GPU" = 0 ] && [ "$(grep -c "GPU not used, 320p jobs run on the CPU" "$SRV"/logs/*.log)" = 1 ] || [ "$GPU" = 1 ] || fail "the GPU WARN is logged more than once"
+[ "$GPU" = 0 ] && [ "$(cat "$SRV"/logs/*.log | grep -c "GPU not used, 320p jobs run on the CPU")" = 1 ] || [ "$GPU" = 1 ] || fail "the GPU WARN is logged more than once"
 
 # Ad-hoc job with a bad profile: fails with ffmpeg's reason; fixed profile + retry → done.
 cat > "$ENC/broken.enc" <<'EOF'
@@ -154,6 +154,64 @@ wait_idle
 [ -f "$P/C0001.MP4.mp4" ] || fail "requeue --all-320p: the proxy is there"
 wait_idle
 pass "queue: priority orders waiting jobs, cancel a waiting job, re-queue cancelled / done jobs, clear refusals"
+
+# A client fetches a mag's proxies into its own cache (PLAN.md D41).
+echo "local_config: $SCFG" >> "$CCFG/path.conf"   # test only: the gate's server config
+proxies_here() { mc logging fetch >/dev/null && mc logging proxies "$EF" > "$W/px.out" 2>&1 && grep -q "^2 of 2 clips of .* have their proxy here$" "$W/px.out"; }
+wait_for 30 proxies_here || { cat "$W/px.out"; fail "logging proxies <mag>"; }
+CP=$(find "$CLI" -path "*/db/$EF/PRIVATE/M4ROOT/CLIP/C0001.MP4.mp4")
+cmp -s "$CP" "$P/C0001.MP4.mp4" || fail "the proxy in the client's cache is the server's"
+out=$(mc logging proxies)
+grep -qx "fetch    as you play" <<<"$out" && [ "$(wc -l <<<"$out")" = 4 ] || { echo "$out"; fail "logging proxies: the cache and its one mag"; }
+expect_fail "logging proxies of a mag that is not there" "no mag" mc logging proxies 2020_nothing
+pass "client: all of a mag's proxies in its cache, byte for byte, and the cache listed"
+
+# The client's Logging screen with a player beside it (a test double that shows nothing).
+echo "magplay: $REPO/tests/fake-bin/magplay" >> "$CCFG/magvault.conf"
+cat > "$W/play.script" <<'TUI'
+wait [g] Logging
+send g
+wait proxy ready · paused · 0:00 / 0:40 · CH1 CH2 · 8 channels
+send ]
+wait paused · 0:05 / 0:40
+send l
+wait playing · 0:05
+send k
+wait paused · 0:05
+send .
+wait · CH1 · 8 channels
+send \e
+wait [g] Logging
+send q
+exit 0
+TUI
+python3 "$REPO/tests/tui_pty.py" "$W/play.script" -- "$MV" --config "$CCFG" ui --scan-root "$W/mounts-none" > "$W/play.out" 2>&1 || { cat "$W/play.out"; fail "TUI Logging with the player"; }
+pgrep -f "$REPO/tests/fake-bin/magplay" >/dev/null && fail "the player outlived the screen"
+pass "client TUI: Logging fetches the selected clip's proxy, opens it paused, plays, jumps and picks the sound; the player ends with the screen"
+
+# What an outside tool offers for Logging (PLAN.md D31): a file in the imports folder, seen by
+# serve, shown on the client, and applied by a person on the server.
+IMP="$SRV/event_folder/imports"
+[ "$(stat -c %a "$IMP")" = 3770 ] || fail "the imports folder's mode"
+offer() { # <source> <lines>
+  printf 'format: magvault-import/1\nsource: %s\nmag: %s\ncreated: 2026-12-26T10:00:00Z\n%b' "$1" "$EF" "$2" > "$IMP/.$1"
+  mv "$IMP/.$1" "$IMP/$1--$EF.txt"
+}
+C1=PRIVATE/M4ROOT/CLIP/C0001.MP4; C2=PRIVATE/M4ROOT/CLIP/C0002.MP4
+offer speciesnet "$C1\tanimal\tLion\t0.97\n$C1\tanimal\tKoala\t0.90\n$C2\tanimal\tLion\t0.40\n"
+offered() { ms logging imports "$EF" > "$W/imp.out" && grep -q "^speciesnet · 2 value(s) for 2 item(s)" "$W/imp.out"; }
+wait_for 10 offered || { cat "$W/imp.out"; fail "logging imports <mag>"; }
+grep -q "import speciesnet for $EF: 2 value(s) for 2 item(s); 1 passed over, not on the species list: Koala$" "$SRV"/logs/*.log || fail "the import is not in the log"
+on_client() { mc logging fetch >/dev/null && mc logging imports "$EF" 2>&1 | grep -q "C0001.MP4 .*Lion .*0.97$"; }
+wait_for 30 on_client || fail "the client does not show the import"
+expect_fail "logging import without a yes" "add 1 value(s) to 1 clip(s)" ms logging import "$EF"
+ms logging import "$EF" --yes > "$W/imp.out" 2>&1 || { cat "$W/imp.out"; fail "logging import"; }
+[ "$(sql "select group_concat(c.relative_path) from clip_animals a join clips c on c.id=a.clip_id join mags m on m.id=c.mag_id where m.folder='$EF'")" = "$C1" ] || fail "the sure animal alone is on its clip"
+[ ! -e "$IMP/speciesnet--$EF.txt" ] || fail "an applied import file stays"
+offer speciesnet "$C1\tbehaviour\thunting\t0.97\n"
+wait_for 10 test -e "$IMP/speciesnet--$EF.txt.refused" || fail "a wrong import file is not put aside"
+grep -q "WARN   logging   import speciesnet--$EF.txt refused: " "$SRV"/logs/*.log || fail "the refusal is not in the log"
+pass "imports: a tool's file is offered on the server and the client, applied by a person with --yes, then removed; a wrong one is refused whole"
 
 # The producer cannot use the Encoder: a request owned by another account is refused by serve.
 PRQ=$(python3 -I -c "import uuid; print(uuid.uuid4())")

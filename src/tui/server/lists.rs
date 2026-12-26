@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::lists::{Location, Person};
+use crate::tui::nav;
 
 /// Which list the popup shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,8 +65,7 @@ impl App {
                 self.popup = Some(Popup::Lists(l));
                 return Some(Action::Refresh);
             }
-            KeyCode::Up => l.sel = l.sel.saturating_sub(1),
-            KeyCode::Down => l.sel = (l.sel + 1).min(rows.saturating_sub(1)),
+            c if nav::moves(c) => l.sel = nav::step(c, l.sel, rows),
             KeyCode::Char('a') => {
                 let what = if l.tab == Tab::Locations { Typing::AddLocation } else { Typing::AddPerson };
                 l.typing = Some((what, String::new()));

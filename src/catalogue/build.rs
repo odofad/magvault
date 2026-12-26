@@ -2,6 +2,7 @@
 //! from a copy of it. The names of people are only ever added, never taken out, so none can
 //! be left behind in the general file.
 
+use super::logging::{self, ClipNames};
 use crate::config::Config;
 use crate::db::{Db, NamedRow, Value};
 use crate::error::{Context, Result};
@@ -36,6 +37,8 @@ pub struct Files {
     pub here: Vec<String>,
     /// Camera profile id → short name (it is part of a mag's display name).
     pub cameras: BTreeMap<String, String>,
+    /// Who is logging which mag now (PLAN.md D41).
+    pub claims: Vec<crate::claims::Claim>,
 }
 
 impl Files {
@@ -56,6 +59,9 @@ impl Files {
             people: crate::lists::people::people(cfg)?,
             here,
             cameras: crate::mag::names::short_names(&cams),
+            claims: crate::claims::folder(cfg)
+                .map(|d| crate::claims::current(&d, crate::time::now_secs()))
+                .unwrap_or_default(),
         })
     }
 }
@@ -113,11 +119,13 @@ fn files_in(dir: &Path) -> Result<Vec<String>> {
     }
 }
 
-/// The two folders the catalogue is published in, and the live database.
+/// The folders the catalogue is published in, and the live database.
 pub struct Places {
     pub live: PathBuf,
     pub readers: PathBuf,
     pub library: PathBuf,
+    /// Where clients read what serve publishes: the fuller one again.
+    pub clients: PathBuf,
 }
 
 /// Build both catalogues and put them in place. `None`: they would hold what the published
@@ -154,26 +162,44 @@ fn build_both(
     let (general, fuller) = (to.readers.join(TMP), to.library.join(TMP));
     proxies.refresh(db, root)?;
     let names = crate::mag::names::Names::with_cameras(db, &files.cameras)?;
+    let clips = ClipNames::read(db, files)?;
     for old in [&general, &fuller].into_iter().filter(|p| p.exists()) {
         std::fs::remove_file(old).ctx(format!("cannot remove {}", old.display()))?;
     }
-    fill_general(&general, &to.live, files, &names, proxies)?;
+    fill_general(&general, &to.live, files, &names, proxies, &clips)?;
     std::fs::copy(&general, &fuller).ctx(format!("cannot write {}", fuller.display()))?;
-    add_people(&fuller, &to.live, &files.people)?;
+    add_people(&fuller, &to.live, files, &clips)?;
     let content = digest(&fuller)?;
-    let before = [published(&to.library)?, published(&to.readers)?];
+    // serve makes the clients' folder when it starts; without it there is no client to serve.
+    let clients = Some(&to.clients).filter(|d| d.is_dir());
+    let mut before = vec![published(&to.library)?, published(&to.readers)?];
+    if let Some(dir) = clients {
+        before.push(published(dir)?);
+    }
     if before.iter().all(|m| m.as_ref().is_some_and(|m| m.content == content)) {
         return Ok(None);
     }
     let generation = before.iter().flatten().map(|m| m.generation).max().unwrap_or(0) + 1;
     for (tmp, dir) in [(&general, &to.readers), (&fuller, &to.library)] {
         write_meta(tmp, generation, now, &content)?;
+        if let Some(dir) = clients.filter(|_| tmp == &fuller) {
+            let copy = dir.join(TMP);
+            std::fs::copy(tmp, &copy).ctx(format!("cannot write {}", copy.display()))?;
+            put_in_place(&copy, dir)?;
+        }
         put_in_place(tmp, dir)?;
     }
     Ok(Some(generation))
 }
 
-fn fill_general(file: &Path, live: &Path, files: &Files, names: &crate::mag::names::Names, px: &Proxies) -> Result<()> {
+fn fill_general(
+    file: &Path,
+    live: &Path,
+    files: &Files,
+    names: &crate::mag::names::Names,
+    px: &Proxies,
+    clips: &ClipNames,
+) -> Result<()> {
     let db = Db::create_unsynced(file)?;
     db.exec(TABLES)?;
     db.exec(INPUTS)?;
@@ -182,6 +208,8 @@ fn fill_general(file: &Path, live: &Path, files: &Files, names: &crate::mag::nam
             let row: [Value; 4] = [mag.into(), project.into(), name.into(), first.into()];
             db.execute("INSERT INTO temp.names VALUES (?1, ?2, ?3, ?4)", &row)?;
         }
+        clips.insert(db)?;
+        logging::add_lists(db)?;
         for folder in &files.here {
             db.execute("INSERT INTO temp.here VALUES (?1)", &[folder.into()])?;
         }
@@ -197,13 +225,14 @@ fn fill_general(file: &Path, live: &Path, files: &Files, names: &crate::mag::nam
     db.exec(FILL)
 }
 
-/// The fuller file: the people list, and each mag's camera operator (a person's id).
-fn add_people(file: &Path, live: &Path, people: &[Person]) -> Result<()> {
+/// The fuller file: the people list, each mag's camera operator (a person's id), and the
+/// logging that names people.
+fn add_people(file: &Path, live: &Path, files: &Files, clips: &ClipNames) -> Result<()> {
     let db = Db::create_unsynced(file)?;
     db.attach_readonly(live, "live")?;
     db.transaction(|db| {
         db.exec("CREATE TABLE people (id TEXT PRIMARY KEY, name TEXT NOT NULL) WITHOUT ROWID;")?;
-        let mut sorted: Vec<&Person> = people.iter().collect();
+        let mut sorted: Vec<&Person> = files.people.iter().collect();
         sorted.sort_by(|a, b| a.id.cmp(&b.id));
         for p in sorted {
             db.execute("INSERT INTO people VALUES (?1, ?2)", &[(&p.id).into(), (&p.name).into()])?;
@@ -211,7 +240,10 @@ fn add_people(file: &Path, live: &Path, people: &[Person]) -> Result<()> {
         db.exec(
             "UPDATE mags SET camera_operator = (SELECT m.camera_operator FROM live.mags m WHERE m.id = mags.uuid)
              WHERE uuid IN (SELECT id FROM live.mags WHERE camera_operator <> '');",
-        )
+        )?;
+        logging::add_people(db, clips)?;
+        logging::add_imports(db)?;
+        logging::add_claims(db, &files.claims)
     })
 }
 
@@ -349,6 +381,20 @@ mod tests {
         let person = crate::lists::people::people(&s.cfg).unwrap()[0].id.clone();
         s.db.execute("UPDATE mags SET camera_operator = ?1 WHERE id = ?2", &[(&person).into(), M.into()]).unwrap();
 
+        // An interview with that person, a movement and an animal, and a note.
+        use crate::cliplog::{ClipType, Movement, Note, Size, Value as Logged};
+        let lion = crate::testkit::animal(&crate::testkit::lists(), "Lion");
+        let log = [
+            Logged::Type(Some(ClipType::Interview)),
+            Logged::Size(Some(Size::Tight)),
+            Logged::People(vec![person.clone()]),
+            Logged::Animals(vec![lion.clone()]),
+            Logged::Movements(vec![Movement::Pan]),
+        ];
+        crate::mag::store::save_values(&s.db, &clip, &log, "anna", NOW).unwrap();
+        let note = Note { at: NOW.into(), by: "anna".into(), text: "windy".into() };
+        crate::mag::store::add_note(&s.db, M, Some(&clip), &note).unwrap();
+
         let to = places(&s);
         assert_eq!(run(&s, &to.live, &mut Proxies::default()), Some(1));
         for dir in [&to.readers, &to.library] {
@@ -369,12 +415,25 @@ mod tests {
             let proxy = format!("db/{}/CLIP/C1.MP4.mp4|done", crate::testkit::folder(M));
             assert_eq!(rows(dir, "SELECT path, status FROM proxies ORDER BY path DESC"), [proxy, "|missing".into()]);
             assert_eq!(rows(dir, "SELECT name, retired FROM locations"), ["Mara|0"]);
+            let of_clip = "SELECT number, type, size, notes FROM clips WHERE type <> ''";
+            assert_eq!(rows(dir, of_clip), ["1|interview|tight|windy"]);
+            assert_eq!(rows(dir, "SELECT movement FROM clip_movements"), ["pan"]);
+            assert_eq!(rows(dir, "SELECT species_id, clips FROM project_species"), [format!("{lion}|1")]);
+            let name = "SELECT name FROM species JOIN clip_animals ON species_id = id";
+            assert_eq!(rows(dir, name), ["Lion"]);
+            let wide = "SELECT label, key FROM logging_values WHERE value = 'wide'";
+            assert_eq!(rows(dir, wide), ["Wide|2"]);
         }
         assert_eq!(rows(&to.library, "SELECT id, name FROM people"), [format!("{person}|Secret Name")]);
         assert_eq!(rows(&to.library, "SELECT camera_operator FROM mags ORDER BY uuid"), [person.as_str(), ""]);
         assert_eq!(rows(&to.readers, "SELECT camera_operator FROM mags"), ["", ""]);
+        let name = "SELECT name FROM clips WHERE type <> ''";
+        assert_eq!(rows(&to.readers, name), ["Interview_Tight_001"], "without the person");
+        assert_eq!(rows(&to.library, name), ["Interview_Secret-Name_Tight_001"]);
+        assert_eq!(rows(&to.library, "SELECT person_id FROM clip_people"), [person.as_str()]);
+        assert_eq!(rows(&to.library, "SELECT by, text FROM notes"), ["anna|windy"]);
         let general = std::fs::read(to.readers.join(FILE)).unwrap();
-        for secret in ["Secret Name", person.as_str()] {
+        for secret in ["Secret Name", "Secret-Name", person.as_str()] {
             assert!(!general.windows(secret.len()).any(|w| w == secret.as_bytes()), "{secret} is in the general file");
         }
     }
@@ -402,12 +461,28 @@ mod tests {
             ("exports", "name mag_uuid state"),
             ("locations", "name retired"),
             ("people", "id name"),
+            ("mags", "logging_edited mixed_cameras notes"),
+            ("mag_projects", "position"),
+            ("claims", "mag_uuid holder name since until"),
+            ("clips", "number name type size location notes slow_motion_set recorded_fps"),
+            ("clip_movements", "clip_uuid position movement"),
+            ("clip_animals", "clip_uuid position species_id"),
+            ("clip_people", "clip_uuid position person_id"),
+            ("notes", "mag_uuid clip_uuid position at by text"),
+            ("imports", "mag_uuid source created"),
+            ("import_values", "mag_uuid source clip_uuid species_id confidence"),
+            ("species", "id name scientific other_names other_ids retired"),
+            ("project_species", "project_uuid species_id clips"),
+            ("logging_values", "field value label key position"),
         ] {
             for c in columns.split(' ') {
                 assert!(have.contains(&format!("{table} {c}")), "{table}.{c} is gone");
             }
         }
-        assert!(!rows(&to.readers, sql).iter().any(|c| c.starts_with("people ")), "no names in the general one");
+        let general = rows(&to.readers, sql);
+        for t in ["people ", "clip_people ", "notes ", "claims ", "imports ", "import_values "] {
+            assert!(!general.iter().any(|c| c.starts_with(t)), "{t}is not in the general one");
+        }
     }
 
     #[test]
@@ -426,9 +501,14 @@ mod tests {
         assert_eq!(run(&s, &to.live, &mut px), Some(2));
         assert!(open.query("SELECT uuid FROM mags", &[]).unwrap().is_empty(), "the version it opened");
         assert_eq!(rows(&to.readers, "SELECT uuid FROM mags"), [M]);
+        // The clients' folder has the fuller one, and gets it again when it is gone.
+        std::fs::remove_file(to.clients.join(FILE)).unwrap();
+        assert_eq!(run(&s, &to.live, &mut px), Some(3));
+        assert_eq!(std::fs::read(to.clients.join(FILE)).unwrap(), std::fs::read(to.library.join(FILE)).unwrap());
+        assert_eq!(run(&s, &to.live, &mut px), None);
         // One of the two gone, or damaged: both again, the number still goes on.
         std::fs::write(to.readers.join(FILE), b"not a database").unwrap();
-        assert_eq!(run(&s, &to.live, &mut px), Some(3));
+        assert_eq!(run(&s, &to.live, &mut px), Some(4));
     }
 
     #[test]

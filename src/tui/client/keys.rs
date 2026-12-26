@@ -6,6 +6,7 @@ use super::app::*;
 use super::data::ServerState;
 use crate::client::temps::Lock;
 use crate::fieldset::SetStatus;
+use crate::tui::nav;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 
@@ -54,6 +55,12 @@ impl App {
         if self.popup.is_some() {
             return self.popup_key(k);
         }
+        // Settings takes it itself: a value may be being typed.
+        let rests = self.screen != Screen::Settings && (self.screen != Screen::Logging || self.logbook.at_rest());
+        if k.code == KeyCode::Char('?') && rests {
+            self.popup = Some(Popup::Help(self.screen));
+            return None;
+        }
         if matches!(self.screen, Screen::Dashboard | Screen::Ingest) {
             match k.code {
                 KeyCode::Char('d') => {
@@ -75,6 +82,7 @@ impl App {
             Screen::Ingest => self.ingest_key(k),
             Screen::JobCard => self.jobcard_key(k),
             Screen::Settings => self.settings_key(k),
+            Screen::Logging => self.logging_key(k),
         }
     }
 
@@ -85,12 +93,8 @@ impl App {
                 self.screen = Screen::Dashboard;
                 None
             }
-            KeyCode::Up => {
-                self.jc_sel = self.jc_sel.saturating_sub(1);
-                None
-            }
-            KeyCode::Down => {
-                self.jc_sel = (self.jc_sel + 1).min(list.len().saturating_sub(1));
+            c if nav::moves(c) => {
+                self.jc_sel = nav::step(c, self.jc_sel, list.len());
                 None
             }
             KeyCode::Char('r') => {
@@ -161,10 +165,7 @@ impl App {
                 self.jc_sel = self.jc_sel.min(self.projects().len().saturating_sub(1));
                 Some(Action::Refresh)
             }
-            'g' => {
-                self.screen = Screen::Stub(Stub::Logging);
-                None
-            }
+            'g' => self.open_logging(),
             'h' => {
                 self.screen = Screen::Stub(Stub::ServerDashboard);
                 None
@@ -181,12 +182,8 @@ impl App {
                 self.refreshing = true;
                 Some(Action::Refresh)
             }
-            KeyCode::Up => {
-                self.dash_sel = self.dash_sel.saturating_sub(1);
-                None
-            }
-            KeyCode::Down => {
-                self.dash_sel = (self.dash_sel + 1).min(MENU.len() - 1);
+            c if nav::moves(c) => {
+                self.dash_sel = nav::step(c, self.dash_sel, MENU.len());
                 None
             }
             KeyCode::Enter => self.open_module(MENU[self.dash_sel].0),
@@ -213,12 +210,8 @@ impl App {
                 self.popup = Some(Popup::Log);
                 None
             }
-            KeyCode::Up => {
-                self.move_cursor(-1);
-                None
-            }
-            KeyCode::Down => {
-                self.move_cursor(1);
+            c if nav::moves(c) => {
+                self.move_cursor(nav::by(c));
                 None
             }
             KeyCode::Enter => self.enter(),
@@ -261,15 +254,7 @@ impl App {
     }
 
     pub(super) fn move_cursor(&mut self, d: i32) {
-        let step = |v: &mut usize, len: usize| {
-            if len == 0 {
-                *v = 0;
-            } else if d < 0 {
-                *v = v.saturating_sub(1);
-            } else {
-                *v = (*v + 1).min(len - 1);
-            }
-        };
+        let step = |v: &mut usize, len: usize| *v = nav::go(*v, d, len);
         match self.pane {
             Pane::Detected => step(&mut self.card_sel, self.snap.cards.len() + 1),
             Pane::Card => {}
@@ -498,8 +483,8 @@ mod tests {
         assert_eq!(app.screen, Screen::Dashboard);
         assert!(matches!(press(&mut app, &[ch('q')]).as_slice(), [Action::Quit]));
         // Enter on the menu opens the selected module; stubs return with Esc.
-        press(&mut app, &[key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Enter)]);
-        assert!(screen(&app, 120, 36, "stub-logging").contains("Logging on a client is not built yet."));
+        press(&mut app, &[key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Enter)]);
+        assert!(screen(&app, 120, 36, "stub-server").contains("comes in Phase 2"));
         press(&mut app, &[key(KeyCode::Esc)]);
         assert_eq!(app.screen, Screen::Dashboard);
     }

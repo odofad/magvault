@@ -26,11 +26,16 @@ crate::text_enum! {
         JobRequeueAll = "job-requeue-320p",
         JobPriority = "job-priority",
         JobNew = "job-new",
-        LogClip = "log-clip",
+        LogItems = "log-items",
+        NoteAdd = "note-add",
+        ProxyFault = "proxy-fault",
+        LogMag = "log-mag",
         LogCard = "log-card",
         LogComplete = "log-complete",
         LogReopen = "log-reopen",
-        LogRevert = "log-revert",
+        LogRelease = "log-release",
+        /// What an import offers for a mag, taken (PLAN.md D31).
+        LogImport = "log-import",
         ExportCreate = "export-create",
         ExportAdd = "export-add",
         ExportCheck = "export-check",
@@ -136,8 +141,12 @@ impl RequestAction {
             JobRetry | JobCancel | JobRequeue => &[K::Job],
             JobPriority => &[K::Job, K::Priority],
             JobNew => &[K::Mag, K::Profile, K::File, K::Priority],
-            LogClip => &[K::Clip, K::Log],
-            LogCard | LogComplete | LogReopen | LogRevert => &[K::Mag],
+            LogItems => &[K::Item, K::Log],
+            NoteAdd => &[K::Mag, K::Item, K::Text],
+            ProxyFault => &[K::Item, K::Text],
+            LogMag => &[K::Mag, K::Operator],
+            LogCard | LogComplete | LogReopen | LogRelease => &[K::Mag],
+            LogImport => &[K::Mag, K::Item, K::Import],
             ExportCreate => &[K::Export, K::Project, K::Name],
             ExportAdd => &[K::Export, K::Mag],
             ExportCheck => &[K::Export],
@@ -167,7 +176,9 @@ impl RequestAction {
             Create | Merge | Approve | Rename | Requirements | Close | Reopen => Group::Project,
             EncoderOpen | EncoderPause | EncoderResume | JobRetry | JobCancel | JobRequeue | JobRequeueAll
             | JobPriority | JobNew => Group::Encoder,
-            LogClip | LogCard | LogComplete | LogReopen | LogRevert => Group::Logging,
+            LogItems | NoteAdd | ProxyFault | LogMag | LogCard | LogComplete | LogReopen | LogRelease | LogImport => {
+                Group::Logging
+            }
             ExportCreate | ExportAdd | ExportCheck | MagMove | MagCopy | MagRemove => Group::Library,
             SettingsSave => Group::Settings,
             KeyAdd | KeyRevoke | ReaderKeyAdd | ReaderKeySet => Group::Keys,
@@ -175,6 +186,20 @@ impl RequestAction {
             | ZmagCheckStop | DriveFailing => Group::Zmag,
             ProfileSave | ProfileDelete => Group::Profiles,
             LocationAdd | LocationRetire | PersonAdd | PersonRename => Group::Lists,
+        }
+    }
+
+    /// The version line of its request file. Logging's fields came in version 2; every other
+    /// action is written as version 1 had it, for a serve or a client not yet updated.
+    pub fn format(self) -> &'static str {
+        match self {
+            RequestAction::LogItems
+            | RequestAction::NoteAdd
+            | RequestAction::ProxyFault
+            | RequestAction::LogMag
+            | RequestAction::LogRelease
+            | RequestAction::LogImport => "magvault-request/2",
+            _ => "magvault-request/1",
         }
     }
 
@@ -218,9 +243,17 @@ pub enum Slot {
     Limit,
     /// `pulls: yes`: a reader key may ask for cold mags; left out for no.
     Pulls,
-    Clip,
-    /// A clip's whole logging (`log-clip`): its fields' lines.
+    /// `item: <id>`, repeatable: a clip (`log-items`, `note-add`, `proxy-fault`, `log-import`).
+    Item,
+    /// The logging fields that change (`log-items`): a line for each value, an empty one to
+    /// clear the field.
     Log,
+    /// `text: <note>` (`note-add`), or what the player said (`proxy-fault`).
+    Text,
+    /// `import: <source> <sha256> <least confidence>`: the import as it was shown (`log-import`).
+    Import,
+    /// `operator: <person's id>`: a mag's camera operator (`log-mag`); empty for none.
+    Operator,
     /// A profile's type, `camera` or `encoder` (`profile-save`, `profile-delete`).
     Kind,
     /// `new: yes`: the profile is made, never written over one that is there.
@@ -256,22 +289,18 @@ impl Slot {
             Slot::Folders => &["folders"],
             Slot::Limit => &["kbps"],
             Slot::Pulls => &["pulls"],
-            Slot::Clip => &["clip"],
+            Slot::Item => &["item"],
+            Slot::Text => &["text"],
+            Slot::Operator => &["operator"],
+            Slot::Import => &["import"],
             Slot::Kind => &["kind"],
             Slot::New => &["new"],
             Slot::From => &["from"],
             Slot::Value => &["value"],
             Slot::Person => &["person"],
-            Slot::Log => &[
-                "description",
-                "technical_note",
-                "rating",
-                "slow_motion",
-                "shot_type",
-                "tag",
-                "camera_operator",
-                "director_producer",
-            ],
+            Slot::Log => {
+                &["type", "size", "movement", "person", "animal", "location", "description", "rating", "slow_motion"]
+            }
         }
     }
 }
@@ -279,6 +308,12 @@ impl Slot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_logging_lines_are_the_logging_fields() {
+        let words: Vec<&str> = crate::cliplog::Field::ALL.iter().map(|f| f.word()).collect();
+        assert_eq!(Slot::Log.words(), words);
+    }
 
     #[test]
     fn every_action_is_in_one_group_with_its_log_module_and_admin_rule() {
@@ -299,7 +334,7 @@ mod tests {
                 ("keys", true, 4),
                 ("library", true, 6),
                 ("lists", false, 4),
-                ("logging", false, 5),
+                ("logging", false, 9),
                 ("profiles", true, 2),
                 ("project", false, 7),
                 ("settings", true, 1),

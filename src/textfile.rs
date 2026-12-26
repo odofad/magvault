@@ -3,7 +3,7 @@
 use crate::error::{Context, Result};
 use std::fs::{File, OpenOptions};
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Parse a config-style file (`path.conf`, `magvault.conf`, `.cam`, `.enc`).
 /// - `#` at line start is a comment; ` #` after a value starts an inline comment
@@ -194,6 +194,19 @@ pub fn sweep_temps(dir: &Path) -> Vec<String> {
     gone
 }
 
+/// Remove the files of `dir` that `is` takes by name and that are older than `keep` seconds.
+/// One that cannot be removed is tried again the next time.
+pub fn remove_old(dir: &Path, keep: i64, now: i64, is: impl Fn(&str) -> bool) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for e in entries.flatten() {
+        let at = e.metadata().and_then(|m| m.modified()).map(crate::time::system_time_secs);
+        if is(&e.file_name().to_string_lossy()) && at.is_ok_and(|t| now - t > keep) {
+            // Tried again the next time.
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
 /// The pid in a temp file name of [`atomic_write`]; `None` for any other name.
 fn temp_pid(name: &str) -> Option<u32> {
     let rest = name.strip_prefix('.')?.strip_suffix(".tmp")?;
@@ -203,14 +216,22 @@ fn temp_pid(name: &str) -> Option<u32> {
     (hex_ok && !file.is_empty()).then(|| pid.parse().ok()).flatten()
 }
 
+/// A temp name beside `path` for this write alone: two processes replacing the same file (two
+/// client TUIs refreshing one cache) must not remove each other's temp file. One left behind
+/// is removed by [`sweep_temps`].
+///
+/// # Errors
+/// No random bytes from the system.
+pub fn temp_name(path: &Path) -> Result<PathBuf> {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok(path.with_file_name(format!(".{name}.{}.{}.tmp", std::process::id(), &crate::util::uuid_v4()?[..8])))
+}
+
 fn write_replace(path: &Path, data: &[u8], mode: Option<u32>, durability: Durability) -> Result<()> {
     let dir = path.parent().unwrap_or(Path::new("."));
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    // A temp name of this write alone: two processes replacing the same file (two client
-    // TUIs refreshing one cache) must not remove each other's temp file. `create_new`
-    // (O_CREAT|O_EXCL) refuses a name that is there already, a planted symlink included (a
-    // zmag is untrusted, security review 2026-12-12, S3).
-    let tmp = dir.join(format!(".{name}.{}.{}.tmp", std::process::id(), &crate::util::uuid_v4()?[..8]));
+    // `create_new` (O_CREAT|O_EXCL) refuses a name that is there already, a planted symlink
+    // included (a zmag is untrusted, security review 2026-12-12, S3).
+    let tmp = temp_name(path)?;
     let written = (|| -> Result<()> {
         let mut f = OpenOptions::new()
             .write(true)

@@ -55,7 +55,7 @@ pub mod store;
 
 pub use action::{Group, RequestAction, Slot};
 pub use apply::{apply, apply_spool, recheck as recheck_mags, NOT_ADMIN_KEYS, NOT_ADMIN_SETTINGS, UNASSIGNED_FIXED};
-pub use apply::{Applied, ApplyCtx};
+pub use apply::{Applied, ApplyCtx, Who};
 pub use body::{
     Body, EncoderBody, KeyBody, LibraryBody, ListBody, LogBody, ProfileBody, ProjectBody, SettingsBody, ZmagBody,
 };
@@ -138,13 +138,15 @@ pub fn running_as_admin(cfg: &Config) -> bool {
 }
 
 /// The account serve runs as, seen from another process: the owner of serve's heartbeat
-/// file (serve rewrites it every two seconds), else of the database (serve is its writer).
+/// file (serve rewrites it every two seconds), else of the database (serve is its writer),
+/// else of the folder a lost database was in.
 pub fn serve_uid(cfg: &Config) -> Option<u32> {
     serve_uid_from(&crate::layout::PRODUCER_ANSWERS.at(cfg).join(crate::layout::ALIVE_FILE), &cfg.paths.db_file())
 }
 
 fn serve_uid_from(heartbeat: &Path, db: &Path) -> Option<u32> {
-    std::fs::metadata(heartbeat).or_else(|_| std::fs::metadata(db)).map(|m| m.uid()).ok()
+    let folder = db.parent().unwrap_or(db);
+    [heartbeat, db, folder].iter().find_map(|p| std::fs::metadata(p).ok()).map(|m| m.uid())
 }
 
 /// Unix account name of a uid (from /etc/passwd; "uid N" when not listed).
@@ -204,7 +206,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let (hb, db) = (dir.join("serve.alive"), dir.join("magvault.sqlite"));
-        assert_eq!(serve_uid_from(&hb, &db), None);
+        assert_eq!(serve_uid_from(&hb, &db), own_uid(), "a lost database: the owner of its folder");
+        assert_eq!(serve_uid_from(&dir.join("no/hb"), &dir.join("no/db")), None);
         std::fs::write(&db, "").unwrap();
         assert_eq!(serve_uid_from(&hb, &db), own_uid(), "the database owner without a heartbeat");
         std::fs::write(&hb, "alive 1 2 idle\n").unwrap();

@@ -4,10 +4,30 @@
 
 use super::*;
 use crate::config::roots::RootCheck;
-use crate::config::{PROXY_CACHE, SERVER_HOST};
+use crate::config::{AUTOPLAY, MIRROR_PROJECTS, PLAYING_KEYS, PROXY_CACHE, PROXY_CACHE_GB, PROXY_FETCH, SERVER_HOST};
 use crate::tui::client::settings::label;
 use crate::tui::settings::{Discard, Edit, Row};
 use crate::tui::widgets::{cut, popup_frame, wrap};
+
+/// What the selected setting does.
+fn about(key: &str) -> &'static str {
+    match key {
+        PROXY_CACHE => "Holds the local 320p proxy cache.",
+        PROXY_FETCH => {
+            "Which proxies are fetched: the selected clip's and the next ones (as-you-play), all of an open mag's \
+             (whole-mag), or every one of the projects below (mirror)."
+        }
+        PROXY_CACHE_GB => {
+            "When the cache is full, the mag used longest ago goes first. A mag you are logging, or a mirrored one, \
+             stays."
+        }
+        MIRROR_PROJECTS => {
+            "With fetch on mirror: the projects whose proxies are all kept here, for work without a server."
+        }
+        AUTOPLAY => "In Logging, a clip plays by itself once it was selected this long.",
+        _ => "How this client reaches the server over SSH. A name only; the key and transport are not changed here.",
+    }
+}
 
 /// A row's check in words: a folder's, or a name's.
 fn check_words(r: &Row) -> (String, Style) {
@@ -16,6 +36,10 @@ fn check_words(r: &Row) -> (String, Style) {
         (RootCheck::Exists, PROXY_CACHE) => ("✓ exists".into(), good()),
         (RootCheck::WillCreate, _) => ("+ will be created".into(), Style::default()),
         (_, SERVER_HOST) if r.value.is_empty() => ("no server: offline only".into(), dim()),
+        (_, PROXY_FETCH) => ("as-you-play, whole-mag or mirror".into(), dim()),
+        (_, PROXY_CACHE_GB) => ("GB at most".into(), dim()),
+        (_, MIRROR_PROJECTS) => ("projects to mirror, with commas".into(), dim()),
+        (_, AUTOPLAY) => ("seconds on a clip before it plays; 0: off".into(), dim()),
         _ => ("limited edit".into(), dim()),
     }
 }
@@ -40,7 +64,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
         let (words, style) = check_words(r);
         l.push(Line::styled(format!("{:16}{}", "", cut(&words, vw)), style));
     }
-    if s.rows.len() == 1 {
+    if !s.rows.iter().any(|r| r.key == SERVER_HOST) {
         l.push(Line::styled("   server host / user: the local test transport (not over SSH)", dim()));
     }
     l.extend([
@@ -64,7 +88,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     };
     f.render_widget(Paragraph::new(Line::styled(text, dim())), keys);
     if let Some(d) = s.asking {
-        let what = if d == Discard::Leave { "leave Settings" } else { "read path.conf again" };
+        let what = if d == Discard::Leave { "leave Settings" } else { "read the files again" };
         let lines = vec![
             Line::raw(""),
             Line::raw(format!("  Discard changes and {what}?")),
@@ -80,7 +104,8 @@ fn selected(f: &mut Frame, area: Rect, s: &crate::tui::settings::Settings) {
     let mut l = vec![Line::raw("")];
     if let Some(r) = s.row() {
         let mut field = |k: &str, v: &str| l.extend(crate::tui::settings::field(k, v, w));
-        field("file", "client path.conf");
+        let playing = PLAYING_KEYS.contains(&r.key.as_str());
+        field("file", if playing { "client magvault.conf" } else { "client path.conf" });
         field("key", label(&r.key));
         field("value", &r.disk);
         if r.changed() {
@@ -92,17 +117,13 @@ fn selected(f: &mut Frame, area: Rect, s: &crate::tui::settings::Settings) {
         let words = match (&r.check, r.key.as_str()) {
             (RootCheck::Exists, PROXY_CACHE) => "✓ folder exists".into(),
             (RootCheck::Exists, SERVER_HOST) if r.value.is_empty() => words,
+            (RootCheck::Exists, _) if playing => "✓ a valid value".into(),
             (RootCheck::Exists, _) => "✓ a valid name".into(),
             _ => words,
         };
         l.extend(wrap(&words, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), style)));
         l.push(Line::raw(""));
-        let about = if r.key == PROXY_CACHE {
-            "Holds the local 320p proxy cache."
-        } else {
-            "How this client reaches the server over SSH. A name only; the key and transport are not changed here."
-        };
-        l.extend(wrap(about, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), dim())));
+        l.extend(wrap(about(&r.key), w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), dim())));
         if r.edit == Edit::Limited {
             l.push(Line::raw(""));
             l.push(Line::raw(" Server host / user"));

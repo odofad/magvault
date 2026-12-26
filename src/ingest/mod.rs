@@ -45,7 +45,7 @@ pub use check::{
     print_summary, probe_source, require_tool, requirement_lines,
 };
 use commit::resolve_320p_profile;
-pub use commit::{commit_db, proxy_profile_id};
+pub use commit::{commit_db, insert_known, proxy_profile_id};
 pub use copy::{parse_progress2, rsync_copy, rsync_to};
 pub use facts::{card_facts, choose_facts, fact_lines, PickLists, NOT_ON_LIST};
 pub use guard::{warn_stale_incoming, Staged};
@@ -225,7 +225,7 @@ pub struct Outcome {
     pub files: usize,
     pub clips: usize,
     pub bytes: u64,
-    /// A 320p job was queued (real project with clips).
+    /// A 320p job was queued (a mag with clips).
     pub proxy_queued: bool,
 }
 
@@ -390,7 +390,7 @@ fn finish(
     }
     let media_count = probe.clips.len();
     match result {
-        // `proxy_queued`: a 320p job row was inserted in the commit (real project with clips);
+        // `proxy_queued`: a 320p job row was inserted in the commit (a mag with clips);
         // the encoder log line and the output say so only then.
         Ok((folder, proxy_queued)) => {
             let msg = format!(

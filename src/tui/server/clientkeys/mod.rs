@@ -18,6 +18,7 @@ use crate::config::Config;
 use crate::keys::handover::{self, Drive, PrivateKey};
 use crate::keys::{self, Key};
 use crate::tui::input::TextInput;
+use crate::tui::nav;
 use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::PathBuf;
@@ -257,8 +258,7 @@ impl App {
                 self.status = None;
                 return Some(Action::Refresh);
             }
-            KeyCode::Up => s.sel = s.sel.saturating_sub(1),
-            KeyCode::Down => s.sel = (s.sel + 1).min(s.list.len().saturating_sub(1)),
+            c if nav::moves(c) => s.sel = nav::step(c, s.sel, s.list.len()),
             KeyCode::Char('r') => return Some(Action::Keys(KeyAct::Load)),
             KeyCode::Char('n') => {
                 s.note = None;

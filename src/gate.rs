@@ -12,6 +12,8 @@
 //!   rsync --server --sender …
 //!                      a download of 320p proxies, read-only (exec `rrsync -ro <proxies>/db`;
 //!                      needs the server config, below)
+//!                      … or of the published catalogue, that one file, from the results
+//!                      folder (PLAN.md D41: clients log from their copy of it)
 //!   commit <folder>    ask the server to verify and commit an uploaded mag
 //!   status <folder>    queued | verifying | committed | error: … | unknown, then the
 //!                      committer line (see ping)
@@ -32,6 +34,8 @@
 //!                      (the heartbeat `magvault serve` writes while it accepts commits)
 //!   log                client issue / debug lines on stdin (`LEVEL message`), queued for
 //!                      the server log (PLAN.md "Client issues on the server log")
+//!   log-claim <mag folder>, log-send, log-answers <id> …
+//!                      Logging from a client (PLAN.md D41): `cliplog::gate`
 //!   library-projects, library-mags <project>, library-clips <mag>, library-export <export>,
 //!   library-exports    read-only Library answers (versioned, `library::gate`): `magvault
 //!                      mags` on a client, and the Library sister project
@@ -177,6 +181,20 @@ pub fn serve_state(results: &Path) -> ServeState {
     }
 }
 
+/// When serve last wrote its heartbeat into `results`; `None` when it never did.
+///
+/// # Errors
+/// The heartbeat is there and cannot be read.
+pub fn last_beat(results: &Path) -> crate::error::Result<Option<i64>> {
+    let path = results.join(ALIVE_FILE);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e).ctx(format!("cannot read {}", path.display())),
+    };
+    Ok(text.split_whitespace().nth(1).and_then(|t| t.parse().ok()))
+}
+
 /// One client line, made safe for the server log: printable, one line, bounded.
 pub fn clean_line(s: &str) -> String {
     let mut t: String = s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
@@ -257,12 +275,19 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
         }
         return reply(&answer?);
     }
+    let key = crate::cliplog::gate::Key { label: client, spool, results };
+    if let Some(answer) = crate::cliplog::gate::gate_verb(&key, &words, &server_cfg) {
+        return reply(&answer?);
+    }
     match words.as_slice() {
         ["rsync", "--server", rest @ ..] => {
-            // A 320p proxy download: read-only, and only `proxies/db`. The client Library's
-            // `p` went with D35; the client's proxy cache of Phase 8 (D41) uses it. Otherwise
-            // an upload into this client's spool.
-            let (mode, root) = if rest.contains(&"--sender") {
+            // A 320p proxy download: read-only, and only `proxies/db`. The client's proxy
+            // cache (D41) fetches with it. The
+            // catalogue a client logs from is beside the published lists, and is the one file
+            // it may copy from there. Otherwise an upload into this client's spool.
+            let (mode, root) = if is_catalogue(rest) {
+                ("-ro", results.to_path_buf())
+            } else if rest.contains(&"--sender") {
                 ("-ro", server_cfg()?.paths.proxies.join("db"))
             } else {
                 ("-wo", mine.clone())
@@ -320,14 +345,25 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
 /// is on).
 fn debug_label(words: &[&str]) -> String {
     match words {
+        ["rsync", "--server", rest @ ..] if is_catalogue(rest) => "rsync catalogue".to_string(),
         ["rsync", "--server", ..] if words.contains(&"--sender") => "rsync proxy download".to_string(),
         ["rsync", "--server", ..] => "rsync upload".to_string(),
         [v, a] if *v == "commit" || *v == "status" => format!("{v} {}", clean_line(a)),
+        ["log-answers", ..] => "log-answers".to_string(),
+        ["log-claim", a] => format!("log-claim {}", clean_line(a)),
         [v, ..] if v.starts_with("library-") || v.starts_with("export-") => clean_line(v),
         ["jobcard", a, ..] => format!("jobcard {}", clean_line(a)),
         [v] => clean_line(v),
         _ => "refused command".to_string(),
     }
+}
+
+/// A copy of the published catalogue (PLAN.md D41): that one file, named alone and by no
+/// list, so nothing else in its folder can be asked for.
+fn is_catalogue(rsync: &[&str]) -> bool {
+    let named = matches!(rsync, ["--sender", options @ .., ".", file]
+        if *file == crate::catalogue::build::FILE && options.iter().all(|o| o.starts_with('-')));
+    named && !rsync.iter().any(|o| o.starts_with("--files-from"))
 }
 
 /// The rsync is rrsync's from here: the gate becomes it (same stdin and stdout, the SSH
@@ -507,6 +543,22 @@ mod tests {
         std::fs::create_dir(d.join(crate::layout::List::Producers.file_name())).unwrap();
         assert!(is_producer(&d, "dit-a").is_err(), "never \"operator\" on a read error");
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn only_the_catalogue_itself_is_copied_from_the_results_folder() {
+        let asked = |cmd: &str| is_catalogue(&cmd.split(' ').skip(2).collect::<Vec<_>>());
+        assert!(asked("rsync --server --sender -tze.LsfxCIvu . catalogue-1.sqlite"));
+        for cmd in [
+            "rsync --server -tze.LsfxCIvu . catalogue-1.sqlite",
+            "rsync --server --sender -te.L . producers.txt",
+            "rsync --server --sender -te.L . producers.txt catalogue-1.sqlite",
+            "rsync --server --sender -te.L . dit-b/x.result . catalogue-1.sqlite",
+            "rsync --server --sender -te.L --files-from=- . catalogue-1.sqlite",
+            "rsync --server --sender -te.L . ../results/catalogue-1.sqlite",
+        ] {
+            assert!(!asked(cmd), "{cmd}");
+        }
     }
 
     #[test]

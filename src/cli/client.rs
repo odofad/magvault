@@ -119,9 +119,7 @@ mod tests {
     #[test]
     fn server_commands_are_refused_on_a_client() {
         let cc = config::ClientConfig::for_tests(&crate::testkit::scratch("cli-client-server"));
-        for cmd in
-            ["reconcile", "serve", "project-log", "bins", "zmags", "keys", "logging", "profiles", "authorized-keys"]
-        {
+        for cmd in ["reconcile", "serve", "project-log", "bins", "zmags", "keys", "profiles", "authorized-keys"] {
             let c = super::super::commands::find(cmd).unwrap();
             assert!(c.client().is_none(), "{cmd}");
             assert!(c.wrong_side(config::Mode::Client).contains("is a server command"), "{cmd}");

@@ -28,8 +28,13 @@ pub const NOT_RUNNING: &str = "serve not running";
 const EVERY_SECS: i64 = 60;
 const MAX_PROBLEMS: usize = 5;
 const MAX_LINE: usize = 120;
-/// A failed encode or copy counts this long unless it is retried or succeeds first.
+/// A failed encode counts this long unless it is tried again first. A failed copy counts
+/// until it is made: a proxy can be made again, a lost mag cannot.
 const FAILED_DAYS: i64 = 7;
+/// How old the newest copy of the database may be.
+const COPY_DAYS: i64 = 3;
+/// A mag has its two zmag copies this long after its ingest, or it is a problem.
+const COPIED_DAYS: i64 = 7;
 
 /// The health file's path: [`PATH_ENV`] when set, else [`DEFAULT_PATH`].
 pub fn path() -> PathBuf {
@@ -46,8 +51,12 @@ pub enum Rank {
     Shared,
     Pool,
     Drive,
+    /// The database has no copy of the last days (PLAN.md D62).
+    DatabaseCopy,
     Suspect,
     CopyFailed,
+    /// Mags that never got their two zmag copies.
+    TooFewCopies,
     EncodeFailed,
     Catalogue,
     /// A program closed its folder in the inbox to serve.
@@ -106,9 +115,9 @@ pub fn render(at: &str, problems: &[Problem]) -> String {
 pub struct Writer {
     /// When the file is written next (seconds since 1970); 0: at once.
     next: i64,
-    /// Integrity problems seen as `problem` events (D29), with when: kept [`FAILED_DAYS`].
-    /// Only in memory, so a restart of serve forgets them.
-    integrity: Vec<(i64, String)>,
+    /// Mags with an integrity problem seen as a `problem` event (D29), with when. Kept in the
+    /// database too, so a restart of serve does not forget them; `None` until read from there.
+    integrity: Option<Vec<(i64, String)>>,
     /// Since when the catalogue for other programs is not built (PLAN.md D36).
     pub catalogue: crate::catalogue::Failing,
     /// The last write error, logged once until writing works again.
@@ -117,37 +126,75 @@ pub struct Writer {
 
 impl Writer {
     /// The `problem` events serve has just published (their `at` and body).
-    pub fn notice(&mut self, events: Vec<(String, String)>) {
+    pub fn notice(&mut self, db: &Db, log: &Log, events: Vec<(String, String)>) {
+        let before = self.known(db, log);
+        let mut now = before.clone();
         for (at, body) in events {
             let kv = crate::textfile::parse_config(&body);
             let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
-            if get("kind") != crate::events::Problem::Integrity.as_str() {
+            let mag = get("mag");
+            if get("kind") != crate::events::Problem::Integrity.as_str() || mag.is_empty() {
                 continue;
             }
-            let mag = get("mag");
-            let line = if mag.is_empty() { "integrity problem".to_string() } else { in_mag(&mag) };
-            let when = time::parse_iso(&at).unwrap_or_else(time::now_secs);
-            self.integrity.retain(|(_, l)| *l != line);
-            self.integrity.push((when, line));
+            now.retain(|(_, m)| *m != mag);
+            now.push((time::parse_iso(&at).unwrap_or_else(time::now_secs), mag));
         }
+        self.remember(db, log, &before, now);
     }
 
-    /// A mag whose every hash a later reconcile found right has no integrity problem any more.
-    /// Times are whole seconds: in the same second the order is not known, so the problem stays.
-    fn forgive(&mut self, db: &Db, log: &Log) {
-        let verified = match db.take_verified() {
-            Ok(v) => v,
-            Err(e) => return log.warn("health", &format!("cannot read which mags check out again: {}", e.msg())),
-        };
-        for (folder, at) in verified {
-            let at = time::parse_iso(&at).unwrap_or(0);
-            let line = in_mag(&folder);
-            let before = self.integrity.len();
-            self.integrity.retain(|(when, l)| *l != line || *when >= at);
-            if self.integrity.len() < before {
-                log.info("health", &format!("{folder} checks out again: every hash is right"));
+    /// The mags with an integrity problem, read from the database the first time.
+    fn known(&mut self, db: &Db, log: &Log) -> Vec<(i64, String)> {
+        if self.integrity.is_none() {
+            match db.damaged() {
+                Ok(v) => {
+                    let seen = |(mag, at): (String, String)| (time::parse_iso(&at).unwrap_or(0), mag);
+                    self.integrity = Some(v.into_iter().map(seen).collect());
+                }
+                Err(e) => log.warn("health", &format!("cannot read which mags are damaged: {}", e.msg())),
             }
         }
+        self.integrity.clone().unwrap_or_default()
+    }
+
+    /// `now` in place of `before`, in the database too when it changed.
+    fn remember(&mut self, db: &Db, log: &Log, before: &[(i64, String)], now: Vec<(i64, String)>) {
+        if now != before {
+            let rows: Vec<(String, String)> = now.iter().map(|(t, m)| (m.clone(), time::iso_utc(*t))).collect();
+            if let Err(e) = db.set_damaged(&rows) {
+                log.warn("health", &format!("which mags are damaged is lost at a restart: {}", e.msg()));
+            }
+        }
+        self.integrity = Some(now);
+    }
+
+    /// A mag has no integrity problem any more when a later reconcile found every hash right,
+    /// or when it is not on the server: its folder gone, and the database not missing it.
+    /// Times are whole seconds: in the same second the order is not known, so the problem stays.
+    fn forgive(&mut self, cfg: &Config, db: &Db, log: &Log) {
+        let before = self.known(db, log);
+        let mut now = before.clone();
+        match db.take_verified() {
+            Ok(verified) => {
+                for (folder, at) in verified {
+                    let at = time::parse_iso(&at).unwrap_or(0);
+                    let had = now.len();
+                    now.retain(|(when, m)| *m != folder || *when >= at);
+                    if now.len() < had {
+                        log.info("health", &format!("{folder} checks out again: every hash is right"));
+                    }
+                }
+            }
+            Err(e) => log.warn("health", &format!("cannot read which mags check out again: {}", e.msg())),
+        }
+        // Without the mags folder (not mounted) nothing is known to be gone.
+        if cfg.paths.mags.is_dir() {
+            if let Ok(mags) = crate::mag::store::sizes(db) {
+                let online =
+                    |f: &str| mags.iter().any(|m| m.folder == f && m.status == crate::mag::store::MagStatus::Online);
+                now.retain(|(_, m)| online(m) || cfg.paths.mags.join(m).exists());
+            }
+        }
+        self.remember(db, log, &before, now);
     }
 
     /// Once every [`EVERY_SECS`]: judge and write the file.
@@ -157,10 +204,9 @@ impl Writer {
             return;
         }
         self.next = now + EVERY_SECS;
-        self.integrity.retain(|(t, _)| now - t < FAILED_DAYS * 86_400);
-        self.forgive(db, log);
+        self.forgive(cfg, db, log);
         let mut problems = judge(cfg, db, now);
-        problems.extend(self.integrity.iter().map(|(_, l)| Problem::new(Rank::Integrity, l)));
+        problems.extend(self.known(db, log).iter().map(|(_, m)| Problem::new(Rank::Integrity, &in_mag(m))));
         if self.catalogue.is_problem(now) {
             problems.push(Problem::new(Rank::Catalogue, "catalogue not updating"));
         }
@@ -199,8 +245,17 @@ fn judge(cfg: &Config, db: &Db, now: i64) -> Vec<Problem> {
     for name in crate::projects::askers::closed_to_serve(cfg) {
         p.push(Problem::new(Rank::Inbox, &format!("inbox of {name} closed to serve")));
     }
-    p.extend(from_db(db, &time::iso_utc(now - FAILED_DAYS * 86_400)));
+    p.extend(old_copy(cfg, now));
+    p.extend(from_db(db, now));
     p
+}
+
+/// serve copies the database every day; no copy of the last [`COPY_DAYS`] days is a problem
+/// (a full disk, a folder it cannot write).
+fn old_copy(cfg: &Config, now: i64) -> Option<Problem> {
+    let newest = crate::db::backups::list(&cfg.paths.db_dir.join(crate::db::backups::DIR)).unwrap_or_default();
+    let fresh = newest.first().is_some_and(|c| now - c.taken < COPY_DAYS * 86_400);
+    (!fresh).then(|| Problem::new(Rank::DatabaseCopy, &format!("database not copied for {COPY_DAYS} days")))
 }
 
 /// A root that is not there: nothing that lives in it can work.
@@ -224,28 +279,34 @@ fn missing_roots(cfg: &Config) -> Vec<Problem> {
 }
 
 /// What the database says is wrong: drives marked failing, suspect zmag copies, and
-/// failed copies and encodes since `since` that were not tried again. A database that
+/// failed copies and encodes that were not tried again, and mags without two copies. A database that
 /// cannot be read is a problem of its own, never "nothing wrong" (maintainability audit
 /// 2026-12-19, C9).
-fn from_db(db: &Db, since: &str) -> Vec<Problem> {
+fn from_db(db: &Db, now: i64) -> Vec<Problem> {
     let mut p = Vec::new();
-    if let Err(e) = db_problems(db, since, &mut p) {
+    if let Err(e) = db_problems(db, now, &mut p) {
         p.push(Problem::new(Rank::NotRead, &format!("database not read: {}", e.msg())));
     }
     p
 }
 
-fn db_problems(db: &Db, since: &str, p: &mut Vec<Problem>) -> crate::error::Result<()> {
+fn db_problems(db: &Db, now: i64, p: &mut Vec<Problem>) -> crate::error::Result<()> {
     for serial in crate::zmag::store::failing(db)? {
         p.push(Problem::new(Rank::Drive, &format!("drive {serial} failing")));
     }
     for c in crate::zmag::store::suspect_copies(db)? {
         p.push(Problem::new(Rank::Suspect, &format!("copy of {} on {} suspect", c.folder, c.zmag)));
     }
-    for c in crate::zmag::store::failed_copies_since(db, since)? {
+    for c in crate::zmag::store::failed_copies_since(db, "")? {
         p.push(Problem::new(Rank::CopyFailed, &format!("copy of {} to {} failed", c.folder, c.zmag)));
     }
-    for mag in crate::encoder::queue::health::failed_since(db, since)? {
+    // The line has no number: the same problem is the same line every time (PLAN.md D34).
+    let since = time::iso_utc(now - COPIED_DAYS * 86_400);
+    if crate::zmag::store::without_two_copies(db, &since)? > 0 {
+        p.push(Problem::new(Rank::TooFewCopies, "mags without two zmag copies"));
+    }
+    let since = time::iso_utc(now - FAILED_DAYS * 86_400);
+    for mag in crate::encoder::queue::health::failed_since(db, &since)? {
         let folder = crate::mag::store::get(db, &mag)?.map_or(mag, |m| m.folder);
         p.push(Problem::new(Rank::EncodeFailed, &format!("encode of {folder} failed")));
     }
@@ -420,18 +481,32 @@ mod tests {
         let log = Log::new(&s.cfg.paths.logs);
         let mut w = Writer::default();
         let event = |mag: &str, at: &str| (at.to_string(), format!("kind: integrity\nmag: {mag}\n"));
-        w.notice(vec![
-            event("A", "2026-12-23T10:00:00Z"),
-            event("B", "2026-12-23T12:00:00Z"),
-            event("D", "2026-12-23T11:00:00Z"),
-        ]);
+        for m in ["A", "B", "D"] {
+            std::fs::create_dir_all(s.cfg.paths.mags.join(m)).unwrap();
+        }
+        w.notice(
+            &s.db,
+            &log,
+            vec![
+                event("A", "2026-12-23T10:00:00Z"),
+                event("B", "2026-12-23T12:00:00Z"),
+                event("D", "2026-12-23T11:00:00Z"),
+            ],
+        );
         // B went wrong again after it was checked; C never had a problem; D in the same second.
         for m in ["A", "B", "C", "D"] {
             s.db.record_verified(m, "2026-12-23T11:00:00Z").unwrap();
         }
-        w.forgive(&s.db, &log);
-        let left: Vec<&str> = w.integrity.iter().map(|(_, l)| l.as_str()).collect();
-        assert_eq!(left, ["integrity problem in mag B", "integrity problem in mag D"]);
+        w.forgive(&s.cfg, &s.db, &log);
+        let left = |w: &mut Writer| w.known(&s.db, &log).into_iter().map(|(_, m)| m).collect::<Vec<_>>();
+        assert_eq!(left(&mut w), ["B", "D"]);
+        // serve starts again: still known. A folder that is gone and no mag of ours is not.
+        let mut w = Writer::default();
+        assert_eq!(left(&mut w), ["B", "D"]);
+        std::fs::remove_dir_all(s.cfg.paths.mags.join("D")).unwrap();
+        w.forgive(&s.cfg, &s.db, &log);
+        assert_eq!(left(&mut w), ["B"]);
+        assert_eq!(left(&mut Writer::default()), ["B"]);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
@@ -460,32 +535,38 @@ mod tests {
                VALUES ('e1','320p','{mag}','default-320p','failed',1,'x','me','2026-12-18T10:00:00Z','2026-12-18T10:02:00Z');"
         ))
         .unwrap();
-        let lines = |since: &str| from_db(db, since).into_iter().map(|p| p.line).collect::<Vec<_>>();
+        let lines =
+            |day: &str| from_db(db, time::parse_iso(day).unwrap()).into_iter().map(|p| p.line).collect::<Vec<_>>();
         assert_eq!(
-            lines("2026-12-11T00:00:00Z"),
+            lines("2026-12-18T12:00:00Z"),
             [
                 "drive S1 failing",
                 "copy of 20261201_aaaa on zmag-02 suspect",
                 "copy of 20261201_aaaa to zmag-02 failed",
+                "mags without two zmag copies",
                 "encode of 20261201_aaaa failed",
             ]
         );
         // A zmag forgotten on purpose is no problem.
         db.exec("UPDATE zmags SET station = 'forgotten'").unwrap();
-        assert!(lines("2026-12-11T00:00:00Z").iter().all(|l| !l.ends_with("suspect")));
+        assert!(lines("2026-12-18T12:00:00Z").iter().all(|l| !l.starts_with("copy")));
         db.exec("UPDATE zmags SET station = 'local'").unwrap();
-        // Older than seven days: no longer counted.
-        assert_eq!(lines("2026-12-19T00:00:00Z").len(), 2);
+        // A failed encode counts seven days; a copy that failed counts until it is made.
+        let later = lines("2027-03-01T00:00:00Z");
+        assert_eq!(later.len(), 4, "{later:?}");
+        assert!(later.contains(&"copy of 20261201_aaaa to zmag-02 failed".to_string()), "{later:?}");
+        // A mag has seven days to get its copies.
+        assert!(!lines("2026-12-05T00:00:00Z").contains(&"mags without two zmag copies".to_string()));
         // Tried again: the failure no longer counts.
         db.exec(&format!(
             "INSERT INTO encoder_jobs(id, type, mag_id, profile_id, status, clips_total, output_root, requested_by, created_at)
                VALUES ('e2','320p','{mag}','default-320p','queued',1,'x','me','2026-12-18T11:00:00Z');"
         ))
         .unwrap();
-        assert!(!lines("2026-12-11T00:00:00Z").iter().any(|l| l.starts_with("encode")));
+        assert!(!lines("2026-12-18T12:00:00Z").iter().any(|l| l.starts_with("encode")));
         // A database that cannot be read is a problem, first in the file: never "ok".
         db.exec("ALTER TABLE failing_drives RENAME TO hidden").unwrap();
-        let p = from_db(db, "2026-12-11T00:00:00Z");
+        let p = from_db(db, time::now_secs());
         assert_eq!(p.len(), 1);
         assert_eq!(p[0].rank, Rank::NotRead);
         assert!(p[0].line.starts_with("database not read: "), "{}", p[0].line);
@@ -494,11 +575,14 @@ mod tests {
 
     #[test]
     fn integrity_events_are_remembered_by_mag() {
+        let s = crate::testkit::server("health_events");
+        let log = Log::new(&s.cfg.paths.logs);
         let mut w = Writer::default();
         let body = "kind: integrity\nwhat: integrity problem in mag A: x\nmag: A\n".to_string();
-        w.notice(vec![("2026-12-18T20:00:00Z".into(), body.clone()), ("2026-12-18T20:01:00Z".into(), body)]);
-        w.notice(vec![("2026-12-18T20:02:00Z".into(), "kind: encode-failed\nmag: B\n".into())]);
-        let lines: Vec<&str> = w.integrity.iter().map(|(_, l)| l.as_str()).collect();
-        assert_eq!(lines, ["integrity problem in mag A"]);
+        let twice = vec![("2026-12-18T20:00:00Z".into(), body.clone()), ("2026-12-18T20:01:00Z".into(), body)];
+        w.notice(&s.db, &log, twice);
+        w.notice(&s.db, &log, vec![("2026-12-18T20:02:00Z".into(), "kind: encode-failed\nmag: B\n".into())]);
+        let mags: Vec<String> = w.known(&s.db, &log).into_iter().map(|(_, m)| m).collect();
+        assert_eq!(mags, ["A"]);
     }
 }

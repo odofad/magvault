@@ -133,7 +133,7 @@ impl Request {
     }
 
     pub fn render(&self) -> String {
-        let mut s = String::from("format: magvault-request/1\n");
+        let mut s = version_line(self.action.format());
         if let Some(n) = self.seq {
             s.push_str(&format!("seq: {n}\n"));
         }
@@ -145,8 +145,9 @@ impl Request {
     pub fn parse(text: &str) -> Result<Request> {
         let kv = parse_config(text);
         let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
-        if get("format") != "magvault-request/1" {
-            crate::bail!("not a magvault-request/1 file");
+        let format = get("format");
+        if !["magvault-request/1", "magvault-request/2"].contains(&format.as_str()) {
+            crate::bail!("not a magvault-request/1 or /2 file");
         }
         let id = get("request_id");
         if !crate::util::uuid_ok(&id) {
@@ -158,6 +159,9 @@ impl Request {
         };
         let action = get("action");
         let action: RequestAction = action.parse().map_err(|_| Error::new(format!("unknown action {action:?}")))?;
+        if format != action.format() {
+            crate::bail!("{action} is a {} request, not {format}", action.format());
+        }
         only_its_keys(action, &kv)?;
         let r = Request { id, action, seq, body: Body::parse(action, &kv)? };
         check_fields(&r)?;
@@ -390,7 +394,7 @@ mod tests {
     use super::super::action::Slot;
     use super::*;
     use crate::cardinfo::Requirements;
-    use crate::cliplog::{ClipLog, ShotType};
+    use crate::cliplog::{ClipType, Movement, SlowMotion, Value};
 
     fn temp_spool(name: &str) -> std::path::PathBuf {
         let d = std::env::temp_dir().join(format!("mv-seq-{name}-{}", std::process::id()));
@@ -435,38 +439,60 @@ mod tests {
     }
 
     #[test]
-    fn a_log_clip_request_carries_the_whole_logging_and_reads_back() {
-        let mut r = Request::log_clip("cce28b9f-0000-4000-8000-000000000011", ClipLog::default()).unwrap();
-        r.logging_mut().log = ClipLog {
-            description: "Sun setting: stage left".into(),
-            rating: Some(4),
-            slow_motion: true,
-            shot_type: Some(ShotType::Close),
-            tags: vec!["sunset".into(), "crowd".into()],
-            camera_operators: vec!["Thabo".into()],
-            directors: vec!["Naledi Dlamini".into()],
-            ..Default::default()
-        };
+    fn a_log_items_request_carries_only_the_fields_that_change() {
+        const U: &str = "cce28b9f-0000-4000-8000-000000000011";
+        let values = vec![
+            Value::Type(Some(ClipType::BRoll)),
+            Value::Movements(vec![Movement::Zoom, Movement::Pan]),
+            Value::Animals(Vec::new()),
+            Value::Description("Sun setting: stage left".into()),
+            Value::Rating(None),
+            Value::SlowMotion(SlowMotion::Yes),
+        ];
+        let r = Request::log_items(vec![U.into()], values).unwrap();
         let text = r.render();
-        assert!(text.contains("technical_note: \n"), "an empty field is sent too: {text}");
+        assert!(text.starts_with("format: magvault-request/2\n"), "{text}");
+        assert!(text.contains("movement: zoom\nmovement: pan\nanimal: \n"), "a cleared field is sent empty: {text}");
+        assert!(!text.contains("size:") && !text.contains("person:"), "{text}");
         assert_eq!(Request::parse(&text).unwrap(), r);
-        // Cleared fields read back cleared.
-        r.logging_mut().log = ClipLog::default();
-        assert_eq!(Request::parse(&r.render()).unwrap(), r);
         // What serve could not store is refused when read.
-        let bad = |from: &str, to: &str| Request::parse(&r.render().replacen(from, to, 1)).unwrap_err().into_msg();
-        assert!(bad("rating: \n", "rating: 7\n").contains("rating 7"));
-        assert!(bad("shot_type: \n", "shot_type: dolly\n").contains("dolly"));
-        assert!(bad("clip: cce28b9f", "clip: x").contains("clip is not a clip UUID"));
+        let bad = |from: &str, to: &str| Request::parse(&text.replacen(from, to, 1)).unwrap_err().into_msg();
+        assert!(bad("rating: \n", "rating: 7\n").contains("\"7\" is not 1-5"));
+        assert!(bad("type: b-roll", "type: dolly").contains("dolly"));
+        assert!(bad("item: cce28b9f", "item: x").contains("is not a clip's id"));
+        assert!(bad("request/2", "request/1").contains("log-items is a magvault-request/2 request"));
+        let none = Request::log_items(vec![U.into()], Vec::new()).unwrap();
+        assert!(Request::parse(&none.render()).unwrap_err().msg().contains("at least one field"));
         let mut card = Request::new(RequestAction::LogCard).unwrap();
         assert!(Request::parse(&card.render()).unwrap_err().msg().contains("mag is not a mag UUID"));
         card.logging_mut().mag = "cce28b9f-0000-4000-8000-000000000012".into();
         assert_eq!(Request::parse(&card.render()).unwrap(), card);
-        assert!(!card.render().contains("clip:"), "only log-clip sends the fields");
+        assert!(card.render().starts_with("format: magvault-request/1\n"), "as version 1 had it");
         assert_eq!(
-            [RequestAction::LogClip, RequestAction::JobNew, RequestAction::Merge].map(RequestAction::module),
+            [RequestAction::LogItems, RequestAction::JobNew, RequestAction::Merge].map(RequestAction::module),
             ["logging", "encoder", "project"]
         );
+    }
+
+    #[test]
+    fn a_note_is_on_one_clip_or_one_mag_and_a_mags_operator_may_be_cleared() {
+        const U: &str = "cce28b9f-0000-4000-8000-000000000011";
+        for r in [
+            Request::note_on_clip(U, "who is this?").unwrap(),
+            Request::note_on_mag(U, "wind").unwrap(),
+            Request::log_mag(U, U).unwrap(),
+            Request::log_mag(U, "").unwrap(),
+        ] {
+            assert_eq!(Request::parse(&r.render()).unwrap(), r);
+        }
+        let refused = |r: Request| Request::parse(&r.render()).unwrap_err().into_msg();
+        assert!(refused(Request::note_on_mag(U, "").unwrap()).contains("needs a text"));
+        assert!(refused(Request::note_on_mag(U, "a | b").unwrap()).contains("note"));
+        let mut both = Request::note_on_mag(U, "x").unwrap();
+        both.logging_mut().items = vec![U.into()];
+        assert!(refused(both).contains("one clip or on one mag"));
+        assert!(refused(Request::log_mag(U, "John").unwrap()).contains("not a person's id"));
+        assert!(refused(Request::log_mag("", U).unwrap()).contains("mag is not a mag UUID"));
     }
 
     #[test]
@@ -486,7 +512,7 @@ mod tests {
 
     #[test]
     fn request_actions_are_the_words_of_the_request_format() {
-        // `action:` in magvault-request/1 files (rulebook §8): never renamed.
+        // `action:` in request files (rulebook §8): never renamed.
         let words: Vec<&str> = RequestAction::ALL.iter().map(|a| a.as_str()).collect();
         assert_eq!(
             words,
@@ -507,11 +533,15 @@ mod tests {
                 "job-requeue-320p",
                 "job-priority",
                 "job-new",
-                "log-clip",
+                "log-items",
+                "note-add",
+                "proxy-fault",
+                "log-mag",
                 "log-card",
                 "log-complete",
                 "log-reopen",
-                "log-revert",
+                "log-release",
+                "log-import",
                 "export-create",
                 "export-add",
                 "export-check",
@@ -665,7 +695,7 @@ mod tests {
             _ => "Night",
         };
         let id = Request::new(action).unwrap().id;
-        let mut text = format!("format: magvault-request/1\nseq: 7\nrequest_id: {id}\naction: {action}\n");
+        let mut text = format!("format: {}\nseq: 7\nrequest_id: {id}\naction: {action}\n", action.format());
         for slot in action.keys() {
             let lines = match slot {
                 Slot::Project => format!("project: {U}"),
@@ -675,6 +705,13 @@ mod tests {
                 Slot::Requirements => "requirements: fps=25".into(),
                 Slot::Job => format!("job: {U}"),
                 Slot::Priority => "priority: 2".into(),
+                // A note is on a clip or on a mag.
+                Slot::Item if action == RequestAction::NoteAdd => continue,
+                Slot::Item if action == RequestAction::ProxyFault => format!("item: {U}"),
+                Slot::Item => format!("item: {U}\nitem: cce28b9f-0000-4000-8000-0000000000a2"),
+                Slot::Text => "text: who is this: ranger or guest?".into(),
+                Slot::Operator => format!("operator: {U}"),
+                Slot::Import => format!("import: speciesnet {} 0.80", "ab".repeat(32)),
                 Slot::Mag => format!("mag: {U}"),
                 Slot::Profile => "profile: 320p".into(),
                 Slot::File => "file: A/C1.MP4\nfile: A/C2.MP4".into(),
@@ -686,8 +723,10 @@ mod tests {
                 Slot::Pulls => "pulls: yes".into(),
                 Slot::Reason => "reason: species run".into(),
                 Slot::Pull => format!("pull: {U}"),
-                Slot::Clip => format!("clip: {U}"),
-                Slot::Log => "rating: 3\ntag: Lion".into(),
+                Slot::Log => format!(
+                    "type: wildlife\nsize: wide\nmovement: zoom\nmovement: pan\nperson: \nanimal: {U}\n\
+                     location: Mana-Pools\ndescription: The big male\nrating: 3\nslow_motion: auto"
+                ),
                 Slot::Kind => "kind: encoder".into(),
                 Slot::New => "new: yes".into(),
                 Slot::From => "from: default-320p".into(),
@@ -711,15 +750,15 @@ mod tests {
         let stray = Request::on_job(RequestAction::JobRetry, "cce28b9f-0000-4000-8000-0000000000a1").unwrap();
         let text = format!("{}public_key: {}\n", stray.render(), crate::keys::fixtures::ED_B);
         assert_eq!(Request::parse(&text).unwrap_err().msg(), "job-retry does not take a \"public_key\" field");
-        let text = format!("{}tag: Lion\n", full(RequestAction::LogCard).render());
-        assert!(Request::parse(&text).unwrap_err().msg().contains("log-card does not take a \"tag\" field"));
+        let text = format!("{}animal: Lion\n", full(RequestAction::LogCard).render());
+        assert!(Request::parse(&text).unwrap_err().msg().contains("log-card does not take a \"animal\" field"));
     }
 
-    /// Every action's file as `/1` writes it, with every field set: pinned byte for byte, so a
+    /// Every action's file as its version writes it, with every field set: pinned byte for byte, so a
     /// change of how a request is held in memory cannot change what serve and older readers
-    /// see (testdata/request-v1.txt; regenerate only for a deliberate format change).
+    /// see (testdata/request.txt; regenerate only for a deliberate format change).
     #[test]
-    fn version_1_files_stay_byte_for_byte() {
+    fn request_files_stay_byte_for_byte() {
         let mut all = String::new();
         for &action in RequestAction::ALL {
             let mut r = full(action);
@@ -728,8 +767,8 @@ mod tests {
             all.push_str("---\n");
         }
         if std::env::var_os("MAGVAULT_WRITE_REQUEST_GOLDEN").is_some() {
-            std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/src/projects/testdata/request-v1.txt"), &all).unwrap();
+            std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/src/projects/testdata/request.txt"), &all).unwrap();
         }
-        assert_eq!(all, include_str!("testdata/request-v1.txt"));
+        assert_eq!(all, include_str!("testdata/request.txt"));
     }
 }

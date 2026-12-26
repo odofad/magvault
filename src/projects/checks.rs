@@ -101,16 +101,52 @@ pub(super) fn check_settings(r: &Request) -> Result<()> {
     Ok(())
 }
 
-/// A Logging request names its clip (`log-clip`, with fields serve can store) or its mag.
+/// A Logging request names its clips and the fields that change (`log-items`), its clip or
+/// mag and a text (`note-add`), or its mag. The values' form is checked as they are read;
+/// serve checks them against the lists.
 pub(super) fn check_logging(r: &Request) -> Result<()> {
     let b = r.logging()?;
-    if r.action == RequestAction::LogClip {
-        if !crate::util::uuid_ok(&b.clip) {
-            crate::bail!("clip is not a clip UUID");
+    if let Some(i) = b.items.iter().find(|i| !crate::util::uuid_ok(i)) {
+        crate::bail!("item {i:?} is not a clip's id");
+    }
+    let on_mag = || match crate::util::uuid_ok(&b.mag) {
+        true => Ok(()),
+        false => Err(Error::new("mag is not a mag UUID".into())),
+    };
+    match r.action {
+        RequestAction::LogItems if b.items.is_empty() => crate::bail!("log-items needs at least one item"),
+        RequestAction::LogItems if b.values.is_empty() => crate::bail!("log-items needs at least one field"),
+        RequestAction::LogItems => {}
+        RequestAction::LogImport => {
+            on_mag()?;
+            if b.items.is_empty() || b.import.is_none() {
+                crate::bail!("log-import needs an import and at least one item");
+            }
         }
-        b.log.check().map_err(Error::new)?;
-    } else if !crate::util::uuid_ok(&b.mag) {
-        crate::bail!("mag is not a mag UUID");
+        RequestAction::ProxyFault => {
+            if b.items.len() != 1 || b.text.is_empty() {
+                crate::bail!("proxy-fault needs one item and a text");
+            }
+            crate::cliplog::check_text("text", &b.text).map_err(Error::new)?;
+        }
+        RequestAction::NoteAdd => {
+            if b.text.is_empty() {
+                crate::bail!("a note needs a text");
+            }
+            crate::cliplog::check_text("note", &b.text).map_err(Error::new)?;
+            match b.items.as_slice() {
+                [] => on_mag()?,
+                [_] if b.mag.is_empty() => {}
+                _ => crate::bail!("a note is on one clip or on one mag"),
+            }
+        }
+        RequestAction::LogMag if !b.operator.is_empty() && !crate::util::uuid_ok(&b.operator) => {
+            crate::bail!("operator is not a person's id")
+        }
+        _ => on_mag()?,
+    }
+    if r.action == RequestAction::LogMag {
+        on_mag()?;
     }
     Ok(())
 }

@@ -211,6 +211,17 @@ pub const READERS: &str = "readers";
 pub const LIBRARY: &str = "library";
 pub const PUBLISHED_MODE: u32 = 0o2750;
 
+/// The claimbox in the event folder (`crate::claims`, PLAN D41): serve and the gate write it,
+/// any account may read who is logging a mag.
+pub const CLAIMS: &str = "claims";
+pub const CLAIMS_MODE: u32 = 0o2775;
+pub const CLAIM_FILE: u32 = 0o664;
+
+/// What outside tools offer for Logging (`crate::imports`, PLAN D31), in the event folder:
+/// sticky, so a script cannot touch another's files; the group is the event files'.
+pub const IMPORTS: &str = "imports";
+pub const IMPORTS_MODE: u32 = 0o3770;
+
 /// A list serve publishes for clients in [`CLIENT_ANSWERS`] (the gate reads it out).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum List {

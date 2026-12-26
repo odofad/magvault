@@ -2,11 +2,13 @@
 //! setting on disk and as edited, checked as it is typed; Enter edits, Ctrl+S saves (not
 //! while a row has an error), `r` reads again and Esc leaves, both asking "Discard
 //! changes?" when something is not saved. The server edits the nine `path.conf` roots
-//! (`tui::server::settings`); the client its proxy cache and how it reaches the server
+//! (`tui::server::settings`); the client its proxies and how it reaches the server
 //! (`tui::client::settings`).
 
-use crate::config::roots::{self, RootCheck};
+use crate::config::check_setting as check;
+use crate::config::roots::RootCheck;
 use crate::tui::input::TextInput;
+use crate::tui::nav;
 use crate::tui::widgets::{wrap_line, Note};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::text::Line;
@@ -96,16 +98,6 @@ pub struct Settings {
     pub note: Option<Note>,
 }
 
-/// A value's check, by its key: a folder root, the client's proxy cache,
-/// or the client's server host / user.
-pub fn check(config: &std::path::Path, key: &str, value: &str) -> RootCheck {
-    match key {
-        crate::config::SERVER_HOST => crate::config::check_host(value),
-        crate::config::SERVER_USER => crate::config::check_user(value),
-        _ => roots::check(config, key, value),
-    }
-}
-
 impl Settings {
     pub fn row(&self) -> Option<&Row> {
         self.rows.get(self.sel)
@@ -159,14 +151,10 @@ impl Settings {
             }
             KeyCode::Esc => Step::Leave,
             KeyCode::Char('r') => Step::Reload,
-            KeyCode::F(1) => Step::Help,
+            KeyCode::F(1) | KeyCode::Char('?') => Step::Help,
             KeyCode::Char('d') => Step::Details,
-            KeyCode::Up => {
-                self.sel = self.sel.saturating_sub(1);
-                Step::Stay
-            }
-            KeyCode::Down => {
-                self.sel = (self.sel + 1).min(self.rows.len().saturating_sub(1));
+            c if nav::moves(c) => {
+                self.sel = nav::step(c, self.sel, self.rows.len());
                 Step::Stay
             }
             KeyCode::Enter => {

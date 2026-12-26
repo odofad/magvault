@@ -233,7 +233,6 @@ pub fn c4_id(sha512: &[u8; 64]) -> String {
     s
 }
 
-#[cfg(test)]
 pub fn sha256_hex(data: &[u8]) -> String {
     let mut h = Sha256::new();
     h.update(data);
@@ -259,7 +258,11 @@ const BUF: usize = 4 * 1024 * 1024;
 /// `progress` is called with the number of bytes read since the last call; returning
 /// `false` stops the read with an `Interrupted` error (used for Ctrl+C / SIGTERM).
 pub fn hash_file(path: &Path, with_c4: bool, progress: &mut dyn FnMut(u64) -> bool) -> std::io::Result<FileHashes> {
+    #[cfg(test)]
+    crate::testkit::read_fault(path)?;
     let mut f = File::open(path)?;
+    // Read from the drive, not from what memory still has of a copy just made.
+    crate::sys::forget_cached(&f);
     let mut buf = vec![0u8; BUF];
     let mut s256 = Sha256::new();
     let mut s512 = if with_c4 { Some(Sha512::new()) } else { None };

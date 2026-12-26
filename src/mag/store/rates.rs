@@ -39,11 +39,11 @@ pub fn half_rates(db: &Db) -> Result<Vec<HalfRate>> {
     Ok(all.into_iter().filter(|c| low(&c.fps)).collect())
 }
 
-/// A clip's frame rate, read again from its file.
+/// A clip's frame rate, read again from its file; whether it is slow motion follows it.
 ///
 /// # Errors
 /// A database error.
 pub fn set_fps(db: &Db, clip: &str, fps: &str, now: &str) -> Result<()> {
-    db.execute("UPDATE clips SET fps = ?2, updated_at = ?3 WHERE id = ?1", &[clip.into(), fps.into(), now.into()])
-        .map(drop)
+    db.execute("UPDATE clips SET fps = ?2, updated_at = ?3 WHERE id = ?1", &[clip.into(), fps.into(), now.into()])?;
+    super::logging::follow_rates(db, clip)
 }

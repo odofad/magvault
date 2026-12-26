@@ -7,6 +7,7 @@ use super::zmag::{Pw, PwKey};
 use super::*;
 use crate::config::Config;
 use crate::snapshots::{Choice, View, DAYS};
+use crate::tui::nav;
 use crate::tui::widgets::{good, wrap_line, Note};
 use crate::zmag::helper::Op;
 
@@ -85,8 +86,7 @@ impl App {
 fn rest_key(s: &mut Snapshots, k: KeyEvent) -> Option<Action> {
     let choices = s.choices.as_deref().unwrap_or_default();
     match k.code {
-        KeyCode::Up => s.sel = s.sel.saturating_sub(1),
-        KeyCode::Down => s.sel = (s.sel + 1).min(choices.len().saturating_sub(1)),
+        c if nav::moves(c) => s.sel = nav::step(c, s.sel, choices.len()),
         KeyCode::Char('r') => return Some(Action::Snapshots(SnapAct::Load)),
         KeyCode::Enter => match choices.get(s.sel).cloned() {
             Some(c) if c.names.is_empty() => s.error = Some(format!("{}: there is none", c.what)),

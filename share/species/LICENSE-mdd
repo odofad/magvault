@@ -1,0 +1,13 @@
+The mammals of species.txt that SpeciesNet lacks, and the other English names of the mammals
+it has, are from:
+
+  Mammal Diversity Database. (2026). Mammal Diversity Database (Version 2.5) [Data set].
+  Zenodo. https://doi.org/10.5281/zenodo.21654811
+
+Licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+Changed for Magvault by scripts/species-list.py: only the scientific name, the English names
+and MDD's species number (from which Magvault's own ids are made) are used; names are spelt
+with _ and without accents; extinct species and Homo sapiens are left out; mammals that
+SpeciesNet has keep SpeciesNet's id and name.

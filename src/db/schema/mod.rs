@@ -5,9 +5,11 @@ use super::Db;
 use crate::error::Result;
 
 mod tables;
+mod to_15;
 use tables::SCHEMA;
+use to_15::to_15;
 
-pub const SCHEMA_VERSION: i64 = 14;
+pub const SCHEMA_VERSION: i64 = 17;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -37,6 +39,12 @@ pub fn ensure_schema_logged(db: &Db, log: &crate::log::Log) -> Result<()> {
 /// The version the database was upgraded from, if it was.
 fn ensure_schema_from(db: &Db) -> Result<Option<i64>> {
     db.exec("PRAGMA journal_mode = DELETE;")?;
+    // An older database is copied before anything in it changes (PLAN.md D62).
+    let made = db.query_one("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'", &[])?.is_some();
+    let old = if made { db.schema_version()? } else { 0 };
+    if (1..SCHEMA_VERSION).contains(&old) {
+        super::backups::before_upgrade(db, old)?;
+    }
     db.exec(SCHEMA)?;
     db.init_meta(SCHEMA_VERSION)?;
     let mut v = db.schema_version()?;
@@ -56,7 +64,7 @@ fn ensure_schema_from(db: &Db) -> Result<Option<i64>> {
 type Step = fn(&Db) -> Result<()>;
 
 /// Each upgrade, from the version it starts at.
-const STEPS: [(i64, Step); 13] = [
+const STEPS: [(i64, Step); 16] = [
     (1, to_2),
     (2, to_3),
     (3, to_4),
@@ -70,6 +78,9 @@ const STEPS: [(i64, Step); 13] = [
     (11, to_12),
     (12, to_13),
     (13, to_14),
+    (14, to_15),
+    (15, to_16),
+    (16, to_17),
 ];
 
 /// 1 → 2: project requirements and the project log (PLAN.md "Project requirements
@@ -238,6 +249,22 @@ fn to_14(db: &Db) -> Result<()> {
         }
         db.set_schema_version(14)
     })
+}
+
+/// 15 → 16 (PLAN.md D60): a mag's logging changed after it was marked complete.
+fn to_16(db: &Db) -> Result<()> {
+    migrate(db, || {
+        if !has_column(db, "mags", "logging_edited")? {
+            db.exec("ALTER TABLE mags ADD COLUMN logging_edited INTEGER NOT NULL DEFAULT 0;")?;
+        }
+        db.set_schema_version(16)
+    })
+}
+
+/// 16 → 17 (PLAN.md D31): what import files offer (`imports` and `import_values` come from
+/// SCHEMA).
+fn to_17(db: &Db) -> Result<()> {
+    migrate(db, || db.set_schema_version(17))
 }
 
 /// Run `f` and set `version` in one transaction with foreign keys off, then check every
@@ -493,6 +520,12 @@ mod tests {
                rating INTEGER, slow_motion INTEGER NOT NULL DEFAULT 0, technical_note TEXT, shot_type TEXT,
                created_at TEXT NOT NULL, updated_at TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0,
                UNIQUE (mag_id, relative_path));
+             CREATE TABLE tags (name TEXT PRIMARY KEY COLLATE NOCASE, created_at TEXT NOT NULL);
+             CREATE TABLE clip_tags (clip_id TEXT NOT NULL REFERENCES clips(id), tag TEXT NOT NULL REFERENCES tags(name),
+               PRIMARY KEY (clip_id, tag));
+             CREATE TABLE people (name TEXT PRIMARY KEY COLLATE NOCASE, created_at TEXT NOT NULL);
+             CREATE TABLE clip_people (clip_id TEXT NOT NULL REFERENCES clips(id), role TEXT NOT NULL,
+               name TEXT NOT NULL REFERENCES people(name), PRIMARY KEY (clip_id, role, name));
              INSERT INTO projects(id,name,status,created_at,updated_at,kind) VALUES
                ('{r1}','Night [B]','open','t','t','real'), ('{r2}','ACME','open','t','t','real'),
                ('t1','Twice','closed','t','t','temp'), ('t2','Lost','closed','t','t','temp'),
@@ -658,7 +691,7 @@ mod tests {
             .collect();
         let lines: Vec<&str> = text.lines().filter(|l| l.contains("database upgraded")).collect();
         assert_eq!(lines.len(), 1, "{text}");
-        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 14"), "{text}");
+        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 17"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -4,11 +4,11 @@
 use super::*;
 use crate::projects::Counts;
 
-pub(super) use crate::tui::testing::{ch, key};
-pub(super) fn press(app: &mut App, keys: &[KeyEvent]) -> Vec<Action> {
+pub(in crate::tui) use crate::tui::testing::{ch, key};
+pub(in crate::tui) fn press(app: &mut App, keys: &[KeyEvent]) -> Vec<Action> {
     keys.iter().filter_map(|k| app.on_key(*k)).collect()
 }
-pub(super) fn screen(app: &App, w: u16, h: u16) -> String {
+pub(in crate::tui) fn screen(app: &App, w: u16, h: u16) -> String {
     crate::tui::testing::render(w, h, "server", |f| draw(f, app))
 }
 pub(super) fn project(id: u8, name: &str, kind: Kind, open: bool, fps: Option<u32>, mags: i64) -> Project {
@@ -26,7 +26,7 @@ pub(super) fn project(id: u8, name: &str, kind: Kind, open: bool, fps: Option<u3
         mags,
     }
 }
-pub(super) fn app() -> App {
+pub(in crate::tui) fn app() -> App {
     let mut a = App::new("magvault-producer", true);
     a.set_data(Data {
         projects: vec![
@@ -152,22 +152,59 @@ fn encoder_queue_and_actions() {
     assert_eq!(a.screen, Screen::Profiles);
 }
 
+const SCREENS: [Screen; 11] = [
+    Screen::Dashboard,
+    Screen::Projects,
+    Screen::Encoder,
+    Screen::Logging,
+    Screen::Library,
+    Screen::Bins,
+    Screen::Settings,
+    Screen::Logs,
+    Screen::Keys,
+    Screen::Zmag,
+    Screen::Profiles,
+];
+
+/// PLAN.md D8: a shared key does its one thing on a screen, or nothing. In Logging only, `[`
+/// and `]` jump in the clip, as `Space` plays and the digits set the shot (D60).
+#[test]
+fn no_screen_gives_a_shared_key_another_meaning() {
+    for s in SCREENS {
+        let mut a = admin();
+        a.screen = s;
+        assert!(press(&mut a, &[ch('?')]).is_empty());
+        assert!(matches!(a.popup, Some(Popup::Help)), "? is the help on {s:?}");
+        a.popup = None;
+        let theirs = |c| match c {
+            'q' => s == Screen::Dashboard,
+            '/' => s == Screen::Library,
+            _ => s == Screen::Logging,
+        };
+        for c in ['q', '/', '[', ']'].into_iter().filter(|c| !theirs(*c)) {
+            let before = screen(&a, 150, 42);
+            assert!(press(&mut a, &[ch(c)]).is_empty(), "{c} on {s:?}");
+            assert_eq!(screen(&a, 150, 42), before, "{c} on {s:?}");
+        }
+    }
+}
+
+#[test]
+fn a_list_is_walked_by_pages_and_to_its_ends() {
+    let mut a = admin();
+    a.screen = Screen::Encoder;
+    press(&mut a, &[key(KeyCode::End)]);
+    assert_eq!(a.jsel, 3);
+    press(&mut a, &[key(KeyCode::Up), key(KeyCode::Home)]);
+    assert_eq!(a.jsel, 0);
+    press(&mut a, &[key(KeyCode::PageDown)]);
+    assert_eq!(a.jsel, 3);
+}
+
 #[test]
 fn every_help_offers_the_about_page_and_f2_opens_it() {
     let mut a = admin();
-    for s in [
-        Screen::Dashboard,
-        Screen::Projects,
-        Screen::Encoder,
-        Screen::Logging,
-        Screen::Library,
-        Screen::Bins,
-        Screen::Settings,
-        Screen::Logs,
-        Screen::Keys,
-        Screen::Zmag,
-        Screen::Profiles,
-    ] {
+    for s in SCREENS {
         a.screen = s;
         a.popup = Some(Popup::Help);
         let txt = screen(&a, 120, 36);

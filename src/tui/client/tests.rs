@@ -212,3 +212,36 @@ pub(super) fn to_targets_row(app: &mut App, row: usize) {
         press(app, &[key(KeyCode::Down)]);
     }
 }
+
+/// The screen on a mag with two clips that are not logged.
+pub(super) fn logging() -> App {
+    use crate::cliplog::view::{LogData, MagClips};
+    use crate::tui::logging::tests::{clip_row, mag_row, MAG, OTHER};
+    use crate::tui::logging::Fresh;
+    let mut a = App::new(snapshot(), Vec::new());
+    assert!(matches!(press(&mut a, &[ch('g')]).as_slice(), [Action::Logging(super::logging::LogAct::Open)]));
+    let mags = vec![mag_row(MAG, "2026_12_01_ACME_FX6_Mag01", 2), mag_row(OTHER, "2026_11_30_ACME_FX6_Mag02", 1)];
+    a.logbook.set_data(LogData { mags, lists: crate::testkit::lists(), error: None });
+    let clips = (1..=2).map(|n| clip_row(n, Default::default())).collect();
+    a.logbook.set_clips(MAG, MagClips { clips, ..MagClips::default() }, Fresh::Current);
+    press(&mut a, &[key(KeyCode::Enter)]);
+    a
+}
+
+/// PLAN.md D8: `?` is the help where no text is typed.
+#[test]
+fn the_question_mark_is_the_help_unless_a_text_is_typed() {
+    use super::app::{Popup, Screen};
+    let mut a = logging();
+    press(&mut a, &[ch('?')]);
+    assert!(matches!(a.popup, Some(Popup::Help(Screen::Logging))));
+    a.popup = None;
+    press(&mut a, &[ch('d'), ch('?')]);
+    assert!(a.popup.is_none(), "it is part of the description");
+    for s in [Screen::Dashboard, Screen::Ingest, Screen::JobCard] {
+        let mut a = App::new(snapshot(), Vec::new());
+        a.screen = s;
+        press(&mut a, &[ch('?')]);
+        assert!(matches!(a.popup, Some(Popup::Help(on)) if on == s), "{s:?}");
+    }
+}

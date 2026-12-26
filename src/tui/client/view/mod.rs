@@ -88,7 +88,7 @@ fn server_style(s: &ServerState) -> Style {
     }
 }
 
-fn server_text(s: &ServerState, tech: bool) -> String {
+pub(in crate::tui::client) fn server_text(s: &ServerState, tech: bool) -> String {
     let dot = match s {
         ServerState::Ready(_) => "●",
         ServerState::CommitterDown(..) => "◐",
@@ -144,7 +144,7 @@ fn card_label(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.display().to_string())
 }
 
-fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
+pub(in crate::tui::client) fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
     let s = server_text(&app.snap.server, app.show_tech);
     let refreshing = if app.refreshing { "  · refreshing…" } else { "" };
     let left = format!(" MAGVAULT  ·  {title}{refreshing}");
@@ -177,6 +177,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Ingest => ingest::draw(f, area, app),
         Screen::JobCard => jobcard::draw(f, area, app),
         Screen::Settings => settings::draw(f, area, app),
+        Screen::Logging => super::logging::screen(f, area, app),
         Screen::Stub(s) => stub(f, area, app, s),
     }
     match &app.job {
@@ -194,7 +195,6 @@ fn stub(f: &mut Frame, area: Rect, app: &App, s: Stub) {
     let [head, body, foot] =
         Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     let (title, text) = match s {
-        Stub::Logging => ("Logging", "Logging on a client is not built yet."),
         Stub::ServerDashboard => {
             ("Server dashboard", "The server dashboard comes in Phase 2. It will open on the server over SSH (key h).")
         }

@@ -5,6 +5,7 @@
 use super::{Action, App, Sub, ZAct, ZData};
 use crate::library::store::OpenPull;
 use crate::projects::Request;
+use crate::tui::nav;
 use crate::tui::widgets::{cut, dim, pane, sel, warn, Note};
 use crate::zmag::asks::WAIT_DAYS;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -72,8 +73,7 @@ impl App {
         match k.code {
             KeyCode::Esc => self.zmag.sub = Sub::Main,
             KeyCode::Char('r') => return Some(Action::Zmag(ZAct::Load)),
-            KeyCode::Up => p.at = list.get(i.saturating_sub(1)).map(|x| x.id.clone()),
-            KeyCode::Down => p.at = list.get((i + 1).min(list.len().saturating_sub(1))).map(|x| x.id.clone()),
+            c if nav::moves(c) => p.at = list.get(nav::step(c, i, list.len())).map(|x| x.id.clone()),
             KeyCode::Char('x') => match list.get(i) {
                 Some(x) => p.sure = Some(x.id.clone()),
                 None => self.status = Some(Note::warn("no request waits".into())),

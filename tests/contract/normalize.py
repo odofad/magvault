@@ -27,6 +27,8 @@ RULES = [
     # The commit Magvault is built from, and that commit's date (build.rs; `--version`, `about`).
     (re.compile(r"\b(magvault \d+\.\d+\.\d+ \()([0-9a-f]{7,}|unknown)(-dirty)?\)"), r"\1<COMMIT>)"),
     (re.compile(r"\bcommit ([0-9a-f]{7,}|unknown)(-dirty)? of (\d{4}-\d\d-\d\d|unknown)\b"), "commit <COMMIT> of <DATE>"),
+    # A newer build of the list is no change of behaviour.
+    (re.compile(r"\b(species list, build )[^\s,]+,"), r"\1<BUILD>,"),
     # Memory addresses in third-party messages.
     (re.compile(r"\b0x[0-9a-f]+\b"), "<ADDR>"),
     # Times.

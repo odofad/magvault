@@ -166,7 +166,7 @@ To MagPlay's `docs/magvault-questions.md` section H (H1–H6, MagPlay at `2d236f
 **H5. Decode failure mid-clip.** Logging acts on it (owner, 20 December 2026). Please send `error` with code `decode_failed`, and with the file and the position, so Logging knows which clip failed even if the selection has just moved.
 - Logging shows a note on the clip.
 - The proxy may only be damaged in the client's cache (D41). Logging fetches it again first, and reports only if the fresh copy fails as well.
-- The report is a request to serve, which records a problem event, so the admin can re-encode that clip. Its kind is named when Phase 8 builds it (`docs/formats.md`).
+- The report is a request to serve, which records a problem event, so the admin can re-encode that clip. Its kind is `proxy-broken` (`docs/formats.md`).
 
 **H6. The About page.** Agreed. Debian's default FFmpeg packages, which Ubuntu takes, are built with `--enable-gpl` and are GPL-2+ (Debian's `debian/copyright`); only the `-extra` flavour is GPL-3+. `magvault about` now lists FFmpeg as "GPL-2.0+ (Ubuntu)".
 

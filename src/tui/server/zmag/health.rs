@@ -6,6 +6,7 @@
 
 use super::view::health_style;
 use super::{Action, App, Place, Sub, Tab, ZAct, ZData};
+use crate::tui::nav;
 use crate::tui::widgets::Note;
 use crate::tui::widgets::{bad, cut, dim, pane, popup_frame, sel, warn, wrap};
 use crate::util::human;
@@ -136,25 +137,15 @@ impl App {
         match k.code {
             KeyCode::Esc => self.zmag.sub = super::Sub::Main,
             KeyCode::Tab | KeyCode::BackTab => h.pane = if h.pane == Pane::Pools { Pane::Drives } else { Pane::Pools },
-            KeyCode::Up | KeyCode::Down if h.pane == Pane::Pools => {
-                let n = tabs.len();
-                let at = if k.code == KeyCode::Down {
-                    (h.psel + 1).min(n.saturating_sub(1))
-                } else {
-                    h.psel.saturating_sub(1)
-                };
+            c if nav::moves(c) && h.pane == Pane::Pools => {
+                let at = nav::step(c, h.psel, tabs.len());
                 if at != h.psel {
                     (h.psel, h.dsel, h.smart) = (at, 0, None);
                     return Some(Action::Zmag(ZAct::Load));
                 }
             }
-            KeyCode::Up | KeyCode::Down => {
-                let n = h.status.as_ref().map_or(0, |s| s.drives.len());
-                h.dsel = if k.code == KeyCode::Down {
-                    (h.dsel + 1).min(n.saturating_sub(1))
-                } else {
-                    h.dsel.saturating_sub(1)
-                };
+            c if nav::moves(c) => {
+                h.dsel = nav::step(c, h.dsel, h.status.as_ref().map_or(0, |s| s.drives.len()));
             }
             KeyCode::Char('b' | 'r' | 't' | 'm') if here.is_none() => {
                 self.status = Some(Note::warn("not managed here: pool actions are for local zmags only".into()));

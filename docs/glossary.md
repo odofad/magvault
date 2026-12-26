@@ -102,7 +102,7 @@ A small `magvault-event/1` file serve writes into `event_folder/events/` when a 
 The one folder for messages to and from Magvault (`event_folder:` in path.conf): `events/`, an `inbox/<sender>/` for each sender's requests, `answers/<sender>/` for serve's answers.
 
 **Import file**  
-A strict `magvault-import/1` file an outside tool writes into the `imports:` folder to offer values for a mag's Logging (animals). A person applies it; it is then deleted. Not built yet.
+A strict `magvault-import/1` file an outside tool writes into `event_folder/imports/` to offer values for a mag's Logging (animals). A person applies it; it is then deleted.
 
 **Health file**  
 `/run/magvault/health` (`app-health/1`, Vitalstatistix's format): what is wrong in Magvault right now, at most five lines, rewritten by serve every 60 s. Read by `magvault status --check`, the gate's `health`, the dashboard and Vitalstatistix (built).
@@ -159,7 +159,7 @@ ZFS snapshots of `mags` and `proxies`, taken every night by a systemd timer, the
 Command that compares a magcard with the database. Database wins for metadata (old card is backed up). Integrity errors (file/manifest mismatch) are reported and never rewritten.
 
 **Logging**  
-Per-clip metadata written to both the database and the magcard's `# logging` section. Planned, "the absolutes": a Type, one Shot field (a size plus movements), People and Animals where the Type needs them, Location, description, rating and Notes, all picked from lists except the free text.
+Per-clip metadata written to both the database and the magcard's `# logging` section, "the absolutes": a Type, one Shot field (a size plus movements), People and Animals where the Type needs them, Location, description, rating, slow motion and Notes, all picked from lists except the free text. A clip that has what its Type needs is *logged* and gets a readable name (`Wildlife_Lion_Wide_014`).
 
 **Claim**  
 A logger's hold on a mag while logging it: a file in the claimbox, made only if none exists (the filesystem decides who was first), a lease of a few hours renewed while connected, cleared by hand by deleting the file.

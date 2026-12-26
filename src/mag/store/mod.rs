@@ -1,23 +1,26 @@
-//! The `mags` and `clips` tables, a mag's `files` and a clip's tags and people
-//! (`clip_tags`, `clip_people`). Only this module reads or writes them (rulebook §15); states
+//! The `mags` and `clips` tables, a mag's `files`, what a clip shows (`clip_movements`,
+//! `clip_people`, `clip_animals`) and the `notes`. Only this module reads or writes them (rulebook §15); states
 //! and roles are the enums below, bound as parameters (§14), and rows are read by column
 //! name.
 
+use crate::cliplog::SlowMotion;
 use crate::db::{Db, FromRow, NamedRow, Value};
 use crate::error::Result;
 use std::collections::BTreeMap;
 
 mod links;
 mod logging;
+mod notes;
 mod proxies;
 mod rates;
 mod search;
-pub use links::{link_mag, mag_number, named_links, projects_of, unlink_mag, MagProject, NamedLink};
+pub use links::{link_mag, mag_number, named_links, projects_of, restore_link, unlink_mag, MagProject, NamedLink};
 use links::{FIRST_PROJECT, IN_PROJECT};
 pub use logging::{
-    clip_log, clip_place, log_mags, mag_logs, mark_logging, people_of, person_names, project_mags, save_clip_log,
-    tag_names, tags_of, ClipPlace, LogMag, ProjectMag,
+    clip_log, clip_place, log_mags, logging_edited, mag_logs, mark_logging, project_animals, project_mags, save_values,
+    set_operator, ClipPlace, LogMag, ProjectMag,
 };
+pub use notes::{add_note, notes_of, OnClip};
 pub use proxies::{proxies_wanted, set_mag_proxy_status, set_proxy_status, set_proxy_statuses};
 pub use rates::{half_rates, set_fps, HalfRate};
 pub use search::{search_clips, search_mags, SearchClip, SearchMag};
@@ -40,14 +43,6 @@ crate::text_enum! {
         Pending = "pending",
         Ready = "ready",
         Failed = "failed",
-    }
-}
-
-crate::text_enum! {
-    /// `clip_people.role`.
-    pub enum PersonRole {
-        CameraOperator = "camera_operator",
-        DirectorProducer = "director_producer",
     }
 }
 
@@ -369,9 +364,20 @@ pub struct NewMag<'a> {
     pub facts: &'a MagFacts,
 }
 
+/// The mag's row, its first project and its number there (PLAN.md D3).
+///
 /// # Errors
 /// A database error.
 pub fn insert(db: &Db, m: &NewMag) -> Result<()> {
+    insert_row(db, m)?;
+    link_mag(db, m.id, m.project_id, m.now, m.ingested_by).map(drop)
+}
+
+/// The mag's row alone: a restore links it itself, with the numbers its card has.
+///
+/// # Errors
+/// A database error.
+pub fn insert_row(db: &Db, m: &NewMag) -> Result<()> {
     db.execute(
         "INSERT INTO mags(id, folder, shoot_date, camera_profile_id, file_format, gamma, gamut, status,
                           logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes,
@@ -398,27 +404,25 @@ pub fn insert(db: &Db, m: &NewMag) -> Result<()> {
             m.facts.camera_operator.as_str().into(),
             m.project_id.into(),
         ],
-    )?;
-    // Its first project, and its number there (PLAN.md D3).
-    link_mag(db, m.id, m.project_id, m.now, m.ingested_by).map(drop)
+    )
+    .map(drop)
 }
 
 // ---- clips ------------------------------------------------------------------------------------
 
-/// A clip row: its media details and its logging.
+/// A clip row: its media details. Its logging is [`mag_logs`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Clip {
     pub id: String,
     pub relative_path: String,
+    /// Its fixed number in the mag (D9): `Clip_005`.
+    pub number: i64,
     pub duration_ms: Option<i64>,
+    /// The playback rate, and the rate it was recorded at when the camera says it.
     pub fps: Option<String>,
+    pub recorded_fps: Option<String>,
     pub width: Option<i64>,
     pub height: Option<i64>,
-    pub rating: Option<i64>,
-    pub slow_motion: bool,
-    pub shot_type: String,
-    pub description: String,
-    pub technical_note: String,
     /// The 320p proxy.
     pub proxy_status: ProxyStatus,
 }
@@ -428,15 +432,12 @@ impl FromRow for Clip {
         Ok(Clip {
             id: r.text("id")?,
             relative_path: r.text("relative_path")?,
+            number: r.int("clip_number")?,
             duration_ms: r.opt_int("duration_ms")?,
             fps: r.opt_text("fps")?,
+            recorded_fps: r.opt_text("recorded_fps")?,
             width: r.opt_int("width")?,
             height: r.opt_int("height")?,
-            rating: r.opt_int("rating")?,
-            slow_motion: r.opt_int("slow_motion")? == Some(1),
-            shot_type: text(r, "shot_type")?,
-            description: text(r, "description")?,
-            technical_note: text(r, "technical_note")?,
             proxy_status: r.parse("proxy_status")?,
         })
     }
@@ -448,8 +449,7 @@ impl FromRow for Clip {
 /// A database error.
 pub fn clips_of(db: &Db, mag: &str) -> Result<Vec<Clip>> {
     db.query_as(
-        "SELECT id, relative_path, duration_ms, fps, width, height, rating, slow_motion, shot_type, description,
-                technical_note, proxy_status
+        "SELECT id, relative_path, clip_number, duration_ms, fps, recorded_fps, width, height, proxy_status
            FROM clips WHERE mag_id = ?1 ORDER BY relative_path",
         &[mag.into()],
     )
@@ -485,11 +485,14 @@ pub struct NewClip<'a> {
     pub id: &'a str,
     pub mag_id: &'a str,
     pub relative_path: &'a str,
+    /// Its place in the manifest, from 1.
+    pub number: i64,
     pub original_filename: &'a str,
     pub size: u64,
     pub checksum: &'a str,
     pub duration_ms: Option<i64>,
     pub fps: Option<&'a str>,
+    pub recorded_fps: Option<&'a str>,
     pub width: Option<i64>,
     pub height: Option<i64>,
     pub audio_streams: Option<i64>,
@@ -498,13 +501,17 @@ pub struct NewClip<'a> {
     pub now: &'a str,
 }
 
+/// Slow motion is worked out here from the two rates, until a logger corrects it (D39).
+///
 /// # Errors
 /// A database error.
 pub fn insert_clip(db: &Db, c: &NewClip) -> Result<()> {
+    let slow = SlowMotion::Auto.is_slow(crate::probe::slowed(c.recorded_fps, c.fps));
     db.execute(
         "INSERT INTO clips(id, mag_id, relative_path, original_filename, size, checksum, duration_ms, fps, width, height,
-                           audio_streams, audio_channels, proxy_status, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14)",
+                           audio_streams, audio_channels, proxy_status, created_at, updated_at, clip_number,
+                           recorded_fps, slow_motion)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14, ?15, ?16, ?17)",
         &[
             c.id.into(),
             c.mag_id.into(),
@@ -520,12 +527,15 @@ pub fn insert_clip(db: &Db, c: &NewClip) -> Result<()> {
             Value::from(c.audio_channels),
             s(c.proxy_status),
             c.now.into(),
+            c.number.into(),
+            Value::from(c.recorded_fps),
+            slow.into(),
         ],
     )
     .map(drop)
 }
 
-// ---- files, tags and people --------------------------------------------------------------
+// ---- files --------------------------------------------------------------------------------
 
 /// A file of a mag, as its manifest lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -642,11 +652,14 @@ mod tests {
             id,
             mag_id: mag,
             relative_path: rel,
+            // The tests name clips c1, c2 …
+            number: id.trim_start_matches('c').parse().unwrap(),
             original_filename: rel,
             size: 5,
             checksum: id,
             duration_ms: Some(1000),
             fps,
+            recorded_fps: None,
             width: Some(1920),
             height: Some(1080),
             audio_streams: Some(1),
@@ -691,7 +704,7 @@ mod tests {
     }
 
     #[test]
-    fn files_tags_and_people_are_written_and_read_in_order() {
+    fn files_are_written_and_read_in_order() {
         let (db, dir) = db("files");
         mag(&db, "m1", "p1", "20261203_B");
         clip(&db, "c1", "m1", "CLIP/C0001.MP4", None);
@@ -710,18 +723,6 @@ mod tests {
         let files = files_of(&db, "m1").unwrap();
         assert_eq!(files.iter().map(|f| f.rel.as_str()).collect::<Vec<_>>(), ["CLIP/C0001.MP4", "XML/C0001M01.XML"]);
         assert_eq!((files[0].size, files[0].mtime.as_str()), (7, "2026-12-03T09:00:00Z"));
-        // Logging is written by a later phase; the rows here are what it will write.
-        db.exec(
-            "INSERT INTO tags(name, created_at) VALUES ('night', 't'), ('Aerial', 't');
-             INSERT INTO people(name, created_at) VALUES ('wium', 't'), ('Ana', 't');
-             INSERT INTO clip_tags(clip_id, tag) VALUES ('c1', 'night'), ('c1', 'Aerial');
-             INSERT INTO clip_people(clip_id, role, name) VALUES ('c1', 'camera_operator', 'wium'),
-                    ('c1', 'camera_operator', 'Ana'), ('c1', 'director_producer', 'wium');",
-        )
-        .unwrap();
-        assert_eq!(tags_of(&db, "c1").unwrap(), ["Aerial", "night"], "letter case ignored");
-        assert_eq!(people_of(&db, "c1", PersonRole::CameraOperator).unwrap(), ["Ana", "wium"]);
-        assert_eq!(people_of(&db, "c1", PersonRole::DirectorProducer).unwrap(), ["wium"]);
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -31,11 +31,21 @@ pub fn folder(mount: &Path, mag: Option<&str>) -> Result<PathBuf> {
 /// # Errors
 /// As [`folder`], or the folder cannot be made.
 pub fn mags(mount: &Path) -> Result<PathBuf> {
-    let path = mount.join(super::MAGS_DIR);
+    own_folder(mount, super::MAGS_DIR)
+}
+
+/// `<mount>/<name>`, made when it is missing: a real folder on the zmag itself.
+///
+/// # Errors
+/// As [`folder`], or the folder cannot be made.
+pub fn own_folder(mount: &Path, name: &str) -> Result<PathBuf> {
+    let dev = real_dir(mount, None)?;
+    let path = mount.join(name);
     if std::fs::symlink_metadata(&path).is_err() {
         std::fs::create_dir(&path)?;
     }
-    folder(mount, None)
+    real_dir(&path, Some(dev))?;
+    Ok(path)
 }
 
 /// A mag's folder on the zmag, ready for a copy: made when missing. A folder already there

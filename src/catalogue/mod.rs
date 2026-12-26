@@ -6,9 +6,12 @@
 //! `data_version`, the lists, the mag folders there) and then builds the file again
 //! ([`build`]). It is replaced whole, and only when it would say something new. The general
 //! copy is in `event_folder/readers/`; the one with the names of people in
-//! `event_folder/library/`. A server without an event folder publishes none.
+//! `event_folder/library/`. Clients log from the fuller one (PLAN.md D41), so it is put beside
+//! the lists they read too, where the gate gives it to them. A server without an event folder publishes none.
 
 pub mod build;
+pub mod copy;
+mod logging;
 pub mod share;
 
 use crate::config::Config;
@@ -54,7 +57,12 @@ impl Failing {
 /// Where the catalogue goes; `None` without an event folder.
 pub fn places(cfg: &Config) -> Option<Places> {
     let root = cfg.paths.event_folder.as_ref()?;
-    Some(Places { live: cfg.paths.db_file(), readers: root.join(layout::READERS), library: root.join(layout::LIBRARY) })
+    Some(Places {
+        live: cfg.paths.db_file(),
+        readers: root.join(layout::READERS),
+        library: root.join(layout::LIBRARY),
+        clients: layout::CLIENT_ANSWERS.at(cfg),
+    })
 }
 
 /// The builder between two looks: what the last build saw, and where the proxies are.

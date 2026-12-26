@@ -1,14 +1,15 @@
 # Working on Magvault
 
 - **Work on `dev2`.** `main` is the public tree, made from `dev` by `scripts/publish-main.sh`; never commit to it by hand (PLAN.md D59). The README and the public documents (the list is in that script) name no machine, test report or decision number.
-- Taking over from another session? `HANDOVER.md` says where the work stands and what waits for what.
+- **Read `STATUS.md` first:** where the work stands, what is next and what waits for the owner. Keep it to one page, and bring it up to date in the same push as the work.
 - Start with `PLAN.md` (requirements, design, decisions) and `docs/architecture.md`.
 - Before writing code, read the **Owners table** in `docs/architecture.md` ("Owners: where each thing lives"). Go through each thing's owner; never around it. A change that adds or moves an owned thing updates its row in the same commit (coding rulebook §2).
 - House style: `docs/coding-rulebook.md`, `docs/commit-rulebook.md`, `docs/testing-guidelines.md`. Plain, short sentences. One logical change per commit.
-- Before every commit: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `tests/run.sh fast` (unit tests, e2e, `tests/compliance.sh`). Before every push: `tests/run.sh full`.
+- Before every commit: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `tests/run.sh fast` (unit tests, e2e, `tests/compliance.sh`). Before every push of code: `tests/run.sh full` as root; for documents alone the fast one is enough. How to run them on claude_vm: testing guidelines §8.
 - Install the pre-push hook once per clone: `git config core.hooksPath tests/hooks`.
 - No compliance count may rise. When one goes down, lower the baseline in the same commit (`tests/compliance.sh --update`). A new measure is added to `tests/compliance-baseline.txt` by hand, with its row in the Owners table. A measure widened to count what it missed is recounted: set its baseline by hand to the new count in the same commit, naming the old and new counts (PLAN.md D47).
 - Contract golden files change only with `tests/contract/run.sh --update`, and the commit names the behaviour change.
+- One best way, few choices: a setting or a question only when the person's answer really matters (PLAN.md D62). The app never makes a user type a command it can run itself.
 - Decisions go into `PLAN.md` with their date. Open points are the owner's to decide: ask, don't guess.
 - No commits to the branch under test, and no publishing to `main`, during an open hardware test (testing guidelines).
 
@@ -19,3 +20,21 @@
 - Full test reports, screenshots and logs go to odofad/test-evidence, never into the code repo or the issue.
 - Fixes reference the issue (`fixes #N`).
 - Work happens on dev2, never directly on dev or main.
+
+## Git
+
+- Each tested batch goes to `dev2` on Forgejo with a normal push, without asking again. Fetch first: other sessions push here too. Never to GitHub, never forced, and no branch is deleted unless the owner asks.
+- `dev` takes stable code only: one squashed commit without the test evidence, keeping `dev`'s `.gitignore`, through a pull request. The builder may merge it once the tests pass (PLAN.md D62). Never during an open hardware test.
+- `fixes #N` on `dev2` does not close an issue; close it on Forgejo. Forgejo has no runner: do the steps of `.github/workflows/junk-check.yml` by hand.
+- No media files in the repository. Fixtures are made by script.
+- `odofad/MagPlay` and `odofad/Vitalstatistix` are read only from here. MagPlay asks in its `docs/magvault-questions.md`; the answers go into `docs/magplay-answers.md`. MagStudio's `docs/server-layout.md` and `docs/event-folder.md` are locked: only the owner changes them.
+
+## Hard limits (the owner's)
+
+- A hardware test needs its plan and the owner's yes, each time. Then the bot on claude_vm runs all of it alone.
+- **Tests run on claude_vm and serval only.** elever, dora and the production hosts are out of bounds, and so is serval's host OS. On serval only `wildraid/magvault` was opened for tests, not the rest of that pool or its drives.
+- **Only zmag-06 may be wiped,** by a full test, through its plan's drive check. No test points an erasing command at another drive, not even to see it refused.
+- **No `zpool` command typed by hand,** not even one that reads. No `zfs destroy`, `zfs rollback` or `zfs receive -F` against a real pool. While developing, use file-backed pools or the doubles.
+- **Never touch** the old pool `zmag`, the orphan mag folders, `/etc/multipath.conf`, the snapshots and backups named in the test plans, or a drive a plan does not name.
+- Nobody changes `/etc/ssh` or `~magvaultclient/.ssh/authorized_keys` on serval but its admin. elever's sshd is not changed.
+- **Passwords** go only into Magvault's popup or its own hidden prompt. Never into a file (one exception, for serval's own test password: testing guidelines §9), a log, a command line, a report or a chat.

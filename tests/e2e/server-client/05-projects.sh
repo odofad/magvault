@@ -74,7 +74,7 @@ grep -q "Dawn2 (T)  requires 25 fps · HD" <<<"$(mc projects)" || { mc projects;
 expect_fail "real projects are not edited on the client" "Project manager" mc projects edit Field --require-fps 25
 expect_fail "delete asks first" "confirmation needed" mc projects delete Dawn2 </dev/null
 mc projects delete Dawn2 --yes >/dev/null || fail "delete a free temp"
-mc projects | grep -q Dawn && fail "deleted temp still listed"
+mc projects | has Dawn && fail "deleted temp still listed"
 grep -q "INFO   project   temp project Dawn created" "$CLI"/logs/*.log && grep -q "temp project Dawn2 deleted" "$CLI"/logs/*.log || fail "temp project changes not logged"
 mc projects new Dusk --require-fps 25 --notes "Night unit" >/dev/null || fail "new Dusk"
 DUSK=$(awk -F' [|] ' '$2=="Dusk"{print $1}' "$CCFG/temp-projects.txt")
@@ -104,14 +104,14 @@ N1=$(awk '/^ingested /{print $2}' "$W/n1.out"); N2=$(awk '/^ingested /{print $2}
 NIGHT=$(sql "select id from projects where name='Night' and kind='real'")
 U1=$(card_puuid "$CLI/staging/$N1/magcard.txt")
 U2=$(card_puuid "$CLI/staging/$N2/magcard.txt")
-card_project "$CLI/staging/$N1/magcard.txt" | grep -qE "^$U1 [|] Night [|]  [|] 2026_11_20_Night_A7SIII_MagNew$" || fail "client card: no number before serve commits"
+card_project "$CLI/staging/$N1/magcard.txt" | has -E "^$U1 [|] Night [|]  [|] 2026_11_20_Night_A7SIII_MagNew$" || fail "client card: no number before serve commits"
 [ -n "$U1" ] && [ "$U1" = "$U2" ] && [ "$U1" != "$NIGHT" ] || fail "offline ingests did not share one local temp ($U1 / $U2)"
 pass "two offline ingests reuse the client's own temp project UUID"
 mc sync > "$W/n3.out" 2>&1 || { cat "$W/n3.out"; fail "sync Night"; }
 [ "$(sql "select kind from projects where name='Night' order by kind")" = "$(printf 'real\ntemp')" ] || fail "expected the real Night and a separate temp Night"
 [ "$(sql "select count(*) from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null where l.project_id='$U1' and m.folder in ('$N1','$N2')")" = 2 ] || fail "Night mags not in the client's temp"
 [ "$(sql "select count(*) from mag_projects where project_id='$NIGHT' and removed_at is null")" = 0 ] || fail "mags merged into the real project by name"
-card_project "$SRV/mags/$N1/magcard.txt" | grep -qE "^$U1 [|] Night [|] [12] [|] 2026_11_20_Night_A7SIII_Mag0[12]$" || fail "server card: project and number after commit"
+card_project "$SRV/mags/$N1/magcard.txt" | has -E "^$U1 [|] Night [|] [12] [|] 2026_11_20_Night_A7SIII_Mag0[12]$" || fail "server card: project and number after commit"
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder in ('$N1','$N2')")" = 2 ] || fail "temp mags without their 320p jobs (D5)"
 grep -q "^ok  *$N1" <<<"$(ms reconcile "$N1")" || fail "reconcile temp mag"
 wait_for 10 client_lists "  Night (T)  requires 25 fps" || true
@@ -134,12 +134,12 @@ SPARE=$(awk '/^  project /{print $2}' <<<"$out")
 grep -q "INFO   project   create by $ME: real project Spare created" "$SRV"/logs/*.log || fail "create not logged with the account"
 ms projects requirements Spare --require-fps 25 >/dev/null || fail "requirements"
 [ "$(sql "select requirements from projects where id='$SPARE'")" = "fps=25 res=HD" ] || fail "requirements kept the resolution"
-sql "select message from project_log where project_id='$SPARE'" | grep -q "^Requirements changed from 50 fps · HD to 25 fps · HD by $ME; later ingests" || fail "requirements change not in the project log"
+sql "select message from project_log where project_id='$SPARE'" | has "^Requirements changed from 50 fps · HD to 25 fps · HD by $ME; later ingests" || fail "requirements change not in the project log"
 ms projects close Spare >/dev/null || fail "close"
-ms projects | grep -q "Spare" && fail "closed project still listed"
-ms projects --all | grep -q "  Spare  requires 25 fps · HD  · closed" || { ms projects --all; fail "--all"; }
+ms projects | has "Spare" && fail "closed project still listed"
+ms projects --all | has "  Spare  requires 25 fps · HD  · closed" || { ms projects --all; fail "--all"; }
 wait_for 10 not client_lists Spare || true
-mc projects | grep -q Spare && fail "closed project offered to clients"
+mc projects | has Spare && fail "closed project offered to clients"
 ms projects reopen Spare >/dev/null || fail "reopen"
 expect_fail "a temp with mags is merged or approved, not closed" "a temp with mags is merged or approved" ms projects close ReqNew
 pass "create (FPS required, name free, logged with the account), requirements, close / reopen, refusals come from serve"
@@ -161,8 +161,8 @@ out=$(ms projects merge "$U1" --into "$NIGHT") || fail "merge"
 grep -qx "Night (T) merged into Night: 2 mag(s)" <<<"$out" || { echo "$out"; fail "merge message"; }
 [ "$(sql "select count(*) from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null where l.project_id='$NIGHT' and m.folder in ('$N1','$N2')")" = 2 ] || fail "mags not moved"
 [ "$(sql "select status, approved_by from projects where id='$U1'")" = "closed|$ME" ] || fail "merged temp not closed"
-sql "select message from project_log where project_id='$U1'" | grep -q "^Merged into Night \[$NIGHT\] by $ME: 2 mag(s)$" || fail "merge not in the temp's project log"
-sql "select message from project_log where project_id='$NIGHT'" | grep -q "merged in by $ME: 2 mag(s)$" || fail "merge not in the target's project log"
+sql "select message from project_log where project_id='$U1'" | has "^Merged into Night \[$NIGHT\] by $ME: 2 mag(s)$" || fail "merge not in the temp's project log"
+sql "select message from project_log where project_id='$NIGHT'" | has "merged in by $ME: 2 mag(s)$" || fail "merge not in the target's project log"
 for f in "$N1" "$N2"; do
   [ "$(card_puuid "$SRV/mags/$f/magcard.txt")" = "$NIGHT" ] || fail "server card of $f after merge"
   grep -q "^ok  *$f" <<<"$(ms reconcile "$f")" || fail "reconcile $f after merge"
@@ -173,7 +173,7 @@ pass "merge: mags move to the real project with their 320p jobs, temp closed, re
 # Pull-back: the client's staged cards follow on the next sync.
 out=$(mc sync 2>&1) || { echo "$out"; fail "sync for pull-back"; }
 grep -q "assigned  $N1  now in project Night  (local staging; card rewritten)" <<<"$out" && grep -q "assigned  $DF  now in project Dusk Final  (local staging" <<<"$out" || { echo "$out"; fail "pull-back output"; }
-card_project "$CLI/staging/$N1/magcard.txt" | grep -qE "^$NIGHT [|] Night [|] [0-9]+ [|] 2026_11_20_Night_A7SIII_Mag[0-9]{2}$" || fail "staged card not pulled back with its number"
+card_project "$CLI/staging/$N1/magcard.txt" | has -E "^$NIGHT [|] Night [|] [0-9]+ [|] 2026_11_20_Night_A7SIII_Mag[0-9]{2}$" || fail "staged card not pulled back with its number"
 ls "$CLI/staging/$N1/.magvault/"magcard.*.backup >/dev/null 2>&1 || fail "staged card backup"
 grep -q "Mag $N1: magcard now in project Night (local staging; previous card backed up)" "$CLI"/logs/*.log || fail "pull-back not logged"
 out=$(mc sync 2>&1); grep -q "^assigned" <<<"$out" && { echo "$out"; fail "pull-back repeated"; }

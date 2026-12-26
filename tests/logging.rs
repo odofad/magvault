@@ -1,15 +1,15 @@
 //! The Logging module through serve's spool (PLAN.md "Logging module"): a clip's autosave,
-//! the mag card write, "logging complete" and revert, as the server TUI sends them.
+//! the mag card write and "logging complete", as the server TUI sends them.
 
 #![allow(clippy::unwrap_used)]
 
 mod common;
 use common::*;
-use magvault::cliplog::{ClipLog, ShotType};
+use magvault::cliplog::{ClipLog, ClipType, Movement, Size, Value};
 use magvault::mag::store as mags;
 use magvault::magcard::{self, MagCard};
 use magvault::projects::Kind;
-use magvault::projects::{self, RequestAction as A};
+use magvault::projects::{self, Request, RequestAction as A};
 
 const M: u32 = 30;
 
@@ -21,24 +21,29 @@ fn install(name: &str) -> (Server, String, std::path::PathBuf) {
     (s, uuid(M), dir)
 }
 
+/// What a B-roll clip gets, and what it then holds.
+fn values() -> Vec<Value> {
+    vec![
+        Value::Type(Some(ClipType::BRoll)),
+        Value::Size(Some(Size::Wide)),
+        Value::Movements(vec![Movement::Pan]),
+        Value::Description("Sun setting behind the stage".into()),
+        Value::Rating(Some(4)),
+    ]
+}
+
 fn logged() -> ClipLog {
-    ClipLog {
-        description: "Sun setting behind the stage".into(),
-        rating: Some(4),
-        slow_motion: true,
-        shot_type: Some(ShotType::Wide),
-        tags: vec!["sunset".into()],
-        camera_operators: vec!["Thabo".into()],
-        directors: vec!["Naledi".into()],
-        ..Default::default()
-    }
+    let mut log = ClipLog::default();
+    values().into_iter().for_each(|v| log.set(v));
+    log
 }
 
 #[test]
 fn an_autosave_then_the_card_write_land_in_the_database_and_on_the_mag_card() {
     let (s, mag_id, dir) = install("log-spool");
     let clip = clip_id(&mag_id, 0);
-    let save = request(A::LogClip, |r| (r.logging_mut().clip, r.logging_mut().log) = (clip.clone(), logged()));
+    let both = vec![clip.clone(), clip_id(&mag_id, 1)];
+    let save = Request::log_items(both, values()).unwrap();
     let card = request(A::LogCard, |r| r.logging_mut().mag = mag_id.clone());
     let complete = request(A::LogComplete, |r| r.logging_mut().mag = mag_id.clone());
     for (r, seq) in [(&save, 1), (&card, 2), (&complete, 3)] {
@@ -53,33 +58,32 @@ fn an_autosave_then_the_card_write_land_in_the_database_and_on_the_mag_card() {
     }
     assert_eq!(mags::clip_log(&s.db, &clip).unwrap(), Some(logged()));
     let on_card = MagCard::parse(&std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap()).unwrap();
-    assert_eq!(on_card.logging, vec![logged().to_row("A/C1.MP4")]);
+    let rows: Vec<_> = on_card.logging.iter().map(|r| (r.rel.as_str(), r.name.as_str())).collect();
+    assert_eq!(rows, [("A/C1.MP4", "Broll_Wide_001"), ("A/C2.MP4", "Broll_Wide_002")]);
     assert!(mags::log_mags(&s.db).unwrap()[0].complete);
-    // The autosave is a debug line (one per field left); the card and the mark are logged.
+    // The autosave is a debug line (one per value set); the card and the mark are logged.
     assert!(
         log_lines(&s, "INFO", "logging").iter().any(|l| l.contains("log-card by ")),
         "{:?}",
         log_text(&s.cfg.paths.logs)
     );
     assert!(log_lines(&s, "INFO", "logging").iter().any(|l| l.contains("marked complete")));
-    assert!(!log_lines(&s, "INFO", "logging").iter().any(|l| l.contains("log-clip")));
+    assert!(!log_lines(&s, "INFO", "logging").iter().any(|l| l.contains("log-items")));
 }
 
 #[test]
 fn what_serve_cannot_store_is_refused_and_logged() {
     let (s, mag_id, _) = install("log-refused");
-    let bad = request(A::LogClip, |r| {
-        r.logging_mut().clip = clip_id(&mag_id, 0);
-        r.logging_mut().log = ClipLog { tags: vec!["a; b".into()], ..Default::default() };
-    });
+    let nobody = vec![Value::People(vec![uuid(99)])];
+    let bad = Request::log_items(vec![clip_id(&mag_id, 0)], nobody).unwrap();
     queue(&s, &bad);
-    let revert = request(A::LogRevert, |r| r.logging_mut().mag = mag_id.clone());
-    queue(&s, &revert);
+    let complete = request(A::LogComplete, |r| r.logging_mut().mag = mag_id.clone());
+    queue(&s, &complete);
     projects::apply_spool(&s.cfg, &s.db, &s.log);
     let o = projects::result(&s.cfg, &bad.id).unwrap();
-    assert!(!o.ok() && o.message.contains("';'"), "{}", o.message);
-    let o = projects::result(&s.cfg, &revert.id).unwrap();
-    assert!(!o.ok() && o.message.contains("no mag card backup"), "{}", o.message);
-    assert!(log_lines(&s, "WARN", "logging").iter().any(|l| l.contains("log-revert by ")));
+    assert!(!o.ok() && o.message.contains("on the people list"), "{}", o.message);
+    let o = projects::result(&s.cfg, &complete.id).unwrap();
+    assert!(!o.ok() && o.message.contains("not logged yet"), "{}", o.message);
+    assert!(log_lines(&s, "WARN", "logging").iter().any(|l| l.contains("log-complete by ")));
     assert_eq!(mags::clip_log(&s.db, &clip_id(&mag_id, 0)).unwrap(), Some(ClipLog::default()));
 }

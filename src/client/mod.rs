@@ -9,11 +9,16 @@
 //! Files: `transport` (the gate over ssh, or the local test transport), `caches` (what the
 //! server publishes, cached for offline use, and the project choice), `client_ingest`,
 //! `sync`, `staging` (the local staging cache), `temps` (offline temp projects), `issues`
-//! (the issue queue).
+//! (the issue queue), `outbox` (Logging's changes on their way to serve), `logging` (what Logging
+//! reads: the catalogue's copy with those changes over it), `proxies` (what it plays: the proxy
+//! cache).
 
 mod caches;
 pub mod client_ingest;
 mod issues;
+pub mod logging;
+pub mod outbox;
+pub mod proxies;
 pub mod staging;
 pub mod state;
 pub mod sync;

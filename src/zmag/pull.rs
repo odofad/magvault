@@ -183,20 +183,19 @@ fn run(cfg: &Config, db: &Db, log: &Log, r: &OpenPull, m: &MagSize, pool: &Pool)
 }
 
 /// What a request does after a failed pull. When the zmag's own files do not match the
-/// stored hashes, that copy no longer counts, so the next pass does not take it again; the
+/// stored hashes or cannot be read, that copy no longer counts, so the next pass does not take it again; the
 /// request waits for another zmag that holds the mag. Any other failure ends it.
 fn after_failure(cfg: &Config, db: &Db, log: &Log, m: &MagSize, pool: &Pool, e: &Error) -> PullStatus {
     // Read again on the zmag itself, so a fault on the server's side does not cost the mag a
     // good copy, maybe its only one.
-    let damaged = || super::check::reread(cfg, db, m, pool).is_err_and(|e| e.kind() == ErrorKind::Integrity);
-    if e.kind() != ErrorKind::Integrity || !damaged() {
-        return PullStatus::Failed;
-    }
+    let copying = matches!(e.kind(), ErrorKind::Integrity | ErrorKind::Io | ErrorKind::ToolFailed);
+    let again = if copying { super::check::reread(cfg, db, m, pool) } else { Ok(()) };
+    let Some(why) = again.err().and_then(|e| super::check::fault(pool, m, &e)) else { return PullStatus::Failed };
     let zmag = &pool.name;
-    let marked = super::store::suspect(db, zmag, Some(&m.id), "does not match the stored SHA-256 (cold pull)");
+    let marked = super::store::suspect(db, zmag, Some(&m.id), &format!("{why} (cold pull)"));
     match marked.and_then(|n| Ok((n, super::asks::holders(db, &m.id)?))) {
         Ok((n, others)) => {
-            log.warn("zmag", &format!("{zmag}: its copy of {} is damaged and no longer counts", m.folder));
+            log.warn("zmag", &format!("{zmag}: its copy of {} {why} and no longer counts", m.folder));
             if n > 0 && !others.is_empty() {
                 PullStatus::Pending
             } else {
@@ -256,7 +255,8 @@ fn copy_back(cfg: &Config, db: &Db, m: &MagSize, pool: &Pool, staging: &std::pat
     crate::ingest::seal::close(staging)?;
     crate::ingest::seal::close_internal(staging)?;
     std::fs::rename(staging, &dest)?;
-    if let Some(rec) = crate::catalog::load_record(db, &m.id)? {
+    crate::textfile::sync_dir(&cfg.paths.mags);
+    if let Some(rec) = crate::catalog::load_record(db, &crate::cliplog::Lists::load(cfg)?, &m.id)? {
         crate::reconcile::rewrite_from_db(cfg, &dest, &rec)?;
     }
     Ok(())
@@ -335,7 +335,8 @@ mod tests {
         let dir = testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one"), ("A/C1.XML", b"<x/>")]);
         let log = Log::new(&s.cfg.paths.logs);
         // The card with its camera's names, as ingest writes it.
-        let rec = crate::catalog::load_record(&s.db, M).unwrap().unwrap();
+        let rec =
+            crate::catalog::load_record(&s.db, &crate::cliplog::Lists::load(&s.cfg).unwrap(), M).unwrap().unwrap();
         crate::reconcile::rewrite_from_db(&s.cfg, &dir, &rec).unwrap();
         std::fs::remove_dir_all(dir.join(crate::reconcile::BACKUP_DIR)).unwrap();
         // zmag-01 holds a verified copy (as serve's copy leaves it).
@@ -444,6 +445,19 @@ mod tests {
         let p = &store::placements(&s.db).unwrap()[0];
         assert_eq!(p.status, crate::zmag::store::PlacementStatus::Suspect, "it no longer counts");
         assert!(p.error.contains("does not match"), "{}", p.error);
+
+        // A copy that cannot be read counts no longer either.
+        std::fs::write(held.join("A/C1.MP4"), b"one").unwrap();
+        store::placement_copying(&s.db, "p1", M, "zmag-01").unwrap();
+        store::placement_complete(&s.db, M, "zmag-01", "t0").unwrap();
+        crate::library::store::request_pull(&s.db, "r1b", M, E, "magvault", "t3").unwrap();
+        testkit::unreadable(Some(&held));
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool));
+        testkit::unreadable(None);
+        let p = &store::placements(&s.db).unwrap()[0];
+        assert_eq!(p.status, crate::zmag::store::PlacementStatus::Suspect);
+        assert_eq!(p.error, "cannot be read (cold pull)");
+        std::fs::write(held.join("A/C1.MP4"), b"0ne").unwrap();
 
         // Two zmags: the damaged one is taken once, then the request goes on with the other.
         store::placement_copying(&s.db, "p1", M, "zmag-01").unwrap();

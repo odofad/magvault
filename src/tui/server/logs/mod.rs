@@ -10,6 +10,7 @@ use crate::config::Config;
 use crate::log::Level;
 use crate::logview::{self, Entry};
 use crate::tui::input::cycle_in;
+use crate::tui::nav;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::path::Path;
 
@@ -175,10 +176,8 @@ impl App {
             KeyCode::Enter if l.pane == Pane::Filter => l.pane = Pane::List,
             KeyCode::Enter if l.pane == Pane::List => l.pane = Pane::Entry,
             // Moving away from the newest entry ends follow.
-            KeyCode::Up | KeyCode::Down if l.pane == Pane::List => {
-                let n = l.shown().len();
-                let d: i32 = if k.code == KeyCode::Up { -1 } else { 1 };
-                let i = (l.sel as i32 + d).clamp(0, n.saturating_sub(1) as i32) as usize;
+            c if nav::moves(c) && l.pane == Pane::List => {
+                let i = nav::step(c, l.sel, l.shown().len());
                 if i != l.sel {
                     l.follow = Follow::Off;
                     l.sel = i;

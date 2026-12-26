@@ -69,14 +69,22 @@ impl TextInput {
         true
     }
 
-    /// The text with the cursor mark, cut to `width` characters around the cursor.
+    /// The text with the cursor mark, cut to `width` characters around the cursor,
+    /// with `…` at an end that is cut off.
     pub fn with_cursor(&self, width: usize) -> String {
         let chars: Vec<char> = self.text.chars().collect();
         let room = width.saturating_sub(1).max(1);
         let start = self.cursor.saturating_sub(room);
         let end = (start + room).min(chars.len());
-        let before: String = chars[start..self.cursor].iter().collect();
-        let after: String = chars[self.cursor..end.max(self.cursor)].iter().collect();
+        let mut before = chars[start..self.cursor].to_vec();
+        let mut after = chars[self.cursor..end.max(self.cursor)].to_vec();
+        if let (true, Some(c)) = (start > 0, before.first_mut()) {
+            *c = '…';
+        }
+        if let (true, Some(c)) = (end < chars.len(), after.last_mut()) {
+            *c = '…';
+        }
+        let (before, after): (String, String) = (before.into_iter().collect(), after.into_iter().collect());
         format!("{before}{CURSOR}{after}")
     }
 }
@@ -108,7 +116,7 @@ pub fn typed_key(text: &mut TextInput, k: &KeyEvent, word: &str) -> Typed {
 }
 
 /// The three lines of a bordered text box `width` cells wide: the field's text (or the
-/// placeholder, dimmed, when it is empty), cut to fit.
+/// placeholder, dimmed, when it is empty), cut to fit with `…`.
 pub fn text_box(content: &str, placeholder: &str, width: usize, focused: Focus) -> [Line<'static>; 3] {
     let inner = width.saturating_sub(4);
     let border = if focused == Focus::On { Style::default().add_modifier(Modifier::BOLD) } else { Style::default() };
@@ -117,7 +125,7 @@ pub fn text_box(content: &str, placeholder: &str, width: usize, focused: Focus) 
     } else {
         (content, Style::default())
     };
-    let shown: String = shown.chars().take(inner).collect();
+    let shown = crate::util::cut(shown, inner);
     let pad = inner.saturating_sub(shown.chars().count());
     [
         Line::styled(format!("┌{}┐", "─".repeat(width.saturating_sub(2))), border),
@@ -230,16 +238,16 @@ mod tests {
     #[test]
     fn a_long_text_shows_the_part_around_the_cursor() {
         let mut t = TextInput::new("abcdefghij", 40);
-        assert_eq!(t.with_cursor(5), "ghij▏");
+        assert_eq!(t.with_cursor(5), "…hij▏");
         press(&mut t, &[KeyCode::Home]);
-        assert_eq!(t.with_cursor(5), "▏abcd");
+        assert_eq!(t.with_cursor(5), "▏abc…");
     }
 
     #[test]
     fn the_box_shows_the_text_or_the_placeholder_and_fits_its_width() {
         let [top, mid, bottom] = text_box("", "what is happening", 12, Focus::Off);
         assert_eq!(top.to_string(), "┌──────────┐");
-        assert_eq!(mid.to_string(), "│ what is  │");
+        assert_eq!(mid.to_string(), "│ what is… │");
         assert_eq!(bottom.to_string(), "└──────────┘");
         assert_eq!(text_box("Sun", "x", 12, Focus::On)[1].to_string(), "│ Sun      │");
     }

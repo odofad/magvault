@@ -101,10 +101,19 @@ Paths are relative to the root they belong to. UUIDs are the keys and never chan
 |---|---|
 | `meta` | `key`, `value`: `format` (`magvault-catalogue/1`), `generation`, `built_at`, `magvault_version`, `content` (serve's own) |
 | `projects` | `uuid`, `name`, `kind` (real / temp / unassigned), `status` (open / closed), `season`, `created_at`. A temp project merged into another is left out |
-| `mags` | `uuid`, `folder`, `display_name` (in its primary project), `shoot_day`, `location`, `camera` (the profile's id), `kind` (video / photo / mixed), `file_format`, `gamma`, `gamut`, `state` (online / hot_and_cold / cold / pulling), `size_bytes`, `file_count`, `logging_complete` (0/1), `ingested_at`, `primary_project_uuid`, `camera_operator` (a person's id; fuller copy only, empty in the general one). A mag still arriving, or failed, is left out |
-| `mag_projects` | `mag_uuid`, `project_uuid`, `number` (MagNN), `display_name` (the mag's name in that project) |
+| `mags` | `uuid`, `folder`, `display_name` (in its primary project), `shoot_day`, `location`, `camera` (the profile's id), `kind` (video / photo / mixed), `file_format`, `gamma`, `gamut`, `state` (online / hot_and_cold / cold / pulling), `size_bytes`, `file_count`, `logging_complete` (0/1), `ingested_at`, `primary_project_uuid`, `camera_operator` (a person's id; fuller copy only, empty in the general one), `logging_edited` (0/1: changed after it was marked complete), `mixed_cameras` (0/1), `notes` (made at ingest). A mag still arriving, or failed, is left out |
+| `mag_projects` | `mag_uuid`, `project_uuid`, `number` (MagNN), `display_name` (the mag's name in that project), `position` (the order it joined them) |
 | `files` | `mag_uuid`, `path` (relative to the mag folder), `size`, `sha256`, `role` (media / sidecar / other), `clip_uuid` (empty if the file is not a clip) |
-| `clips` | `uuid`, `mag_uuid`, `path`, `kind` (video), `duration_ms`, `fps` (a number or a fraction; `i` at the end: interlaced), `width`, `height`, `audio_channels`, `description`, `rating` (1–5), `slow_motion` (0/1) |
+| `clips` | `uuid`, `mag_uuid`, `path`, `kind` (video), `duration_ms`, `fps` (a number or a fraction; `i` at the end: interlaced), `width`, `height`, `audio_channels`, `description`, `rating` (1–5), `slow_motion` (0/1), `number` (fixed in its mag), `name` (the readable name: `Wildlife_Lion_Wide_014`, or `Clip_014` when it is not logged; the general copy leaves a person out of it), `type`, `size`, `location` (empty: the mag's), `notes` (one per line), `slow_motion_set` (auto / yes / no), `recorded_fps` |
+| `clip_movements`, `clip_animals` | `clip_uuid`, `position` (the order picked), and `movement` or `species_id` |
+| `clip_people` (fuller copy only) | `clip_uuid`, `position`, `person_id` |
+| `notes` (fuller copy only) | `mag_uuid`, `clip_uuid` (empty: on the mag), `position`, `at`, `by`, `text` |
+| `claims` (fuller copy only) | `mag_uuid`, `holder`, `name` (who is logging it, for people), `since`, `until` (UTC; void once past). In the general place, read the files in `claims/` |
+| `imports` (fuller copy only) | `mag_uuid`, `source`, `created`: the import files that wait (§10c) |
+| `import_values` (fuller copy only) | `mag_uuid`, `source`, `clip_uuid`, `species_id`, `confidence` (0–100; NULL when the tool does not say) |
+| `species` | `id`, `name`, `scientific`, `other_names` and `other_ids` (between `; `), `retired` (0/1: no longer picked, kept for old clips) |
+| `project_species` | `project_uuid`, `species_id`, `clips` (how many have it) |
+| `logging_values` | `field` (type / size / movements), `value`, `label`, `key`, `position`: the fixed values |
 | `proxies` | `clip_uuid`, `kind` (320p), `path` (relative to the proxies root), `status` (done / queued / failed / missing) |
 | `copies` | `mag_uuid`, `zmag`, `role` (primary / backup), `status` (complete / suspect / copying / failed), `verified_at` |
 | `exports` | `name` (the folder in `bins`), `mag_uuid`, `state` (queued / pulling / checking / copying / done / failed) |
@@ -115,16 +124,14 @@ Paths are relative to the root they belong to. UUIDs are the keys and never chan
 
 | With | What |
 |---|---|
-| Logging | in `clips`: `type`, `size`, `location`, `notes`, `name` (the readable name); `clip_movements`, `clip_animals`, `clip_people` (fuller only), order kept; `logging_values` (the fixed values); `species`, `project_species`; `retired` in `people` |
 | Photos | `clips.kind` photo, `orientation`, `burst`; `proxies.kind` preview |
-| Claims | `claims`: `mag_uuid`, `holder`, `since`, `until` |
 | HQ proxies | `proxies.kind` hq |
 
-**Two copies:** the **general** copy (`event_folder/readers/`, for outside tools such as SpeciesNet) leaves out the names of people: no `people` and no `clip_people`. The **fuller** copy (`event_folder/library/`, for the Library and for clients, which need the people list to log) has them. Both have the same schema otherwise.
+**Two copies:** the **general** copy (`event_folder/readers/`, for outside tools such as SpeciesNet) leaves out the names of people: no `people`, `clip_people`, `notes`, `claims` or imports, and no person in a clip's `name`. The **fuller** copy (`event_folder/library/`, for the Library and for clients, which need the people list to log) has them. Both have the same schema otherwise.
 
 Not in the catalogue:
 - keys, client labels and accounts;
-- who did what (`ingested_by`, change history by person);
+- who did what (`ingested_by`, change history by person), except who wrote a note (fuller copy only);
 - request spools and job queues;
 - pending events;
 - drives SMART calls failing;
@@ -206,7 +213,7 @@ How it works:
 - The gate looks first whether what was asked for is there and open, and says so in its own words. Every refusal is in the log with its reason and the command.
 - serve removes a revoked key's mailbox folder when its last copy has ended.
 - A copy that already runs goes on to its end after the key is revoked. `sudo pkill -u magvaultreader` stops it.
-- The right to ask for cold mags is §10b; imports are not built yet.
+- The right to ask for cold mags is §10b. A key cannot send import files yet; a program on the server can (§10c).
 
 ## 10b. Pull requests for cold mags
 
@@ -224,3 +231,13 @@ An app may ask for a cold mag to be pulled back itself. The request goes into th
 - **The asker learns** from the catalogue (`state`: `pulling` while it is copied back, then `online`) and from the event `mag-pulled` with the mag folder and everyone who asked. Pulled mags go cold again by the usual rules.
 - Answers stay for 7 days: a program cannot remove serve's files.
 - When the right is taken away, what the program asked for already stays in the queue.
+
+## 10c. Import files: offering values for Logging
+
+A program on the server may offer the animals it found in a mag's clips. A person decides.
+
+- **Its account is in `magvault-scripts`,** which lets it write in `event_folder/imports/`. It cannot change or remove another program's files there. It needs read access (§2) as well, for the catalogue and the proxies.
+- **One file per mag,** `<source>--<mag folder>.txt`, in the format `magvault-import/1` (`docs/formats.md`). Write it as `.<name>`, then rename it. The clip's path and the animals' ids are in the catalogue (`clips.path`, `species.id`).
+- **serve checks it within seconds.** A file with a mistake is renamed `….refused`, and the server's log says what is wrong. An animal that is not on the species list is passed over.
+- **A person takes it in Logging:** a clip's animals with `y`, or the whole mag's at once with `i` on the server (`magvault logging import <mag>`). Values are only added. What a person logged is never replaced.
+- **The file is removed** when the whole mag's is applied, else after 30 days. A newer file with the same name takes its place. To take an offer back, remove the file.

@@ -2,13 +2,15 @@
 //! what it means: a Key module request has a `label`, a Zmag manager request a `zmag`, an
 //! `auto` switch or a drive `serial`, where the flat request had one `name` for all of them.
 //!
-//! The file is unchanged (`magvault-request/1`): each body writes and reads the lines its
-//! actions carried before, in the same order (`testdata/request-v1.txt` pins every action).
+//! Each body writes and reads the lines its actions carried in `magvault-request/1`, in the
+//! same order; Logging's own are `magvault-request/2` ([`RequestAction::format`]).
+//! `testdata/request.txt` pins every action.
 
 use super::action::{Group, RequestAction};
 use crate::cardinfo::Requirements;
-use crate::cliplog::{ClipLog, ShotType};
+use crate::cliplog::{Field, Value};
 use crate::error::{Error, Result};
+use crate::imports::apply::Shown;
 use crate::textfile::check_card_field;
 
 /// The Project manager (and a Job card).
@@ -41,11 +43,19 @@ pub struct EncoderBody {
 /// Logging (PLAN.md "Logging module").
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LogBody {
-    /// `log-card`, `log-complete`, `log-reopen`, `log-revert`: the mag's id.
+    /// The mag's id: every action but `log-items`; empty in a `note-add` for a clip.
     pub mag: String,
-    /// `log-clip`: the clip's id and its whole logging.
-    pub clip: String,
-    pub log: ClipLog,
+    /// `log-items`: the clips' ids, all saved or none; `note-add`: the clip, none for the mag;
+    /// `proxy-fault`: the clip.
+    pub items: Vec<String>,
+    /// `log-items`: the fields that change. The others stay as they are (PLAN.md D42).
+    pub values: Vec<Value>,
+    /// `note-add`; `proxy-fault`: what the player said.
+    pub text: String,
+    /// `log-mag`: the camera operator, a person's id; empty for none.
+    pub operator: String,
+    /// `log-import`: which import, as it was shown. `items`: the clips it is taken for.
+    pub import: Option<Shown>,
 }
 
 /// The Library (PLAN.md "Library module"): an export and its card.
@@ -201,7 +211,7 @@ impl Body {
         }
     }
 
-    /// The lines after `action:`, as version 1 writes them.
+    /// The lines after `action:`.
     pub fn render(&self, action: RequestAction, s: &mut String) {
         let mut line = |k: &str, v: &str| {
             if !v.is_empty() {
@@ -230,11 +240,14 @@ impl Body {
             }
             Body::Logging(b) => {
                 line("mag", &b.mag);
-                if action == RequestAction::LogClip {
-                    s.push_str(&render_log(&b.clip, &b.log));
-                } else {
-                    line("clip", &b.clip);
+                b.items.iter().for_each(|i| line("item", i));
+                line("text", &b.text);
+                line("import", &b.import.as_ref().map(Shown::render).unwrap_or_default());
+                if action == RequestAction::LogMag {
+                    // Sent empty too: no operator.
+                    s.push_str(&format!("operator: {}\n", b.operator));
                 }
+                s.push_str(&render_values(&b.values));
             }
             Body::Library(b) => {
                 line("project", &b.project);
@@ -262,14 +275,21 @@ impl Body {
         }
     }
 
-    /// The fields of a version 1 file of `action` (its lines already checked to be the
+    /// The fields of a file of `action` (its lines already checked to be the
     /// action's own).
     pub fn parse(action: RequestAction, kv: &[(String, String)]) -> Result<Body> {
         let get = |k: &str| value(kv, k);
         Ok(match action.group() {
             Group::Project => Body::Project(parse_project(kv)?),
             Group::Encoder => Body::Encoder(parse_encoder(kv)?),
-            Group::Logging => Body::Logging(LogBody { mag: get("mag"), clip: get("clip"), log: parse_log(kv)? }),
+            Group::Logging => Body::Logging(LogBody {
+                mag: get("mag"),
+                items: all(kv, "item"),
+                values: parse_values(kv)?,
+                text: get("text"),
+                operator: get("operator"),
+                import: Some(get("import")).filter(|s| !s.is_empty()).map(|s| Shown::parse(&s)).transpose()?,
+            }),
             Group::Library => {
                 let b = LibraryBody {
                     export: get("export"),
@@ -427,43 +447,36 @@ fn parse_settings(kv: &[(String, String)]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// A `log-clip` request's fields: every one, so serve stores the clip's whole logging.
-fn render_log(clip: &str, l: &ClipLog) -> String {
-    let mut s = format!("clip: {clip}\n");
-    for (k, v) in [("description", &l.description), ("technical_note", &l.technical_note)] {
-        s.push_str(&format!("{k}: {v}\n"));
-    }
-    s.push_str(&format!("rating: {}\n", l.rating.map(|r| r.to_string()).unwrap_or_default()));
-    s.push_str(&format!("slow_motion: {}\n", if l.slow_motion { "yes" } else { "no" }));
-    s.push_str(&format!("shot_type: {}\n", l.shot_type.map(ShotType::as_str).unwrap_or_default()));
-    for (k, names) in [("tag", &l.tags), ("camera_operator", &l.camera_operators), ("director_producer", &l.directors)]
-    {
-        for n in names {
-            s.push_str(&format!("{k}: {n}\n"));
+/// Every line of `key`, in order.
+fn all(kv: &[(String, String)], key: &str) -> Vec<String> {
+    kv.iter().filter(|(k, _)| k == key).map(|(_, v)| v.clone()).collect()
+}
+
+/// The values of a `log-items`: a line each; a field that is cleared has one empty line.
+fn render_values(values: &[Value]) -> String {
+    let mut s = String::new();
+    for v in values {
+        let mut words = v.words();
+        if words.is_empty() {
+            words.push(String::new());
+        }
+        for w in words {
+            s.push_str(&format!("{}: {w}\n", v.field().word()));
         }
     }
     s
 }
 
-fn parse_log(kv: &[(String, String)]) -> Result<ClipLog> {
-    let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
-    let all = |k: &str| kv.iter().filter(|(a, _)| a == k).map(|(_, v)| v.clone()).collect();
-    Ok(ClipLog {
-        description: get("description"),
-        technical_note: get("technical_note"),
-        rating: match get("rating").as_str() {
-            "" => None,
-            n => Some(n.parse::<u8>().map_err(|_| Error::new(format!("rating {n:?} is not 1-5")))?),
-        },
-        slow_motion: get("slow_motion") == "yes",
-        shot_type: match get("shot_type").as_str() {
-            "" => None,
-            t => Some(t.parse()?),
-        },
-        tags: all("tag"),
-        camera_operators: all("camera_operator"),
-        directors: all("director_producer"),
-    })
+/// The fields a `log-items` names, in the fields' order.
+fn parse_values(kv: &[(String, String)]) -> Result<Vec<Value>> {
+    let mut out = Vec::new();
+    for &f in Field::ALL {
+        let words = all(kv, f.word());
+        if !words.is_empty() {
+            out.push(Value::from_words(f, &words).map_err(Error::new)?);
+        }
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

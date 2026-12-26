@@ -5,19 +5,15 @@
 use super::*;
 use crate::fieldset;
 use crate::fieldset::Disk;
+use crate::tui::nav;
 
 impl App {
     pub(super) fn prepare_key(&mut self, mut p: PrepareState, k: KeyEvent) -> Option<Action> {
         let rows = prepare_rows(&self.snap, &p.step);
         match k.code {
             KeyCode::Esc => return self.prepare_cancelled(p),
-            KeyCode::Up if !p.confirm => {
-                p.sel = p.sel.saturating_sub(1);
-                self.popup = Some(Popup::Prepare(p));
-                self.update_prepare_note();
-            }
-            KeyCode::Down if !p.confirm => {
-                p.sel = (p.sel + 1).min(rows.len().saturating_sub(1));
+            c if nav::moves(c) && !p.confirm => {
+                p.sel = nav::step(c, p.sel, rows.len());
                 self.popup = Some(Popup::Prepare(p));
                 self.update_prepare_note();
             }

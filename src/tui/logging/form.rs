@@ -1,0 +1,330 @@
+//! The Logging screen's clip pane: the selected clip's fields, or what the marked clips have
+//! in common, with an earlier clip's values in grey where they are suggested.
+
+use super::{Edit, Logbook, Pane, SaveState, Typing};
+use crate::cliplog::{clip_name, ClipLog, ClipType, Field, Movement, Note, Size, SlowMotion, Value};
+use crate::time::DisplayStyle;
+use crate::tui::input::{text_box, Focus};
+use crate::tui::widgets::{dim, good, pane, warn, wrap};
+use crate::util::cut;
+use ratatui::layout::Rect;
+use ratatui::style::{Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::Paragraph;
+use ratatui::Frame;
+
+/// The labels' column.
+const LABEL: usize = 14;
+const DIFFERS: &str = "(differs per clip)";
+
+/// The pane's two shapes: the 120 columns of the smallest screen, or more.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    Wide,
+    Narrow,
+}
+
+impl Shape {
+    fn of(self, wide: &str, narrow: &str) -> String {
+        if self == Shape::Wide { wide } else { narrow }.to_string()
+    }
+}
+
+/// `★★★★☆`, or five empty stars.
+pub fn stars(r: Option<u8>) -> String {
+    (1..=5).map(|i| if r.is_some_and(|r| i <= r) { '★' } else { '☆' }).collect()
+}
+
+/// Draw the pane; returns the row its lists open under.
+pub(super) fn draw(f: &mut Frame, area: Rect, l: &Logbook) {
+    let w = area.width.saturating_sub(4) as usize;
+    let room = area.height.saturating_sub(2) as usize;
+    let shape = if w >= 90 { Shape::Wide } else { Shape::Narrow };
+    let saved = save_state(l, w);
+    let mut lines = Vec::new();
+    if l.clip().is_none() {
+        lines.push(Line::styled("Pick a mag, then a clip.", dim()));
+    } else {
+        let c = Clip::of(l);
+        heading(&mut lines, l, &c, w);
+        shot(&mut lines, l, &c, shape);
+        gap(&mut lines, shape);
+        subjects(&mut lines, l, &c, shape);
+        description(&mut lines, l, w);
+        extras(&mut lines, l, &c, shape);
+        gap(&mut lines, shape);
+        // The rest is the notes', above the message and the save state.
+        let left = room.saturating_sub(lines.len() + 1 + saved.len());
+        notes(&mut lines, l, w, left);
+    }
+    while lines.len() + 1 + saved.len() < room {
+        lines.push(Line::raw(""));
+    }
+    lines.push(message(l));
+    lines.extend(saved);
+    let block = pane("Clip", l.pane == Pane::Form).padding(ratatui::widgets::Padding::horizontal(1));
+    f.render_widget(Paragraph::new(lines).block(block), area);
+}
+
+/// The save state at the pane's foot: one line, or the whole reason of a failure.
+fn save_state(l: &Logbook, w: usize) -> Vec<Line<'static>> {
+    let (text, style) = match &l.save {
+        SaveState::Saved => ("saved ✓ as you go · Ctrl+Z undoes the last change", good()),
+        SaveState::Saving if l.leaving => ("saving … then back to the dashboard", warn()),
+        SaveState::Saving => ("saving …", warn()),
+        SaveState::Kept => ("kept on this client · sent when the server answers", warn()),
+        SaveState::Failed(e) => (e.as_str(), warn()),
+    };
+    wrap(text, w).into_iter().map(|t| Line::styled(t, style)).collect()
+}
+
+/// What the pane shows: the logging, and what an earlier clip suggests for it.
+struct Clip {
+    log: ClipLog,
+    suggested: Vec<Value>,
+}
+
+impl Clip {
+    fn of(l: &Logbook) -> Clip {
+        Clip { log: l.shown(), suggested: l.suggested().map(|(_, v)| v).unwrap_or_default() }
+    }
+
+    /// The logging with what is suggested taken.
+    fn accepted(&self) -> ClipLog {
+        let mut log = self.log.clone();
+        self.suggested.iter().for_each(|v| log.set(v.clone()));
+        log
+    }
+
+    /// A field's value to show, and whether it is only suggested.
+    fn value(&self, f: Field) -> (Value, Style) {
+        match self.suggested.iter().find(|v| v.field() == f) {
+            Some(v) => (v.clone(), dim().add_modifier(Modifier::ITALIC)),
+            None => (self.log.value(f), Style::default().add_modifier(Modifier::BOLD)),
+        }
+    }
+}
+
+fn gap(lines: &mut Vec<Line<'static>>, shape: Shape) {
+    if shape == Shape::Wide {
+        lines.push(Line::raw(""));
+    }
+}
+
+/// A field's label, marked when it is the selected one.
+fn label(l: &Logbook, f: Field, text: &str) -> Span<'static> {
+    let on = l.pane == Pane::Form && l.field == f;
+    let style = if on { Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED) } else { Style::default() };
+    Span::styled(format!("{text:<LABEL$}"), style)
+}
+
+/// The value's text. One that is only suggested is in brackets: `(Wide?)` is not saved.
+fn shown(c: &Clip, f: Field, text: String) -> String {
+    match c.suggested.iter().any(|v| v.field() == f) {
+        _ if text.is_empty() => "—".to_string(),
+        true => format!("({text}?)"),
+        false => text,
+    }
+}
+
+/// A field's line: its label, its value, a hint.
+fn row(l: &Logbook, f: Field, text: &str, (value, style): (String, Style), hint: String) -> Line<'static> {
+    let shown = if l.differs(f) { Span::styled(DIFFERS, dim()) } else { Span::styled(value, style) };
+    Line::from(vec![label(l, f, text), shown, Span::styled(format!("   {hint}"), dim())])
+}
+
+/// The clip and its name, or the marked clips and theirs.
+fn heading(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, w: usize) {
+    let of = l.targets();
+    let (Some(first), Some(last)) = (of.first(), of.last()) else { return };
+    let mag = l.mag().map(|m| m.mag.clone()).unwrap_or_default();
+    let (left, right, style) = if !l.marked.is_empty() {
+        (format!("{} clip(s) marked · {:03} to {:03}", of.len(), first.number, last.number), "◆ marked", good())
+    } else {
+        let file = first.rel.rsplit('/').next().unwrap_or(&first.rel);
+        let left = format!("Clip {:03} · {file} · {}", first.number, first.info);
+        if first.saved.is_logged() {
+            (left, "✓ logged", good())
+        } else {
+            (left, "○ not logged", warn())
+        }
+    };
+    let room = w.saturating_sub(right.chars().count() + 1);
+    let left = cut(&left, room);
+    lines.push(Line::from(vec![Span::raw(format!("{left:<room$} ")), Span::styled(right, style)]));
+    let lists = &l.data.lists;
+    let now = first.name(&mag, lists);
+    let name = if !l.marked.is_empty() && of.len() > 1 {
+        format!("{now} … {}", last.name(&mag, lists))
+    } else {
+        let then = c.accepted();
+        match then.missing() {
+            Some(what) => format!("{now} · needs {what}"),
+            None if c.log.is_logged() => now,
+            None => format!("{now}  → {} when accepted", clip_name(&then, first.number, &mag.location, lists)),
+        }
+    };
+    lines.push(Line::raw(cut(&format!("{:<LABEL$}{name}", "Name"), w)));
+}
+
+/// The type and the shot, with their keys.
+fn shot(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, shape: Shape) {
+    gap(lines, shape);
+    let one = |f: Field| {
+        let (v, style) = c.value(f);
+        (shown(c, f, l.data.lists.shown(&v).join(" + ")), style)
+    };
+    lines.push(row(l, Field::Type, "Type *", one(Field::Type), String::new()));
+    let keys: Vec<String> = ClipType::ALL.iter().map(|t| format!("{} {}", t.key(), t.label())).collect();
+    let rows = if shape == Shape::Wide { vec![&keys[..]] } else { vec![&keys[..4], &keys[4..]] };
+    lines.extend(rows.into_iter().map(|r| Line::styled(r.join(" · "), dim())));
+    // The size and the movements are one field to the eye, `Tight + Zoom`, and two to set.
+    let on = l.pane == Pane::Form && l.field == Field::Movements;
+    let moves: Vec<&str> = Movement::ALL.iter().map(|m| m.label()).collect();
+    let mut line = row(l, Field::Size, "Shot *", one(Field::Size), String::new());
+    line.spans.pop();
+    if l.differs(Field::Movements) {
+        line.spans.push(Span::styled(" + (movements differ)", dim()));
+    } else if !c.value(Field::Movements).0.words().is_empty() {
+        let (text, style) = one(Field::Movements);
+        line.spans.push(Span::styled(format!(" + {text}"), style));
+    }
+    let hint = shape.of(&format!("s movements: {}", moves.join(" ")), "s movements");
+    let style = if on { Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED) } else { dim() };
+    line.spans.extend([Span::raw("   "), Span::styled(hint, style)]);
+    lines.push(line);
+    let sizes: Vec<String> = Size::ALL.iter().enumerate().map(|(i, s)| format!("{} {}", i + 1, s.label())).collect();
+    lines.push(Line::styled(sizes.join(" · "), dim()));
+}
+
+/// People, animals and the location.
+fn subjects(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, shape: Shape) {
+    let chips = |f: Field| {
+        let (v, style) = c.value(f);
+        (shown(c, f, l.data.lists.shown(&v).join(", ")), style)
+    };
+    let hint = shape.of("h picks · needed for Interview and Presenter", "h · for Interview, Presenter");
+    lines.push(row(l, Field::People, "People", chips(Field::People), hint));
+    lines.push(row(
+        l,
+        Field::Animals,
+        "Animals",
+        chips(Field::Animals),
+        l.offered_line().unwrap_or_else(|| shape.of("a picks · needed for Wildlife", "a · for Wildlife")),
+    ));
+    let of_mag = l.mag().map(|m| m.mag.location.clone()).unwrap_or_default();
+    let (value, hint) = if c.log.location.is_empty() {
+        let place = if of_mag.is_empty() { "—".to_string() } else { of_mag };
+        ((place, Style::default()), "the mag's · g picks another")
+    } else {
+        ((c.log.location.clone(), Style::default().add_modifier(Modifier::BOLD)), "g picks another")
+    };
+    lines.push(row(l, Field::Location, "Location", value, hint.to_string()));
+}
+
+/// The description's box: what is typed, or what the clip has.
+fn description(lines: &mut Vec<Line<'static>>, l: &Logbook, w: usize) {
+    let bw = w.saturating_sub(LABEL);
+    let boxed = match &l.edit {
+        Some(Edit { what: Typing::Description, input, .. }) => {
+            text_box(&input.with_cursor(bw.saturating_sub(4)), "", bw, Focus::On)
+        }
+        _ if l.differs(Field::Description) => text_box("", DIFFERS, bw, Focus::Off),
+        _ => text_box(&l.shown().description, "short free text · d", bw, Focus::Off),
+    };
+    for (i, line) in boxed.into_iter().enumerate() {
+        let head = if i == 0 { label(l, Field::Description, "Description") } else { Span::raw(" ".repeat(LABEL)) };
+        let mut spans = vec![head];
+        spans.extend(line.spans.into_iter().map(|s| s.patch_style(line.style)));
+        lines.push(Line::from(spans));
+    }
+}
+
+/// The rating and the slow motion.
+fn extras(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, shape: Shape) {
+    let value = (stars(c.log.rating), Style::default());
+    lines.push(row(l, Field::Rating, "Rating", value, "r then 1-5".into()));
+    let Some(first) = l.targets().first().copied() else { return };
+    let tick = if first.is_slow() { "[x]" } else { "[ ]" };
+    let how = match (first.saved.slow_motion, &first.rates) {
+        (SlowMotion::Auto, (Some(rec), Some(play))) => shape.of(
+            &format!("automatic · recorded {rec} fps, playback {play} fps"),
+            &format!("automatic · {rec} fps at {play}"),
+        ),
+        (SlowMotion::Auto, _) => shape.of("automatic · recorded frame rate not known", "recorded rate not known"),
+        _ => "set by the logger".to_string(),
+    };
+    let value = (format!("{tick} {how}"), Style::default());
+    lines.push(row(l, Field::SlowMotion, "Slow motion", value, shape.of("Tab here, ↓, then Enter", "Tab, ↓, Enter")));
+}
+
+/// The clip's notes, the latest ones that fit.
+fn notes(lines: &mut Vec<Line<'static>>, l: &Logbook, w: usize, room: usize) {
+    let all: Vec<&Note> = l.targets().iter().flat_map(|c| &c.notes).collect();
+    let empty = all.is_empty().then(|| Line::styled("none · x adds one", dim()));
+    let start = all.len().saturating_sub(room.max(1));
+    let texts = all[start..].iter().map(|n| Line::raw(cut(&note_text(n), w.saturating_sub(LABEL))));
+    for (i, line) in empty.into_iter().chain(texts).enumerate() {
+        let head = if i == 0 { "Notes" } else { "" };
+        let mut spans = vec![Span::raw(format!("{head:<LABEL$}"))];
+        spans.extend(line.spans.into_iter().map(|s| s.patch_style(line.style)));
+        lines.push(Line::from(spans));
+    }
+}
+
+/// `27/11/2026 18:02  field-1  Ranger is not on the people list`.
+pub(super) fn note_text(n: &Note) -> String {
+    let at = crate::time::parse_iso(&n.at).map_or_else(|| n.at.clone(), |t| DisplayStyle::default().when(t));
+    format!("{at}  {}  {}", n.by, n.text)
+}
+
+/// The line above the save state: what the last key said, the marks, or the suggestion.
+fn message(l: &Logbook) -> Line<'static> {
+    if let Some(n) = &l.note {
+        return Line::styled(n.clone(), warn());
+    }
+    if l.edit.is_some() {
+        return Line::styled("Enter saves it · Esc stops", good());
+    }
+    if !l.marked.is_empty() {
+        return Line::styled(
+            format!("The next value goes to all {} marked clips · Esc unmarks", l.marked.len()),
+            good(),
+        );
+    }
+    match l.suggested() {
+        Some((n, _)) => Line::styled(format!("In brackets: from clip {n:03}, not saved · Enter keeps them"), dim()),
+        None if l.clip().is_some_and(|c| c.saved.is_logged()) && l.logged() < l.open.clips.len() => {
+            let keys = if l.pane == Pane::Clips { "Enter or n" } else { "n" };
+            Line::styled(format!("Logged · {keys} goes to the next unlogged clip"), dim())
+        }
+        None => Line::raw(""),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::*;
+    use super::*;
+
+    #[test]
+    fn a_note_goes_to_the_clip_or_from_the_mags_pane_to_the_mag() {
+        let mut a = logging();
+        a.log.open.clips[0].notes = vec![Note { at: "x".into(), by: "field-1".into(), text: "wind".into() }];
+        assert!(both(&a)[0].contains("x  field-1  wind"), "{}", both(&a)[0]);
+        press(&mut a, &[ch('x')]);
+        press(&mut a, &typed("who is this?"));
+        let r = sent(&press(&mut a, &[key(KeyCode::Enter)]));
+        let b = r[0].logging().unwrap();
+        assert_eq!(
+            (r[0].action, b.items.clone(), b.text.as_str()),
+            (RequestAction::NoteAdd, vec![clip_id(1)], "who is this?")
+        );
+        a.log.pane = Pane::Mags;
+        press(&mut a, &[ch('x')]);
+        press(&mut a, &typed("rain"));
+        let r = sent(&press(&mut a, &[key(KeyCode::Enter)]));
+        assert_eq!((r[0].logging().unwrap().mag.as_str(), r[0].logging().unwrap().items.len()), (MAG, 0));
+        assert!(press(&mut a, &[ch('x'), key(KeyCode::Enter)]).is_empty(), "an empty note is none");
+    }
+}

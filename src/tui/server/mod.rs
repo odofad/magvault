@@ -73,4 +73,4 @@ pub const MIN_H: u16 = 36;
 const ANSWER_WAIT: Duration = Duration::from_secs(30);
 
 #[cfg(test)]
-mod tests;
+pub(in crate::tui) mod tests;

@@ -92,7 +92,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         }
         Screen::Encoder => super::encoder::view::screen(f, [head, body, keys, foot], app),
         Screen::Projects => super::project_manager::view::screen(f, [head, body, keys, foot], app),
-        Screen::Logging => super::logging::view::screen(f, [head, body, keys, foot], app),
+        Screen::Logging => super::logging::screen(f, [head, body, keys, foot], app),
         Screen::Library => super::library::view::screen(f, [head, body, keys, foot], app),
         Screen::Bins => super::bins::view::screen(f, [head, body, keys, foot], app),
         Screen::Settings => super::settings::view::screen(f, [head, body, keys, foot], app),
@@ -291,7 +291,7 @@ pub(super) type Panel = (String, Vec<Line<'static>>, u16);
 /// The help of the screen on show (F1).
 pub(super) fn screen_help(app: &App) -> Panel {
     match app.screen {
-        Screen::Logging => super::logging::view::help(),
+        Screen::Logging => crate::tui::logging::help(crate::tui::logging::Place::Server),
         Screen::Library => super::library::view::help(),
         Screen::Bins => super::bins::view::help(),
         Screen::Settings => super::settings::view::help(),

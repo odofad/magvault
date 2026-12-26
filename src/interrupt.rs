@@ -50,7 +50,7 @@ pub fn default_sigpipe() {
 
 /// Ignore SIGPIPE for a write that must see a closed pipe as an error, then put the
 /// default back with [`default_sigpipe`] (`keys generate`: a key that was not handed over
-/// is revoked).
+/// is revoked; the client TUI, which writes to its player).
 pub fn ignore_sigpipe() {
     sys::set_signal_ignore(sys::SIGPIPE);
 }

@@ -111,6 +111,15 @@ pub(super) fn mixed_panel(models: &[String], args: &ClientArgs) -> Panel {
     ("Mixed cameras".into(), l, 84)
 }
 
+pub(super) fn reopen_panel(text: &[String]) -> Panel {
+    let mut l = vec![Line::raw("")];
+    l.extend(text.iter().map(|t| Line::raw(format!("  {t}"))));
+    l.push(Line::raw(""));
+    l.push(Line::raw("  [ Enter  Open it again ]"));
+    l.push(Line::styled("  Esc  Cancel · it stays complete", dim()));
+    ("Open again".into(), l, 84)
+}
+
 pub(super) fn empty_panel() -> Panel {
     let l = vec![
         Line::raw(""),

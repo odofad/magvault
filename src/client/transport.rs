@@ -14,8 +14,10 @@
 //! committer down". Ingest and sync wait for a committer that is down for at most
 //! `committer_wait` seconds, then stop with a clear message (the mag stays pending).
 
+use super::proxies::How;
 use super::Issues;
 use crate::cardinfo::Requirements;
+use crate::cliplog::gate::{self as logs, LogVerb};
 use crate::cmd::Cmd;
 use crate::config::{ClientConfig, ServerLink};
 use crate::error::{Context, Error, ErrorKind, Result};
@@ -53,6 +55,10 @@ pub const COMMITTER_DOWN: &str = "server up, committer down";
 /// How long one gate call may take: a connection (`ConnectTimeout=10`), and the gate's
 /// longest answer (a Job card change waits up to 30 s for serve).
 const GATE_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// How long one fetch may take, the catalogue's copy or proxies: over a slow link the first
+/// one is the longest.
+const FETCH_TIMEOUT: Duration = Duration::from_secs(1800);
 
 /// Every ssh the client runs: no questions, a bounded connect, and a link that went quiet
 /// noticed within 30 s (a shared connection over a dropped WAN link would otherwise hang).
@@ -312,6 +318,60 @@ impl Transport {
         }
     }
 
+    /// Bring this client's copy of the server's catalogue up to date (PLAN.md D41): only what
+    /// changed is sent, and the copy is replaced whole.
+    ///
+    /// # Errors
+    /// The server cannot be reached, or publishes no catalogue; the copy stays as it was.
+    pub fn catalogue(&self, copy: &Path) -> Result<()> {
+        let file = crate::catalogue::build::FILE;
+        let rsync = Cmd::new("rsync").args(["-tz", "--timeout=60"]).timeout(FETCH_TIMEOUT);
+        let rsync = match &self.link {
+            ServerLink::Ssh { user, host, key } => {
+                rsync.arg("-e").arg(rsync_shell(key, &self.control)?).arg(format!("{user}@{host}:{file}"))
+            }
+            ServerLink::Local { results, .. } => rsync.arg(results.join(file)),
+        };
+        let o = rsync.arg(copy).output()?;
+        if !o.status.success() {
+            let why = o.first_error_line().unwrap_or_else(|| "rsync failed".into());
+            crate::bail!("the server's catalogue could not be fetched: {why}");
+        }
+        Ok(())
+    }
+
+    /// Bring these proxies (their paths below the server's `proxies/`, all `db/…`) up to date
+    /// under `into`, each replaced whole. `None`: they are here; or why one is not, the
+    /// others being here.
+    ///
+    /// # Errors
+    /// The server cannot be reached, or `into` cannot be written.
+    pub fn proxies(&self, rels: &[String], into: &Path, how: How) -> Result<Option<String>> {
+        let db = into.join("db");
+        // The names go to rsync on its stdin: whatever a camera called a file, it is a name.
+        let names: String = rels.iter().filter_map(|r| r.strip_prefix("db/")).map(|r| format!("{r}\0")).collect();
+        let rsync = Cmd::new("rsync").args(["-t", "--timeout=60", "--from0", "--files-from=-"]);
+        let rsync = if how == How::Whole { rsync.arg("--ignore-times") } else { rsync };
+        let rsync = match &self.link {
+            ServerLink::Ssh { user, host, key } => {
+                rsync.arg("-e").arg(rsync_shell(key, &self.control)?).arg(format!("{user}@{host}:./"))
+            }
+            ServerLink::Local { config: Some(c), .. } => {
+                rsync.arg(format!("{}/", crate::config::load(c)?.paths.proxies.join("db").display()))
+            }
+            ServerLink::Local { config: None, .. } => crate::bail!("this test client has no local_config"),
+        };
+        let o =
+            rsync.arg(format!("{}/", db.display())).stdin_bytes(names).c_locale().timeout(FETCH_TIMEOUT).output()?;
+        let why = || o.first_error_line().unwrap_or_else(|| "rsync failed".into());
+        match o.status.code() {
+            Some(0) => Ok(None),
+            // Some files were not there, or went while it ran.
+            Some(23 | 24) => Ok(Some(why())),
+            _ => crate::bail!("the proxies could not be fetched: {}", why()),
+        }
+    }
+
     pub fn commit(&self, folder: &str) -> Result<()> {
         let out = self.call(&format!("commit {folder}"))?;
         if out != crate::gate::CommitAnswer::Queued.as_str() {
@@ -414,6 +474,24 @@ impl Transport {
     }
 }
 
+/// Logging (PLAN.md D41): claims, and the outbox's requests with serve's answers.
+impl Transport {
+    /// Claim a mag for this key, or renew its claim.
+    pub fn log_claim(&self, folder: &str) -> Result<logs::Asked> {
+        logs::parse_claim(folder, &self.call(&format!("{} {folder}", LogVerb::Claim))?)
+    }
+
+    /// Queue Logging requests for serve; one the server has already is not queued twice.
+    pub fn log_send(&self, requests: &str) -> Result<()> {
+        self.call_input(LogVerb::Send.as_str(), Some(requests)).map(drop)
+    }
+
+    /// How requests stand, by their ids.
+    pub fn log_answers(&self, ids: &[&str]) -> Result<Vec<(String, logs::Standing)>> {
+        logs::parse_answers(&self.call(&format!("{} {}", LogVerb::Answers, ids.join(" ")))?)
+    }
+}
+
 /// The `-e` command rsync runs: ssh with the client's options and key, as one string that
 /// rsync splits at spaces. The key path is quoted, so a path with a space still works; the
 /// upload and the proxy pull built this twice, unquoted (maintainability audit 2026-12-19,
@@ -445,8 +523,11 @@ fn shell_word(a: &str) -> Result<String> {
 /// A gate call that failed. The gate's own refusal (an unknown verb, a command this key may
 /// not use) is [`ErrorKind::Refused`]: the gate says so with its exit status
 /// ([`crate::gate::REFUSED_EXIT`], passed on by ssh). A gate older than that status exits 1
-/// for a refusal too, which reads as a failure.
+/// for a refusal too, which reads as a failure. 255 is ssh's own: the gate was not reached.
 fn gate_error(verb: &str, status: Option<i32>, stderr: &str) -> Error {
+    if status == Some(255) {
+        return Error::new(format!("no connection: {}", esc(stderr.trim())));
+    }
     let refused = status == Some(i32::from(crate::gate::REFUSED_EXIT));
     let kind = if refused { ErrorKind::Refused } else { ErrorKind::Other };
     Error::with(kind, format!("server gate refused `{verb}`: {}", esc(stderr.trim())))

@@ -4,7 +4,7 @@
 //! (`location-add`, `location-retire`, `person-add`, `person-rename`), each logged with the
 //! account. serve publishes each list for clients (gate `locations`, `people`), which keep
 //! a copy for offline work. Nobody types a value where a list exists: ingest and Logging
-//! pick from it.
+//! pick from it. The animals are a fixed list Magvault ships ([`species`]).
 //!
 //! A location is spelt once, already in folder form: letters, digits and `-` (a space typed
 //! becomes `-`), at most 24 characters, unique in any letter case. It is never renamed once
@@ -18,7 +18,9 @@ use crate::textfile::{atomic_write_mode, version_line, versioned};
 use std::path::{Path, PathBuf};
 
 pub mod people;
+pub mod species;
 pub use people::{find_person, people, person_name, Person};
+pub use species::Species;
 
 pub const LOCATIONS_FORMAT: &str = "magvault-locations/1";
 pub const LOCATIONS_FILE: &str = "locations.txt";

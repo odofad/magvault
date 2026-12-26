@@ -4,6 +4,7 @@
 //! password. A held snapshot is never destroyed.
 
 use super::{Action, App, Ask, Sub, Tab, ZAct, ZData};
+use crate::tui::nav;
 use crate::tui::widgets::Note;
 use crate::tui::widgets::{cut, dim, pane, sel, warn};
 use crate::util::human;
@@ -139,13 +140,12 @@ impl App {
             KeyCode::Esc => self.zmag.sub = Sub::Main,
             KeyCode::Char('r') => return Some(Action::Zmag(ZAct::Load)),
             KeyCode::Tab | KeyCode::BackTab => s.pane = if s.pane == Pane::List { Pane::Scope } else { Pane::List },
-            KeyCode::Up | KeyCode::Down => {
-                let down = k.code == KeyCode::Down;
+            to if nav::moves(to) => {
                 let (at, n) = match s.pane {
                     Pane::Scope => (&mut s.zsel, tabs.len()),
                     Pane::List => (&mut s.sel, s.list.len()),
                 };
-                *at = if down { (*at + 1).min(n.saturating_sub(1)) } else { at.saturating_sub(1) };
+                *at = nav::step(to, *at, n);
             }
             KeyCode::Char('z') | KeyCode::Enter if s.pane == Pane::Scope || k.code == KeyCode::Char('z') => {
                 let t = tabs.get(s.zsel)?;

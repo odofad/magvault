@@ -228,3 +228,91 @@ fn a_list_the_gate_cannot_read_leaves_the_clients_cache_as_it_was() {
     assert!(t.projects().is_err(), "the gate refuses, it does not answer an empty list");
     assert_eq!(names(&cc), ["Field"], "the cache is kept, so no duplicate temp is made");
 }
+
+/// The client's sender until serve has answered everything.
+fn deliver(cc: &ClientConfig, t: &magvault::client::Transport) -> Vec<String> {
+    let (outbox, mut sender) = (magvault::client::outbox::Outbox::of(cc), magvault::client::outbox::Sender::default());
+    let mut refused = Vec::new();
+    let end = Instant::now() + Duration::from_secs(20);
+    loop {
+        let turn = sender.turn(t, &outbox).unwrap();
+        refused.extend(turn.refused);
+        if turn.waiting == 0 {
+            return refused;
+        }
+        assert!(Instant::now() < end, "serve did not answer");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Fetch the catalogue until `ready`.
+fn fetch_until(cc: &ClientConfig, t: &magvault::client::Transport, ready: impl Fn() -> bool) {
+    let end = Instant::now() + Duration::from_secs(30);
+    loop {
+        // Not published yet: tried again.
+        let _ = magvault::client::logging::fetch(cc, t);
+        if ready() {
+            return;
+        }
+        assert!(Instant::now() < end, "the catalogue did not come");
+        std::thread::sleep(Duration::from_millis(300));
+    }
+}
+
+#[test]
+fn what_is_logged_without_a_server_reaches_it_later_unless_another_logger_has_the_mag() {
+    use magvault::claims::{self, Holder, Whose};
+    use magvault::client::logging::load;
+    use magvault::client::outbox::{Outbox, State};
+    use magvault::cliplog::{Size, Value};
+    fake_rsync();
+    let s = server("client-logging-sync");
+    project(&s, FIELD, "Field", Kind::Real, None);
+    magvault::testkit::mag_on_disk(&s, MAG, FIELD, FILES);
+    let cc = client(&s, 1);
+    let t = magvault::client::Transport::new(&cc).unwrap();
+    let clip = magvault::testkit::clip_id(MAG, 0);
+    let size = |v| magvault::projects::Request::log_items(vec![clip.clone()], vec![Value::Size(Some(v))]).unwrap();
+    let on_server = || magvault::mag::store::clip_log(&s.db, &clip).unwrap().unwrap().size;
+    let shown = || {
+        let mag = load(&cc).mags[0].mag.clone();
+        magvault::client::logging::load_clips(&cc, &mag).unwrap().clips[0].saved.size
+    };
+    let mut serve = Serve::start(&s);
+    // The key's first call makes its upload folder; serve then makes its inbox.
+    t.ping().unwrap();
+    std::fs::create_dir_all(magvault::layout::CLIENT_SPOOL.at(&s.cfg).join("dit-a")).unwrap();
+    fetch_until(&cc, &t, || load(&cc).mags.len() == 1);
+    let inbox = magvault::layout::ClientRequests::of(&s.cfg).folder("dit-a");
+    let end = Instant::now() + Duration::from_secs(10);
+    while !inbox.is_dir() {
+        assert!(Instant::now() < end, "serve made no inbox");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    drop(serve);
+    let (outbox, mag) = (Outbox::of(&cc), load(&cc).mags[0].mag.clone());
+    outbox.add(&mag, &size(Size::Wide)).unwrap();
+    outbox.add(&mag, &size(Size::Tight)).unwrap();
+    assert_eq!((shown(), on_server()), (Some(Size::Tight), None), "here at once");
+    serve = Serve::start(&s);
+    assert_eq!(deliver(&cc, &t), [""; 0]);
+    assert_eq!((shown(), on_server()), (Some(Size::Tight), Some(Size::Tight)));
+    fetch_until(&cc, &t, || outbox.entries().unwrap().is_empty());
+    assert_eq!(shown(), Some(Size::Tight), "from the copy now");
+    assert_eq!(load(&cc).mags[0].claim.as_ref().map(|c| c.holder.name.clone()).as_deref(), Some("dit-a"));
+    // Its claim ran out and another logger took the mag: refused, kept, and sent again later.
+    let (box_, folder, now) =
+        (claims::folder(&s.cfg).unwrap(), magvault::testkit::folder(MAG), magvault::time::now_secs());
+    claims::end(&box_, &folder, Whose::Any, now).unwrap();
+    claims::take(&box_, &folder, &Holder::key("dit-b"), 4, now).unwrap();
+    outbox.add(&mag, &size(Size::Wide)).unwrap();
+    let refused = deliver(&cc, &t);
+    assert!(refused.len() == 1 && refused[0].contains("being logged by dit-b"), "{refused:?}");
+    let kept = outbox.entries().unwrap();
+    assert!(matches!(&kept[0].state, State::Refused(_)) && shown() == Some(Size::Tight));
+    claims::end(&box_, &folder, Whose::Any, now).unwrap();
+    outbox.again(&kept[0]).unwrap();
+    assert_eq!(deliver(&cc, &t), [""; 0]);
+    assert_eq!(on_server(), Some(Size::Wide));
+    drop(serve);
+}

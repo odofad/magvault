@@ -26,7 +26,7 @@ An install without one has them under the incoming root as `.producer/`, `.admin
 | `<config>/magvault.conf` | `init`, admin | `config` (`Settings`, checked whole at load and by `read_settings`) | no | `format: magvault/1` | partial (`textfile::config_parsing`); checks `config::settings::a_bad_server_value_names_the_file_line_and_key` | yes |
 | `<config>/cameras/*.cam` | shipped, admin | `profiles` | copied to clients by hand | `format: magvault-camera/1` (shipped files) | `profiles::shipped_profiles_read_…` | yes |
 | `<config>/encoders/*.enc` | shipped, admin | `profiles`, `encoder` | no | `format: magvault-encoder/1` (shipped files) | `profiles::shipped_profiles_read_…` | yes |
-| `<mag>/magcard.txt` | `ingest`, `reconcile`, `pullback` | `magcard`, `reconcile`, `sync`, `serve` | yes (client → server, field drives) | `format: magvault-magcard/2` (`# projects`: `project_uuid \| project_name \| mag_number \| display_name`; from schema 10 the header has `location:`, `kind:`, `camera_operator:` (a person's id) and `primary_project:`, empty or missing on older cards); `/1` still read (one project from `project_uuid:` / `project_name:`, no number); a newer version is never rewritten (D3 guard) | `magcard::roundtrip`, `reconcile::a_newer_card_is_said_and_never_replaced_or_rewritten` | yes |
+| `<mag>/magcard.txt` | `ingest`, `reconcile`, `pullback` | `magcard`, `reconcile`, `sync`, `serve` | yes (client → server, field drives) | `format: magvault-magcard/3` (`# projects`: `project_uuid \| project_name \| mag_number \| display_name`; `# logging` and `# notes`: below; from schema 10 the header has `location:`, `kind:`, `camera_operator:` (a person's id) and `primary_project:`, empty or missing on older cards); `/2` and `/1` still read, without their logging lines (`/1`: one project from `project_uuid:` / `project_name:`, no number); a newer version is never rewritten (D3 guard) | `magcard::roundtrip`, `reconcile::a_newer_card_is_said_and_never_replaced_or_rewritten` | yes |
 | `<mag>/.magvault/magcard.<date>-<time>.backup` | `reconcile`, `pullback` | people | no | (copy of a magcard) | — | yes |
 | `<mag>/.magvault/magcard.lock` | `reconcile` | — | no | exempt (empty lock file) | — | yes |
 | `<bins>/<export>/exportcard.txt` (in `<bins>/.exporting-<export>/` until every mag on it is copied) | `serve` (Library requests, the export worker) | `library`, the server TUI, the gate (`library-export`), people | no (the client gets the gate's answer) | `format: magvault-exportcard/2`: the header (`name`, `project_uuid`, `project_name`, `created`, `created_by`, `updated`, `notes`), then `# mags` and one `mag folder \| copy state` line each (`queued`, `pulling`, `checking` (there already, being checked; schema 12), `copying`, `done`, `failed`; D35). `/1` listed clips and is not read (its exports went with schema 11). A newer version is never written over (D3 guard) | `card::the_card_reads_back_…`, `card::a_write_keeps_the_card_before_as_the_one_backup` | no |
@@ -35,6 +35,9 @@ An install without one has them under the incoming root as `.producer/`, `.admin
 | `<mag>/ascmhl/*.mhl`, `ascmhl_chain.xml` | `mhl` | ASC MHL tools | yes | ASC MHL v2.0 (XML namespace; not ours) | `mhl::names_and_xml` (writer only) | yes |
 | `<incoming>/.<folder>.files` | `ingest` | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
 | `<incoming>/.<folder>.lock` | `ingest` | `ingest` | no | exempt (lock file) | — | no |
+| `<db>/backups/magvault-<date>-<time>-<day\|schemaN>.sqlite` | `serve` (every day, 14 kept; before a schema upgrade, 5 kept) | `magvault database restore` | no | the database's own schema version | `db::backups::a_copy_is_made_every_day_…` | no |
+| `<zmag>/magvault-db/magvault-<date>-<time>-day.sqlite` | `serve` (the zmag worker; 3 kept) | `magvault database restore` | **yes** (the drives) | the same | `zmag::dbcopy::a_zmag_gets_the_newest_copy_…` | no |
+| `<db>/magvault-<date>-<time>-before-restore.sqlite` | `magvault database restore` (the database it replaced, with its journal) | people | no | the same | `restore::with_no_copy_…` | no |
 | `<db>/exports.lock` | `serve` (the export worker, Library requests) | `serve` | no | exempt (empty lock file, held while an export card is written or an export folder renamed) | — | no |
 | `readers/catalogue-1.sqlite`, `library/catalogue-1.sqlite` | `serve` (its catalogue thread) | programs outside Magvault | **yes** | `meta.format`: `magvault-catalogue/1` | `catalogue::build::version_1_keeps_every_table_and_column_…` | no |
 | `readers/share.txt`, `library/share.txt`, `/run/magvault/share.txt` | `serve`, at start | programs outside Magvault | **yes** | `format: magvault-share/1` | `catalogue::share::share_txt_names_…` | no |
@@ -50,12 +53,13 @@ An install without one has them under the incoming root as `.producer/`, `.admin
 | `answers/<label>/<folder>.result` | `serve` | gate → client | **yes** | `format: magvault-commit-result/1`, then the answer line | `gate::commit_result_read_…` | yes |
 | `answers/<label>/<id>.result` | `serve` | gate → client | **yes** | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
 | `answers/serve.alive`, `answers/producer/serve.alive` | `serve` (every 2 s) | gate, `projects` | via the gate | exempt (ephemeral heartbeat) | `gate::serve_state_from_heartbeat` (reader) | yes |
-| `inbox/producer/<id>.req` | `projects` CLI / server TUI (any account but serve's) | `serve` | no (same machine, other account) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
-| `inbox/admin/<id>.req` | server TUI / CLI as the account serve runs as (the admin) | `serve` | no (same account; the folder is 0700) | `format: magvault-request/1`; the only place admin-only actions (encoder, settings, keys, zmag) are taken from | `project_manager::admin_only_requests_come_only_from_the_admins_spool…` | no (applied and removed) |
+| `inbox/producer/<id>.req` | `projects` CLI / server TUI (any account but serve's) | `serve` | no (same machine, other account) | `format: magvault-request/1`, or `/2` for Logging's own actions | `projects::request_roundtrip_and_validation` | no (applied and removed) |
+| `inbox/admin/<id>.req` | server TUI / CLI as the account serve runs as (the admin) | `serve` | no (same account; the folder is 0700) | `format: magvault-request/1`, or `/2` for Logging's own actions; the only place admin-only actions (encoder, settings, keys, zmag) are taken from | `project_manager::admin_only_requests_come_only_from_the_admins_spool…` | no (applied and removed) |
 | `answers/producer/<id>.result`, `answers/admin/<id>.result` | `serve` | CLI / server TUI | no | `format: magvault-outcome/1` | `projects::outcome_roundtrip` | yes |
 | `inbox/<label>/<id>.req` | gate (for the client) | `serve` | yes (client → gate) | `format: magvault-request/1` | `projects::request_roundtrip_and_validation` | no (applied and removed) |
 | `inbox/<account>/<id>.req` | a program on the server that may ask for cold mags | `serve` | **yes** | `format: magvault-request/1`, `action: mag-pull` only; answered in `answers/<account>/<id>.result`, which stays 7 days | `askers::a_programs_folder_is_its_own_…` | no (applied and removed) |
 | `inbox/.reader-keys/<label>/<id>.req` | gate (for a reader key: `pull`) | `serve` | yes (gate → serve) | the same; answered beside it, `<id>.result` | `askers::a_reader_key_asks_…` | no (applied and removed) |
+| `claims/<mag folder>.claim` (`claims/expired/` once it has run out, 30 days) | the gate (`log-claim`), `serve` (a Logging request) | the gate, `serve`, programs outside Magvault | **yes** | `format: magvault-claim/1`: `mag:`, `holder:` (`key:<label>` or `uid:<n>`), `name:`, `since:`, `until:`, and `released: yes` when it was let go; another version holds the mag for nobody | `claims::the_first_logger_wins_and_a_lease_that_ran_out_is_taken_o` | no |
 | `inbox/<sender>/seq` | the request writer (`projects::next_request_seq`) | the request writer | no | `format: magvault-seq/1`, then the last number given out | `request::a_spools_sequence_numbers_grow_…` | yes |
 | `.clients/<label>/.<folder>.ready` | gate | `serve` | yes | exempt (empty marker) | — | no |
 | `.clients/<label>/.client-log` | gate (client lines) | `serve` (drained every 2 s) | yes | exempt (transient queue: `<epoch> <LEVEL> <message>` per line) | `serve::client_lines_rate_limited_and_debug_filtered`, `gate::client_lines_…` | no |
@@ -65,7 +69,9 @@ An install without one has them under the incoming root as `.producer/`, `.admin
 | `<incoming>/.zmag-copy-<job>.list` | serve (zmag copy) | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
 | `<mags>/.clearing-<folder>/` | serve (`mag-purge`: the cleared mag's folder, renamed whole) | the root helper (`zmag-clear` deletes it) | no | exempt (a mag folder awaiting deletion) | `zmag::apply::evict_needs_two_copies_…` | no |
 | `<incoming>/.pull-<folder>/`, `.pull-<folder>.list` | serve (cold pull: the copy before its check and rename into `mags/`) | serve | no | exempt (transient: a mag folder, rsync's list) | — | no |
+| `<event folder>/imports/<source>--<mag folder>.txt` | an outside tool in the folder's group | `serve` (every pass; removed when applied, else after 30 days) | no | `format: magvault-import/1` (below); a refused file ends in `.refused` | `imports::a_checked_file_is_held_while_it_is_there`, `imports::a_wrong_file_is_put_aside_…` | no |
 | `<events>/<time>-<seq>-<event>.txt` | `serve` (from `event_outbox`, every 2 s; deleted after 30 days) | outside scripts, never Magvault | no | `format: magvault-event/1`, then `seq:`, `event:`, `at:` and the event's fields (below); mode 0640 | `events::an_event_file_reads_back_…` | no |
+| `share/species/painteddog-species-southern-africa.txt` (source tree; built into the program) | the Painted Dog species list's own repository; its `release/` folder is copied in | `lists::species` | no | `format: painteddog-species/1`; then `key: value` lines (`build`, `credit`, `not-picked: <id>`, once for each animal that is no longer picked; a key it does not know is skipped); then `<id> \| <name> \| <scientific name> \| <other names> \| <other ids>`, the last two separated by `; ` | `species::the_shipped_list_reads_and_every_id_and_name_is_there_once` | no |
 | `share/third-party.txt` (source tree; built into the program) | `tests/third-party.sh --update`, from Cargo.lock | `about` (`magvault about`, the TUI About page); `tests/run.sh` checks it is current | no | `format: magvault-third-party/1`; then `<crate> <version> <licence>`, one a line, `#` comments | `about::tests::the_page_names_…` | through `magvault about` |
 | `logs/<date>.log` | `log` | people, the e2e | no | none: a line format (`<time>  <LEVEL>  <module>  <message>`); log wording is a contract (§9) | — | yes (wording) |
 
@@ -82,6 +88,9 @@ An install without one has them under the incoming root as `.producer/`, `.admin
 | `<config>/assignments.cache` | `client` | `pullback` | copy of a server export | `format: magvault-assignments/2` (`/1` from an older server) | `published::every_list_reads_back_what_it_wrote`, `pullback::the_cache_keeps_the_answer_…` | yes |
 | `<config>/locations.cache` | `client` (on sync and `magvault locations`) | `client`; its time is the last sync | copy of a server export | `format: magvault-locations/1` | `caches::locations_offline_are_the_copy_kept_and_a_bad_copy_is_said` | no |
 | `<config>/people.cache` | `client` (on sync and `magvault people`) | `client`; its time is the last sync | copy of a server export | `format: magvault-people/1` | `caches::locations_offline_are_the_copy_kept_and_a_bad_copy_is_said` | no |
+| `<config>/outbox/<number>.change` | `client::outbox` (Logging) | `client::outbox` | no (the request in it is sent) | `format: magvault-outbox/1`: `seq:`, `mag:`, `folder:`, `state:` (`waiting`, `applied <epoch>` or `refused <reason>`), an empty line, then the request file as it is sent | `outbox::changes_are_kept_in_order_…` | no |
+| `<config>/outbox/logger.txt` | `client::outbox`, when the server has said it | the client's Logging screen | no | `format: magvault-logger/1`, then `label:`: this client's name as a logger | `outbox::changes_are_kept_in_order_…` | no |
+| `<config>/recent-animals.txt` (a client); `~/.config/magvault/recent-animals.txt` (each account on the server) | the Logging screen | the Logging screen | no | `format: magvault-recent-animals/1`, then up to 8 ids of the species list, the last one picked first | `recent::the_last_ones_picked_are_kept_…` | no |
 | `<config>/role.cache` | `client` | `client`, TUI | copy of a gate answer | `format: magvault-role/1`, then one word | `caches::the_role_cache_reads_with_and_without_a_version_line` | yes |
 | `<config>/dumps.txt` | `staging` | `staging`, `cards` | no | `format: magvault-dumps/1` | `staging::dumps_ledger_roundtrip_…` | yes |
 | `<logs>/issues.pending` | `client` | `client` (sent through the gate) | yes (sent) | `format: magvault-issues/1`, then `<LEVEL> [<time>] <message>` per line (the gate gets the lines only) | `issues::the_gate_gets_the_queued_lines_…` | no |
@@ -102,6 +111,14 @@ Fields are separated by ` | `; the free-text field (a name, a path) is last.
 | `library-clips <mag>` | `magvault-library-clips/2` | `uuid \| proxy state \| extension or - \| frame rate or - \| path`: the proxy's state in the database and the extension of its file in `proxies/db/<folder>/` (`<path>.<ext>`), `-` when there is no file; the clip's frame rate as stored (`25/1i`), `-` when not known. `/1` had no frame rate and is still read | `parse_clips` | empty list | same |
 | `library-export <export>` | `magvault-library-export/2` | `id:`, `name:`, `project:`, then `mag: mag uuid \| mag state \| copy state \| mag folder`, after a mag whose copy failed `why: mag uuid \| reason`, `pull: mag uuid \| state` and, where a zmag has the mag, `held: mag uuid \| zmag-02 or zmag-05` lines; nothing after the version line when there is no such export (`/1` listed clips; not read) | `parse_export` | no export | same |
 | `library-exports` | `magvault-library-exports/1` | `uuid \| project uuid or - \| name`, every export by name (the name prompt reopens one when its name is typed again) | `parse_exports` | empty list | same |
+
+The Logging verbs (`cliplog::gate`; the reader is beside the writer). The client refuses an answer of another version:
+
+| Gate verb | Version line | Lines | Reader |
+|---|---|---|---|
+| `log-claim <mag folder>` | `magvault-log-claim/1` | `claimed \| name \| until` (the key's own label), or `held \| name \| until` | `parse_claim` |
+| `log-send`, request files on stdin (one after the other, 200 at most) | `magvault-log-sent/1` | `queued <n>`: one that waits or was answered already is not queued again | — |
+| `log-answers <request id>…` (200 at most) | `magvault-log-answers/1` | `id \| waiting`, `id \| unknown`, or `id \| ok, refused or failed \| epoch \| message` | `parse_answers` |
 
 An export request through the gate (`export-create`, `export-add`, `export-check`) is refused: exports are
 the server admin's. The refusal is queued for the server log.
@@ -137,12 +154,28 @@ The client's state files that are read and written back whole (`temp-projects.tx
 `synced` and `issues.pending` never leave the client, so their reader and writer changed
 together in step 2.
 
-**Logging requests.** `log-clip` carries `clip:` and every logging field, empty ones too:
-`description`, `technical_note`, `rating` (1–5 or empty), `slow_motion` (`yes` / `no`),
-`shot_type` (`wide`, `medium`, `close`, `aerial` or empty), and one line per `tag`,
-`camera_operator` and `director_producer`. `log-card`, `log-complete`, `log-reopen` and
-`log-revert` carry `mag:`. The version line stays `magvault-request/1`: an older serve
-refuses the new actions as unknown.
+**The mag card's logging.** `# logging` has a line for each clip with anything logged:
+`relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description`.
+Lists are separated by `; `. A person or an animal is `Name (id)`. `slow_motion` is `yes` or
+`no`, as it comes to. `# notes` has `at | by | relative_path | text`; an empty path is a note
+on the mag.
+
+**Logging requests.** `log-items`, `note-add`, `log-mag`, `log-release`, `proxy-fault` and `log-import` are `format: magvault-request/2`;
+every other action stays `/1`, and serve refuses an action in the other's version.
+- `log-items`: `item:` (a clip's id, one or more, all of one mag) and only the fields that
+  change: `type`, `size`, `movement`, `person`, `animal`, `location`, `description`, `rating`
+  (1–5), `slow_motion` (`auto` / `yes` / `no`). `movement`, `person` and `animal` take a line
+  per value and replace the whole list; an empty line clears a field. People and animals are ids.
+- `note-add`: one `item:` or a `mag:`, and `text:`.
+- `log-mag`: `mag:` and `operator:` (a person's id, empty for none).
+- `log-card`, `log-complete`, `log-reopen`: `mag:`.
+- `log-release` (`/2`): `mag:`; the sender lets the mag go.
+- `proxy-fault` (`/2`): one `item:`, and `text:` (what the player said). The clip's proxy does not
+  play, also after it was fetched again. serve writes a `problem` event; the logging stays as it is.
+- `log-import` (`/2`, server only): `mag:`, `item:` (the clips it is for) and `import: <source> <sha256> <0.80>`:
+  the file as it was shown, and the least confidence. Refused when the file is another one by now.
+- `log-items` and `log-mag` are refused while another logger has the mag; on a free one they
+  claim it for the sender, for `claim_hours` of `magvault.conf` (4 when it is not set).
 
 **Library requests** (admin only). `export-create` carries `export:` (the new
 export's UUID), `name:` (its folder in the bins) and `project:`; `export-add` carries
@@ -216,8 +249,21 @@ carries one `setting: <key> <value>` line per changed `path.conf` root (at least
 key is one of the eight roots, the value the rest of the line, spaces included). serve
 checks every value again, creates what is missing, rewrites only those lines of
 `path.conf` and answers `path.conf saved (<key>: <old> → <new>; …); restart serve to use
-the new roots`. The client's Settings write the client's own `path.conf` directly
-(`proxy_cache`, `server_host`, `server_user`), the same way: only the changed lines.
+the new roots`. The client's Settings write the client's own files directly, the same way (only
+the changed lines): `path.conf` (`proxy_cache`, `server_host`, `server_user`) and
+`magvault.conf`, for the proxies played in Logging:
+- `proxy_fetch`: `as-you-play` (the default: the selected clip's and the next three),
+  `whole-mag` (all of a mag's once it is opened) or `mirror` (every one of `mirror_projects`).
+- `proxy_cache_gb`: what the cache may hold (10^9 bytes; default 50).
+- `mirror_projects`: project names, with commas.
+- `logging_autoplay_seconds`: a clip plays by itself once it has been selected this long
+  (0, the default: never).
+- `magplay`: the player's program, when it is not `magplay` on `PATH` (in the file only).
+
+**The proxy cache of a client** is `<proxy_cache>/db/<mag folder>/<clip path>.<ext>`, the same
+tree as the server's `proxies/db`. An empty file `.magvault-cache` marks a mag's folder that
+Magvault made; its time is when the mag was last opened. A folder without the mark is never
+counted or deleted.
 
 **The health file.** An outside format, `app-health/1`, owned by Vitalstatistix (`docs/app-health.md` in `odofad/Vitalstatistix`, locked at `7e05177`). serve rewrites it every 60 s, atomically, even when nothing changed: its age is how a reader knows serve is alive. The lines, in order:
 
@@ -231,12 +277,15 @@ problem: zmag-02 pool DEGRADED     (at most 5, most serious first; plain ASCII, 
 Problems, most serious first:
 - `database not read: <why>` (serve cannot read its database: never "ok");
 - `root <key> missing`;
-- `integrity problem in mag <folder>` (from reconcile's `problem` events; kept 7 days, forgotten when serve restarts);
+- `integrity problem in mag <folder>` (from reconcile's `problem` events; until a later `reconcile --verify-hashes` finds every file right, or the mag is no longer on the server);
 - `<mags|proxies|db|config> dataset shared over <Samba|NFS>` (ZFS roots only);
 - `<zmag> pool <state>` (a zmag pool not ONLINE);
 - `drive <serial> failing`;
+- `database not copied for 3 days`: serve copies it every day (a full disk, a folder it cannot write);
 - `copy of <mag> on <zmag> suspect`;
-- `copy of <mag> to <zmag> failed` and `encode of <mag> failed`: the last 7 days, until tried again;
+- `copy of <mag> to <zmag> failed`: until it is tried again (auto-backup does so after a day), the mag leaves the server or the zmag is forgotten;
+- `mags without two zmag copies`: at least one mag is still without two complete copies 7 days after its ingest;
+- `encode of <mag> failed`: the last 7 days, until tried again;
 - `catalogue not updating`: the catalogue for other programs could not be built for 10 minutes.
 - `inbox of <account> closed to serve`: a program changed the mode of its folder in the inbox; `magvault readers setup` mends it.
 
@@ -263,12 +312,34 @@ Setup on the server (there is no package yet that does it):
   max_age_minutes=5
   ```
 
+**The import file (`magvault-import/1`).** What an outside tool offers for one mag's logging. The
+name is `<source>--<mag folder>.txt`. Write it under a name that starts with a dot, then rename it.
+
+```
+format: magvault-import/1
+source: speciesnet
+mag: <mag folder>
+created: 2026-12-26T10:00:00Z
+<path in the mag><TAB>animal<TAB><id or name><TAB>0.97
+```
+
+- The four header lines are in this order. `source` is 1 to 32 of `a-z`, `0-9` and `-`, without `--`;
+  `source` and `mag` are the same as in the file's name.
+- Each line after them is one value: a clip's path as in the catalogue, `animal`, an animal of the
+  species list, and how sure the tool is (`0.00` to `1.00`, or `-`).
+- At most 1 MiB, 1 KiB a line and 20 values for a clip. A plain file, no link.
+- One wrong line refuses the whole file. An animal that is not on the species list is only passed over.
+- A newer file with the same name takes the older one's place.
+
 **The catalogue (`magvault-catalogue/1`).** A SQLite file for programs outside
 Magvault, made by `src/catalogue/` and replaced whole. `docs/app-access.md` §5 says how to open
 and follow it, and what each table holds; `src/catalogue/tables.sql` is the schema.
 
 - `readers/catalogue-1.sqlite` is the general one. `library/catalogue-1.sqlite` also has the table
-  `people` and each mag's `camera_operator` (a person's id; empty in the general one).
+  `people` and each mag's `camera_operator` (a person's id; empty in the general one), who is in
+  each clip (`clip_people`), who is logging a mag (`claims`), what outside tools offer (`imports`, `import_values`), the `notes` with who wrote them, and persons in the clips' names.
+- `answers/catalogue-1.sqlite` is the fuller one again, for clients: the gate lets a client key copy
+  that one file, and the client keeps it as `catalogue-1.sqlite` in its config folder.
 - `meta`: `format`, `generation` (one higher with each file), `built_at`, `magvault_version`, and
   `content`, the SHA-256 by which serve knows that nothing changed. A reader needs only the first
   three.
@@ -292,12 +363,13 @@ magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not
 | `mag-committed` | `mag`, `mag_id`, `mag_path`, `project`, `project_id`, `project_kind`, `camera`, `clips`, `files`, `bytes`, `by` |
 | `proxies-done` | `mag`, `mag_id`, `mag_path`, `job`, `job_kind` (320p or custom), `profile`, `proxies_path`, `clips`, `seconds`, `decoded_on_cpu`, `on_cpu_profile` |
 | `mag-logged` | `mag`, `mag_id`, `mag_path`, `by` |
+| `mag-claimed`, `mag-released`, `claim-expired`, `claim-cleared` | `mag`, `holder` (`key:<label>` or `uid:<n>`), `by` (the name people see); cleared: its file was deleted by hand |
 | `zmag-copy-done` | `mag`, `mag_id`, `zmag`, `zmag_path`, `copies` |
 | `mag-pulled` | `mag`, `mag_id`, `mag_path`, `zmag` (empty: it was on the server still), `asked_by` (everyone who waited for it: `program <account>`, `reader key <label>`, `export <name>`) |
 | `export-started` | `export`, `export_id`, `export_path`, `mag` (its folder), `clips` (that mag's), `cold_pulls` (`1` for a cold mag), `by`; one per mag added the first time (a mag added again is checked: no event) |
 | `export-removed` | `export`, `export_id`, `export_path`, `mags` (how many it had); its folder was deleted from the bins (D38), once |
 | `export-done` | `export`, `export_id`, `export_path`, `mags` (how many); when the last mag on the export is copied and checked (again after mags were added or copied again; a mag only checked, nothing copied, writes none unless it shows the export) |
-| `problem` | `kind` (`encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`), `what`, and where it applies `mag`, `zmag`, `drive`, `serial` |
+| `problem` | `kind` (`encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`, `proxy-broken`), `what`, and where it applies `mag`, `clip`, `zmag`, `drive`, `serial` |
 
 **Request order.** Every request writer takes the next number of its spool
 (`projects::next_request_seq`: `<spool>/seq`, changed under a file lock, kept across restarts) and

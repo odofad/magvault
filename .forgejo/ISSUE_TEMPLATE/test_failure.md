@@ -8,7 +8,7 @@ labels:
 
 ## Test plan or step id
 
-<!-- e.g. docs/tests/plans/<plan>.md, step 7 -->
+<!-- e.g. the plan in odofad/test-evidence, step 7 -->
 
 ## Commit
 

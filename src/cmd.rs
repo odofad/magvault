@@ -5,8 +5,9 @@
 //! a list, `LC_ALL=C` when the output is parsed, its own process group so a timeout or a
 //! cancel stops everything it started, a timeout, and the tool's own error in the error.
 //!
-//! Four ways to run one: [`Cmd::output`] / [`Cmd::run`] to its end with what it wrote,
+//! Five ways to run one: [`Cmd::output`] / [`Cmd::run`] to its end with what it wrote,
 //! [`Cmd::spawn`] for a long-running tool whose output is read as it comes (rsync, ffmpeg),
+//! [`Cmd::converse`] for one that is also written to (the player),
 //! [`Cmd::status`] with the terminal's stdin, stdout and stderr (the root helper's tools),
 //! and [`Cmd::exec`] to become the tool (the gate hands the upload to rrsync).
 //!
@@ -70,6 +71,8 @@ enum Streams {
     /// stdout and stderr piped to the caller; stdin empty (the terminal's with
     /// [`Cmd::keep_stdin`]).
     Piped,
+    /// stdin and stdout piped to the caller, stderr dropped.
+    Talk,
     /// All three on the terminal.
     Inherit,
 }
@@ -211,6 +214,15 @@ impl Cmd {
         self.command(Streams::Piped).spawn().map_err(|e| start_error(&self.name(), &e))
     }
 
+    /// Start a tool the caller talks to: its stdin and stdout are piped, its stderr is
+    /// dropped (it keeps a log of its own). It ends when the caller drops its stdin.
+    ///
+    /// # Errors
+    /// As [`Cmd::output`] when the tool cannot be started.
+    pub fn converse(self) -> Result<Child> {
+        self.command(Streams::Talk).spawn().map_err(|e| start_error(&self.name(), &e))
+    }
+
     /// Run the tool with the terminal's stdin, stdout and stderr, to its end (or its
     /// timeout, which kills it and is an error).
     ///
@@ -260,6 +272,7 @@ impl Cmd {
                 .stdin(if self.keep_stdin { Stdio::inherit() } else { Stdio::null() })
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped()),
+            Streams::Talk => c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()),
             Streams::Inherit => c.stdin(Stdio::inherit()).stdout(Stdio::inherit()).stderr(Stdio::inherit()),
         };
         self.set_env(&mut c);
@@ -323,6 +336,7 @@ fn start_error(name: &str, e: &std::io::Error) -> Error {
 fn feed(stdin: Option<ChildStdin>, input: Vec<u8>) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         if let Some(mut s) = stdin {
+            crate::sys::block_signal_here(crate::sys::SIGPIPE);
             // A tool that exits without reading its input is not an error here.
             let _ = s.write_all(&input);
         }

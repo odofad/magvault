@@ -28,7 +28,8 @@ modules_without_unit_tests 0
 e2e_fixed_sleeps 11
 serve_words_outside_gate 0
 shared_keys_in_screens 0
+list_moves_by_hand 26
 requests_outside_tracker 0
 requests_built_by_hand 0
-text_decisions 6
+text_decisions 4
 bool_parameters 32

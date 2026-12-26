@@ -23,10 +23,16 @@ extern "C" {
     fn umask(mask: u32) -> u32;
     fn kill(pid: c_int, sig: c_int) -> c_int;
     fn signal(signum: c_int, handler: usize) -> usize;
+    fn sigemptyset(set: *mut SigSet) -> c_int;
+    fn sigaddset(set: *mut SigSet, signum: c_int) -> c_int;
+    fn pthread_sigmask(how: c_int, set: *const SigSet, old: *mut SigSet) -> c_int;
     fn localtime_r(t: *const i64, out: *mut Tm) -> *mut Tm;
     fn tzset();
     fn access(path: *const c_char, mode: c_int) -> c_int;
     fn fgetxattr(fd: c_int, name: *const c_char, value: *mut u8, size: usize) -> isize;
+    fn syncfs(fd: c_int) -> c_int;
+    #[cfg_attr(target_pointer_width = "32", link_name = "posix_fadvise64")]
+    fn posix_fadvise(fd: c_int, offset: i64, len: i64, advice: c_int) -> c_int;
     fn fsetxattr(fd: c_int, name: *const c_char, value: *const u8, size: usize, flags: c_int) -> c_int;
 }
 
@@ -110,6 +116,36 @@ pub fn set_attribute(f: &std::fs::File, name: &std::ffi::CStr, value: &[u8]) -> 
     }
 }
 
+/// Write everything the file system of `dir` still holds in memory to its drive, the drive's
+/// own cache too, and wait for it.
+///
+/// # Errors
+/// The folder cannot be opened, or something could not be written.
+pub fn flush_file_system(dir: &std::path::Path) -> std::io::Result<()> {
+    use std::os::fd::AsRawFd;
+    let f = std::fs::File::open(dir)?;
+    // SAFETY: f is open for the whole call; syncfs takes nothing else.
+    if unsafe { syncfs(f.as_raw_fd()) } == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+/// Let go of what memory holds of an open file, so that the next read comes from the drive.
+/// What is not written yet stays ([`flush_file_system`] first). ZFS keeps its own cache and
+/// may answer from it; it checks every block it reads or writes itself.
+pub fn forget_cached(f: &std::fs::File) {
+    use std::os::fd::AsRawFd;
+    /// The same number on every machine but s390.
+    const POSIX_FADV_DONTNEED: c_int = 4;
+    // SAFETY: f is open for the whole call; posix_fadvise reads and writes no memory of ours.
+    // Advice only, so its answer is not needed: a file system without it reads as before.
+    unsafe {
+        posix_fadvise(f.as_raw_fd(), 0, 0, POSIX_FADV_DONTNEED);
+    }
+}
+
 /// The path of an open folder that stays its own, wherever its name goes meanwhile.
 pub fn path_of(f: &std::fs::File) -> std::path::PathBuf {
     use std::os::fd::AsRawFd;
@@ -162,6 +198,26 @@ pub fn set_signal_ignore(sig: c_int) {
     // SAFETY: setting a signal's disposition to SIG_IGN has no other effect.
     unsafe {
         signal(sig, SIG_IGN);
+    }
+}
+
+/// glibc's `sigset_t`: 1024 bits.
+#[repr(C)]
+struct SigSet([u64; 16]);
+
+/// `SIG_BLOCK` for [`block_signal_here`].
+const SIG_BLOCK: c_int = 0;
+
+/// Hold `sig` back from this thread, to its end (SIGPIPE: a write to a closed pipe then fails
+/// with EPIPE on this thread, whatever the rest of the process does with the signal).
+pub fn block_signal_here(sig: c_int) {
+    let mut set = SigSet([0; 16]);
+    // SAFETY: `set` is as large as glibc's sigset_t and lives through the calls; a null `old`
+    // is allowed, and only this thread's mask changes.
+    unsafe {
+        sigemptyset(&mut set);
+        sigaddset(&mut set, sig);
+        pthread_sigmask(SIG_BLOCK, &set, std::ptr::null_mut());
     }
 }
 
@@ -240,6 +296,20 @@ mod tests {
         let st = c.wait().expect("child reaped");
         assert!(!st.success(), "killed, not finished");
         assert!(!signal_process(c.id(), 0), "a reaped child is gone");
+    }
+
+    #[test]
+    fn a_signal_is_held_back_from_one_thread_only() {
+        let blocked = || {
+            let status = std::fs::read_to_string("/proc/thread-self/status").expect("proc");
+            let mask = status.lines().find_map(|l| l.strip_prefix("SigBlk:")).expect("SigBlk").trim().to_string();
+            u64::from_str_radix(&mask, 16).expect("hex") & (1 << (SIGPIPE - 1)) != 0
+        };
+        let there = std::thread::spawn(move || {
+            block_signal_here(SIGPIPE);
+            blocked()
+        });
+        assert!(there.join().expect("joined") && !blocked());
     }
 
     #[test]

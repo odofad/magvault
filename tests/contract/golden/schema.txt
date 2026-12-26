@@ -1,7 +1,14 @@
 CREATE INDEX clips_by_mag      ON clips(mag_id);
 CREATE INDEX files_by_clip     ON files(clip_id);
 CREATE INDEX jobs_queue        ON encoder_jobs(status, priority DESC, created_at);
+CREATE INDEX notes_by_mag     ON notes(mag_id);
 CREATE INDEX placements_by_mag ON placements(mag_id);
+CREATE TABLE clip_animals (
+  clip_id  TEXT NOT NULL REFERENCES clips(id),
+  position INTEGER NOT NULL,
+  animal   TEXT NOT NULL,
+  PRIMARY KEY (clip_id, animal)
+);
 CREATE TABLE clip_field_times (
   clip_id    TEXT NOT NULL REFERENCES clips(id),
   field      TEXT NOT NULL,
@@ -9,16 +16,17 @@ CREATE TABLE clip_field_times (
   edited_by  TEXT NOT NULL,
   PRIMARY KEY (clip_id, field)
 );
-CREATE TABLE clip_people (
-  clip_id TEXT NOT NULL REFERENCES clips(id),
-  role    TEXT NOT NULL CHECK (role IN ('camera_operator','director_producer')),
-  name    TEXT NOT NULL REFERENCES people(name),
-  PRIMARY KEY (clip_id, role, name)
+CREATE TABLE clip_movements (
+  clip_id  TEXT NOT NULL REFERENCES clips(id),
+  position INTEGER NOT NULL,
+  movement TEXT NOT NULL,
+  PRIMARY KEY (clip_id, movement)
 );
-CREATE TABLE clip_tags (
-  clip_id TEXT NOT NULL REFERENCES clips(id),
-  tag     TEXT NOT NULL REFERENCES tags(name),
-  PRIMARY KEY (clip_id, tag)
+CREATE TABLE clip_people (
+  clip_id  TEXT NOT NULL REFERENCES clips(id),
+  position INTEGER NOT NULL,
+  person   TEXT NOT NULL,
+  PRIMARY KEY (clip_id, person)
 );
 CREATE TABLE clips (
   id                TEXT PRIMARY KEY,
@@ -29,20 +37,30 @@ CREATE TABLE clips (
   checksum          TEXT NOT NULL,
   duration_ms       INTEGER,
   fps               TEXT,
+  -- The rate it was recorded at, when the camera says it (schema 15, D39); `fps` is the
+  -- playback rate. Slow motion follows from the two until the logger corrects it.
+  recorded_fps      TEXT,
   width             INTEGER,
   height            INTEGER,
   audio_streams     INTEGER,
   audio_channels    TEXT,
   proxy_status      TEXT NOT NULL DEFAULT 'none' CHECK (proxy_status IN ('none','pending','ready','failed')),
   hq_status         TEXT NOT NULL DEFAULT 'none' CHECK (hq_status IN ('none','pending','ready','failed')),
+  -- Its place in the mag's manifest, from 1: never changed, never given again (D9).
+  clip_number       INTEGER NOT NULL,
+  -- Logging (schema 15, D39); words of `cliplog::values`, empty when not set. `location`
+  -- empty: the mag's.
+  clip_type         TEXT NOT NULL DEFAULT '',
+  shot_size         TEXT NOT NULL DEFAULT '',
+  location          TEXT NOT NULL DEFAULT '',
   description       TEXT,
   rating            INTEGER CHECK (rating BETWEEN 1 AND 5),
   slow_motion       INTEGER NOT NULL DEFAULT 0,
-  technical_note    TEXT,
-  shot_type         TEXT,
+  slow_motion_set   TEXT NOT NULL DEFAULT 'auto' CHECK (slow_motion_set IN ('auto','yes','no')),
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL,
-  UNIQUE (mag_id, relative_path)
+  UNIQUE (mag_id, relative_path),
+  UNIQUE (mag_id, clip_number)
 );
 CREATE TABLE cold_pull_requests (
   id           TEXT PRIMARY KEY,
@@ -143,6 +161,20 @@ CREATE TABLE files (
   clip_id        TEXT REFERENCES clips(id),
   PRIMARY KEY (mag_id, relative_path)
 );
+CREATE TABLE import_values (
+  file       TEXT NOT NULL REFERENCES imports(file),
+  clip_id    TEXT NOT NULL REFERENCES clips(id),
+  animal     TEXT NOT NULL,
+  confidence INTEGER,
+  PRIMARY KEY (file, clip_id, animal)
+);
+CREATE TABLE imports (
+  file    TEXT PRIMARY KEY,
+  source  TEXT NOT NULL,
+  mag_id  TEXT NOT NULL REFERENCES mags(id),
+  created TEXT NOT NULL,
+  sha256  TEXT NOT NULL
+);
 CREATE TABLE mag_projects (
   mag_id      TEXT NOT NULL REFERENCES mags(id),
   project_id  TEXT NOT NULL REFERENCES projects(id),
@@ -178,15 +210,21 @@ CREATE TABLE mags (
   kind              TEXT NOT NULL DEFAULT '' CHECK (kind IN ('','video','photo','mixed')),
   camera_operator   TEXT NOT NULL DEFAULT '',
   -- The project the card was shot for, chosen at ingest; a merge moves it to its target.
-  primary_project_id TEXT REFERENCES projects(id)
+  primary_project_id TEXT REFERENCES projects(id),
+  -- The logging changed after it was marked complete (schema 16): it wants a new sign-off.
+  logging_edited    INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE meta (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
-CREATE TABLE people (
-  name       TEXT PRIMARY KEY COLLATE NOCASE,
-  created_at TEXT NOT NULL
+CREATE TABLE notes (
+  id      INTEGER PRIMARY KEY,
+  mag_id  TEXT NOT NULL REFERENCES mags(id),
+  clip_id TEXT REFERENCES clips(id),
+  at      TEXT NOT NULL,
+  by      TEXT NOT NULL,
+  text    TEXT NOT NULL
 );
 CREATE TABLE placements (
   id          TEXT PRIMARY KEY,
@@ -230,10 +268,6 @@ CREATE TABLE projects (
   next_mag_number INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE sqlite_sequence(name,seq);
-CREATE TABLE tags (
-  name       TEXT PRIMARY KEY COLLATE NOCASE,
-  created_at TEXT NOT NULL
-);
 CREATE TABLE zmags (
   id             TEXT PRIMARY KEY,
   role           TEXT NOT NULL CHECK (role IN ('primary','backup')),
@@ -246,6 +280,7 @@ CREATE TABLE zmags (
 );
 
 -- meta keys
+damaged
 encoder_backend
 encoder_ffmpeg
 encoder_paused
@@ -253,4 +288,4 @@ encoder_settings
 schema_version
 
 -- schema_version
-14
+17

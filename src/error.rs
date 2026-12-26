@@ -113,6 +113,12 @@ impl From<std::io::Error> for Error {
     }
 }
 
+impl From<std::num::ParseIntError> for Error {
+    fn from(e: std::num::ParseIntError) -> Self {
+        Error::with(ErrorKind::Parse, e.to_string())
+    }
+}
+
 /// Return early with a formatted error (kind [`ErrorKind::Other`]).
 #[macro_export]
 macro_rules! bail {
@@ -122,19 +128,34 @@ macro_rules! bail {
 /// Attach context to io/other errors.
 pub trait Context<T> {
     /// # Errors
-    /// The original error, its message prefixed with `what` (kind [`ErrorKind::Other`]).
+    /// The original error, its message prefixed with `what`. Its kind stays: a disk error
+    /// is [`ErrorKind::Io`] with or without the words.
     fn ctx<S: Into<String>>(self, what: S) -> Result<T>;
 }
 
-impl<T, E: fmt::Display> Context<T> for std::result::Result<T, E> {
+impl<T, E: Into<Error>> Context<T> for std::result::Result<T, E> {
     fn ctx<S: Into<String>>(self, what: S) -> Result<T> {
-        self.map_err(|e| Error::new(format!("{}: {}", what.into(), e)))
+        self.map_err(|e| {
+            let e: Error = e.into();
+            Error::with(e.kind, format!("{}: {}", what.into(), e.msg))
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn context_keeps_what_kind_of_error_it_was() {
+        let disk: std::io::Result<()> = Err(std::io::Error::from_raw_os_error(5));
+        let e = disk.ctx("cannot read A/C1.MP4").unwrap_err();
+        assert_eq!(e.kind(), ErrorKind::Io);
+        assert!(e.msg().starts_with("cannot read A/C1.MP4: "), "{}", e.msg());
+        let ours: Result<()> = Err(Error::with(ErrorKind::Refused, "no"));
+        assert_eq!(ours.ctx("asked").unwrap_err().kind(), ErrorKind::Refused);
+        assert_eq!("x".parse::<u8>().ctx("a number").unwrap_err().kind(), ErrorKind::Parse);
+    }
 
     #[test]
     fn a_failure_is_a_kind_that_is_not_the_senders_fault() {
@@ -170,7 +191,7 @@ mod tests {
     fn io_errors_are_kind_io_and_ctx_keeps_the_wording() {
         let io: Result<()> = Err(std::io::Error::new(std::io::ErrorKind::NotFound, "gone").into());
         assert_eq!(io.as_ref().map_err(Error::kind).unwrap_err(), ErrorKind::Io);
-        let c: Result<()> = Err::<(), _>("gone").ctx("cannot read card");
+        let c: Result<()> = Err::<(), _>(Error::new("gone".into())).ctx("cannot read card");
         assert_eq!(c.unwrap_err().msg(), "cannot read card: gone");
     }
 }

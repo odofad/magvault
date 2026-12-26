@@ -8,7 +8,7 @@
 //! Who sent a request comes from the queue it was in, and for a local account from the
 //! file's owner; never from the request's content (PLAN D42).
 
-use super::action::RequestAction;
+use super::action::{Group, RequestAction};
 use super::askers::Asker;
 pub use super::held::{Held, HOLD_AT_MOST};
 use super::held::{Say, Wait, REFUSALS_LOGGED};
@@ -48,7 +48,7 @@ impl Sender {
     pub fn id(&self) -> String {
         match self {
             Sender::Admin { uid, .. } | Sender::Producer { uid, .. } | Sender::Program { uid, .. } => {
-                format!("uid:{uid}")
+                crate::claims::Holder::account_id(*uid)
             }
             // No label is both a client's and a reader's.
             Sender::Client { label } | Sender::Reader { label } => format!("key:{label}"),
@@ -74,10 +74,10 @@ impl std::fmt::Display for Sender {
 enum Queue<'a> {
     Admin,
     Producer,
-    /// A client key's Job card requests: `requirements`, from a producer key. A client key
-    /// has no other queue: its Library requests went with D35, and a `library/` folder a
-    /// client uploads is never read.
-    JobCard(&'a str),
+    /// A client key's requests: its Logging (D41), and `requirements` (the Job card) from a
+    /// producer key. It has no other queue: its Library requests went with D35, and a
+    /// `library/` folder a client uploads is never read.
+    Client(&'a str),
     /// A program's requests for cold mags (`mag-pull`), and nothing else.
     Pulls(&'a Asker),
 }
@@ -105,7 +105,7 @@ impl Queue<'_> {
     /// Who sent the request file `owner` owns.
     fn sender(self, owner: u32) -> std::result::Result<Sender, String> {
         match self {
-            Queue::JobCard(label) => Ok(Sender::Client { label: label.into() }),
+            Queue::Client(label) => Ok(Sender::Client { label: label.into() }),
             Queue::Pulls(Asker { sender: Sender::Program { uid, name }, .. }) if *uid != owner => {
                 Err(format!("the request file is not {name}'s own"))
             }
@@ -114,6 +114,11 @@ impl Queue<'_> {
             Queue::Admin | Queue::Producer => Ok(Sender::Producer { uid: owner, name: user_name(owner) }),
         }
     }
+}
+
+/// A Job card change by a client key: its lines in the log say so.
+fn is_job_card(queue: Queue, r: &Request) -> bool {
+    matches!(queue, Queue::Client(_)) && r.action == RequestAction::Requirements
 }
 
 /// A request turned away before it is applied: what its sender reads, and the WARN line.
@@ -141,10 +146,14 @@ fn allowed(queue: Queue, sender: &Sender, r: &Request, producers: &[String]) -> 
                 None => Ok(()),
             }
         }
-        Queue::JobCard(_) if r.action != RequestAction::Requirements => {
-            Err(Refusal { message: "the Job card only changes requirements".into(), log: None })
+        Queue::Client(_) if r.action == RequestAction::LogImport => {
+            Err(Refusal { message: "a whole import is applied on the server (`y` takes a clip's)".into(), log: None })
         }
-        Queue::JobCard(_) => match sender {
+        Queue::Client(_) if r.action.group() == Group::Logging => Ok(()),
+        Queue::Client(_) if r.action != RequestAction::Requirements => {
+            Err(Refusal { message: "a client key logs clips and changes the Job card, nothing else".into(), log: None })
+        }
+        Queue::Client(_) => match sender {
             Sender::Client { label } if producers.contains(label) => Ok(()),
             Sender::Client { label } => Err(Refusal {
                 message: format!("the key {label} is not a producer key; the Job card is read-only for it"),
@@ -317,12 +326,13 @@ impl Pass<'_> {
             return Some(refused(no.message, r.project_id()));
         }
         // The Job card says so in its lines; the others name their action.
-        let head = if matches!(queue, Queue::JobCard(_)) { "Job card".to_string() } else { r.action.to_string() };
-        match super::apply(self.cfg, self.db, self.log, &r, &sender.to_string()) {
+        let head = if is_job_card(queue, &r) { "Job card".to_string() } else { r.action.to_string() };
+        let (by, id) = (sender.to_string(), sender.id());
+        match super::apply(self.cfg, self.db, self.log, &r, super::Who { by: &by, id: &id }) {
             Ok((message, project)) => {
                 let line = format!("{head} by {sender}: {message}");
-                // A clip's autosave comes at every field the operator leaves: debug only.
-                if r.action == RequestAction::LogClip {
+                // The Logging screen saves every value as it is set: debug only.
+                if r.action == RequestAction::LogItems {
                     self.log.debug(r.action.module(), &line);
                 } else {
                     self.log.info(r.action.module(), &line);
@@ -387,7 +397,7 @@ impl Pass<'_> {
     fn producers(&self, queue: Queue, sender: &Sender, r: &Request) -> std::result::Result<&[String], Outcome> {
         match (&self.producers, queue) {
             (Ok(p), _) => Ok(p.as_slice()),
-            (Err(e), Queue::JobCard(_)) => {
+            (Err(e), Queue::Client(_)) if is_job_card(queue, r) => {
                 let why = format!("the producer keys cannot be read: {}", e.msg());
                 self.log.error(r.action.module(), &format!("Job card by {sender} failed: {why}"), &[]);
                 Err(Outcome { status: Status::Failed, message: why, project: r.project_id().into() })
@@ -460,7 +470,7 @@ pub fn apply_clients(
             continue;
         }
         let answers = Answers::Client { requests, results, label: &label };
-        n += pass.run(&requests.folder(&label), Queue::JobCard(&label), &answers);
+        n += pass.run(&requests.folder(&label), Queue::Client(&label), &answers);
         if pass.busy.get() {
             break;
         }
@@ -483,6 +493,19 @@ fn say_inboxes(cfg: &Config, log: &Log, held: &mut Held) {
     }
     for name in opened {
         log.info("readers", &format!("serve can read the requests of {name} again"));
+    }
+}
+
+/// How long a client's answers are kept: a client that was away for less finds them.
+const KEEP_ANSWERS: i64 = 30 * 86_400;
+
+/// Once a day: old answers to the client keys' requests go. The answers to their uploads
+/// (`<mag folder>.result`) stay.
+pub fn prune_answers(cfg: &Config, now: i64) {
+    let Ok(keys) = std::fs::read_dir(crate::layout::CLIENT_ANSWERS.at(cfg)) else { return };
+    let answer = |name: &str| name.strip_suffix(".result").is_some_and(crate::util::uuid_ok);
+    for key in keys.flatten().filter(|k| k.path().is_dir()) {
+        crate::textfile::remove_old(&key.path(), KEEP_ANSWERS, now, answer);
     }
 }
 
@@ -717,6 +740,22 @@ mod tests {
             let answer = std::fs::read_to_string(answers.join(format!("{id}.result"))).unwrap();
             assert!(answer.contains("status: ok"), "{answer}");
         }
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn old_answers_to_client_requests_go_and_the_answers_to_uploads_stay() {
+        let s = crate::testkit::server("spool-prune");
+        let dir = crate::layout::CLIENT_ANSWERS.at(&s.cfg).join("dit-a");
+        std::fs::create_dir_all(&dir).unwrap();
+        let (request, upload) = ("cce28b9f-0000-4000-8000-0000000000b1.result", "20261201_a.result");
+        [request, upload].iter().for_each(|f| std::fs::write(dir.join(f), "x").unwrap());
+        let there = || [request, upload].map(|f| dir.join(f).exists());
+        let now = crate::time::now_secs();
+        prune_answers(&s.cfg, now + KEEP_ANSWERS - 60);
+        assert_eq!(there(), [true, true]);
+        prune_answers(&s.cfg, now + KEEP_ANSWERS + 60);
+        assert_eq!(there(), [false, true]);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

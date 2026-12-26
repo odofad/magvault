@@ -1,8 +1,9 @@
 //! The Library's basic search (PLAN.md D35): words, ANDed, matched without case against what
-//! Logging holds of each clip (description, technical note, shot type, tags, people) and the
-//! mag's own words (its names, folder, location, camera and projects). The results are mags,
+//! Logging holds of each clip (type, size, movements, people, animals, location, description,
+//! notes) and the mag's own words (its names, folder, location, camera and projects). The results are mags,
 //! each with how many of its clips matched. Nothing beyond what was logged.
 
+use crate::cliplog::Lists;
 use crate::db::Db;
 use crate::error::Result;
 use crate::mag::store::{self, MagStatus};
@@ -30,11 +31,11 @@ pub fn words(query: &str) -> Vec<String> {
 
 /// Search every mag. A mag is found when each word is in its own words or in one clip's
 /// logging together with them; one whose own words hold every word is found with all its
-/// clips. By name.
+/// clips. By name. `lists` names the people and animals the clips hold.
 ///
 /// # Errors
 /// A database error.
-pub fn run(db: &Db, cams: &[crate::profiles::CameraProfile], query: &str) -> Result<Vec<Hit>> {
+pub fn run(db: &Db, cams: &[crate::profiles::CameraProfile], lists: &Lists, query: &str) -> Result<Vec<Hit>> {
     let words = words(query);
     if words.is_empty() {
         return Ok(Vec::new());
@@ -42,7 +43,8 @@ pub fn run(db: &Db, cams: &[crate::profiles::CameraProfile], query: &str) -> Res
     let names = crate::mag::names::Names::load(db, cams)?;
     let mut clips: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for c in store::search_clips(db)? {
-        clips.entry(c.mag_id).or_default().push(c.text.to_lowercase());
+        let text = clip_words(&c, lists);
+        clips.entry(c.mag_id).or_default().push(text);
     }
     let mut hits = Vec::new();
     for m in store::search_mags(db)? {
@@ -70,6 +72,16 @@ pub fn run(db: &Db, cams: &[crate::profiles::CameraProfile], query: &str) -> Res
     Ok(hits)
 }
 
+/// What a clip is found by, lower case: an animal by any of its names.
+fn clip_words(c: &store::SearchClip, lists: &Lists) -> String {
+    let mut words = vec![c.text.clone()];
+    words.extend(c.people.iter().filter_map(|id| lists.person(id)).map(str::to_string));
+    for s in c.animals.iter().filter_map(|id| lists.species.iter().find(|s| s.has_id(id))) {
+        words.push(s.search_text());
+    }
+    words.join("\n").to_lowercase()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,7 +95,11 @@ mod tests {
 
     fn found(s: &testkit::Server, q: &str) -> Vec<(String, usize, usize)> {
         let cams = crate::profiles::load_cameras(&s.cfg.paths.cameras).profiles;
-        run(&s.db, &cams, q).unwrap().into_iter().map(|h| (h.mag_id, h.matched, h.clips)).collect()
+        run(&s.db, &cams, &Lists::load(&s.cfg).unwrap(), q)
+            .unwrap()
+            .into_iter()
+            .map(|h| (h.mag_id, h.matched, h.clips))
+            .collect()
     }
 
     #[test]

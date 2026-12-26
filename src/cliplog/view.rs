@@ -1,80 +1,187 @@
 //! What Logging reads (database opened read-only), for the server TUI's Logging screen and
-//! `magvault logging`: the mags with their logged counts and project labels, the type-ahead
-//! lists, and a mag's clips with their logging. Kept out of the TUI so the command line does
-//! not depend on it.
+//! `magvault logging`: the mags with their logged counts and the facts their clips inherit,
+//! the shared lists, and a mag's clips with their logging and notes. Kept out of the TUI so
+//! the command line does not depend on it.
 
-use super::ClipLog;
+use super::{clip_name, ClipLog, Lists, Note};
+use crate::claims::Claim;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::Result;
+use crate::imports::Import;
 use crate::mag::store::{self, Clip, LogMag, ProxyStatus};
+use std::collections::BTreeMap;
 
-/// A mag in the list, with its display name and its project's label.
-#[derive(Debug, Clone, PartialEq)]
+/// A mag in the list, with the names of what it points to.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MagRow {
     pub mag: LogMag,
     /// Its display name (PLAN.md D2), in its first project.
     pub name: String,
     pub project: String,
+    /// Its camera's short name, or `Mixed`.
+    pub camera: String,
+    /// Its primary project's label.
+    pub primary: String,
+    /// Who is logging it now (PLAN.md D41).
+    pub claim: Option<Claim>,
 }
 
-/// A clip in the list: its path, proxy, media line and logging as serve has it (or as
-/// sent, before serve answers).
+/// A clip in the list: its number, path, proxy, media line and logging as serve has it (or
+/// as sent, before serve answers).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ClipRow {
     pub id: String,
+    pub number: i64,
     pub rel: String,
     pub proxy: ProxyStatus,
     /// `1920x1080 · 25 fps · 0:41`.
     pub info: String,
+    /// The recorded and the playback frame rate, as people say them.
+    pub rates: (Option<String>, Option<String>),
+    /// Whether the two say slow motion; `None` when one is not known.
+    pub slowed: Option<bool>,
     pub saved: ClipLog,
+    pub notes: Vec<Note>,
+}
+
+impl ClipRow {
+    pub fn is_slow(&self) -> bool {
+        self.saved.slow_motion.is_slow(self.slowed)
+    }
+
+    /// Its readable name in this mag (PLAN.md D39).
+    pub fn name(&self, mag: &LogMag, lists: &Lists) -> String {
+        clip_name(&self.saved, self.number, &mag.location, lists)
+    }
+}
+
+/// A mag opened for logging.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MagClips {
+    /// By clip number.
+    pub clips: Vec<ClipRow>,
+    /// The notes on the mag itself.
+    pub notes: Vec<Note>,
+    /// The animals of its project, the most used first (the picker's short list).
+    pub animals: Vec<String>,
+    /// On a client: each clip's proxy, by the clip's id, where the server has one: its path
+    /// below the server's `proxies/` and in the client's cache.
+    pub proxies: BTreeMap<String, String>,
+    /// What outside tools offer for its clips (PLAN.md D31).
+    pub imports: Vec<Import>,
 }
 
 /// What the screen reads when it opens (and after serve answers).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LogData {
     pub mags: Vec<MagRow>,
-    /// The type-ahead lists: every tag; every camera operator and director / producer.
-    pub tags: Vec<String>,
-    pub people: Vec<String>,
+    pub lists: Lists,
     pub error: Option<String>,
 }
 
-/// The mag list and the type-ahead lists.
-pub fn load(cfg: &Config) -> LogData {
-    let read = || -> Result<LogData> {
-        let db = Db::open_readonly(&cfg.paths.db_file())?;
-        let projects = crate::projects::store::list(&db)?;
-        let label = |id: &str| projects.iter().find(|p| p.id == id).map(|p| p.label()).unwrap_or_default();
-        let names = crate::mag::names::Names::load(&db, &crate::profiles::load_cameras(&cfg.paths.cameras).profiles)?;
-        let mut mags: Vec<MagRow> = store::log_mags(&db)?
-            .into_iter()
-            .map(|m| MagRow {
-                project: label(&m.project_id),
-                name: names.or_folder(&m.id, &m.folder, None).to_string(),
-                mag: m,
-            })
-            .collect();
-        // By display name, as the Library and `magvault mags` list them.
-        mags.sort_by(|a, b| a.name.cmp(&b.name));
-        Ok(LogData { mags, tags: store::tag_names(&db)?, people: store::person_names(&db)?, error: None })
-    };
-    read().unwrap_or_else(|e| LogData { error: Some(e.into_msg()), ..Default::default() })
+impl LogData {
+    /// Nothing could be read, and why.
+    pub fn failed(e: crate::error::Error) -> LogData {
+        LogData { error: Some(e.into_msg()), ..LogData::default() }
+    }
+
+    /// Each mag with the claim that holds on it at `now`.
+    pub fn with_claims(mut self, claims: Vec<Claim>, now: i64) -> LogData {
+        for c in claims.into_iter().filter(|c| !c.is_void(now)) {
+            if let Some(m) = self.mags.iter_mut().find(|m| m.mag.folder == c.mag) {
+                m.claim = Some(c);
+            }
+        }
+        self
+    }
 }
 
-/// A mag's clips, by path, with their logging.
-pub fn load_clips(cfg: &Config, mag: &str) -> Result<Vec<ClipRow>> {
-    let db = Db::open_readonly(&cfg.paths.db_file())?;
-    Ok(store::mag_logs(&db, mag)?
+/// The mag list and the shared lists.
+pub fn load(cfg: &Config) -> LogData {
+    let from_db = || -> Result<LogData> {
+        let db = Db::open_readonly(&cfg.paths.db_file())?;
+        let cams = crate::profiles::load_cameras(&cfg.paths.cameras).profiles;
+        let now = crate::time::now_secs();
+        let claims = crate::claims::folder(cfg).map(|d| crate::claims::current(&d, now)).unwrap_or_default();
+        Ok(read(&db, &crate::mag::names::short_names(&cams), Lists::load(cfg)?)?.with_claims(claims, now))
+    };
+    from_db().unwrap_or_else(LogData::failed)
+}
+
+/// The mag list from `db`, the live database or a client's copy ([`crate::catalogue::copy`]).
+/// `shorts`: the cameras' short names.
+///
+/// # Errors
+/// A database error.
+pub fn read(db: &Db, shorts: &BTreeMap<String, String>, lists: Lists) -> Result<LogData> {
+    let projects = crate::projects::store::list(db)?;
+    let label = |id: &str| projects.iter().find(|p| p.id == id).map(|p| p.label()).unwrap_or_default();
+    let names = crate::mag::names::Names::with_cameras(db, shorts)?;
+    let mut mags: Vec<MagRow> = store::log_mags(db)?
         .into_iter()
-        .map(|(c, saved)| ClipRow {
+        .map(|m| MagRow {
+            project: label(&m.project_id),
+            primary: label(&m.primary_project),
+            name: names.or_folder(&m.id, &m.folder, None).to_string(),
+            camera: crate::mag::names::camera_part(camera_of(&m), shorts),
+            claim: None,
+            mag: m,
+        })
+        .collect();
+    // By display name, as the Library and `magvault mags` list them.
+    mags.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(LogData { mags, lists, error: None })
+}
+
+fn camera_of(m: &LogMag) -> crate::mag::names::Camera<'_> {
+    use crate::mag::names::Camera;
+    match m.camera_profile_id.as_str() {
+        _ if m.mixed_cameras => Camera::Mixed,
+        "" => Camera::Unknown,
+        id => Camera::Profile(id),
+    }
+}
+
+/// A mag's clips, by number, with their logging and notes.
+///
+/// # Errors
+/// A database error.
+pub fn load_clips(cfg: &Config, mag: &LogMag) -> Result<MagClips> {
+    read_clips(&Db::open_readonly(&cfg.paths.db_file())?, mag)
+}
+
+/// [`load_clips`] from `db`, as [`read`] takes it.
+///
+/// # Errors
+/// A database error.
+pub fn read_clips(db: &Db, mag: &LogMag) -> Result<MagClips> {
+    let mut out = MagClips {
+        animals: store::project_animals(db, &mag.project_id)?,
+        imports: crate::imports::store::of_mag(db, &mag.id)?,
+        ..MagClips::default()
+    };
+    for (c, saved) in store::mag_logs(db, &mag.id)? {
+        let label = |r: &Option<String>| r.as_deref().and_then(fps_label);
+        out.clips.push(ClipRow {
             info: media_line(&c),
+            rates: (label(&c.recorded_fps), label(&c.fps)),
+            slowed: crate::probe::slowed(c.recorded_fps.as_deref(), c.fps.as_deref()),
             id: c.id,
+            number: c.number,
             rel: c.relative_path,
             proxy: c.proxy_status,
             saved,
-        })
-        .collect())
+            notes: Vec::new(),
+        });
+    }
+    for n in store::notes_of(db, &mag.id)? {
+        match n.clip.and_then(|id| out.clips.iter_mut().find(|c| c.id == id)) {
+            Some(c) => c.notes.push(n.note),
+            None => out.notes.push(n.note),
+        }
+    }
+    Ok(out)
 }
 
 /// `1920x1080 · 25 fps · 0:41` (the parts known).
@@ -153,15 +260,12 @@ mod tests {
         let c = Clip {
             id: "c".into(),
             relative_path: "A".into(),
+            number: 1,
+            recorded_fps: None,
             duration_ms: Some(2_470_000),
             fps: Some("24000/1001".into()),
             width: Some(1920),
             height: Some(1080),
-            rating: None,
-            slow_motion: false,
-            shot_type: String::new(),
-            description: String::new(),
-            technical_note: String::new(),
             proxy_status: store::ProxyStatus::Ready,
         };
         assert_eq!(media_line(&c), "1920x1080 · 23.976 fps · 41:10");

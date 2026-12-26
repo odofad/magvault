@@ -241,7 +241,8 @@ impl Db {
             return Err(crate::error::Error::with(
                 crate::error::ErrorKind::NotSetUp,
                 format!(
-                    "no database at {}: run `magvault init` (check path.conf if it should be there)",
+                    "no database at {}: check path.conf; a lost one comes back with `magvault database restore`, \
+                     and a new server's is made by `magvault init`",
                     path.display()
                 ),
             ));
@@ -292,6 +293,16 @@ impl Db {
     pub fn data_version(&self) -> Result<i64> {
         let row = self.query_one("PRAGMA data_version", &[])?;
         Ok(row.and_then(|r| r.first().and_then(Value::int)).unwrap_or(0))
+    }
+
+    /// The file this database is in; `None` for one in memory.
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn file(&self) -> Result<Option<std::path::PathBuf>> {
+        let rows = self.query("PRAGMA database_list", &[])?;
+        let main = rows.iter().find(|r| r.get(1).is_some_and(|n| n.text() == Some("main")));
+        Ok(main.and_then(|r| r.get(2)).map(Value::s).filter(|f| !f.is_empty()).map(Into::into))
     }
 
     fn open_flags(path: &Path, flags: c_int) -> Result<Db> {
@@ -497,6 +508,7 @@ fn first_line(s: &str) -> &str {
     s.trim().lines().next().unwrap_or("")
 }
 
+pub mod backups;
 mod meta;
 mod schema;
 pub use meta::EncoderLive;

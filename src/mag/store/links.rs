@@ -125,6 +125,24 @@ pub fn link_mag(db: &Db, mag: &str, project: &str, at: &str, by: &str) -> Result
     }
 }
 
+/// Link `mag` to `project` with the number its card has there (a restore). A number another
+/// mag has by now, or none on the card, gives the project's next one, as [`link_mag`] does.
+///
+/// # Errors
+/// A database error.
+pub fn restore_link(db: &Db, mag: &str, project: &str, number: Option<i64>, at: &str, by: &str) -> Result<()> {
+    if let Some(n) = number {
+        let added = db.execute(
+            "INSERT OR IGNORE INTO mag_projects(mag_id, project_id, mag_number, added_at, added_by) VALUES (?1, ?2, ?3, ?4, ?5)",
+            &[mag.into(), project.into(), n.into(), at.into(), by.into()],
+        )?;
+        if added > 0 {
+            return crate::projects::store::number_taken(db, project, n);
+        }
+    }
+    link_mag(db, mag, project, at, by).map(drop)
+}
+
 /// Mark `mag`'s link to `project` removed; the row and its number stay (PLAN.md D3).
 ///
 /// # Errors

@@ -19,10 +19,24 @@ pub const SERVER_SETTINGS_KEYS: &[&str] = &[
     "ffmpeg",
     "producer_keys",
     "zmag_auto_backup",
+    "claim_hours",
 ];
 /// Every key the client's `magvault.conf` may hold.
-pub const CLIENT_SETTINGS_KEYS: &[&str] =
-    &["format", "debug", "committer_wait", "staging_autoclean", "date_format", "time_format", "ffprobe", "ffmpeg"];
+pub const CLIENT_SETTINGS_KEYS: &[&str] = &[
+    "format",
+    "debug",
+    "committer_wait",
+    "staging_autoclean",
+    "date_format",
+    "time_format",
+    "ffprobe",
+    "ffmpeg",
+    super::PROXY_FETCH,
+    super::PROXY_CACHE_GB,
+    super::MIRROR_PROJECTS,
+    super::AUTOPLAY,
+    super::playing::PLAYER,
+];
 
 /// One warning per key of `text` that `known` does not list, each key once, in file order
 /// (E3: a misspelled key used to fall back to the default without a word).
@@ -118,7 +132,12 @@ pub struct Settings {
     pub producer_keys: Vec<String>,
     /// `zmag_auto_backup: on|off` (default off). Read fresh where it is used: [`read_settings`].
     pub zmag_auto_backup: Auto,
+    /// Hours a mag stays claimed after its logger last set a value (default
+    /// [`DEFAULT_CLAIM_HOURS`], PLAN.md D41). Read fresh where it is used: [`read_settings`].
+    pub claim_hours: Option<u64>,
 }
+
+pub const DEFAULT_CLAIM_HOURS: u64 = 4;
 
 impl Settings {
     /// The settings in `text`, the server's `magvault.conf` at `file`; unknown keys are left
@@ -141,6 +160,7 @@ impl Settings {
             "default_profile_320p_gpu" => self.default_profile_320p_gpu = l.text(),
             "vaapi_device" if v.is_empty() || v.starts_with('/') => self.vaapi_device = l.text().map(PathBuf::from),
             "vaapi_device" => return Err(l.bad("must be an absolute path")),
+            "claim_hours" => self.claim_hours = l.at_least_one("hours")?,
             "debug" => self.debug = l.yes_no()?.unwrap_or(false),
             "ffprobe" => self.ffprobe = l.text(),
             "ffmpeg" => self.ffmpeg = l.text(),
@@ -158,6 +178,14 @@ impl Settings {
         }
         Ok(())
     }
+}
+
+/// How long a claim holds: `claim_hours` as magvault.conf has it now.
+///
+/// # Errors
+/// As [`read_settings`].
+pub fn claim_hours(dir: &Path) -> Result<u64> {
+    Ok(read_settings(dir)?.claim_hours.unwrap_or(DEFAULT_CLAIM_HOURS))
 }
 
 /// The server's settings as `<dir>/magvault.conf` has them now, checked as at load: for the
@@ -185,6 +213,8 @@ pub struct ClientSettings {
     pub staging_autoclean: bool,
     /// `date_format` / `time_format` (PLAN.md "Time display").
     pub display: crate::time::DisplayStyle,
+    /// The proxies and the player.
+    pub playing: super::Playing,
     /// Where ffprobe is, when it is not on PATH.
     pub ffprobe: Option<String>,
     /// Where ffmpeg is, when it is not on PATH.
@@ -200,6 +230,7 @@ impl ClientSettings {
             committer_wait: DEFAULT_COMMITTER_WAIT,
             staging_autoclean: true,
             display: crate::time::DisplayStyle::default(),
+            playing: super::Playing::default(),
             ffprobe: None,
             ffmpeg: None,
         };
@@ -220,7 +251,10 @@ impl ClientSettings {
                 "time_format" => clock = display(None, l.text().as_deref()).map(|_| l.text())?,
                 "ffprobe" => s.ffprobe = l.text(),
                 "ffmpeg" => s.ffmpeg = l.text(),
-                _ => {}
+                key => {
+                    // An unknown key has its warning already.
+                    s.playing.set(key, &l.value).map_err(|why| l.bad(why))?;
+                }
             }
         }
         s.display = crate::time::DisplayStyle::parse(date.as_deref(), clock.as_deref())
@@ -303,6 +337,7 @@ mod tests {
             ("staging_autoclean: perhaps\n", "line 1: staging_autoclean must be yes or no"),
             ("date_format: 20/12\n", "line 1: date_format must be"),
             ("time_format: noon\n", "line 1: time_format must be"),
+            ("proxy_fetch: all\n", "line 1: proxy_fetch must be as-you-play, whole-mag or mirror, not \"all\""),
         ] {
             let e = ClientSettings::parse(text, f).unwrap_err();
             assert!(e.msg().contains(said), "{text:?}: {}", e.msg());

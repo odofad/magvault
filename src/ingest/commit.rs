@@ -27,10 +27,10 @@ pub fn commit_db(
         if let ProjectChoice::New { .. } = project {
             insert_temp_project(db, rec, project)?;
         }
-        insert_mag(db, rec, entries)?;
+        crate::mag::store::insert(db, &mag_row(rec, entries))?;
         number_card(db, rec, staging)?;
         let queue_proxy = !clips.is_empty();
-        let clip_ids = insert_clips_and_files(db, rec, entries, clips, queue_proxy)?;
+        let clip_ids = insert_clips_and_files(db, rec, entries, clips, staging, queue_proxy)?;
         if queue_proxy {
             crate::encoder::queue::create_proxy_job(
                 db,
@@ -141,30 +141,39 @@ fn insert_temp_project(db: &Db, rec: &MagRecord, project: &ProjectChoice) -> Res
     store::add_log(db, id, Some(&rec.mag_uuid), Level::Info, &msg, now_iso)
 }
 
+/// The rows of a mag that is in its place already (a restore): the mag, its clips and its
+/// files, with no project linked and no job queued. The clips' new ids, in order.
+pub fn insert_known(
+    db: &Db,
+    rec: &MagRecord,
+    entries: &[FileEntry],
+    clips: &[Clip],
+    dir: &Path,
+) -> Result<Vec<String>> {
+    crate::mag::store::insert_row(db, &mag_row(rec, entries))?;
+    insert_clips_and_files(db, rec, entries, clips, dir, false)
+}
+
 /// The mag's row.
-fn insert_mag(db: &Db, rec: &MagRecord, entries: &[FileEntry]) -> Result<()> {
-    use crate::mag::store as mags;
-    mags::insert(
-        db,
-        &mags::NewMag {
-            id: &rec.mag_uuid,
-            project_id: &rec.project_uuid,
-            folder: &rec.folder,
-            shoot_date: &rec.shoot_date,
-            camera_profile_id: rec.camera_profile_id.as_deref(),
-            file_format: &rec.file_format,
-            gamma: &rec.gamma,
-            gamut: &rec.gamut,
-            size_bytes: entries.iter().map(|e| e.size).sum(),
-            file_count: entries.len() as i64,
-            source_label: &rec.source_label,
-            ingested_by: &rec.ingested_by,
-            now: rec.ingested_at.as_str(),
-            notes: &rec.notes,
-            mixed_cameras: rec.mixed_cameras,
-            facts: &rec.facts,
-        },
-    )
+fn mag_row<'a>(rec: &'a MagRecord, entries: &[FileEntry]) -> crate::mag::store::NewMag<'a> {
+    crate::mag::store::NewMag {
+        id: &rec.mag_uuid,
+        project_id: &rec.project_uuid,
+        folder: &rec.folder,
+        shoot_date: &rec.shoot_date,
+        camera_profile_id: rec.camera_profile_id.as_deref(),
+        file_format: &rec.file_format,
+        gamma: &rec.gamma,
+        gamut: &rec.gamut,
+        size_bytes: entries.iter().map(|e| e.size).sum(),
+        file_count: entries.len() as i64,
+        source_label: &rec.source_label,
+        ingested_by: &rec.ingested_by,
+        now: rec.ingested_at.as_str(),
+        notes: &rec.notes,
+        mixed_cameras: rec.mixed_cameras,
+        facts: &rec.facts,
+    }
 }
 
 /// The clips (a proxy pending when the 320p job is queued) and every file with its clip.
@@ -174,14 +183,23 @@ fn insert_clips_and_files(
     rec: &MagRecord,
     entries: &[FileEntry],
     clips: &[Clip],
+    staging: &Path,
     queue_proxy: bool,
 ) -> Result<Vec<String>> {
     use crate::mag::store as mags;
     let now_iso = rec.ingested_at.as_str();
     let mut clip_ids = Vec::with_capacity(clips.len());
-    for c in clips {
+    // The clips in the manifest's order get the numbers 1, 2, 3 … for good (D9).
+    let mut in_manifest: Vec<usize> = clips.iter().map(|c| c.file).collect();
+    in_manifest.sort_unstable();
+    for (i, c) in clips.iter().enumerate() {
         let f = &entries[c.file];
         let id = util::uuid_v4()?;
+        let place = in_manifest.partition_point(|&file| file < c.file);
+        let recorded = entries
+            .iter()
+            .filter(|e| e.clip == Some(i) && crate::probe::recorded::is_sidecar(&e.rel))
+            .find_map(|e| crate::probe::recorded::of_sidecar(&staging.join(&e.rel)));
         let name = crate::probe::file_name(&f.rel);
         mags::insert_clip(
             db,
@@ -189,11 +207,13 @@ fn insert_clips_and_files(
                 id: &id,
                 mag_id: &rec.mag_uuid,
                 relative_path: &f.rel,
+                number: place as i64 + 1,
                 original_filename: &name,
                 size: f.size,
                 checksum: &f.sha256,
                 duration_ms: c.info.duration_ms,
                 fps: c.info.fps.as_deref(),
+                recorded_fps: recorded.as_deref(),
                 width: c.info.width,
                 height: c.info.height,
                 audio_streams: c.info.audio_streams,
@@ -204,6 +224,13 @@ fn insert_clips_and_files(
         )?;
         clip_ids.push(id);
     }
+    insert_files(db, rec, entries, &clip_ids)?;
+    Ok(clip_ids)
+}
+
+/// Every file, with its clip's id.
+fn insert_files(db: &Db, rec: &MagRecord, entries: &[FileEntry], clip_ids: &[String]) -> Result<()> {
+    use crate::mag::store as mags;
     for f in entries {
         mags::insert_file(
             db,
@@ -218,7 +245,7 @@ fn insert_clips_and_files(
             },
         )?;
     }
-    Ok(clip_ids)
+    Ok(())
 }
 
 pub(super) fn resolve_320p_profile<'a>(cfg: &Config, encs: &'a [EncoderProfile]) -> Result<&'a EncoderProfile> {

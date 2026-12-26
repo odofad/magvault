@@ -1,16 +1,17 @@
 //! The client's Settings screen (PLAN.md "Settings module", client;
 //! docs/mockups/settings.md): the shared rows (`tui::settings`) for what the client may
-//! change in its own `path.conf`: the proxy cache, and the server host and user (a name
-//! only). No server paths, no admin settings. A save writes the client's file directly (it
+//! change in its own files: the proxy cache, how it fills and plays, and the server host and
+//! user (a name only). No server paths, no admin settings. A save writes the client's files directly (it
 //! is the client's own; nothing goes to the server) and is logged in the client's log.
 
 use super::app::{Action, App, Popup, Screen};
 use crate::config::{self, ClientConfig, PROXY_CACHE, SERVER_HOST, SERVER_USER};
+use crate::config::{AUTOPLAY, MIRROR_PROJECTS, PROXY_CACHE_GB, PROXY_FETCH};
 use crate::tui::settings::{Edit, Step};
 use crate::tui::widgets::Note;
 use ratatui::crossterm::event::KeyEvent;
 
-/// Read the client's settings from its `path.conf` (read again, so a save shows at once).
+/// Read the client's settings from its files (read again, so a save shows at once).
 pub fn load(cc: &ClientConfig, s: &mut crate::tui::settings::Settings) {
     s.config = cc.dir.clone();
     let fresh = config::load_client(&cc.dir);
@@ -21,13 +22,8 @@ pub fn load(cc: &ClientConfig, s: &mut crate::tui::settings::Settings) {
             cc
         }
     };
-    let (cache, ssh) = config::editable(cc);
-    let mut rows = vec![(PROXY_CACHE.to_string(), cache, Edit::Free)];
-    if let Some((host, user)) = ssh {
-        rows.push((SERVER_HOST.into(), host, Edit::Limited));
-        rows.push((SERVER_USER.into(), user, Edit::Limited));
-    }
-    s.set_rows(rows);
+    let how = |key| if matches!(key, SERVER_HOST | SERVER_USER) { Edit::Limited } else { Edit::Free };
+    s.set_rows(config::editable(cc).into_iter().map(|(k, v)| (k.to_string(), v, how(k))).collect());
     s.error = fresh.err().map(|e| e.into_msg());
 }
 
@@ -35,6 +31,10 @@ pub fn load(cc: &ClientConfig, s: &mut crate::tui::settings::Settings) {
 pub fn label(key: &str) -> &str {
     match key {
         PROXY_CACHE => "proxy cache",
+        PROXY_FETCH => "fetch",
+        PROXY_CACHE_GB => "cache size",
+        MIRROR_PROJECTS => "mirror",
+        AUTOPLAY => "autoplay",
         SERVER_HOST => "server host",
         SERVER_USER => "server user",
         other => other,
@@ -112,14 +112,16 @@ mod tests {
         assert!(matches!(press(&mut a, &[ch('s')]).as_slice(), [Action::SetLoad]));
         load(&cc, &mut a.settings);
         let rows: Vec<(&str, Edit)> = a.settings.rows.iter().map(|r| (r.key.as_str(), r.edit)).collect();
-        assert_eq!(rows, [(PROXY_CACHE, Edit::Free), (SERVER_HOST, Edit::Limited), (SERVER_USER, Edit::Limited)]);
-        assert_eq!(a.settings.rows[1].value, "courage");
+        assert_eq!((rows[0], rows[5]), ((PROXY_CACHE, Edit::Free), (SERVER_HOST, Edit::Limited)));
+        assert_eq!((a.settings.rows[5].value.as_str(), rows.len()), ("courage", 7));
         // The path is cut on screen when the test's folder path is long: read it from the row.
         assert!(a.settings.rows[0].value.ends_with("client-proxies"), "{}", a.settings.rows[0].value);
         for want in [
             "Settings  ·  CLIENT VIEW",
             "1 Client settings",
             "proxy cache",
+            "fetch        as-you-play",
+            "cache size   50",
             "server host  courage",
             "server user  magvaultclient",
             "limited edit",
@@ -131,9 +133,17 @@ mod tests {
             assert!(crate::tui::testing::row_has(&s, want), "{want}\n{s}");
         }
         press(&mut a, &[key(KeyCode::Down), key(KeyCode::Enter)]);
+        a.settings.editing.as_mut().unwrap().set("everything");
+        press(&mut a, &[key(KeyCode::Enter)]);
+        assert!(screen(&a, 120, 36, "client-settings-fetch").contains("✖ must be as-you-play, whole-mag or mirror"));
+        press(&mut a, &[key(KeyCode::Enter)]);
+        a.settings.editing.as_mut().unwrap().set("whole-mag");
+        press(&mut a, &[key(KeyCode::Enter)]);
+        press(&mut a, &[KeyCode::Down; 4].map(key));
+        press(&mut a, &[key(KeyCode::Enter)]);
         a.settings.editing.as_mut().unwrap().set("-oProxyCommand=x");
         press(&mut a, &[key(KeyCode::Enter)]);
-        assert!(!a.settings.rows[1].check.ok(), "never an ssh option");
+        assert!(!a.settings.rows[5].check.ok(), "never an ssh option");
         press(&mut a, &[key(KeyCode::Enter)]);
         a.settings.editing.as_mut().unwrap().set("elever.local");
         press(&mut a, &[key(KeyCode::Enter)]);
@@ -144,10 +154,11 @@ mod tests {
         load(&cc, &mut a.settings);
         let link = config::load_client(&cc.dir).unwrap().server.map(|l| format!("{l:?}")).unwrap_or_default();
         assert!(link.contains("elever.local"), "{link}");
+        assert_eq!(config::load_client(&cc.dir).unwrap().playing.fetch, config::Fetch::WholeMag);
         assert!(std::fs::read_to_string(cc.dir.join("path.conf")).unwrap().contains("# kept\n"), "the rest kept");
         assert!(!a.settings.dirty(), "read again after the save");
         let s = screen(&a, 120, 36, "client-settings-saved");
-        assert!(s.contains("saved (server_host: courage →") && s.contains("✓ a valid name"), "{s}");
+        assert!(s.contains("saved (proxy_fetch:") && s.contains("✓ a valid name"), "{s}");
         let _ = std::fs::remove_dir_all(cc.dir.parent().unwrap());
     }
 }

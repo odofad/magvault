@@ -10,12 +10,18 @@
 //! and handed to `sudo -S` once (never logged). Ctrl-C cancels a running step.
 //!
 //! Files: `app` (state), `keys` (screen keys), `settings` (the Settings screen's keys and save), `popups/` (one file per popup: keys and drawing), `view/` (one file per screen),
-//! `data` (the snapshot), `run` (the screen loop and the worker threads), `tests`
+//! `data` (the snapshot), `run` (the screen loop and the worker threads), `logging` (the shared
+//! Logging screen on this client), `loglink` (its thread to the server), `playlink` (the player beside it),
+//! `fetchlink` (the thread that fetches the proxies it plays), `tests`
 //! (fixtures; each file holds its own tests).
 
 pub mod app;
 pub mod data;
+mod fetchlink;
 mod keys;
+mod logging;
+mod loglink;
+mod playlink;
 mod popups;
 mod run;
 pub mod settings;

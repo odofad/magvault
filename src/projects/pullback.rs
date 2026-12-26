@@ -187,7 +187,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("mv-pullback-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        // A card a client wrote before Phase 7 (/1): read, and written back as /2.
+        // A card a client wrote before Phase 7 (/1): read, and written back as /3.
         let v1 = format!(
             "format: magvault-magcard/1\nmag_uuid: {MAG}\nproject_uuid: {TEMP}\nproject_name: Night\n\
              project_status: open\nproject_kind: temp\nshoot_date: 2026-12-01\ncamera_profile_id: sony-ilme-fx6\n\
@@ -209,7 +209,7 @@ mod tests {
         .unwrap();
         assert_eq!(apply_one(&dir, &map, std::slice::from_ref(&fx6)).unwrap(), Some(Change::Assigned("ACME".into())));
         let text = std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap();
-        assert!(text.starts_with("format: magvault-magcard/2\n"), "{text}");
+        assert!(text.starts_with("format: magvault-magcard/3\n"), "{text}");
         let after = MagCard::parse(&text).unwrap();
         let p = after.first_project().unwrap();
         assert_eq!(
@@ -240,7 +240,7 @@ mod tests {
         assert_eq!(apply_one(&dir, &map, &[]).unwrap(), Some(Change::Assigned("ACME".into())), "back to one");
         assert_eq!(apply_one(&dir, &one, &[fx6]).unwrap(), Some(Change::Numbered("2026_12_01_ACME_FX6_Mag05".into())));
         // The version guard (PLAN.md D3): a newer card is said and left as it is.
-        let newer = format!("format: magvault-magcard/3\nmag_uuid: {MAG}\n\n# projects\n{TEMP} | Night | 1 | x\n");
+        let newer = format!("format: magvault-magcard/4\nmag_uuid: {MAG}\n\n# projects\n{TEMP} | Night | 1 | x\n");
         std::fs::write(dir.join(magcard::FILE_NAME), &newer).unwrap();
         assert!(apply_one(&dir, &map, &[]).unwrap_err().msg().contains("newer than this build"));
         assert_eq!(std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap(), newer);

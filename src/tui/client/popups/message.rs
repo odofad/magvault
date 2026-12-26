@@ -2,8 +2,12 @@
 //! screen it was opened on (F1).
 
 use super::*;
+use crate::tui::logging::Place;
 
 pub(super) fn help_panel(screen: Screen) -> Panel {
+    if screen == Screen::Logging {
+        return crate::tui::logging::help(Place::Client);
+    }
     let (t, h) = help_lines(screen);
     let mut l: Vec<Line> = vec![Line::raw("")];
     l.extend(h.into_iter().map(Line::raw));
@@ -85,7 +89,7 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
             vec![
                 "  i Ingest   j Job card   g Logging   h Server dashboard   s Settings".to_string(),
                 "  y sync pending mags with the server   r refresh".to_string(),
-                "  Logging and the Server dashboard come in later phases.".to_string(),
+                "  The Server dashboard comes in a later phase.".to_string(),
             ],
         ),
         Screen::Ingest => ("Help · Ingest", ingest_help()),
@@ -102,7 +106,7 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
             ],
         ),
         Screen::Settings => ("Help · Settings", settings_help()),
-        Screen::Stub(_) => {
+        Screen::Logging | Screen::Stub(_) => {
             ("Help", vec!["  This module comes in a later phase. Esc returns to the dashboard.".to_string()])
         }
     };

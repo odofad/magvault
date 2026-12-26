@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::tui::forms::ReqField;
+use crate::tui::nav;
 
 pub mod tozmag;
 pub mod view;
@@ -15,12 +16,8 @@ impl App {
                 self.screen = Screen::Dashboard;
                 None
             }
-            KeyCode::Up => {
-                self.sel = self.sel.saturating_sub(1);
-                None
-            }
-            KeyCode::Down => {
-                self.sel = (self.sel + 1).min(n.saturating_sub(1));
+            c if nav::moves(c) => {
+                self.sel = nav::step(c, self.sel, n);
                 None
             }
             KeyCode::Char('r') => Some(Action::Refresh),
@@ -119,13 +116,8 @@ impl App {
     ) -> Option<Action> {
         match k.code {
             KeyCode::Esc => None,
-            KeyCode::Up => {
-                sel = sel.saturating_sub(1);
-                self.popup = Some(Popup::Merge { temp, into, sel });
-                None
-            }
-            KeyCode::Down => {
-                sel = (sel + 1).min(into.len().saturating_sub(1));
+            c if nav::moves(c) => {
+                sel = nav::step(c, sel, into.len());
                 self.popup = Some(Popup::Merge { temp, into, sel });
                 None
             }

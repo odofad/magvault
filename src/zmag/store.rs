@@ -366,10 +366,36 @@ pub struct CopyJob {
     pub zmag_id: String,
     pub status: CopyJobStatus,
     pub bytes_total: i64,
+    /// Copied, and once it is past `bytes_total`, also what was read back ([`CopyJob::step`]).
     pub bytes_done: i64,
     pub requested_by: String,
     pub created_at: String,
     pub error: String,
+}
+
+/// What a running copy is doing, and how many of its bytes that has done.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyStep {
+    Copying(i64),
+    /// All is on the zmag; every file is read back and its hash compared.
+    Checking(i64),
+}
+
+impl CopyStep {
+    /// Of `total`, never over 100.
+    pub fn percent(self, total: i64) -> i64 {
+        let (CopyStep::Copying(done) | CopyStep::Checking(done)) = self;
+        (done.max(0) * 100).checked_div(total).unwrap_or(0).min(100)
+    }
+}
+
+impl CopyJob {
+    pub fn step(&self) -> CopyStep {
+        match self.bytes_done - self.bytes_total {
+            checked if checked > 0 && self.status == CopyJobStatus::Running => CopyStep::Checking(checked),
+            _ => CopyStep::Copying(self.bytes_done),
+        }
+    }
 }
 
 impl FromRow for CopyJob {
@@ -416,15 +442,39 @@ pub fn suspect_copies(db: &Db) -> Result<Vec<MagOn>> {
     )
 }
 
-/// Zmag copies that failed at or after `since` (ISO time) and were not queued again after
-/// (a later copy of the same mag to the same zmag that is waiting, running or done).
+/// How many mags ingested before `since` (ISO time) do not have complete copies on two zmags
+/// that count (one that was forgotten does not).
+///
+/// # Errors
+/// A database error.
+pub fn without_two_copies(db: &Db, since: &str) -> Result<usize> {
+    let short: Vec<MagOn> = db.query_as(
+        "SELECT m.folder AS folder, '' AS zmag FROM mags m WHERE m.status IN (?1, ?2) AND m.ingested_at < ?3
+         AND (SELECT COUNT(DISTINCT p.zmag_id) FROM placements p JOIN zmags z ON z.id = p.zmag_id
+           WHERE p.mag_id = m.id AND p.status = ?4 AND z.station <> ?5) < 2",
+        &[
+            crate::mag::store::MagStatus::Online.as_str().into(),
+            crate::mag::store::MagStatus::Cold.as_str().into(),
+            since.into(),
+            PlacementStatus::Complete.as_str().into(),
+            FORGOTTEN.into(),
+        ],
+    )?;
+    Ok(short.len())
+}
+
+/// Zmag copies of mags on the server that failed at or after `since` (ISO time; empty: ever)
+/// and were not queued again after (a later copy of the same mag to the same zmag that is
+/// waiting, running or done). A zmag that was forgotten gets no copies any more.
 ///
 /// # Errors
 /// A database error.
 pub fn failed_copies_since(db: &Db, since: &str) -> Result<Vec<MagOn>> {
     db.query_as(
         "SELECT DISTINCT m.folder AS folder, j.zmag_id AS zmag FROM copy_jobs j JOIN mags m ON m.id = j.mag_id
-         WHERE j.kind = ?1 AND j.status = ?2 AND j.finished_at >= ?3
+         LEFT JOIN zmags z ON z.id = j.zmag_id
+         WHERE j.kind = ?1 AND j.status = ?2 AND j.finished_at >= ?3 AND m.status = ?7
+         AND COALESCE(z.station, '') <> ?8
          AND NOT EXISTS (SELECT 1 FROM copy_jobs k WHERE k.kind = ?1 AND k.mag_id = j.mag_id
            AND k.zmag_id IS j.zmag_id AND k.created_at > j.created_at AND k.status IN (?4, ?5, ?6))
          ORDER BY m.folder, j.zmag_id",
@@ -435,6 +485,8 @@ pub fn failed_copies_since(db: &Db, since: &str) -> Result<Vec<MagOn>> {
             CopyJobStatus::Queued.as_str().into(),
             CopyJobStatus::Running.as_str().into(),
             CopyJobStatus::Done.as_str().into(),
+            crate::mag::store::MagStatus::Online.as_str().into(),
+            FORGOTTEN.into(),
         ],
     )
 }

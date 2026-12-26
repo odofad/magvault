@@ -19,6 +19,10 @@ pub fn rsync_to(
     extra: &[String],
     ui: &dyn Ui,
 ) -> Result<()> {
+    #[cfg(test)]
+    if rels.iter().any(|r| crate::testkit::read_fault(&src_root.join(r)).is_err()) {
+        return Err(rsync_failed("exit 23", ""));
+    }
     let mut list = Vec::new();
     for r in rels {
         list.extend_from_slice(r.as_bytes());
@@ -94,9 +98,14 @@ pub fn rsync_to(
     if !status.success() {
         let how = status.code().map_or("killed".into(), |c| format!("exit {c}"));
         let why = if full { full_words(extra) } else { "" };
-        crate::bail!("{why}rsync failed ({how}); nothing committed");
+        return Err(rsync_failed(&how, why));
     }
     Ok(())
+}
+
+/// rsync ended with an error: `how` it ended, and `why` when that is known.
+fn rsync_failed(how: &str, why: &str) -> Error {
+    Error::with(ErrorKind::ToolFailed, format!("{why}rsync failed ({how}); nothing committed"))
 }
 
 /// A full disk, and whose it is (`extra` names the ssh command of an upload).

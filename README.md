@@ -42,7 +42,9 @@ What you do on the screens can also be done with commands.
 
 **Camera profiles included:** Sony A7 III, A7S III, FX6, FS5, FS7, FDR-AX33, FDR-AX53 and NEX-VG20, Panasonic AG-CX350, and generic AVCHD. A profile is a small text file, so you can add your own.
 
-**Not built yet:** a new logging screen with video playback, photos, an installer and an Ubuntu package, and a command that rebuilds a lost database from the mags.
+**New, still being tested:** a new logging screen, with video playback beside it.
+
+**Not built yet:** photos, an installer and an Ubuntu package.
 
 ## Principles
 
@@ -99,13 +101,13 @@ magvault ui            # the screens; F1 is help
 | For | Read |
 |---|---|
 | **A shoot** | [A field shoot](docs/sop/field-shoot.md): before, during and after |
-| **Running a server** | [Snapshots](docs/sop/snapshots.md) · [Exports over Samba](docs/sop/samba-exports.md) · [What a client's key can reach](docs/sop/client-gate.md) · [The event folder](docs/sop/event-folder.md) |
+| **Running a server** | [Snapshots](docs/sop/snapshots.md) · [A lost database](docs/sop/lost-database.md) · [Exports over Samba](docs/sop/samba-exports.md) · [What a client's key can reach](docs/sop/client-gate.md) · [The event folder](docs/sop/event-folder.md) |
 | **Connecting a program** | [How read access works](docs/app-access.md) · [Set it up on the server](docs/sop/read-access.md) · [Set it up from another machine](docs/sop/reader-keys.md) · [File formats](docs/formats.md) |
 | **The words used** | [Glossary](docs/glossary.md) |
 
 ## Related projects
 
-- [MagPlay](https://github.com/odofad/MagPlay): a light, frame-accurate video player for proxies. Magvault's new logging screen will use it.
+- [MagPlay](https://github.com/odofad/MagPlay): a light, frame-accurate video player for proxies. The logging screen on a client plays the proxies in it. Logging works without it too.
 - [MagStudio](https://github.com/odofad/MagStudio): the documents and rules that Magvault and its sister projects share.
 
 ## Development

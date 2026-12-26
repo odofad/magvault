@@ -3,6 +3,7 @@
 //! of the project (with the name prompt; serve queues the copies), `Esc` dashboard.
 
 use crate::tui::library::{Pane, Sort, Waiting};
+use crate::tui::nav;
 use crate::tui::server::{Action, App, Screen};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -29,8 +30,7 @@ impl App {
                 None
             }
             // Another project or mag is read from the database.
-            KeyCode::Up => self.lib.move_sel(-1).then_some(Action::LibLoad),
-            KeyCode::Down => self.lib.move_sel(1).then_some(Action::LibLoad),
+            c if nav::moves(c) => self.lib.move_sel(nav::by(c)).then_some(Action::LibLoad),
             KeyCode::Char('r') => Some(Action::LibLoad),
             KeyCode::Char('/') => {
                 self.lib.search_open();

@@ -119,7 +119,9 @@ debug: no\n\
 # ffprobe when it is not on PATH (non-interactive sessions, services):\n\
 # ffprobe: /usr/bin/ffprobe\n\
 # ffmpeg when it is not on PATH:\n\
-# ffmpeg: /usr/bin/ffmpeg\n";
+# ffmpeg: /usr/bin/ffmpeg\n\
+# Hours a mag stays reserved for its logger after the last value set.\n\
+claim_hours: 4\n";
 
 const CLIENT_MAGVAULT_CONF: &str = "format: magvault/1\n\
 # Client settings.\n\
@@ -127,6 +129,12 @@ const CLIENT_MAGVAULT_CONF: &str = "format: magvault/1\n\
 debug: no\n\
 # Seconds ingest and sync wait for a server whose committer (magvault serve) is down.\n\
 committer_wait: 120\n\
+# Proxies for Logging: as-you-play, whole-mag or mirror (of the projects named), and how many\n\
+# GB of them are kept. logging_autoplay_seconds: play a clip once selected this long (0: off).\n\
+proxy_fetch: as-you-play\n\
+proxy_cache_gb: 50\n\
+# mirror_projects: Project-A, Project-B\n\
+logging_autoplay_seconds: 0\n\
 # Remove a staged mag once two backups exist (server + field set); never the only copy.\n\
 staging_autoclean: yes\n\
 # What the operator sees (stored values stay ISO / UTC).\n\

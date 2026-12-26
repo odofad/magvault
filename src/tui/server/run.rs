@@ -4,13 +4,15 @@
 
 use super::requests::{BatchEnd, UnwaitedEnd};
 use super::{
-    bins, clientkeys, draw, gather, library, logging, logs, mag_clips, profiles, settings, zmag, Action, App, Screen,
+    bins, clientkeys, draw, gather, library, logs, mag_clips, profiles, settings, zmag, Action, App, Screen,
     ANSWER_WAIT, WAITING,
 };
+use crate::cliplog::recent::Recent;
 use crate::config::Config;
 use crate::error::Result;
 use crate::projects;
 use crate::projects::Request;
+use crate::tui::logging;
 use crate::tui::widgets::Note;
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::{Event, KeyEventKind};
@@ -20,6 +22,7 @@ pub fn run(cfg: &Config) -> Result<()> {
     let user = projects::own_uid().map_or_else(|| "unknown account".to_string(), projects::user_name);
     // Not the admin (the account serve runs as): the Project manager only, as the producer.
     let mut app = App::new(&user, !projects::running_as_admin(cfg));
+    app.recent_file = crate::cliplog::recent::on_server();
     app.set_data(gather(cfg));
     let mut terminal = ratatui::init();
     let mut last_refresh = Instant::now();
@@ -75,7 +78,7 @@ pub fn run(cfg: &Config) -> Result<()> {
                 Action::SetLoad => settings::load(cfg, &mut app.settings),
                 Action::Profiles(act) => profiles::perform(cfg, &mut app, act),
                 Action::LogsLoad => logs::load(cfg, &mut app.logs),
-                Action::LogLoad | Action::LogClips(_) | Action::LogSend(..) => log_action(cfg, &mut app, action),
+                Action::LogLoad | Action::LogSend(..) => log_action(cfg, &mut app, action),
                 Action::LoadClips(mag) => match mag_clips(cfg, &mag) {
                     Ok(clips) => app.set_clips(clips),
                     Err(e) => {
@@ -199,11 +202,10 @@ fn send(cfg: &Config, app: &mut App, reqs: &[Request], before: Option<String>) {
 fn log_action(cfg: &Config, app: &mut App, action: Action) {
     match action {
         Action::LogLoad => log_load(cfg, app),
-        Action::LogClips(mag) => log_clips(cfg, app, &mag),
         Action::LogSend(reqs, load) => {
             log_send(cfg, app, &reqs);
-            if let Some(mag) = load {
-                log_clips(cfg, app, &mag);
+            if load.is_some() {
+                log_clips(cfg, app, logging::Fresh::Current);
             }
         }
         _ => {}
@@ -212,24 +214,29 @@ fn log_action(cfg: &Config, app: &mut App, action: Action) {
 
 /// Logging: the mag list, then the selected mag's clips.
 fn log_load(cfg: &Config, app: &mut App) {
-    app.log.set_data(logging::load(cfg));
-    if let Some(m) = app.log.mag().map(|m| m.mag.id.clone()) {
-        log_clips(cfg, app, &m);
+    if let Some(Err(e)) = app.recent_file.as_deref().map(|p| Recent::read(p).map(|r| app.log.recent = r)) {
+        crate::log::dbg("logging", e.msg());
     }
+    app.log.set_data(logging::load(cfg));
+    app.log.me = crate::projects::own_uid().map(crate::claims::Holder::account_id).unwrap_or_default();
+    let fresh = if app.requests.unwaited_open() { logging::Fresh::Behind } else { logging::Fresh::Current };
+    log_clips(cfg, app, fresh);
 }
 
-fn log_clips(cfg: &Config, app: &mut App, mag: &str) {
-    match logging::load_clips(cfg, mag) {
-        Ok(rows) => {
-            let draft = if app.requests.unwaited_open() { logging::Draft::Keep } else { logging::Draft::FromServe };
-            app.log.set_clips(mag, rows, draft)
-        }
+/// The selected mag's clips.
+fn log_clips(cfg: &Config, app: &mut App, fresh: logging::Fresh) {
+    let Some(mag) = app.log.mag().map(|m| m.mag.clone()) else { return };
+    match logging::load_clips(cfg, &mag) {
+        Ok(open) => app.log.set_clips(&mag.id, open, fresh),
         Err(e) => app.log.data.error = Some(e.into_msg()),
     }
 }
 
 /// Logging: send in order without waiting; serve's answers are picked up by `log_answers`.
 fn log_send(cfg: &Config, app: &mut App, reqs: &[Request]) {
+    if let Some(Err(e)) = app.recent_file.as_deref().map(|p| app.log.recent.keep(p)) {
+        crate::log::dbg("logging", e.msg());
+    }
     let mut ids = Vec::new();
     for r in reqs {
         match projects::submit(cfg, r) {
@@ -241,7 +248,13 @@ fn log_send(cfg: &Config, app: &mut App, reqs: &[Request]) {
             }
         }
     }
+    let all = ids.len() == reqs.len();
     app.log_sent(ids);
+    if !all {
+        // What was not sent is not logged: the screen shows what the database has.
+        app.log.set_data(logging::load(cfg));
+        log_clips(cfg, app, logging::Fresh::Current);
+    }
 }
 
 /// Logging: serve's answers to what was sent, as they arrive.
@@ -350,24 +363,34 @@ mod tests {
         let mut app = App::new("op", true);
         app.screen = Screen::Logging;
         log_load(&s.cfg, &mut app);
-        assert_eq!((app.log.data.mags.len(), app.log.clips.len()), (1, 2));
-        // A rating: the clip's logging goes to serve; the screen goes on, then hears back.
-        let a = press(&mut app, KeyCode::Char('3'));
-        log_action(&s.cfg, &mut app, a);
+        assert_eq!((app.log.data.mags.len(), app.log.open.clips.len()), (1, 2));
+        app.log.pane = logging::Pane::Clips;
+        // The type and the size go to serve; the screen goes on, then hears back.
+        for k in ['b', '3'] {
+            let a = press(&mut app, KeyCode::Char(k));
+            log_action(&s.cfg, &mut app, a);
+        }
         assert_eq!(app.log.save, logging::SaveState::Saving);
         serve(&s, &mut app);
         assert_eq!(app.log.save, logging::SaveState::Saved);
         let clip = testkit::clip_id(M, 0);
-        assert_eq!(crate::mag::store::clip_log(&s.db, &clip).unwrap().unwrap().rating, Some(3));
+        assert_eq!(
+            crate::mag::store::clip_log(&s.db, &clip).unwrap().unwrap().size,
+            Some(crate::cliplog::Size::Medium)
+        );
         assert_eq!(app.log.data.mags[0].mag.logged, 1, "read again from the database");
-        // Esc: the mag card is written; once serve has answered, the dashboard.
-        let a = press(&mut app, KeyCode::Esc);
-        log_action(&s.cfg, &mut app, a);
+        // Esc to the mag list: the mag card is written. Esc again: the dashboard, once serve
+        // has answered.
+        for _ in 0..2 {
+            if let Some(a) = app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)) {
+                log_action(&s.cfg, &mut app, a);
+            }
+        }
         assert_eq!(app.screen, Screen::Logging, "waits for serve");
         serve(&s, &mut app);
         assert_eq!(app.screen, Screen::Dashboard);
         let card = std::fs::read_to_string(dir.join(crate::magcard::FILE_NAME)).unwrap();
-        assert!(card.contains("A/C1.MP4 | 3 | 0 |"), "{card}");
+        assert!(card.contains("A/C1.MP4 | Broll_Medium_001 | b-roll | medium |"), "{card}");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

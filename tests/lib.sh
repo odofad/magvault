@@ -16,6 +16,10 @@ rsync_or_double() {
   fi
 }
 
+# `<command> | has <grep options and pattern>`: a `grep -q` that reads to the end. grep itself
+# leaves at the first match, the command then dies of SIGPIPE, and `pipefail` fails the check.
+has() { local t; t=$(cat); grep -q "$@" <<<"$t"; }
+
 pass() { printf '  ok  %s\n' "$*"; }
 fail() { printf '  FAIL %s\n' "$*"; exit 1; }
 

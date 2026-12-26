@@ -456,7 +456,11 @@ fn rename(from: &Path, to: &Path) -> Result<()> {
     if to.exists() {
         crate::bail!("cannot put {} in place: {} is there already", from.display(), to.display());
     }
-    std::fs::rename(from, to).map_err(|e| io(format!("cannot rename {} to {}: {e}", from.display(), to.display())))
+    std::fs::rename(from, to).map_err(|e| io(format!("cannot rename {} to {}: {e}", from.display(), to.display())))?;
+    if let Some(parent) = to.parent() {
+        crate::textfile::sync_dir(parent);
+    }
+    Ok(())
 }
 
 /// Copy every file of `src` into `dest` (made here) but Magvault's `.magvault/`:

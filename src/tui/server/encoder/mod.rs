@@ -2,6 +2,7 @@
 //! the new-job steps (a mag, its clips, a profile). Files: this one (keys), `view`.
 
 use super::*;
+use crate::tui::nav;
 
 pub mod view;
 
@@ -16,13 +17,8 @@ impl App {
                 self.screen = Screen::Dashboard;
                 None
             }
-            KeyCode::Up => {
-                self.jsel = self.jsel.saturating_sub(1);
-                self.jfollow = false;
-                None
-            }
-            KeyCode::Down => {
-                self.jsel = (self.jsel + 1).min(self.data.jobs.len().saturating_sub(1));
+            c if nav::moves(c) => {
+                self.jsel = nav::step(c, self.jsel, self.data.jobs.len());
                 self.jfollow = false;
                 None
             }
@@ -142,15 +138,13 @@ impl App {
         match (nj.step, k.code) {
             (0, KeyCode::Esc) => return None,
             (_, KeyCode::Esc) => nj.step -= 1,
-            (0, KeyCode::Up) => nj.msel = nj.msel.saturating_sub(1),
-            (0, KeyCode::Down) => nj.msel = (nj.msel + 1).min(self.data.mags.len().saturating_sub(1)),
+            (0, c) if nav::moves(c) => nj.msel = nav::step(c, nj.msel, self.data.mags.len()),
             (0, KeyCode::Enter) => {
                 let id = self.data.mags.get(nj.msel)?.id.clone();
                 self.popup = Some(Popup::NewJob(nj));
                 return Some(Action::LoadClips(id));
             }
-            (1, KeyCode::Up) => nj.csel = nj.csel.saturating_sub(1),
-            (1, KeyCode::Down) => nj.csel = (nj.csel + 1).min(nj.clips.len()),
+            (1, c) if nav::moves(c) => nj.csel = nav::step(c, nj.csel, nj.clips.len() + 1),
             (1, KeyCode::Char(' ')) => {
                 if nj.csel == 0 {
                     nj.whole = !nj.whole;
@@ -171,8 +165,7 @@ impl App {
                 }
                 nj.step = 2;
             }
-            (2, KeyCode::Up) => nj.psel = nj.psel.saturating_sub(1),
-            (2, KeyCode::Down) => nj.psel = (nj.psel + 1).min(self.data.profiles.len().saturating_sub(1)),
+            (2, c) if nav::moves(c) => nj.psel = nav::step(c, nj.psel, self.data.profiles.len()),
             (2, KeyCode::Enter) => {
                 let crate::tui::server::app::JobMag { folder, name, .. } = self.data.mags.get(nj.msel)?.clone();
                 let (pid, _, summary) = self.data.profiles.get(nj.psel)?.clone();

@@ -6,6 +6,7 @@
 //! only; `magvault zmags project` does the same.
 
 use super::super::*;
+use crate::tui::nav;
 use crate::zmag::view::{on_zmags, OnZmag, ZData};
 
 /// The popup: the project, its mag count and the mounted zmags.
@@ -78,8 +79,7 @@ impl App {
     pub(in crate::tui::server) fn zmag_popup_key(&mut self, mut t: ToZmag, k: KeyEvent) -> Option<Action> {
         match k.code {
             KeyCode::Esc => return None,
-            KeyCode::Up => t.sel = t.sel.saturating_sub(1),
-            KeyCode::Down => t.sel = (t.sel + 1).min(t.rows.len().saturating_sub(1)),
+            c if nav::moves(c) => t.sel = nav::step(c, t.sel, t.rows.len()),
             KeyCode::Enter => {
                 self.popup = Some(zmag_popup_enter(&t));
                 return None;

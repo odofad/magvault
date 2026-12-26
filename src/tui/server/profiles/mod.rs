@@ -13,6 +13,7 @@ use crate::config::Config;
 use crate::profile_edit::{self as pe, Check, Draft, Entry, ProfileKind, Row};
 use crate::tui::input::cycle_in;
 use crate::tui::input::TextInput;
+use crate::tui::nav;
 use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -199,8 +200,7 @@ impl App {
             }
             KeyCode::Tab => p.pane = cycle_in(&PANES, p.pane, 1),
             KeyCode::BackTab => p.pane = cycle_in(&PANES, p.pane, -1),
-            KeyCode::Up => return self.profiles_move(Way::Up),
-            KeyCode::Down => return self.profiles_move(Way::Down),
+            c if nav::moves(c) => return self.profiles_move(c),
             KeyCode::Enter if p.pane == Pane::Files => p.pane = Pane::Edit,
             KeyCode::Enter if p.pane == Pane::Edit => self.profiles_start_edit(),
             KeyCode::Char('r') => {
@@ -218,12 +218,9 @@ impl App {
     }
 
     /// ↑↓: the type, the file or the row, by pane.
-    fn profiles_move(&mut self, way: Way) -> Option<Action> {
+    fn profiles_move(&mut self, to: KeyCode) -> Option<Action> {
         let p = &mut self.profiles;
-        let step = |at: usize, n: usize| match way {
-            Way::Down => (at + 1).min(n.saturating_sub(1)),
-            Way::Up => at.saturating_sub(1),
-        };
+        let step = |at: usize, n: usize| nav::step(to, at, n);
         match p.pane {
             Pane::Type => {
                 let all = ProfileKind::ALL;
@@ -349,13 +346,6 @@ impl App {
             },
         }
     }
-}
-
-/// ↑ or ↓.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Way {
-    Up,
-    Down,
 }
 
 #[cfg(test)]

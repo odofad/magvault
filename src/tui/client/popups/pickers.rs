@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::fieldset;
+use crate::tui::nav;
 use std::path::PathBuf;
 
 impl App {
@@ -33,12 +34,8 @@ impl App {
     ) -> Option<Action> {
         match k.code {
             KeyCode::Esc => {}
-            KeyCode::Up => {
-                sel = sel.saturating_sub(1);
-                self.popup = Some(Popup::Picker { field, items, sel });
-            }
-            KeyCode::Down => {
-                sel = (sel + 1).min(items.len().saturating_sub(1));
+            c if nav::moves(c) => {
+                sel = nav::step(c, sel, items.len());
                 self.popup = Some(Popup::Picker { field, items, sel });
             }
             KeyCode::Enter if field == Field::Project => {

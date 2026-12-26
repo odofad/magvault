@@ -6,9 +6,9 @@ Status: tested on hardware, 19 December 2026.
 
 ## What the gate reads
 
-The gate writes only into the client spool (`<mags>/.incoming/.clients`, through the group `magvault-spool`) and the keys' inboxes (`event_folder/inbox/<label>/`, which serve makes with the same group), and reads its answers from `event_folder/answers/`. `docs/sop/event-folder.md` covers those. A key line from before the event folder names `.incoming/.results`; that is a link to the answers since the move, and works.
+The gate writes only into the client spool (`<mags>/.incoming/.clients`, through the group `magvault-spool`), the keys' inboxes (`event_folder/inbox/<label>/`) and the claims of the loggers (`event_folder/claims/`), both made by serve with the same group, and reads its answers from `event_folder/answers/`. `docs/sop/event-folder.md` covers those. A key line from before the event folder names `.incoming/.results`; that is a link to the answers since the move, and works.
 
-The Library verbs (`magvault mags` and `mags show` on a client) need more. Their gate loads the server config named on the key's command line (`--config <dir>`) and reads the database. Without these reads a client gets, for example, `server gate refused 'library-projects': error: cannot read <config>/path.conf: Permission denied`.
+The Library verbs (`magvault mags` and `mags show` on a client) need more, and so does Logging from a client, which looks the mag up before it claims it. Their gate loads the server config named on the key's command line (`--config <dir>`) and reads the database. Without these reads a client gets, for example, `server gate refused 'library-projects': error: cannot read <config>/path.conf: Permission denied`.
 
 | Path | Access for `magvaultclient` | Why |
 |---|---|---|
@@ -70,7 +70,7 @@ Later the gate will answer from the published catalogue copy, as readers do, and
 
 sshd asks `magvault authorized-keys` for `magvaultclient`'s keys (the Key module, `<config>/client-keys.txt`). It must not read `~magvaultclient/.ssh/authorized_keys` as well:
 - A key that is only in that file logs in without the Key module knowing it, and **revoking it in the Key module does not stop it**.
-- A key in both places gets whichever line sshd finds first. An old hand-written line has no `--config`, so the Library verbs answer `this needs the server config`.
+- A key in both places gets whichever line sshd finds first. An old hand-written line has no `--config`, so the Library verbs and Logging's claims answer `this needs the server config`.
 
 The `Match` block, in its own file such as `/etc/ssh/sshd_config.d/60-magvault-keys.conf`:
 

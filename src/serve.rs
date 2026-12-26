@@ -10,7 +10,7 @@
 //! `magcard.txt` manifest (plus `magcard.txt` and `ascmhl/`), every file must match its
 //! stored SHA-256, the camera values must exist in the server's camera profile, the
 //! project must be open (or unknown: a new temp project). Then the same database transaction
-//! as a server ingest (mag, clips, files; a queued 320p job only for a real project) and an
+//! as a server ingest (mag, clips, files; a queued 320p job when it has clips) and an
 //! atomic rename into `mags/` (the spool is on
 //! the mags dataset). The result (`committed` or `error: …`) is written where the client's
 //! gate can read it but the client cannot write it.
@@ -194,8 +194,12 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     crate::event_folder::prepare(cfg, &db, &log)?;
     let requests = ClientRequests::of(cfg);
     let mut events = crate::events::Publisher::default();
+    let mut claims = crate::claims::Watch::start(cfg, crate::gate::last_beat(&results), &log);
+    let mut imports = crate::imports::Watch::default();
     // The health file for outside monitors (PLAN.md D34); not for `--once`.
     let mut health = crate::health::Writer::default();
+    // The daily copy of the database (PLAN.md D62); not for `--once`.
+    let mut copies = db::backups::Daily::default();
     interrupt::install();
     if !once {
         crate::encoder::record_live(cfg, &db, &log);
@@ -212,20 +216,12 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let (mut rates, mut reader_rates) = (BTreeMap::new(), BTreeMap::new());
     let mut said_lists: Option<String> = None;
     if !once {
-        eprintln!("serving client commits from {} (Ctrl+C to stop)", spool.display());
-        log.info("system", "serve started (client commits)");
-        if let Some(dir) = &cfg.paths.events {
-            log.info("events", &format!("event files for outside scripts are written to {}", dir.display()));
-        }
-        if !crate::probe::ffprobe_available() {
-            log.warn("system", crate::probe::FFPROBE_MISSING);
-            crate::say!("WARNING: {}", crate::probe::FFPROBE_MISSING);
-        }
+        say_started(cfg, &spool, &log);
     }
     loop {
         if retained.elapsed() >= RETENTION_EVERY {
             retention();
-            crate::projects::askers::tidy(cfg, std::time::SystemTime::now());
+            tidy_shared(cfg);
             retained = std::time::Instant::now();
         }
         // The one spool pass; a request the database is busy for waits in `held`.
@@ -233,6 +229,8 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         if answered > 0 {
             beat.set("idle");
         }
+        claims.look(cfg, &db, &log);
+        imports.look(cfg, &db, &log);
         say_once(&log, &mut said_lists, publish_lists(cfg, &db, &results));
         drain_client_logs("client", &spool, &log, &mut rates);
         if let Some(mailbox) = crate::layout::reader_mailbox(cfg) {
@@ -251,7 +249,8 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         }
         events.publish(cfg, &db, &log);
         if !once {
-            health.notice(events.take_problems());
+            copies.look(&db, &cfg.paths.db_dir, &log);
+            health.notice(&db, &log, events.take_problems());
             health.tick(cfg, &db, &log);
         }
         if once || interrupt::requested() {
@@ -274,6 +273,27 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         log.info("system", "serve stopped");
     }
     Ok(())
+}
+
+fn say_started(cfg: &Config, spool: &Path, log: &Log) {
+    eprintln!("serving client commits from {} (Ctrl+C to stop)", spool.display());
+    log.info("system", "serve started (client commits)");
+    if let Some(dir) = &cfg.paths.events {
+        log.info("events", &format!("event files for outside scripts are written to {}", dir.display()));
+    }
+    if !crate::probe::ffprobe_available() {
+        log.warn("system", crate::probe::FFPROBE_MISSING);
+        crate::say!("WARNING: {}", crate::probe::FFPROBE_MISSING);
+    }
+}
+
+/// Once a day: what is old in the folders shared with clients and other programs.
+fn tidy_shared(cfg: &Config) {
+    let now = crate::time::now_secs();
+    crate::projects::askers::tidy(cfg, std::time::SystemTime::now());
+    crate::claims::prune(cfg, now);
+    crate::imports::prune(cfg, now);
+    crate::projects::spool::prune_answers(cfg, now);
 }
 
 /// Every request waiting now, each queue in its order; how many were answered.
@@ -483,18 +503,6 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
     let _ = std::fs::remove_file(&marker);
 }
 
-/// The mag card is the folder's: its folder, its UUID at the end and its shoot day at the
-/// front (D37: never a part found by position in the middle).
-fn card_names_folder(rec: &catalog::MagRecord, folder: &str) -> bool {
-    let Some(n) = crate::shared::rules::mag_folder(folder) else { return false };
-    let fact = |named: Option<&str>, card: &str| named.is_none_or(|v| v == card);
-    rec.folder == folder
-        && n.uuid == rec.mag_uuid
-        && n.date == rec.shoot_date.replace('-', "")
-        && fact(n.location, &rec.facts.location)
-        && fact(n.kind, &rec.facts.kind)
-}
-
 /// Verify an uploaded mag folder and commit it. Idempotent: a mag that is already committed
 /// reports success again (the client may have missed the first answer).
 pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str) -> Result<String> {
@@ -537,7 +545,7 @@ fn check_and_commit(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str) 
     let text = std::fs::read_to_string(dir.join(magcard::FILE_NAME)).ctx("upload has no readable magcard.txt")?;
     let card = MagCard::parse(&text).map_err(|e| Error::new(format!("magcard.txt: {e}")))?;
     let rec = catalog::record_from_card(&card)?;
-    if !card_names_folder(&rec, folder) {
+    if !catalog::card_names_folder(&rec, folder) {
         crate::bail!("magcard does not match the folder name {folder}");
     }
     if !dir.join(crate::mhl::DIR).is_dir() {
@@ -656,7 +664,12 @@ mod tests {
         let e = run(&s.cfg, true).unwrap_err();
         assert_eq!(e.kind(), crate::error::ErrorKind::NotSetUp, "its own exit status (78)");
         let e = e.into_msg();
-        assert!(e.starts_with("no database at ") && e.contains("run `magvault init`"), "{e}");
+        assert!(
+            e.starts_with("no database at ")
+                && e.contains("`magvault database restore`")
+                && e.contains("`magvault init`"),
+            "{e}"
+        );
         assert!(!s.cfg.paths.db_file().exists(), "nothing made");
         let logged: String = std::fs::read_dir(&s.cfg.paths.logs)
             .unwrap()

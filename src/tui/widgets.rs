@@ -13,9 +13,10 @@ pub fn closes() -> Line<'static> {
     Line::styled("  any key closes", dim())
 }
 
-/// A help popup: the screen's help text, then the two lines every help has, F2 for the
-/// About page and [`closes`]. A screen's help text has no closing line of its own.
+/// A help popup: the screen's help text, then the lines every help has: the keys of
+/// every list, F2 for the About page and [`closes`]. A screen's help text has no closing line of its own.
 pub fn help_popup<T>((title, mut lines, w): (T, Vec<Line<'static>>, u16)) -> (T, Vec<Line<'static>>, u16) {
+    lines.push(Line::styled("  In a list: ↑↓, PgUp PgDn, Home End · ? or F1: this help", dim()));
     lines.push(Line::styled("  F2 About Magvault: version, licence, third-party software", dim()));
     lines.push(closes());
     (title, lines, w)

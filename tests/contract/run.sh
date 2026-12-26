@@ -230,7 +230,7 @@ run "encoder new: unknown profile" ms encoder new "$F1" --profile ghost
 run "encoder new: file not in the mag" ms encoder new "$F1" --profile default-320p --file nope.MP4
 tick
 run "encoder new" ms encoder new "$F1" --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0001.MP4
-J=$(ms encoder status | awk '$2 == "custom" {print $1; exit}')
+J=$(ms encoder status | awk '!n && $2 == "custom" {print $1; n=1}')
 [ -n "$J" ] || die "ad-hoc job not listed"
 run "encoder priority" ms encoder priority "$J" 3
 run "encoder show" ms encoder show "$J"
@@ -276,14 +276,28 @@ run "keys set" ms keys set cuda --folders exports,mags
 run "keys revoke: a reader key" ms keys revoke cuda --yes
 run "keys generate: --out not a full path" ms keys generate cart-c --out cart-c.key
 LM=$(ms logging show "$(ms logging | awk 'NR==2 {print $1}')" | sed -n 's/^folder   //p')   # the list names it (D2)
-LC=$(ms logging show "$LM" | awk 'NR>4 && /^[^ ]/ && /  \(/ {print $1; exit}')
+LC=$(ms logging show "$LM" | awk '!n && NR>4 && /^[^ ]/ && /  \(/ {print $1; n=1}')   # reads to the end: no broken pipe
 [ -n "$LM" ] && [ -n "$LC" ] || die "no mag or clip to log"
 run "logging (list)" ms logging
-run "logging set" ms logging set "$LM" "$LC" rating=4 "tags=dusk; crowd" slow_motion=yes
+run "logging set" ms logging set "$LM" "$LC" type=wildlife size=wide "movements=pan; zoom" "animals=lion; painted dog" "description=dusk at the river" rating=4 slow_motion=yes
+run "logging set: an animal not in the catalogue" ms logging set "$LM" "$LC" "animals=Unicorn"
+run "logging set: cleared, by the clip's number" ms logging set "$LM" 1 rating=
+run "logging species" ms logging species painted
+run "logging note: the clip" ms logging note "$LM" "$LC" "who is this ranger?"
+run "logging note: the mag" ms logging note "$LM" "wind all day"
+run "logging operator: not on the list" ms logging operator "$LM" "Nobody Known"
 run "logging set: not a field" ms logging set "$LM" "$LC" mood=calm
 run "logging show" ms logging show "$LM"
-run "logging complete: unlogged clips, no --yes" ms logging complete "$LM"
-run "logging revert --yes" ms logging revert "$LM" --yes
+run "logging imports: none" ms logging imports
+printf 'format: magvault-import/1\nsource: speciesnet\nmag: %s\ncreated: 2026-01-02T03:04:05Z\n%s\tanimal\tCheetah\t0.91\n%s\tanimal\tLion\t0.99\n' "$LM" "$LC" "$LC" > "$W/import.txt"
+mv "$W/import.txt" "$SRV/event_folder/imports/speciesnet--$LM.txt"
+import_seen() { ms logging imports | grep -q speciesnet; }
+wait_for 10 import_seen || true
+run "logging imports" ms logging imports
+run "logging imports: a mag" ms logging imports "$LM"
+run "logging import: not that sure" ms logging import "$LM" --min 0.95 --yes
+run "logging import" ms logging import "$LM" --yes
+run "logging complete: unlogged clips" ms logging complete "$LM"
 run "mags (one project)" ms mags --project Field
 run "mags show" ms mags show "$LM"
 run "mags search (the location and the camera)" ms mags search e2e-field a7siii
@@ -316,7 +330,7 @@ run "exports start: gone (D35)" ms exports start Cuts
 # What people did to an export over Samba (D38).
 run "exports check (every hash)" ms exports check Cuts
 wait_for 60 lines 4 'full check of .*every hash is right' "$SRV/logs" || die "the full check did not end"
-CLIP="$(find "$SRV/bins/Cuts" -name '*.MP4' | sort | head -1)"
+CLIP="$(find "$SRV/bins/Cuts" -name '*.MP4' | sort | sed -n 1p)"
 rm "$CLIP"
 run "bins show: a file was deleted (changed)" ms bins show Cuts
 run "exports show: a file was deleted (changed)" ms exports show Cuts
@@ -331,6 +345,7 @@ run "exports show: brought back" ms exports show Cuts
 run "exports add: to the one brought back" ms exports add Cuts "$LM"
 copied 1
 run "client logging refused" mc logging
+run "client logging proxies: an empty cache" mc logging proxies
 run "client mags show (through the gate)" mc mags show "$LM"
 run "client exports: the server admin's (D35)" mc exports show Cuts
 run "profiles (encoders)" ms profiles --type encoder

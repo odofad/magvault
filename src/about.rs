@@ -63,16 +63,17 @@ fn head() -> Vec<String> {
     let mut l: Vec<String> = RHINO.iter().map(|s| (*s).to_string()).collect();
     l.push(String::new());
     l.push(format!("{NAME}      archive system for camera media mags"));
-    l.push(String::new());
     l.push(format!(
         "Version    {}, built from commit {} of {}",
         env!("CARGO_PKG_VERSION"),
         env!("MAGVAULT_COMMIT"),
         env!("MAGVAULT_COMMIT_DATE")
     ));
-    l.push("Copyright  © 2026 Painted Dog TV (Pty) Ltd".into());
-    l.push("Licence    Apache License 2.0, the LICENSE file in the source".into());
-    l.push("Source     https://github.com/odofad/magvault".into());
+    l.push("Copyright  © 2026 Painted Dog TV (Pty) Ltd.".into());
+    l.push("Licence    Apache License 2.0 (the LICENSE file); the source: https://github.com/odofad/magvault".into());
+    let (build, sources) = crate::lists::species::credits();
+    l.push(format!("Animals    the Painted Dog species list, build {build}, made from:"));
+    l.extend(sources.iter().map(|s| format!("           {s}")));
     l.push("Family     MagPlay (player), Vitalstatistix (machine health), MagStudio (rules, backups)".into());
     l
 }
@@ -115,8 +116,8 @@ pub fn short() -> Vec<String> {
     let mut l = head();
     l.push(String::new());
     l.push(format!("Built from {} Rust crates (every one by name: magvault about):", crates.len()));
-    l.extend(counts.iter().take(3).map(|(lic, n)| format!("  {n:>3}  {lic}")));
-    let rest: usize = counts.iter().skip(3).map(|(_, n)| n).sum();
+    l.extend(counts.iter().take(2).map(|(lic, n)| format!("  {n:>3}  {lic}")));
+    let rest: usize = counts.iter().skip(2).map(|(_, n)| n).sum();
     if rest > 0 {
         l.push(format!("  {rest:>3}  under other open licences"));
     }
@@ -153,7 +154,15 @@ mod tests {
         assert!(crates.iter().any(|c| c.name == "ratatui"), "the one direct dependency is listed");
         assert!(crates.iter().all(|c| !c.licence.is_empty() && !c.version.is_empty()));
         let full = full().join("\n");
-        for want in ["M A G V A U L T", "Apache License 2.0", "Painted Dog TV", "built from commit", "ratatui "] {
+        for want in [
+            "M A G V A U L T",
+            "Apache License 2.0",
+            "Painted Dog TV",
+            "SpeciesNet 4.0, © Google LLC",
+            "Mammal Diversity Database",
+            "built from commit",
+            "ratatui ",
+        ] {
             assert!(full.contains(want), "{want}\n{full}");
         }
         assert!(full.lines().filter(|l| l.starts_with("  ") && l.contains(" MIT")).count() > 10);

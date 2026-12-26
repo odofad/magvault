@@ -29,13 +29,17 @@ CREATE TABLE mags (
   logging_complete     INTEGER NOT NULL,
   ingested_at          TEXT NOT NULL,
   primary_project_uuid TEXT NOT NULL,
-  camera_operator      TEXT NOT NULL
+  camera_operator      TEXT NOT NULL,
+  logging_edited       INTEGER NOT NULL,
+  mixed_cameras        INTEGER NOT NULL,
+  notes                TEXT NOT NULL
 ) WITHOUT ROWID;
 CREATE TABLE mag_projects (
   mag_uuid     TEXT NOT NULL,
   project_uuid TEXT NOT NULL,
   number       INTEGER NOT NULL,
   display_name TEXT NOT NULL,
+  position     INTEGER NOT NULL,
   PRIMARY KEY (mag_uuid, project_uuid)
 ) WITHOUT ROWID;
 CREATE TABLE files (
@@ -59,7 +63,49 @@ CREATE TABLE clips (
   audio_channels TEXT NOT NULL,
   description    TEXT NOT NULL,
   rating         INTEGER,
-  slow_motion    INTEGER NOT NULL
+  slow_motion    INTEGER NOT NULL,
+  number          INTEGER NOT NULL,
+  name            TEXT NOT NULL,
+  type            TEXT NOT NULL,
+  size            TEXT NOT NULL,
+  location        TEXT NOT NULL,
+  notes           TEXT NOT NULL,
+  slow_motion_set TEXT NOT NULL,
+  recorded_fps    TEXT NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE clip_movements (
+  clip_uuid TEXT NOT NULL,
+  position  INTEGER NOT NULL,
+  movement  TEXT NOT NULL,
+  PRIMARY KEY (clip_uuid, position)
+) WITHOUT ROWID;
+CREATE TABLE clip_animals (
+  clip_uuid  TEXT NOT NULL,
+  position   INTEGER NOT NULL,
+  species_id TEXT NOT NULL,
+  PRIMARY KEY (clip_uuid, position)
+) WITHOUT ROWID;
+CREATE TABLE species (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  scientific  TEXT NOT NULL,
+  other_names TEXT NOT NULL,
+  other_ids   TEXT NOT NULL,
+  retired     INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE project_species (
+  project_uuid TEXT NOT NULL,
+  species_id   TEXT NOT NULL,
+  clips        INTEGER NOT NULL,
+  PRIMARY KEY (project_uuid, species_id)
+) WITHOUT ROWID;
+CREATE TABLE logging_values (
+  field    TEXT NOT NULL,
+  value    TEXT NOT NULL,
+  label    TEXT NOT NULL,
+  key      TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (field, value)
 ) WITHOUT ROWID;
 CREATE TABLE proxies (
   clip_uuid TEXT NOT NULL,

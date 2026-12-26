@@ -93,6 +93,16 @@ pub fn make_folders(cfg: &Config, log: &Log) -> Result<()> {
         let like = f.before(cfg).filter(|_| *f != layout::ADMIN_ANSWERS);
         make_like(&f.at(cfg), f.mode, like.as_deref(), log)?;
     }
+    if let Some(claims) = crate::claims::folder(cfg) {
+        // The gate's account writes it too, as it does the client spool.
+        let like = layout::CLIENT_SPOOL.at(cfg);
+        for dir in [claims.clone(), claims.join(crate::claims::EXPIRED)] {
+            make_like(&dir, layout::CLAIMS_MODE, Some(&like), log)?;
+        }
+    }
+    if let Some(imports) = crate::imports::folder(cfg) {
+        make_like(&imports, layout::IMPORTS_MODE, cfg.paths.events.as_deref(), log)?;
+    }
     // The group of the admin's answers gives nothing (0700); serve's own says so. The old
     // folder's group came along on a server that moved early.
     if cfg.paths.event_folder.is_some() {
@@ -293,6 +303,8 @@ mod tests {
             ("events", 0o2750),
             ("readers", 0o2750),
             ("library", 0o2750),
+            ("claims", 0o2775),
+            ("claims/expired", 0o2775),
         ] {
             assert_eq!(mode(&root.join(p)), m, "{p}");
         }

@@ -73,6 +73,14 @@ pub fn backup_stamp(secs: i64) -> String {
     format!("{:04}{:02}{:02}-{:02}{:02}{:02}", t.y, t.mo, t.d, t.h, t.mi, t.s)
 }
 
+/// The time in a [`backup_stamp`]; `None` for anything else.
+pub fn parse_backup_stamp(s: &str) -> Option<i64> {
+    let digits = |r: std::ops::Range<usize>| s.get(r).filter(|d| d.bytes().all(|b| b.is_ascii_digit()));
+    let (d, t) = (digits(0..8)?, digits(9..15)?);
+    let iso = format!("{}-{}-{}T{}:{}:{}Z", &d[..4], &d[4..6], &d[6..], &t[..2], &t[2..4], &t[4..]);
+    parse_iso(&iso).filter(|at| backup_stamp(*at) == s)
+}
+
 /// `2026-11-22_192103Z`, the date/time part of an ASC MHL manifest file name.
 pub fn mhl_name_stamp(secs: i64) -> String {
     let t = utc(secs);

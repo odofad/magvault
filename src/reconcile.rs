@@ -51,10 +51,16 @@ pub fn run(cfg: &Config, targets: &[String], all: bool, verify_hashes: bool) -> 
             None => crate::bail!("no mag with UUID, folder or name {t:?} in the database"),
         }
     }
+    let lists = crate::cliplog::Lists::load(cfg)?;
     let mut reports = Vec::new();
     for id in ids {
-        let rec = catalog::load_record(&db, &id)?.expect("id came from the database");
-        let mut rep = check_one(cfg, &rec, camera_of(&rec, &cams), verify_hashes)?;
+        let rec = catalog::load_record(&db, &lists, &id)?.expect("id came from the database");
+        // One mag that cannot be checked does not keep the others from it.
+        let mut rep = check_one(cfg, &rec, camera_of(&rec, &cams), verify_hashes).unwrap_or_else(|e| Report {
+            folder: rec.folder.clone(),
+            integrity: vec![format!("could not be checked: {}", e.msg())],
+            ..Default::default()
+        });
         let whole = rep.integrity.is_empty() && cfg.paths.mags.join(&rep.folder).is_dir();
         if whole {
             rep.notes.extend(missing_proxies(cfg, &db, &id, &rep.folder)?);
@@ -186,9 +192,10 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera: Option<&CameraProfile>, 
                 if f.size != m.size {
                     rep.integrity.push(format!("size differs from manifest: {rel} ({} vs {} bytes)", f.size, m.size));
                 } else if verify_hashes {
-                    let h = hash::hash_file(&f.abs, false, &mut |_| true).ctx(format!("cannot read {rel}"))?;
-                    if h.sha256 != m.sha256 {
-                        rep.integrity.push(format!("SHA-256 differs from manifest: {rel}"));
+                    match hash::hash_file(&f.abs, false, &mut |_| true) {
+                        Ok(h) if h.sha256 == m.sha256 => {}
+                        Ok(_) => rep.integrity.push(format!("SHA-256 differs from manifest: {rel}")),
+                        Err(e) => rep.integrity.push(format!("cannot read {rel}: {e}")),
                     }
                 }
             }
@@ -225,6 +232,24 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera: Option<&CameraProfile>, 
             "magcard manifest differs from the database manifest ({n_card} vs {n_db} entries); manifests are fixed at ingest and are not rewritten"
         ));
     }
+    let differs = differences(&card, &expected, camera);
+    if differs.is_empty() {
+        return Ok(rep);
+    }
+    if !rep.integrity.is_empty() {
+        rep.notes.push(format!(
+            "metadata differs ({}) but the card is left as is until the integrity problem is resolved",
+            differs.join(", ")
+        ));
+        return Ok(rep);
+    }
+    write_card(&dir, &card_path, rec, camera, Some(&card), true)?;
+    rep.rewritten = differs;
+    Ok(rep)
+}
+
+/// What the card says otherwise than the database, by name; the manifest is not looked at.
+fn differences(card: &MagCard, expected: &MagCard, camera: Option<&CameraProfile>) -> Vec<String> {
     let mut differs: Vec<String> = COMPARED_KEYS
         .iter()
         .filter(|k| card.get(k).unwrap_or("") != expected.get(k).unwrap_or(""))
@@ -241,19 +266,10 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera: Option<&CameraProfile>, 
     if card.logging != expected.logging {
         differs.push("logging".into());
     }
-    if differs.is_empty() {
-        return Ok(rep);
+    if card.notes != expected.notes {
+        differs.push("clip and mag notes".into());
     }
-    if !rep.integrity.is_empty() {
-        rep.notes.push(format!(
-            "metadata differs ({}) but the card is left as is until the integrity problem is resolved",
-            differs.join(", ")
-        ));
-        return Ok(rep);
-    }
-    write_card(&dir, &card_path, rec, camera, Some(&card), true)?;
-    rep.rewritten = differs;
-    Ok(rep)
+    differs
 }
 
 /// The card's projects are the database's: the same projects in the same order with the
@@ -402,7 +418,7 @@ mod tests {
         let s = testkit::server(name);
         testkit::project(&s.db, P, "Night", Kind::Real, Some(25));
         let dir = testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one"), ("A/C1.XML", b"<x/>")]);
-        let rec = catalog::load_record(&s.db, M).unwrap().unwrap();
+        let rec = catalog::load_record(&s.db, &crate::cliplog::Lists::load(&s.cfg).unwrap(), M).unwrap().unwrap();
         (s, dir, rec)
     }
 
@@ -511,6 +527,11 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(1100)); // backups are named by the second
         assert_eq!(check_one(&s.cfg, &rec, None, false).unwrap().rewritten, ["gamma"]);
         assert_eq!(backups(&dir), 1, "only the newest backup is kept");
+        let mut card = card_of(&dir);
+        card.notes.push(magcard::NoteRow { at: "t".into(), by: "x".into(), rel: String::new(), text: "rain".into() });
+        write_card_text(&dir, &card);
+        assert_eq!(check_one(&s.cfg, &rec, None, false).unwrap().rewritten, ["clip and mag notes"]);
+        assert!(card_of(&dir).notes.is_empty());
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
@@ -532,16 +553,16 @@ mod tests {
 
     #[test]
     fn a_newer_card_is_said_and_never_replaced_or_rewritten() {
-        // The version guard (PLAN.md D3): a /2 card an updated machine wrote is kept as it is.
+        // The version guard (PLAN.md D3): a newer card an updated machine wrote is kept as it is.
         let (s, dir, rec) = install("rec-newer");
         let newer = std::fs::read_to_string(dir.join(magcard::FILE_NAME))
             .unwrap()
-            .replace("format: magvault-magcard/2", "format: magvault-magcard/3")
+            .replace("format: magvault-magcard/3", "format: magvault-magcard/4")
             + "\n# places\nx | y\n";
         std::fs::write(dir.join(magcard::FILE_NAME), &newer).unwrap();
         let rep = check_one(&s.cfg, &rec, None, false).unwrap();
         assert!(rep.rewritten.is_empty(), "{rep:?}");
-        assert!(rep.integrity.iter().any(|p| p.contains("magvault-magcard/3, newer than this build")), "{rep:?}");
+        assert!(rep.integrity.iter().any(|p| p.contains("magvault-magcard/4, newer than this build")), "{rep:?}");
         let e = rewrite_from_db(&s.cfg, &dir, &rec).unwrap_err();
         assert!(e.msg().contains("update Magvault on this machine"), "{}", e.msg());
         assert_eq!(std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap(), newer);
@@ -560,6 +581,30 @@ mod tests {
         assert_eq!(rep.integrity.len(), 1, "{rep:?}");
         assert!(rep.rewritten.is_empty());
         assert_eq!(std::fs::read(dir.join(magcard::FILE_NAME)).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_reported_and_the_other_mags_are_checked() {
+        const N: &str = "cce28b9f-0000-4000-8000-0000000000b3";
+        let (s, dir, _) = install("rec-unreadable");
+        testkit::mag_on_disk(&s, N, P, &[("A/C1.MP4", b"two"), ("A/C2.MP4", b"three")]);
+        testkit::unreadable(Some(&dir.join("A/C1.MP4")));
+        let reports = run(&s.cfg, &[], true, true);
+        testkit::unreadable(None);
+        let reports = reports.unwrap();
+        let of = |id: &str| reports.iter().find(|r| r.folder == testkit::folder(id)).unwrap();
+        assert_eq!(of(M).integrity.len(), 1, "{:?}", of(M));
+        assert!(of(M).integrity[0].starts_with("cannot read A/C1.MP4: "), "{:?}", of(M));
+        assert!(of(N).integrity.is_empty());
+        let right = s.db.take_verified().unwrap();
+        assert_eq!(right.len(), 1, "only the mag that was read whole: {right:?}");
+        // A mag that cannot be checked at all does not stop the others either.
+        std::fs::remove_file(dir.join(magcard::FILE_NAME)).unwrap();
+        std::fs::create_dir(dir.join(magcard::FILE_NAME)).unwrap();
+        let reports = run(&s.cfg, &[], true, false).unwrap();
+        assert_eq!(reports.len(), 2, "{reports:?}");
+        assert!(!reports.iter().find(|r| r.folder == testkit::folder(M)).unwrap().integrity.is_empty());
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
@@ -591,26 +636,26 @@ mod tests {
     }
 
     #[test]
-    fn a_card_is_rewritten_when_its_projects_are_not_the_databases_and_a_version_1_card_becomes_2() {
+    fn a_card_is_rewritten_when_its_projects_are_not_the_databases_and_a_version_1_card_becomes_3() {
         let (s, dir, _) = install("rec-projects");
         let other = "cce28b9f-0000-4000-8000-0000000000d1";
         crate::testkit::project(&s.db, other, "Lions", Kind::Real, Some(25));
         crate::mag::store::link_mag(&s.db, M, other, "2026-12-02T00:00:00Z", "op").unwrap();
-        let rec = catalog::load_record(&s.db, M).unwrap().unwrap();
+        let rec = catalog::load_record(&s.db, &crate::cliplog::Lists::load(&s.cfg).unwrap(), M).unwrap().unwrap();
         assert_eq!(check_one(&s.cfg, &rec, None, false).unwrap().rewritten, ["projects"]);
         let names: Vec<_> = card_of(&dir).projects.iter().map(|p| (p.name.clone(), p.number)).collect();
         assert_eq!(names, [("Night".to_string(), Some(1)), ("Lions".to_string(), Some(1))]);
-        // A /1 card (one project, no number) is read and written again as /2.
+        // A /1 card (one project, no number) is read and written again as /3.
         let p = &rec.projects[0];
         let v1 = std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap();
-        let v1 = v1.replace("format: magvault-magcard/2", "format: magvault-magcard/1");
+        let v1 = v1.replace("format: magvault-magcard/3", "format: magvault-magcard/1");
         let (head, rest) = v1.split_once("\n# projects\n").unwrap();
         let rest = rest.split_once("\n# manifest\n").unwrap().1;
         let v1 = format!("{head}\nproject_uuid: {}\nproject_name: {}\n\n# manifest\n{rest}", p.uuid, p.name);
         std::fs::write(dir.join(magcard::FILE_NAME), &v1).unwrap();
         assert_eq!(check_one(&s.cfg, &rec, None, false).unwrap().rewritten, ["format", "projects"]);
         let text = std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap();
-        assert!(text.starts_with("format: magvault-magcard/2\n") && !text.contains("project_uuid:"), "{text}");
+        assert!(text.starts_with("format: magvault-magcard/3\n") && !text.contains("project_uuid:"), "{text}");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

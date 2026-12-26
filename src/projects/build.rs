@@ -11,8 +11,9 @@ use super::body::{
 };
 use super::request::Request;
 use crate::cardinfo::Requirements;
-use crate::cliplog::ClipLog;
+use crate::cliplog::Value;
 use crate::error::{Error, Result};
+use crate::imports::apply::Shown;
 
 /// A request of `action`, which must carry exactly `slots` (a writer that names the action
 /// at run time, as the CLI's `encoder pause` does).
@@ -95,9 +96,41 @@ impl Request {
 
     // ---- Logging and the mags ----------------------------------------------------------
 
-    /// `log-clip`: a clip's whole logging.
-    pub fn log_clip(clip: &str, log: ClipLog) -> Result<Request> {
-        with(RequestAction::LogClip, Body::Logging(LogBody { clip: clip.into(), log, ..LogBody::default() }))
+    /// `log-items`: these clips of one mag get these values; their other fields stay.
+    pub fn log_items(items: Vec<String>, values: Vec<Value>) -> Result<Request> {
+        with(RequestAction::LogItems, Body::Logging(LogBody { items, values, ..LogBody::default() }))
+    }
+
+    /// `note-add` on a clip.
+    pub fn note_on_clip(clip: &str, text: &str) -> Result<Request> {
+        let b = LogBody { items: vec![clip.into()], text: text.into(), ..LogBody::default() };
+        with(RequestAction::NoteAdd, Body::Logging(b))
+    }
+
+    /// `proxy-fault`: a clip's proxy does not play, though it was fetched again.
+    pub fn proxy_fault(clip: &str, why: &str) -> Result<Request> {
+        let b = LogBody { items: vec![clip.into()], text: why.into(), ..LogBody::default() };
+        with(RequestAction::ProxyFault, Body::Logging(b))
+    }
+
+    /// `note-add` on a whole mag.
+    pub fn note_on_mag(mag: &str, text: &str) -> Result<Request> {
+        with(
+            RequestAction::NoteAdd,
+            Body::Logging(LogBody { mag: mag.into(), text: text.into(), ..LogBody::default() }),
+        )
+    }
+
+    /// `log-mag`: the mag's camera operator, a person's id; empty for none.
+    pub fn log_mag(mag: &str, operator: &str) -> Result<Request> {
+        let b = LogBody { mag: mag.into(), operator: operator.into(), ..LogBody::default() };
+        with(RequestAction::LogMag, Body::Logging(b))
+    }
+
+    /// `log-import`: what an import offers, taken for these clips of a mag.
+    pub fn log_import(mag: &str, items: Vec<String>, import: Shown) -> Result<Request> {
+        let b = LogBody { mag: mag.into(), items, import: Some(import), ..LogBody::default() };
+        with(RequestAction::LogImport, Body::Logging(b))
     }
 
     /// `mag-pull`: a program asks for the cold mag `mag` (its folder or its id).
@@ -114,8 +147,8 @@ impl Request {
         with(RequestAction::PullCancel, Body::Zmag(ZmagBody { pull: id.into(), ..ZmagBody::default() }))
     }
 
-    /// An action on one mag, by its id: `log-card`, `log-complete`, `log-reopen`,
-    /// `log-revert` (Logging); `mag-evict`, `mag-unevict`, `mag-purge` (Zmag manager).
+    /// An action on one mag, by its id: `log-card`, `log-complete`, `log-reopen`
+    /// (Logging); `mag-evict`, `mag-unevict`, `mag-purge` (Zmag manager).
     pub fn on_mag(action: RequestAction, mag_id: &str) -> Result<Request> {
         let mut r = of(action, &[Slot::Mag])?;
         r.body = match action.group() {
@@ -313,7 +346,16 @@ mod tests {
             Request::on_job(RequestAction::JobRetry, U).unwrap(),
             Request::job_priority(U, 2).unwrap(),
             Request::job_new("20250410_11ab90", "320p", vec!["A/C1.MP4".into()], None).unwrap(),
-            Request::log_clip(U, ClipLog { rating: Some(3), ..ClipLog::default() }).unwrap(),
+            Request::log_items(vec![U.into(), V.into()], vec![Value::Rating(Some(3))]).unwrap(),
+            Request::note_on_clip(U, "who is this?").unwrap(),
+            Request::note_on_mag(U, "wind all day").unwrap(),
+            Request::log_mag(U, "").unwrap(),
+            Request::log_import(
+                U,
+                vec![V.into()],
+                Shown::parse(&format!("speciesnet {} 0.80", "ab".repeat(32))).unwrap(),
+            )
+            .unwrap(),
             Request::on_mag(RequestAction::MagEvict, U).unwrap(),
             Request::mag_pull("20261201_x", "species run").unwrap(),
             Request::pull_cancel(U).unwrap(),

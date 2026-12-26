@@ -6,24 +6,28 @@
 //!
 //! Files: `server` (a server's `path.conf`, the roots, [`Config`]), `client` (a client's
 //! `path.conf`, [`ClientConfig`]), `settings` (both `magvault.conf` files, typed, and the
-//! unknown-key warning); finding the config directory and its mode are here.
+//! unknown-key warning), `playing` (a client's proxies and player); finding the config directory and its mode are here.
 
 use crate::error::{Context, Error, Result};
 use crate::textfile;
 use std::path::{Path, PathBuf};
 
 mod client;
+mod playing;
 pub mod roots;
 mod server;
 mod settings;
 pub use client::{
-    check_host, check_not_tmp, check_user, editable, load_client, save_settings, ClientConfig, ServerLink,
-    CLIENT_PATH_KEYS, DEFAULT_HELPER, DEFAULT_PROXY_CACHE, PROXY_CACHE, SERVER_HOST, SERVER_USER,
+    check_host, check_not_tmp, check_setting, check_user, editable, load_client, save_settings, ClientConfig,
+    ServerLink, CLIENT_PATH_KEYS, DEFAULT_HELPER, DEFAULT_PROXY_CACHE, PROXY_CACHE, SERVER_HOST, SERVER_USER,
+};
+pub use playing::{
+    check_playing, Fetch, Playing, AUTOPLAY, MIRROR_PROJECTS, PLAYING_KEYS, PROXY_CACHE_GB, PROXY_FETCH,
 };
 pub use server::{check_incoming, ensure_roots, load, Config, Paths, EVENT_FOLDER, REQUIRED_ROOTS, SERVER_PATH_KEYS};
 pub use settings::{
-    read_settings, unknown_keys, ClientSettings, Encoder, Settings, CLIENT_SETTINGS_KEYS, DEFAULT_COMMITTER_WAIT,
-    SERVER_SETTINGS_KEYS,
+    claim_hours, read_settings, unknown_keys, ClientSettings, Encoder, Settings, CLIENT_SETTINGS_KEYS,
+    DEFAULT_COMMITTER_WAIT, SERVER_SETTINGS_KEYS,
 };
 
 pub fn home_pointer() -> Option<PathBuf> {
