@@ -142,7 +142,7 @@ fn every_320p_job_is_queued_again_last_and_its_proxies_stay_ready() {
     let every = queue::every_320p(&s.db).unwrap();
     assert_eq!((every.jobs.as_slice(), every.clips), ([done.clone()].as_slice(), 2), "the mag's latest job only");
     let o = all();
-    assert!(o.ok() && o.message.starts_with("1 320p job(s), 2 clip(s) queued again, after every other job"), "{o:?}");
+    assert!(o.ok() && o.message.starts_with("1 320p job, 2 clips queued again, after every other job"), "{o:?}");
     let j = queue::jobs(&s.db, 10).unwrap().into_iter().find(|j| j.id == done).unwrap();
     assert_eq!((j.status, j.clips_done, j.priority), (JobStatus::Queued, 0, -9));
     assert_eq!(status(&s, &old), JobStatus::Done);
@@ -152,11 +152,11 @@ fn every_320p_job_is_queued_again_last_and_its_proxies_stay_ready() {
     // A running job goes on, and a mag that is not here keeps what it has.
     queue::mark_running(&s.db, &done, NOW, 0, 0, "default-320p").unwrap();
     let o = all();
-    assert!(!o.ok() && o.message.contains("1 job(s) running now go on"), "{o:?}");
+    assert!(!o.ok() && o.message.contains("1 job running now, and left to end"), "{o:?}");
     queue::mark_done(&s.db, &done, 2, NOW).unwrap();
     store::set_status(&s.db, &uuid(11), MagStatus::Cold, NOW).unwrap();
     let o = all();
-    assert!(!o.ok() && o.message.contains("1 mag(s) not on the server keep the proxies they have"), "{o:?}");
+    assert!(!o.ok() && o.message.contains("nothing for 1 mag not on the server"), "{o:?}");
 }
 
 #[test]

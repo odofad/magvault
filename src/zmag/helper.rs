@@ -218,7 +218,9 @@ impl Op {
             Op::ReadersPulls { account, .. } => format!("the right of {account} to ask for cold mags is changed"),
             Op::ReadersSetup(_) => "the readers' access is set".into(),
             Op::SnapshotsSetup { .. } => "the daily snapshots are set up".into(),
-            Op::SnapshotsClear { names, .. } => format!("{} daily snapshot(s) destroyed", names.len()),
+            Op::SnapshotsClear { names, .. } => {
+                format!("{snapshots} destroyed", snapshots = crate::util::count(names.len(), "daily snapshot"))
+            }
         }
     }
 }

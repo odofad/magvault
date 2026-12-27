@@ -35,7 +35,10 @@ pub fn rsync_to(
     ui.say(&format!("copying with rsync → {}", esc(&dst_arg)));
     let label = if extra.is_empty() { "copying" } else { "uploading" };
     let started = std::time::Instant::now();
-    crate::log::dbg("rsync", &format!("start {label} {} file(s) → {}", rels.len(), esc(&dst_arg)));
+    crate::log::dbg(
+        "rsync",
+        &format!("start {label} {files} → {}", esc(&dst_arg), files = crate::util::count(rels.len(), "file")),
+    );
     let mut child = rsync_cmd(list_file, extra, &src_arg, &dst_arg)
         .spawn()
         .map_err(|e| Error::with(e.kind(), format!("cannot start rsync: {}", e.msg())))?;

@@ -55,9 +55,9 @@ pub fn run(dir: &Path, setting: Option<u64>, log: &Log) {
         log.info(
             "system",
             &format!(
-                "log retention: removed {} day file(s) older than {days} days; oldest date kept {}",
-                r.files.len(),
-                oldest_kept(today, days)
+                "log retention: removed {files} older than {days} days; oldest date kept {}",
+                oldest_kept(today, days),
+                files = crate::util::count(r.files.len(), "day file")
             ),
         );
     }
@@ -111,9 +111,8 @@ mod tests {
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 1, "{text}");
         assert!(
-            lines[0].contains(
-                "INFO   system    log retention: removed 1 day file(s) older than 30 days; oldest date kept "
-            ),
+            lines[0]
+                .contains("INFO   system    log retention: removed 1 day file older than 30 days; oldest date kept "),
             "{text}"
         );
         // Nothing to remove: nothing logged; today's file (just written) stays.

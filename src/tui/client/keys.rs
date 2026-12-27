@@ -73,12 +73,6 @@ impl App {
         }
         match self.screen {
             Screen::Dashboard => self.dashboard_key(k),
-            Screen::Stub(_) => {
-                if k.code == KeyCode::Esc || k.code == KeyCode::Char('q') {
-                    self.screen = Screen::Dashboard;
-                }
-                None
-            }
             Screen::Ingest => self.ingest_key(k),
             Screen::JobCard => self.jobcard_key(k),
             Screen::Settings => self.settings_key(k),
@@ -166,10 +160,6 @@ impl App {
                 Some(Action::Refresh)
             }
             'g' => self.open_logging(),
-            'h' => {
-                self.screen = Screen::Stub(Stub::ServerDashboard);
-                None
-            }
             's' => self.open_settings(),
             _ => None,
         }
@@ -440,7 +430,6 @@ mod tests {
             "MAGVAULT   Dashboard",
             "Modules",
             "i  Ingest",
-            "h  Server dashboard",
             "s  Settings",
             "● server ready",
             "Ready for the field",
@@ -478,9 +467,9 @@ mod tests {
         press(&mut app, &[key(KeyCode::Esc)]);
         assert_eq!(app.screen, Screen::Dashboard);
         assert!(matches!(press(&mut app, &[ch('q')]).as_slice(), [Action::Quit]));
-        // Enter on the menu opens the selected module; stubs return with Esc.
+        // Enter on the menu opens the selected module.
         press(&mut app, &[key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Enter)]);
-        assert!(screen(&app, 120, 36, "stub-server").contains("comes in Phase 2"));
+        assert_eq!(app.screen, Screen::Settings);
         press(&mut app, &[key(KeyCode::Esc)]);
         assert_eq!(app.screen, Screen::Dashboard);
     }
@@ -536,13 +525,10 @@ mod tests {
         let mut app = App::new(snapshot(), Vec::new());
         press(&mut app, &[key(KeyCode::F(1))]);
         let s = screen(&app, 150, 42, "help-dashboard");
-        assert!(s.contains("Help · Dashboard") && s.contains("h Server dashboard") && s.contains("←→ / Tab"), "{s}");
+        assert!(s.contains("Help · Dashboard") && !s.contains("Server dashboard") && s.contains("←→ / Tab"), "{s}");
         press(&mut app, &[key(KeyCode::Esc)]);
         assert!(app.popup.is_none());
-        // h: the server dashboard (its own key); s: Settings.
-        press(&mut app, &[ch('h')]);
-        assert_eq!(app.screen, Screen::Stub(Stub::ServerDashboard));
-        press(&mut app, &[key(KeyCode::Esc), ch('s')]);
+        press(&mut app, &[ch('s')]);
         assert_eq!(app.screen, Screen::Settings);
         press(&mut app, &[key(KeyCode::Esc), ch('i')]);
         assert_eq!(app.pane, Pane::Detected);

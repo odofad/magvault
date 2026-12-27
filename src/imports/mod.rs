@@ -71,7 +71,11 @@ impl Import {
 
     /// `143 values for 37 items`.
     pub fn said(&self) -> String {
-        format!("{} value(s) for {} item(s)", self.offers.len(), self.clips().len())
+        format!(
+            "{values} for {items}",
+            values = crate::util::count(self.offers.len(), "value"),
+            items = crate::util::count(self.clips().len(), "item")
+        )
     }
 }
 
@@ -285,7 +289,7 @@ mod tests {
         w.look(&s.cfg, &s.db, &s.log);
         let got = store::of_mag(&s.db, M).unwrap();
         let clip = testkit::clip_id(M, 0);
-        assert_eq!((got.len(), got[0].said().as_str()), (1, "2 value(s) for 1 item(s)"));
+        assert_eq!((got.len(), got[0].said().as_str()), (1, "2 values for 1 item"));
         assert_eq!((got[0].offers[0].animal.clone(), got[0].offers[0].confidence), (lion.clone(), Some(97)));
         assert_eq!(got[0].adds(&clip, &[], SURE).count(), 1);
         assert_eq!(got[0].adds(&clip, &[lion], 0).map(|o| o.animal.clone()).collect::<Vec<_>>(), [bird]);

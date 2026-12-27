@@ -365,7 +365,9 @@ USAGE
 mend puts only the damaged files back, from the nearest good copy or the one named (a
 snapshot or a zmag, as show names it), and then checks the whole mag. The damaged files are
 kept aside until that check has passed. When the only good copy is on a zmag that is not
-docked, dock it: the files are then put back by themselves. look compares everything again.
+docked, dock it: the files are then put back by themselves. When a file matches the card and
+only the server's record is wrong, mend puts the record right, as long as a docked zmag
+holds the same file. look compares everything again.
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE
@@ -1102,8 +1104,8 @@ logged). `magvault` with no command opens it on a terminal.
 KEYS
   Esc back to the dashboard (closes a popup)   q quit (dashboard only)
   ←→ or Tab / Shift+Tab pane   ↑↓ item   Enter pick / toggle   F1 help for the screen
-  dashboard: i Ingest, j Job card, g Logging, l Library, h server dashboard,
-             s Settings, r refresh
+  dashboard: i Ingest, j Job card, g Logging, s Settings,
+             r refresh
   job card: ↑↓ project, e change it (producer key only), r refresh
   ingest: n new temp project (name + frame rate; resolution, GOP, notes optional),
           r rescan, p pull, o Prepare, c Clean, l log; in 3 Project (or its list):
@@ -1302,7 +1304,7 @@ $ ms status
 --- stdout
 serve     serve down: not running
 projects  0 open real · 0 temp (T) · 0 closed
-encoder   0 job(s) queued
+encoder   0 jobs queued
 --- stderr
 --- exit 0
 
@@ -1554,7 +1556,7 @@ $ ms encoder status
 --- stdout
 encoder  CPU · default-320p
 queue    PAUSED (p resumes)
-<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clips
 --- stderr
 --- exit 0
 
@@ -1563,7 +1565,7 @@ $ ms status
 --- stdout
 serve     serve alive
 projects  2 open real · 0 temp (T) · 0 closed
-encoder   1 job(s) queued · PAUSED
+encoder   1 job queued · PAUSED
 --- stderr
 --- exit 0
 
@@ -1780,7 +1782,7 @@ copying with rsync → <W>/srv/mags/.incoming/.clients/dit-a/20250522_E2E-Field_
 ### usb status
 $ mc usb status --scan-root <W>/usb
 --- stdout
-USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  0 mag(s): 0 pending, 0 synced
+USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  0 mags: 0 pending, 0 synced
     set id <UUID>  ·  empty, ready for new mags
     master <W>/usb/FIELD-B_M  (<SIZE> free)
     slave  <W>/usb/FIELD-B_S  (<SIZE> free)
@@ -1809,7 +1811,7 @@ probing <W>/cards/vol/A7SIII_128 …
   shoot day   2025-05-23
   project     Field [<UUID>]
   route       card → field set (master, then slave) → server
-  field set   USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  0 mag(s): 0 pending, 0 synced
+  field set   USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  0 mags: 0 pending, 0 synced
   server      local test gate (dit-a) (not contacted: --no-sync; mag stays pending)
   card        25 fps · 4K  mixed · long-GOP
   requires    25 fps · HD
@@ -1827,7 +1829,7 @@ copying with rsync → <W>/usb/FIELD-B_S/.incoming/20250523_E2E-Field_A7SIII_mix
 ### usb status (pending)
 $ mc usb status --scan-root <W>/usb
 --- stdout
-USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  1 mag(s): 1 pending, 0 synced
+USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  1 mag: 1 pending, 0 synced
     set id <UUID>  ·  1 pending · selectable · Prepare blocked until they are on the server
     master <W>/usb/FIELD-B_M  (<SIZE> free)
     slave  <W>/usb/FIELD-B_S  (<SIZE> free)
@@ -1839,7 +1841,7 @@ $ mc status --scan-root <W>/usb
 --- stdout
 server   ready (local test gate (dit-a)): uploads are verified and committed
 role     operator key: the Job card is read-only
-pending  1 mag(s) wait for the server: 1 on field set FIELD-B
+pending  1 mag, waiting for the server: 1 on field set FIELD-B
 --- stderr
 --- exit 0
 
@@ -1847,7 +1849,7 @@ pending  1 mag(s) wait for the server: 1 on field set FIELD-B
 $ mc usb clean --set FIELD-B --yes --scan-root <W>/usb
 --- stdout
 --- stderr
-error: 1 mag(s) on FIELD-B are pending server sync; Clean is only offered when every mag is synced
+error: FIELD-B still holds 1 mag pending server sync; Clean is only offered when every mag is synced
 --- exit 1
 
 ### client sync (field set)
@@ -1867,7 +1869,7 @@ copying with rsync → <W>/srv/mags/.incoming/.clients/dit-a/20250523_E2E-Field_
 ### usb status (synced)
 $ mc usb status --scan-root <W>/usb
 --- stdout
-USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  1 mag(s): 0 pending, 1 synced
+USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  1 mag: 0 pending, 1 synced
     set id <UUID>  ·  all synced · [usb clean] available
     master <W>/usb/FIELD-B_M  (<SIZE> free)
     slave  <W>/usb/FIELD-B_S  (<SIZE> free)
@@ -1956,7 +1958,7 @@ error: `encoder` is a server command: the Encoder is on the server, for the admi
 $ ms projects
 --- stdout
 <UUID>  Dusk (T)  requires 25 fps
-<UUID>  Field  requires 25 fps · HD · long-GOP  · 3 warning(s) in the project log
+<UUID>  Field  requires 25 fps · HD · long-GOP  · 3 warnings in the project log
 <UUID>  Spare2  requires 30 fps · long-GOP
 <UUID>  Unassigned  requires none
 --- stderr
@@ -1965,7 +1967,7 @@ $ ms projects
 ### projects merge Dusk into Field
 $ ms projects merge Dusk --into Field
 --- stdout
-Dusk (T) merged into Field: 1 mag(s); 1 mag(s) do not meet its requirements (project log)
+Dusk (T) merged into Field: 1 mag; not as the project asks: 1 mag (project log)
 --- stderr
 --- exit 0
 
@@ -1981,10 +1983,10 @@ $ ms encoder status
 --- stdout
 encoder  CPU · default-320p
 queue    PAUSED (p resumes)
-<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   2025_05_21_Field_A7SIII_Mag02  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   2025_05_22_Field_A7SIII_Mag04  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clips
+<ID8>  320p   2025_05_21_Field_A7SIII_Mag02  Field  default-320p  waiting  prio +0  2 clips
+<ID8>  320p   2025_05_22_Field_A7SIII_Mag04  Field  default-320p  waiting  prio +0  2 clips
+<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clips
 --- stderr
 --- exit 0
 
@@ -2014,20 +2016,20 @@ error: refused by serve: no valid encoder profile "ghost"
 $ ms encoder new 20250520_E2E-Field_A7SIII_mixed_<UUID> --profile default-320p --file nope.MP4
 --- stdout
 --- stderr
-error: refused by serve: nope.MP4 is not a clip of mag 20250520_E2E-Field_A7SIII_mixed_<UUID>
+error: refused by serve: nope.MP4 is not a clip of mag 2025_05_20_Field_A7SIII_Mag01
 --- exit 1
 
 ### encoder new
 $ ms encoder new 20250520_E2E-Field_A7SIII_mixed_<UUID> --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0001.MP4
 --- stdout
-custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> queued: 1 clip(s) to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
+custom job <ID8> for 2025_05_20_Field_A7SIII_Mag01 queued: 1 clip to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
 --- stderr
 --- exit 0
 
 ### encoder priority
 $ ms encoder priority <ID8> 3
 --- stdout
-custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID>: priority 3
+custom job <ID8> for 2025_05_20_Field_A7SIII_Mag01: priority 3
 --- stderr
 --- exit 0
 
@@ -2066,7 +2068,7 @@ error: refused by serve: priority 12 must be between -9 and 9 (0 is normal)
 ### encoder cancel
 $ ms encoder cancel <ID8>
 --- stdout
-custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> cancelled
+custom job <ID8> for 2025_05_20_Field_A7SIII_Mag01 cancelled
 --- stderr
 --- exit 0
 
@@ -2080,7 +2082,7 @@ error: no encoder job <ID8>
 ### encoder requeue
 $ ms encoder requeue <ID8>
 --- stdout
-custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> re-queued (every clip is encoded again)
+custom job <ID8> for 2025_05_20_Field_A7SIII_Mag01 re-queued (every clip is encoded again)
 --- stderr
 --- exit 0
 
@@ -2089,11 +2091,11 @@ $ ms encoder status
 --- stdout
 encoder  CPU · default-320p
 queue    PAUSED (p resumes)
-<ID8>  custom 2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +3  1 clip(s)
-<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   2025_05_21_Field_A7SIII_Mag02  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   2025_05_22_Field_A7SIII_Mag04  Field  default-320p  waiting  prio +0  2 clip(s)
-<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clip(s)
+<ID8>  custom 2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +3  1 clip
+<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clips
+<ID8>  320p   2025_05_21_Field_A7SIII_Mag02  Field  default-320p  waiting  prio +0  2 clips
+<ID8>  320p   2025_05_22_Field_A7SIII_Mag04  Field  default-320p  waiting  prio +0  2 clips
+<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clips
 --- stderr
 --- exit 0
 
@@ -2183,7 +2185,7 @@ no zmags yet (`magvault zmags drives`, then `zmags new`)
 copies       none under way
 checks       none asked for
 pulls        none open
-bin          0 warm & cold mag(s); 0 cleared mag(s) wait to be deleted
+bin          0 warm & cold mags; to be deleted: 0 cleared mags
 --- stderr
 --- exit 0
 
@@ -2370,8 +2372,8 @@ mag                                           project                   logged  
 ### logging set
 $ ms logging set 20250520_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 type=wildlife size=wide movements=pan; zoom animals=lion; painted dog description=dusk at the river rating=4 slow_motion=yes
 --- stdout
-PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SIII_mixed_<UUID>: saved type, size, movements, animals, description, rating, slow_motion
-the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
+PRIVATE/M4ROOT/CLIP/C0001.MP4 in 2025_05_20_Field_A7SIII_Mag01: saved type, size, movements, animals, description, rating, slow_motion
+the logging of 2025_05_20_Field_A7SIII_Mag01 is on its mag card
 --- stderr
 --- exit 0
 
@@ -2385,8 +2387,8 @@ error: "Unicorn" is not in the species catalogue
 ### logging set: cleared, by the clip's number
 $ ms logging set 20250520_E2E-Field_A7SIII_mixed_<UUID> 1 rating=
 --- stdout
-PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SIII_mixed_<UUID>: saved rating
-the logging of 20250520_E2E-Field_A7SIII_mixed_<UUID> is on its mag card
+PRIVATE/M4ROOT/CLIP/C0001.MP4 in 2025_05_20_Field_A7SIII_Mag01: saved rating
+the logging of 2025_05_20_Field_A7SIII_Mag01 is on its mag card
 --- stderr
 --- exit 0
 
@@ -2401,14 +2403,14 @@ Plains_Zebra                      Equus quagga                      Burchell's z
 ### logging note: the clip
 $ ms logging note 20250520_E2E-Field_A7SIII_mixed_<UUID> PRIVATE/M4ROOT/CLIP/C0001.MP4 who is this ranger?
 --- stdout
-note added to PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SIII_mixed_<UUID>
+note added to PRIVATE/M4ROOT/CLIP/C0001.MP4 in 2025_05_20_Field_A7SIII_Mag01
 --- stderr
 --- exit 0
 
 ### logging note: the mag
 $ ms logging note 20250520_E2E-Field_A7SIII_mixed_<UUID> wind all day
 --- stdout
-note added to 20250520_E2E-Field_A7SIII_mixed_<UUID>
+note added to 2025_05_20_Field_A7SIII_Mag01
 --- stderr
 --- exit 0
 
@@ -2463,14 +2465,14 @@ no import waits
 ### logging imports
 $ ms logging imports
 --- stdout
-2025_05_20_Field_A7SIII_Mag01                 speciesnet          2 value(s) for 1 item(s)
+2025_05_20_Field_A7SIII_Mag01                 speciesnet          2 values for 1 item
 --- stderr
 --- exit 0
 
 ### logging imports: a mag
 $ ms logging imports 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-speciesnet · 2 value(s) for 1 item(s) · created <TIME>
+speciesnet · 2 values for 1 item · created <TIME>
   001  PRIVATE/M4ROOT/CLIP/C0001.MP4     Lion                               0.99  logged
   001  PRIVATE/M4ROOT/CLIP/C0001.MP4     Cheetah                            0.91
 --- stderr
@@ -2486,7 +2488,7 @@ error: nothing in it is new and 0.95 sure or more (see `magvault logging imports
 ### logging import
 $ ms logging import 20250520_E2E-Field_A7SIII_mixed_<UUID> --yes
 --- stdout
-import speciesnet: 1 value(s) added to 1 clip(s) of 20250520_E2E-Field_A7SIII_mixed_<UUID>
+import speciesnet: 1 value added to 1 clip of 2025_05_20_Field_A7SIII_Mag01
 --- stderr
 --- exit 0
 
@@ -2565,7 +2567,7 @@ error: refused by serve: 2025_05_20_Field_A7SIII_Mag01 is in Field already: remo
 ### mags remove (from Unassigned)
 $ ms mags remove 20250520_E2E-Field_A7SIII_mixed_<UUID> --project Unassigned
 --- stdout
-2025_05_20_Field_A7SIII_Mag01 removed from Unassigned (in 1 other project(s))
+2025_05_20_Field_A7SIII_Mag01 removed from Unassigned (in 1 other project)
 --- stderr
 --- exit 0
 
@@ -2615,7 +2617,7 @@ error: there is an export named Cuts already (`exports add` adds to it)
 ### exports add
 $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
+2025_05_20_Field_A7SIII_Mag01 added to Cuts (1 mag); its copy is queued
 --- stderr
 --- exit 0
 
@@ -2629,7 +2631,7 @@ $ ms exports add Cuts --all
 ### exports add: the same mag again (checked again)
 $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (4 mag(s)); its copy is queued
+2025_05_20_Field_A7SIII_Mag01 added again to Cuts (4 mags); its copy is queued
 --- stderr
 --- exit 0
 
@@ -2663,7 +2665,7 @@ error: unknown exports action "start" (see `magvault exports --help`)
 ### exports check (every hash)
 $ ms exports check Cuts
 --- stdout
-full check of Cuts queued: 4 mag(s), every file's hash; Export bins says how it went
+full check of Cuts queued: 4 mags, every file's hash; Export bins says how it went
 --- stderr
 --- exit 0
 
@@ -2748,7 +2750,7 @@ mags (4: copy, on the server, folder)
 ### exports add: a changed mag is put right
 $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (4 mag(s)); its copy is queued
+2025_05_20_Field_A7SIII_Mag01 added again to Cuts (4 mags); its copy is queued
 --- stderr
 --- exit 0
 
@@ -2787,7 +2789,7 @@ mags (0: copy, on the server, folder)
 ### exports add: to the one brought back
 $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
-20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
+2025_05_20_Field_A7SIII_Mag01 added to Cuts (1 mag); its copy is queued
 --- stderr
 --- exit 0
 
@@ -2868,7 +2870,7 @@ encoder profile default-320p  (<W>/server/encoders/default-320p.enc)
 checks
   ✓ required fields present
   ✓ id matches filename
-  ⚠ used by 5 queued or running job(s): they use the file as saved
+  ⚠ used by 5 queued or running jobs, with the file as saved
   ⚠ the 320p profile of the CPU: every new mag's proxies use it
 --- stderr
 --- exit 0

@@ -228,7 +228,10 @@ impl Publisher {
         self.pruned = Some(today);
         let n = remove_old(dir, today);
         if n > 0 {
-            log.info("events", &format!("{n} event file(s) older than {KEEP_DAYS} days deleted"));
+            log.info(
+                "events",
+                &format!("{files} older than {KEEP_DAYS} days deleted", files = crate::util::count(n, "event file")),
+            );
         }
     }
 }

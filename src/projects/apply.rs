@@ -154,7 +154,7 @@ fn jobs_said(n: usize) -> String {
     if n == 0 {
         String::new()
     } else {
-        format!(", {n} 320p job(s) queued")
+        format!(", {} queued", crate::util::count(n, "320p job"))
     }
 }
 
@@ -386,9 +386,9 @@ fn project_apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &
             let p = open_project(db, &b.project)?;
             if p.kind == Kind::Temp && p.mags > 0 {
                 crate::bail!(
-                    "{} holds {} mag(s); a temp with mags is merged or approved, not closed",
+                    "{} holds {mags}; a temp with mags is merged or approved, not closed",
                     p.label(),
-                    p.mags
+                    mags = crate::util::count(p.mags, "mag")
                 );
             }
             store::set_status(db, &p.id, ProjectStatus::Closed, now)?;
@@ -446,14 +446,28 @@ fn merge(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &str) -> 
     let warned = recheck(db, log, &target, &mags, now)?;
     store::close_merged(db, &t.id, &target.id, now, by)?;
     let n = mags.len();
-    info_log(db, &t.id, &format!("Merged into {} [{}] by {by}: {n} mag(s)", target.name, target.id), now)?;
-    info_log(db, &target.id, &format!("Temp {} [{}] merged in by {by}: {n} mag(s){jobs}", t.name, t.id), now)?;
+    info_log(
+        db,
+        &t.id,
+        &format!("Merged into {} [{}] by {by}: {mags}", target.name, target.id, mags = crate::util::count(n, "mag")),
+        now,
+    )?;
+    info_log(
+        db,
+        &target.id,
+        &format!("Temp {} [{}] merged in by {by}: {mags}{jobs}", t.name, t.id, mags = crate::util::count(n, "mag")),
+        now,
+    )?;
     let warn = if warned > 0 {
-        format!("; {warned} mag(s) do not meet its requirements (project log)")
+        format!("; not as the project asks: {mags} (project log)", mags = crate::util::count(warned, "mag"))
     } else {
         String::new()
     };
-    Ok((format!("{} merged into {}: {n} mag(s){jobs}{warn}", t.label(), target.name), target.id, mags))
+    Ok((
+        format!("{} merged into {}: {mags}{jobs}{warn}", t.label(), target.name, mags = crate::util::count(n, "mag")),
+        target.id,
+        mags,
+    ))
 }
 
 /// A temp becomes a real project (optionally renamed). Its mags have their 320p jobs from
@@ -473,8 +487,24 @@ fn approve(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Do
     let mags = mags_of(db, &t.id)?;
     let jobs = jobs_said(queue_jobs(cfg, db, &mags, by, now)?);
     let renamed = if name != t.name { format!(" (renamed from {})", t.name) } else { String::new() };
-    info_log(db, &t.id, &format!("Approved as a real project by {by}{renamed}: {} mag(s){jobs}", mags.len()), now)?;
-    Ok((format!("{} approved as real project {name}{renamed}: {} mag(s){jobs}", t.label(), mags.len()), t.id, mags))
+    info_log(
+        db,
+        &t.id,
+        &format!(
+            "Approved as a real project by {by}{renamed}: {mags}{jobs}",
+            mags = crate::util::count(mags.len(), "mag")
+        ),
+        now,
+    )?;
+    Ok((
+        format!(
+            "{} approved as real project {name}{renamed}: {mags}{jobs}",
+            t.label(),
+            mags = crate::util::count(mags.len(), "mag")
+        ),
+        t.id,
+        mags,
+    ))
 }
 
 /// Reopen a closed project (not a merged temp; a real project's name must be free).

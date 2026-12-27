@@ -113,7 +113,7 @@ fn missing_proxies(cfg: &Config, db: &Db, mag: &str, folder: &str) -> Result<Opt
     let queued = crate::encoder::queue::proxies_again(db, mag, &ids, &time::iso_utc(time::now_secs()))?;
     let then =
         if queued { "the encoder makes them again" } else { "no finished encoder job is there to make them again" };
-    Ok(Some(format!("{} proxy file(s) missing ({first}): {then}", ids.len())))
+    Ok(Some(format!("{files} missing ({first}): {then}", files = crate::util::count(ids.len(), "proxy file"))))
 }
 
 /// A `problem` event for outside scripts (PLAN.md D29): what, and the first finding.
@@ -509,7 +509,7 @@ mod tests {
         assert_eq!(s.db.take_verified().unwrap()[0].0, rec.folder);
         std::fs::remove_file(&proxy).unwrap();
         let note = &all(false)[0].notes[0];
-        assert!(note.contains("1 proxy file(s) missing (A/C1.MP4): the encoder makes them again"), "{note}");
+        assert!(note.contains("1 proxy file missing (A/C1.MP4): the encoder makes them again"), "{note}");
         assert_eq!(state(), ProxyStatus::Pending);
         assert_eq!(queue::next_queued(&s.db).unwrap(), Some(job.clone()));
         assert_eq!(queue::clips_to_do(&s.db, &job).unwrap().len(), 1);

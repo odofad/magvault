@@ -125,7 +125,13 @@ fn drain_client_logs(module: &str, spool: &Path, log: &Log, rates: &mut BTreeMap
         let rate = rates.entry(client.clone()).or_default();
         if now / 60 != rate.window {
             if rate.dropped > 0 {
-                log.warn(module, &format!("{client}  {} line(s) from this key dropped (rate limit)", rate.dropped));
+                log.warn(
+                    module,
+                    &format!(
+                        "{client}  {lines} from this key dropped (rate limit)",
+                        lines = crate::util::count(rate.dropped, "line")
+                    ),
+                );
             }
             *rate = ClientRate { window: now / 60, ..Default::default() };
         }

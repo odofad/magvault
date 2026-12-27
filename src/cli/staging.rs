@@ -114,7 +114,10 @@ fn staging_clean(cc: &config::ClientConfig, roots: &[PathBuf], folder: Option<&S
             staging::remove(&cc.staging, f)?;
             log.info(
                 "staging",
-                &format!("Mag {f} removed from local staging by the operator ({} backup(s))", b.count()),
+                &format!(
+                    "Mag {f} removed from local staging by the operator ({backups})",
+                    backups = crate::util::count(b.count(), "backup")
+                ),
             );
             println!("removed   {f}");
         }

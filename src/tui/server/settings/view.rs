@@ -3,6 +3,7 @@
 
 use super::{Discard, Row, Settings};
 use crate::config::roots::RootCheck;
+use crate::tui::question;
 use crate::tui::server::view::{footer, header, Panel};
 use crate::tui::server::App;
 use crate::tui::widgets::{
@@ -30,7 +31,7 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Settings) {
             Line::raw(format!("  Discard changes and {what}?")),
             Line::styled("  The edited roots are not saved.", dim()),
             Line::raw(""),
-            key_words("  y discard · n / Esc keep editing"),
+            question::keys("discard them", "keep editing"),
         ];
         popup_frame(f, area, "Discard changes?", lines, 56);
     }

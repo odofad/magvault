@@ -239,12 +239,19 @@ pub struct Choice {
 }
 
 impl Choice {
-    /// `8 snapshot(s) · frees about 410.0 GB`.
+    /// `8 snapshots · frees about 410.0 GB`.
     pub fn says(&self) -> String {
         match &self.frees {
             _ if self.names.is_empty() => "none".into(),
-            Ok(b) => format!("{} snapshot(s) · frees about {}", self.names.len(), human(*b)),
-            Err(why) => format!("{} snapshot(s) · what they free is not known: {why}", self.names.len()),
+            Ok(b) => format!(
+                "{snapshots} · frees about {}",
+                human(*b),
+                snapshots = crate::util::count(self.names.len(), "snapshot")
+            ),
+            Err(why) => format!(
+                "{snapshots} · what they free is not known: {why}",
+                snapshots = crate::util::count(self.names.len(), "snapshot")
+            ),
         }
     }
 
@@ -350,7 +357,7 @@ mod tests {
         assert_eq!(v.choice(None, now).names.len(), 12);
         assert_eq!(v.choice(Some(30), now).says(), "none");
         let c = Choice { frees: Ok(5_000_000), ..three };
-        assert_eq!(c.says(), "6 snapshot(s) · frees about 5.0 MB");
+        assert_eq!(c.says(), "6 snapshots · frees about 5.0 MB");
         assert_eq!(c.op().what(), "Free snapshot space (older than 3 days)");
     }
 }

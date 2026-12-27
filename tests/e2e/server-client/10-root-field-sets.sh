@@ -16,7 +16,7 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   [ "$(findmnt -n -o FSTYPE "$MM")" = ext4 ] || fail "master is not ext4"
   pass "master: ext4, mounted at $MM, set size 64 MiB"
   st=$(mc usb status)
-  grep -q "USB set FIELD-L  ·  master only  ·  67.1 MB  ·  NOT USABLE: slave not prepared (or not connected)  ·  0 mag(s)" <<<"$st" \
+  grep -q "USB set FIELD-L  ·  master only  ·  67.1 MB  ·  NOT USABLE: slave not prepared (or not connected)  ·  0 mags" <<<"$st" \
     && grep -q "prepare the slave" <<<"$st" || { echo "$st"; fail "half-prepared set status"; }
   pass "a master without its slave is 'master only · slave not prepared', not 'master + slave'"
   expect_fail "smaller slave refused" "smaller slave is refused" mc usb prepare-slave --device "$L48" --yes
@@ -57,8 +57,8 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   expect_fail "Prepare blocked while pending (Magvault)" "Prepare waits until every mag is on the server" mc usb prepare-master --device "$L64" --label FIELD-X --yes
   expect_fail "Prepare blocked while pending (helper)" "pending server sync" "$HELPER" usb-format "$L64" FIELD-X_M 16384
   expect_fail "Clean refused while pending" "pending server sync" mc usb clean --set FIELD-L --yes
-  grep -q "WARN   fieldset  Prepare of $L64 refused: FIELD-L (master) holds 1 mag(s) pending server sync" "$CLI"/logs/*.log \
-    && grep -q "WARN   fieldset  Clean of FIELD-L refused: 1 mag(s) on FIELD-L are pending server sync" "$CLI"/logs/*.log || fail "client-side refusals not logged"
+  grep -q "WARN   fieldset  Prepare of $L64 refused: FIELD-L (master) holds 1 mag pending server sync" "$CLI"/logs/*.log \
+    && grep -q "WARN   fieldset  Clean of FIELD-L refused: FIELD-L still holds 1 mag pending server sync" "$CLI"/logs/*.log || fail "client-side refusals not logged"
   pass "client-side Prepare and Clean refusals are logged as WARN (Wave 1 retest)"
   mc sync --set FIELD-L > "$W/s4.out" 2>&1 || { cat "$W/s4.out"; fail "sync loop set"; }
   grep -q "^$F8 | synced | " "$MM/magvault-backup.txt" && grep -q "^$F8 | synced | " "$MS/magvault-backup.txt" || fail "not synced"
@@ -73,8 +73,8 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
     [ -z "$(grep -v '^#' "$r/magvault-backup.txt" | grep '|' || true)" ] || fail "mag list not empty"
   done
   grep -q "^role: master" "$MM/magvault-backup.txt" && grep -q "^role: slave" "$MS/magvault-backup.txt" || fail "roles lost"
-  grep -q "USB set FIELD-L  ·  master + slave  ·  67.1 MB  ·  valid  ·  0 mag(s)" <<<"$(mc usb status)" || fail "set not valid and empty after clean"
-  grep -q "INFO   fieldset  Field set FIELD-L cleaned: 1 mag(s) removed" "$CLI"/logs/*.log || fail "clean not logged"
+  grep -q "USB set FIELD-L  ·  master + slave  ·  67.1 MB  ·  valid  ·  0 mags" <<<"$(mc usb status)" || fail "set not valid and empty after clean"
+  grep -q "INFO   fieldset  Field set FIELD-L cleaned: 1 mag removed" "$CLI"/logs/*.log || fail "clean not logged"
   pass "clean: mags removed from both drives; set id, size, roles kept; set valid and empty; logged"
   mc ingest "$CARD" "${ING[@]}" --via set --set FIELD-L --no-sync >/dev/null 2>&1 || fail "set not reusable after clean"
   pass "cleaned set takes new mags without re-prepare"

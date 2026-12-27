@@ -23,7 +23,7 @@ It writes `/etc/magvault/snapshots.conf` and the units `magvault-snapshots.servi
 ## Free their space
 
 1. Dashboard, `f`. Each choice shows what it frees: older than 3 days, older than 1 day, all.
-2. Select one, Enter, `y`, the sudo password.
+2. Select one, Enter, Enter again, the sudo password.
 
 The numbers are what the snapshots hold. The pool gets about a tenth less back (489 MB of 540 MB in a test). "Can be freed" leaves out what snapshots made by hand, and held ones, hold on to.
 
@@ -45,7 +45,7 @@ A file or a whole mag that was deleted or changed is put back by Magvault itself
 
 2. **Press `h` on the dashboard.** The screen shows the damaged and missing files, and which copies are good. The cursor is on the best one.
 
-3. **Press Enter, then `y`.** Only the damaged files are put back, and the whole mag is checked. When no good copy is here, the screen names the zmag to dock; the files are put back by themselves once it is docked.
+3. **Press Enter, then Enter again.** Only the damaged files are put back, and the whole mag is checked. When no good copy is here, the screen names the zmag to dock; the files are put back by themselves once it is docked. When the screen says that the files match the card and only the server's record is wrong, dock a zmag with the mag: Enter then puts the record right.
 
 On the command line: `magvault damaged`, then `magvault damaged show <mag>` and `magvault damaged mend <mag>`.
 

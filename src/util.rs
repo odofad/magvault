@@ -5,9 +5,15 @@ use crate::error::{Context, Result};
 use std::io::Read;
 use std::path::Path;
 
-/// `1 mag`, `3 mags`.
-pub fn count(n: usize, what: &str) -> String {
-    format!("{n} {what}{}", if n == 1 { "" } else { "s" })
+/// `1 mag`, `3 mags`; `2 copies`. Nothing is written "mag(s)".
+pub fn count(n: impl TryInto<u64> + std::fmt::Display + Copy, what: &str) -> String {
+    if n.try_into().is_ok_and(|n| n == 1) {
+        return format!("{n} {what}");
+    }
+    match what.strip_suffix('y') {
+        Some(stem) if !stem.ends_with(['a', 'e', 'o', 'u']) => format!("{n} {stem}ies"),
+        _ => format!("{n} {what}s"),
+    }
 }
 
 /// Random (version 4) UUID, lowercase canonical form.
@@ -283,29 +289,29 @@ mod tests {
     fn a_long_line_shortens_its_uuids_then_cuts_its_middle() {
         let f = "20261127_Olduvai-Gorge_A7III_video_a25b4c7b-fce1-411f-8ace-5babb81035cc";
         let line =
-            format!("custom job b49385ed for {f} queued: 1 clip(s), to custom_encode/{f}/default-320p/ (not a proxy)");
+            format!("custom job b49385ed for {f} queued: 1 clip, to custom_encode/{f}/default-320p/ (not a proxy)");
         assert_eq!(fit_line("short", 10), "short");
         let fit = fit_line(&line, 180);
         assert_eq!(
             fit,
-            "custom job b49385ed for 20261127_Olduvai-Gorge_A7III_video_a25b4c7b… queued: 1 clip(s), to custom_encode/20261127_Olduvai-Gorge_A7III_video_a25b4c7b…/default-320p/ (not a proxy)"
+            "custom job b49385ed for 20261127_Olduvai-Gorge_A7III_video_a25b4c7b… queued: 1 clip, to custom_encode/20261127_Olduvai-Gorge_A7III_video_a25b4c7b…/default-320p/ (not a proxy)"
         );
         // Narrower: the long words lose their start, the verb stays.
         let cut = fit_line(&line, 119);
         assert!(cut.chars().count() <= 119, "{cut}");
-        assert!(cut.starts_with("custom job b49385ed for ") && cut.contains(" queued: 1 clip(s), to "), "{cut}");
+        assert!(cut.starts_with("custom job b49385ed for ") && cut.contains(" queued: 1 clip, to "), "{cut}");
         assert_eq!(
             cut,
-            "custom job b49385ed for …-Gorge_A7III_video_a25b4c7b… queued: 1 clip(s), to custom_encode/…/default-320p/ (not a proxy)",
+            "custom job b49385ed for …vai-Gorge_A7III_video_a25b4c7b… queued: 1 clip, to custom_encode/…/default-320p/ (not a proxy)",
             "the folder said once, then cut at its start"
         );
         // The run's line at 120x36: the name is cut before the path.
         let f = "20261127_Olduvai-Gorge_A7III_video_0633749d-d09d-4155-b3f4-80f23f86eaa5";
         let enc =
-            format!("custom job a5aaf08a for {f} queued: 1 clip(s) to custom_encode/{f}/default-320p/ (not a proxy)");
+            format!("custom job a5aaf08a for {f} queued: 1 clip to custom_encode/{f}/default-320p/ (not a proxy)");
         assert_eq!(
             fit_line(&enc, 119),
-            "custom job a5aaf08a for …i-Gorge_A7III_video_0633749d… queued: 1 clip(s) to custom_encode/…/default-320p/ (not a proxy)"
+            "custom job a5aaf08a for …uvai-Gorge_A7III_video_0633749d… queued: 1 clip to custom_encode/…/default-320p/ (not a proxy)"
         );
         let tiny = fit_line(&line, 60);
         assert_eq!(tiny.chars().count(), 60, "past the words, the middle: {tiny}");

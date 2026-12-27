@@ -17,6 +17,7 @@ use crate::cliplog::recent::Recent;
 use crate::cliplog::{ClipLog, Field, Value};
 use crate::projects::{Request, RequestAction};
 use crate::tui::input::TextInput;
+use crate::tui::question::Question;
 use std::collections::BTreeSet;
 
 mod edit;
@@ -50,7 +51,7 @@ pub enum Do {
     /// Send these and wait for the answer.
     Submit(Vec<Request>),
     /// Ask first; on yes, as `Submit`.
-    Confirm { text: Vec<String>, reqs: Vec<Request> },
+    Confirm(Question),
     /// Send these, then back to the dashboard.
     Leave(Vec<Request>),
     /// To the player.
@@ -198,6 +199,11 @@ impl Logbook {
             return Some(true);
         }
         (!self.me.is_empty()).then(|| c.holder.id == self.me)
+    }
+
+    /// Who else is logging the mag: a change of this logger's would be refused.
+    pub fn taken(&self) -> Option<&Claim> {
+        self.mag()?.claim.as_ref().filter(|c| self.is_mine(c) != Some(true))
     }
 
     pub fn clip(&self) -> Option<&ClipRow> {

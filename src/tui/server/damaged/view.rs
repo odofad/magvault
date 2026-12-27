@@ -24,7 +24,11 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     let can = !app.producer && app.damaged_mag().is_some_and(Damaged::can_mend);
     let looked = app.damaged_mag().is_some_and(|m| m.damage.step == Step::Looked);
     let now = [
-        if can { "Enter put the files back" } else { "" },
+        match app.damaged_mag() {
+            Some(m) if can && m.only_records() => "Enter put the record right",
+            _ if can => "Enter put the files back",
+            _ => "",
+        },
         if looked && !app.producer { "v check the copies again" } else { "" },
         if app.data.damaged.mags.len() > 1 { "Tab next mag" } else { "" },
     ];
@@ -60,10 +64,14 @@ fn file_lines(m: &Damaged, (w, h): (usize, usize)) -> Vec<Line<'static>> {
     // Two rows a file; what follows needs about nine.
     let shown = (h.saturating_sub(l.len() + 9) / 2).max(1);
     for f in m.files.iter().take(shown) {
-        let mark = if f.what.damaged() { (FAILED, bad()) } else { (LOOK, look_mark()) };
-        let name = crate::util::esc(&crate::util::cut_left(&f.rel, w.saturating_sub(6)));
+        let (mark, says) = match f.what {
+            What::CatalogueWrong if m.is_mended() => ((DONE, good()), "its record was put right"),
+            what if what.damaged() => ((FAILED, bad()), what.says()),
+            what => ((LOOK, look_mark()), what.says()),
+        };
+        let name = crate::util::cut_left(&f.name(), w.saturating_sub(6));
         l.push(Line::from(vec![Span::styled(format!("  {} ", mark.0), mark.1), Span::raw(name)]));
-        l.push(Line::styled(format!("      {}", crate::util::cut(f.what.says(), w.saturating_sub(7))), dim()));
+        l.push(Line::styled(format!("      {}", crate::util::cut(says, w.saturating_sub(7))), dim()));
     }
     if m.files.len() > shown {
         l.push(Line::styled(format!("      and {} more", m.files.len() - shown), dim()));
@@ -119,7 +127,9 @@ fn copy_lines(app: &App, m: &Damaged, w: usize) -> Vec<Line<'static>> {
         l.push(Line::raw(""));
     }
     if m.damaged() == 0 {
-        l.extend(nothing_offered(m, w));
+        l.extend(only_a_list(m, w));
+    }
+    if m.to_mend() == 0 {
         return l;
     }
     l.extend(list(app, m));
@@ -139,8 +149,11 @@ fn list(app: &App, m: &Damaged) -> Vec<Line<'static>> {
             Span::raw(says),
         ])
     };
-    let here = format!("{} damaged", n_files(m.damaged()));
-    let mut l = vec![row(false, "On this server", FAILED, bad(), here)];
+    let mut l = vec![if m.only_records() {
+        row(false, "On this server", LOOK, look_mark(), format!("the record of {} is wrong", n_files(m.records())))
+    } else {
+        row(false, "On this server", FAILED, bad(), format!("{} damaged", n_files(m.damaged())))
+    }];
     for c in &m.copies {
         let (mark, style) = match c.state {
             State::Good => (DONE, good()),
@@ -148,13 +161,16 @@ fn list(app: &App, m: &Damaged) -> Vec<Line<'static>> {
             State::Bad => (FAILED, bad()),
             State::Away => (NOT_YET, dim()),
         };
-        l.push(row(at.as_ref() == Some(&c.source), &c.name(), mark, style, c.says(m.damaged())));
+        l.push(row(at.as_ref() == Some(&c.source), &c.name(), mark, style, m.copy_says(c)));
     }
     l
 }
 
 /// Under the copies: what Enter does, or which zmag to dock.
 fn what_to_do(app: &App, m: &Damaged, w: usize) -> Vec<Line<'static>> {
+    if m.only_records() {
+        return record_to_do(app, m, w);
+    }
     let mut l = Vec::new();
     if !m.can_mend() {
         let dock = m.to_dock();
@@ -187,8 +203,35 @@ fn what_to_do(app: &App, m: &Damaged, w: usize) -> Vec<Line<'static>> {
     l
 }
 
+/// The same for a mag whose files are good and whose record is wrong.
+fn record_to_do(app: &App, m: &Damaged, w: usize) -> Vec<Line<'static>> {
+    let dock = m.to_dock();
+    let (head, rest) = match app.damaged_copy().filter(|c| c.good > 0) {
+        Some(c) => (
+            format!(
+                "Enter puts the record of {} right, from the card's own list; {} holds the same.",
+                n_files(usize::try_from(c.good).unwrap_or_default()),
+                c.name()
+            ),
+            "No file is touched. Then the whole mag is checked.",
+        ),
+        None if dock.is_empty() => (
+            "No zmag holds a copy that agrees, so the record stays as it is.".into(),
+            "The record is changed only when a second copy says the same as the card's list.",
+        ),
+        None => (
+            format!("Dock {dock}."),
+            "Magvault compares its copy. The record is changed only when a second copy says the same as the card's list.",
+        ),
+    };
+    let mut l = text(&head, w, Style::default());
+    l.push(Line::raw(""));
+    l.extend(text(rest, w, dim()));
+    l
+}
+
 /// The files are not damaged: a list is wrong, or a file is not from the card.
-fn nothing_offered(m: &Damaged, w: usize) -> Vec<Line<'static>> {
+fn only_a_list(m: &Damaged, w: usize) -> Vec<Line<'static>> {
     let any = |what| m.files.iter().any(|f| f.what == what);
     let mut l = Vec::new();
     let mut say = |head: &str, rest: &str| {
@@ -198,10 +241,7 @@ fn nothing_offered(m: &Damaged, w: usize) -> Vec<Line<'static>> {
         l.push(Line::raw(""));
     };
     if any(What::CatalogueWrong) {
-        say(
-            "The files match the card.",
-            "The server's record of this mag is what is wrong. Nothing in the mag is touched, and nothing is lost.",
-        );
+        say("The files match the card.", "The server's record of this mag is what is wrong. Nothing is lost.");
     }
     if any(What::ListWrong) {
         say(
@@ -227,7 +267,13 @@ fn mended_lines(m: &Damaged, w: usize) -> Vec<Line<'static>> {
     let mut l = vec![Line::raw("")];
     l.extend(text(&format!("Mended {}", crate::time::stored_when(&m.damage.mended_at)), w, bold()));
     l.push(Line::raw(""));
-    l.extend(marked(DONE, good(), &format!("{} put back from {from}", n_files(n)), w));
+    if n > 0 {
+        l.extend(marked(DONE, good(), &format!("{} put back from {from}", n_files(n)), w));
+    }
+    if m.records() > 0 {
+        let right = format!("The record of {} put right, from the card's own list", n_files(m.records()));
+        l.extend(marked(DONE, good(), &right, w));
+    }
     l.extend(marked(DONE, good(), &format!("All {} files match the card", m.all), w));
     for z in &m.to_check {
         l.extend(marked(NOT_YET, dim(), &format!("The copy on {z} is still to be checked, when that is docked"), w));
@@ -277,6 +323,9 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  checked out, so a second failure loses nothing. When no good copy is here, dock a",
         "  zmag that has one: the files are then put back by themselves.",
         "",
+        "  When a file matches the card and only the server's record is wrong, Enter puts the",
+        "  record right, as long as a docked zmag holds the same file.",
+        "",
         "  r read again · Esc dashboard",
         "",
     ];
@@ -306,17 +355,35 @@ mod tests {
     }
 
     #[test]
-    fn a_wrong_list_offers_nothing() {
+    fn a_wrong_record_is_put_right_only_with_a_zmag_that_agrees() {
         use crate::zmag::mend::store::What;
         let mut m = fixtures::damaged();
-        m.copies.clear();
+        m.copies.retain(|c| c.source == "zmag-03");
+        m.copies[0].good = 1;
         m.files.truncate(1);
         m.files[0].what = What::CatalogueWrong;
-        let mut a = with(m);
+        let mut a = with(m.clone());
         let s = screen(&a, 120, 36);
-        assert!(s.contains("The files match the card.") && s.contains("nothing is lost"), "{s}");
+        for want in ["The files match the card.", "the record of 1 file is wrong", "docked · holds the same file"] {
+            assert!(s.contains(want), "misses {want:?}\n{s}");
+        }
+        assert!(s.contains("Enter put the record right") && s.contains("No file is touched."), "{s}");
         press(&mut a, &[key(KeyCode::Enter)]);
-        assert!(a.popup.is_none() && a.status.as_ref().unwrap().text.contains("no good copy"));
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("Put the server's record of 1 file right?") && s.contains("Enter put it right"), "{s}");
+        assert!(matches!(press(&mut a, &[key(KeyCode::Enter)]).as_slice(), [Action::Submit(_)]));
+        // It is done.
+        let mut done = m.clone();
+        (done.damage.step, done.damage.source) = (Step::Mended, "zmag-03".into());
+        let s = screen(&with(done), 120, 36);
+        assert!(s.contains("The record of 1 file put right") && s.contains("its record was put right"), "{s}");
+        assert!(!s.contains("0 files"), "{s}");
+        // Without a second copy nothing is offered.
+        m.copies.clear();
+        let mut a = with(m);
+        assert!(screen(&a, 120, 36).contains("the record stays as it is"));
+        press(&mut a, &[key(KeyCode::Enter)]);
+        assert!(a.popup.is_none() && a.status.as_ref().unwrap().text.contains("no zmag holds a copy that agrees"));
     }
 
     #[test]

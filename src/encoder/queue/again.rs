@@ -21,7 +21,11 @@ pub struct Every320p {
 impl Every320p {
     /// `12 320p jobs, 340 clips`.
     pub fn count(&self) -> String {
-        format!("{} 320p job(s), {} clip(s)", self.jobs.len(), self.clips)
+        format!(
+            "{jobs}, {clips}",
+            jobs = crate::util::count(self.jobs.len(), "320p job"),
+            clips = crate::util::count(self.clips, "clip")
+        )
     }
 
     /// What stays as it is, and why; empty when nothing does.
@@ -29,12 +33,15 @@ impl Every320p {
         let mut out = Vec::new();
         if self.away > 0 {
             out.push(format!(
-                "{} mag(s) not on the server keep the proxies they have; re-queue theirs when they are back",
-                self.away
+                "nothing for {mags} not on the server: the proxies stay as they are; re-queue when the footage is back",
+                mags = crate::util::count(self.away, "mag")
             ));
         }
         if self.running > 0 {
-            out.push(format!("{} job(s) running now go on; re-queue them when they have ended", self.running));
+            out.push(format!(
+                "{jobs} running now, and left to end; re-queue after that",
+                jobs = crate::util::count(self.running, "job")
+            ));
         }
         out
     }
@@ -111,9 +118,11 @@ mod tests {
     #[test]
     fn what_is_left_is_said_with_its_reason() {
         let mut e = Every320p { jobs: vec!["a".into(), "b".into()], clips: 9, ..Every320p::default() };
-        assert_eq!((e.count().as_str(), e.left().len()), ("2 320p job(s), 9 clip(s)", 0));
+        assert_eq!((e.count().as_str(), e.left().len()), ("2 320p jobs, 9 clips", 0));
         (e.away, e.running) = (3, 1);
         let left = e.left();
-        assert!(left[0].starts_with("3 mag(s) not on the server keep") && left[1].starts_with("1 job(s) running now"));
+        assert!(
+            left[0].starts_with("nothing for 3 mags not on the server") && left[1].starts_with("1 job running now")
+        );
     }
 }

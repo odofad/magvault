@@ -55,7 +55,7 @@ pub(super) fn job(n: u8, kind: &str, status: &str, folder: &str) -> crate::encod
         clips_done: if status == "running" { 1 } else { 0 },
         progress: if status == "running" { 37 } else { 0 },
         error: if status == "failed" {
-            "1 of 4 clip(s) failed; first: A001.mov: Unknown encoder 'nope'".into()
+            "1 of 4 clips failed; first: A001.mov: Unknown encoder 'nope'".into()
         } else {
             String::new()
         },
@@ -88,7 +88,7 @@ fn encoder_queue_and_actions() {
     for want in [
         "Queue · running · depth 1",
         "Active",
-        "37%  1/4 clip(s)",
+        "37%  1/4 clips",
         "Waiting",
         "2026-12-02_A002",
         "prio +0",

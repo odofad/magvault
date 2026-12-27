@@ -57,7 +57,10 @@ pub fn grant_bins(bins: &Path) -> Result<Vec<String>> {
                 .map_err(|e| Error::new(format!("cannot set the mode of {}: {e}", f.display())))?;
         }
     }
-    out.push(format!("{} export(s) already in the bins granted too", exports.len()));
+    out.push(format!(
+        "{exports} already in the bins granted too",
+        exports = crate::util::count(exports.len(), "export")
+    ));
     for o in &others {
         let name = o.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         out.push(format!("{name}: not an export (no export card Magvault reads), left as it is"));

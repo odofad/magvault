@@ -100,7 +100,9 @@ pub(super) fn project_log(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCod
     let [key] = cli.positional.as_slice() else { bail!("project-log needs one project name or UUID") };
     let db = db::Db::open_readonly(&cfg.paths.db_file())?;
     let rows = projects::store::by_id_or_name(&db, key)?;
-    let [p] = rows.as_slice() else { bail!("{} project(s) match {key:?}; use the UUID", rows.len()) };
+    let [p] = rows.as_slice() else {
+        bail!("{projects} match {key:?}; use the UUID", projects = crate::util::count(rows.len(), "project"))
+    };
     println!("project {}  requires {}", util::esc(&p.name), p.requirements.display());
     let log = projects::store::all_log_lines(&db, &p.id)?;
     if log.is_empty() {

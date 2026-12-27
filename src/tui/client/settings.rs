@@ -135,7 +135,7 @@ mod tests {
         // The path is cut on screen when the test's folder path is long: read it from the row.
         assert!(a.settings.rows[0].value.ends_with("client-proxies"), "{}", a.settings.rows[0].value);
         for want in [
-            "Settings  ·  CLIENT VIEW",
+            "MAGVAULT   Settings",
             "Client settings",
             "proxy cache",
             "fetch        as-you-play",

@@ -1,11 +1,11 @@
 //! The client's Settings screen (docs/mockups/settings.md, client): 1 Client settings on
-//! the left, 2 Selected setting on the right. The header says CLIENT VIEW so it is not
-//! taken for the server's screen.
+//! the left, 2 Selected setting on the right.
 
 use super::*;
 use crate::config::roots::RootCheck;
 use crate::config::{AUTOPLAY, MIRROR_PROJECTS, PLAYING_KEYS, PROXY_CACHE, PROXY_CACHE_GB, PROXY_FETCH, SERVER_HOST};
 use crate::tui::client::settings::label;
+use crate::tui::question;
 use crate::tui::settings::{Discard, Edit, Row};
 use crate::tui::widgets::{
     bad, cut, dim, good, key_words, needs_look_rows, next_keys, popup_frame, sel, show_keys, wrap,
@@ -49,7 +49,7 @@ fn check_words(r: &Row) -> (String, Style) {
 pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let [head, body, keys] =
         Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
-    header(f, head, "Settings  ·  CLIENT VIEW", app);
+    header(f, head, "Settings", app);
     let s = &app.settings;
     let wide = area.width >= 150;
     let [left, right] =
@@ -96,7 +96,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
             Line::raw(""),
             Line::raw(format!("  Discard changes and {what}?")),
             Line::raw(""),
-            key_words("  y discard · n / Esc keep editing"),
+            question::keys("discard them", "keep editing"),
         ];
         popup_frame(f, area, "Discard changes?", lines, 56);
     }
@@ -174,7 +174,7 @@ mod tests {
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&a, w, h, "client-settings-errors");
             for want in [
-                "Settings  ·  CLIENT VIEW",
+                "Settings",
                 "▶ proxy cache  client-proxies",
                 "no server: offline only",
                 "✖ a user name",

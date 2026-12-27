@@ -25,8 +25,8 @@ impl App {
         match self.log.key(k)? {
             Do::Send(reqs, load) => Some(Action::LogSend(reqs, load)),
             Do::Submit(reqs) => Some(Action::Submit(reqs)),
-            Do::Confirm { text, reqs } => {
-                self.popup = Some(Popup::Confirm { text, reqs });
+            Do::Confirm(ask) => {
+                self.popup = Some(Popup::Confirm(ask));
                 None
             }
             Do::Leave(reqs) if reqs.is_empty() && !self.requests.unwaited_open() => {

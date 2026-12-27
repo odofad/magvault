@@ -135,10 +135,17 @@ fn reload(cfg: &Config, app: &mut App) {
     }
 }
 
+/// serve's answer to a request, if it is there, with the mags in it as a screen names them.
+fn result(cfg: &Config, id: &str) -> Option<projects::Outcome> {
+    let mut o = projects::result(cfg, id)?;
+    o.message = crate::mag::names::in_answer(cfg, &o.message, crate::mag::shown::on_screen);
+    Some(o)
+}
+
 /// serve's answers to the batch that waits: shown once all are in, then what was kept
 /// while waiting is sent, in order; or no answer in time.
 fn take_answers(cfg: &Config, app: &mut App) {
-    let answer = |id: &str| projects::result(cfg, id);
+    let answer = |id: &str| result(cfg, id);
     if let Some(end) = app.requests.batch_end(answer, Instant::now(), ANSWER_WAIT) {
         batch_ended(cfg, app, end);
     }
@@ -258,7 +265,7 @@ fn log_send(cfg: &Config, app: &mut App, reqs: &[Request]) {
 
 /// Logging: serve's answers to what was sent, as they arrive.
 fn log_answers(cfg: &Config, app: &mut App) {
-    let answer = |id: &str| projects::result(cfg, id);
+    let answer = |id: &str| result(cfg, id);
     let action = match app.requests.unwaited_end(answer, Instant::now(), ANSWER_WAIT) {
         None => return,
         Some(UnwaitedEnd::TimedOut) => return app.log_timed_out(ANSWER_WAIT.as_secs()),

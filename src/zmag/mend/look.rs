@@ -40,6 +40,8 @@ struct Matches {
 impl Matches {
     const NEITHER: Matches = Matches { catalogue: false, card: false };
     const BOTH: Matches = Matches { catalogue: true, card: true };
+    /// The file is good and its record is wrong.
+    const CARD: Matches = Matches { catalogue: false, card: true };
 }
 
 impl Lists {
@@ -63,6 +65,11 @@ impl Lists {
             catalogue: self.catalogue.get(rel).is_some_and(|(size, sha)| *size == h.bytes && *sha == h.sha256),
             card: self.card.as_ref().is_some_and(|c| c.get(rel).is_some() && c.get(rel) == h.c4.as_ref()),
         }
+    }
+
+    /// The file is as the card had it, and the catalogue says otherwise.
+    pub fn only_the_record_is_wrong(&self, rel: &str, h: &FileHashes) -> bool {
+        self.compare(rel, h) == Matches::CARD
     }
 
     /// Every file either list names.
@@ -147,7 +154,7 @@ pub fn server(dir: &Path, lists: &Lists, meter: &mut Meter) -> Result<Vec<FileDa
                 None => Some(What::Unreadable),
                 Some(h) => match lists.compare(rel, &h) {
                     Matches::BOTH => None,
-                    Matches { catalogue: false, card: true } => Some(What::CatalogueWrong),
+                    Matches::CARD => Some(What::CatalogueWrong),
                     // Without any card list the catalogue alone says nothing is wrong here;
                     // that the list is gone is said of the list.
                     Matches { catalogue: true, .. } => lists.card.is_some().then_some(What::ListWrong),
@@ -191,20 +198,26 @@ fn key(path: &Path) -> Option<(u64, i64, i64, u64)> {
 /// first where all of them are good, then every zmag.
 pub struct Copies<'a> {
     lists: &'a Lists,
-    /// The damaged files, by name.
+    /// The files to mend, by name.
     pub want: Vec<&'a str>,
+    /// Those of them that are good on the server, with a wrong record.
+    records: BTreeSet<&'a str>,
     seen: Read,
 }
 
 impl<'a> Copies<'a> {
     /// `dir`: the mag on the server, whose damaged files are known to be bad.
     pub fn new(lists: &'a Lists, damaged: &'a [FileDamage], dir: &Path) -> Copies<'a> {
-        let want: Vec<&str> = damaged.iter().filter(|f| f.what.damaged()).map(|f| f.rel.as_str()).collect();
-        let seen = want.iter().filter_map(|r| key(&dir.join(r))).map(|k| (k, Matches::NEITHER)).collect();
-        Copies { lists, want, seen }
+        let want: Vec<&str> = damaged.iter().filter(|f| f.what.mendable()).map(|f| f.rel.as_str()).collect();
+        let wrong = damaged.iter().filter(|f| f.what == What::CatalogueWrong);
+        let records: BTreeSet<&str> = wrong.map(|f| f.rel.as_str()).collect();
+        let known = |r: &str| if records.contains(r) { Matches::CARD } else { Matches::NEITHER };
+        let seen = want.iter().filter_map(|r| Some((key(&dir.join(r))?, known(r)))).collect();
+        Copies { lists, want, records, seen }
     }
 
-    /// The damaged files that are good in `s`.
+    /// The files to mend that are good in `s`: they match both lists, and one whose record is
+    /// wrong matches the card's.
     ///
     /// # Errors
     /// serve is stopping.
@@ -218,7 +231,12 @@ impl<'a> Copies<'a> {
             } else {
                 match there.get(rel) {
                     None => false,
-                    Some(path) => self.compare(s, rel, path, meter)? == Matches::BOTH,
+                    // A snapshot has the server's own file, not a second one that agrees.
+                    Some(_) if s.kind == Kind::Snapshot && self.records.contains(rel) => false,
+                    Some(path) => {
+                        let good = if self.records.contains(rel) { Matches::CARD } else { Matches::BOTH };
+                        self.compare(s, rel, path, meter)? == good
+                    }
                 }
             };
             if fine {
@@ -268,7 +286,8 @@ impl<'a> Copies<'a> {
     /// serve is stopping.
     pub fn all(&mut self, sources: &[Source], meter: &mut Meter, now: &str) -> Result<Vec<MagCopy>> {
         let mut out: Vec<MagCopy> = Vec::new();
-        for s in sources {
+        let only_records = self.want.iter().all(|r| self.records.contains(r));
+        for s in sources.iter().filter(|s| !only_records || s.kind == Kind::Zmag) {
             let enough = s.kind == Kind::Snapshot && out.iter().any(|c| c.state == State::Good);
             if !enough {
                 out.push(self.look(s, meter, now)?);
@@ -332,7 +351,7 @@ mod tests {
                 ("A/notes.txt".into(), What::NotFromCard)
             ]
         );
-        assert_eq!(b.copies(), [], "there is nothing to put back");
+        assert_eq!(b.copies(), [], "a snapshot is no second copy, and there is nothing to put back");
         assert!(b.ask("auto-a").is_err() && b.whole());
         assert!(b.mag.join("A/notes.txt").is_file(), "named and left");
     }

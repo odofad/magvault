@@ -8,7 +8,11 @@ use super::*;
 pub fn hash_source(probe: &Probe, ui: &dyn Ui) -> Result<Vec<Hashed>> {
     crate::log::dbg(
         "hash",
-        &format!("start SHA-256 + C4 of {} file(s), {}", probe.files.len(), human(probe.total_bytes)),
+        &format!(
+            "start SHA-256 + C4 of {files}, {}",
+            human(probe.total_bytes),
+            files = crate::util::count(probe.files.len(), "file")
+        ),
     );
     let mut prog = Progress::new(ui, "hashing ", probe.total_bytes);
     let mut hashes: Vec<Hashed> = Vec::with_capacity(probe.files.len());
@@ -30,7 +34,7 @@ pub fn hash_source(probe: &Probe, ui: &dyn Ui) -> Result<Vec<Hashed>> {
         hashes.push(Hashed { sha256: h.sha256, c4: h.c4.unwrap_or_default() });
     }
     prog.finish();
-    crate::log::dbg("hash", &format!("end {} file(s) hashed", hashes.len()));
+    crate::log::dbg("hash", &format!("end {files} hashed", files = crate::util::count(hashes.len(), "file")));
     Ok(hashes)
 }
 
@@ -65,7 +69,12 @@ fn internal(rel: &str) -> bool {
 pub fn verify_tree(dir: &Path, expected: &[(&str, u64, &str)], label: &str, ui: &dyn Ui) -> Result<()> {
     crate::log::dbg(
         "verify",
-        &format!("start {} {} file(s) in {}", label.trim(), expected.len(), esc(&dir.display().to_string())),
+        &format!(
+            "start {} {files} in {}",
+            label.trim(),
+            esc(&dir.display().to_string()),
+            files = crate::util::count(expected.len(), "file")
+        ),
     );
     let r = verify_tree_inner(dir, expected, label, ui);
     crate::log::dbg(

@@ -10,6 +10,7 @@ pub(super) mod view;
 use super::{Action, App, Popup, Screen};
 use crate::projects::{Request, RequestAction};
 use crate::tui::nav;
+use crate::tui::question::Question;
 use crate::tui::widgets::Note;
 use crate::zmag::mend::shown::{n_files, Damaged};
 use crate::zmag::mend::store::{MagCopy, State, Step};
@@ -102,22 +103,32 @@ impl App {
     fn mend(&mut self) -> Option<Action> {
         let m = self.may_act()?;
         let (id, name, can, dock) = (m.id.clone(), m.name.clone(), m.can_mend(), m.to_dock());
+        let record = m.only_records();
         let c = self.damaged_copy().cloned();
         let why = match c {
             Some(c) if matches!(c.state, State::Good | State::Partly) => {
                 let n = usize::try_from(c.good).unwrap_or_default();
-                let text = vec![
-                    format!("Put {} back from {}?", n_files(n), copy_in_text(&c)),
-                    name,
-                    "The damaged files are kept aside until the whole mag has been checked.".into(),
-                ];
-                self.popup = Some(Popup::Confirm { text, reqs: vec![Request::mag_mend(&id, &c.source).ok()?] });
+                let (ask, then, yes) = if record {
+                    let ask = format!("Put the server's record of {} right?", n_files(n));
+                    let then = format!("The card's own list and {} say the same. No file is touched.", c.name());
+                    (ask, then, "put it right")
+                } else {
+                    let ask = format!("Put {} back from {}?", n_files(n), copy_in_text(&c));
+                    let then = "The damaged files are kept aside until the whole mag has been checked.".into();
+                    (ask, then, "put them back")
+                };
+                self.popup = Some(Popup::Confirm(Question {
+                    text: vec![ask, name, then],
+                    yes,
+                    reqs: vec![Request::mag_mend(&id, &c.source).ok()?],
+                }));
                 return None;
             }
             Some(c) if c.state == State::Away => {
                 format!("{} is not docked; dock it, and Magvault compares its copy", c.name())
             }
             Some(_) if can => "that copy is not good; pick a good one".into(),
+            _ if record && dock.is_empty() => "no zmag holds a copy that agrees; the record stays".to_string(),
             _ if dock.is_empty() => "there is no good copy to put back".to_string(),
             _ => format!("no good copy is here; dock {dock}"),
         };

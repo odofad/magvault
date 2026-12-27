@@ -573,6 +573,16 @@ pub fn insert_file(db: &Db, f: &NewFile) -> Result<()> {
     .map(drop)
 }
 
+/// What a file and its clip have, when the record of it was wrong (PLAN.md D66).
+///
+/// # Errors
+/// A database error; call it in a transaction.
+pub fn set_file_hash(db: &Db, mag: &str, rel: &str, size: u64, sha256: &str) -> Result<()> {
+    let to = [mag.into(), rel.into(), size.into(), sha256.into()];
+    db.execute("UPDATE files SET size = ?3, sha256 = ?4 WHERE mag_id = ?1 AND relative_path = ?2", &to)?;
+    db.execute("UPDATE clips SET size = ?3, checksum = ?4 WHERE mag_id = ?1 AND relative_path = ?2", &to).map(drop)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

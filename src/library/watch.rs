@@ -182,7 +182,11 @@ pub fn drop_deleted(cfg: &Config, db: &Db, log: &Log, e: &Export) -> Result<()> 
     }
     let n = store::drop_done(db, &e.id)?;
     if n > 0 {
-        let what = format!("the folder of {} is gone from the bins, with {n} mag(s) copied before", e.name);
+        let what = format!(
+            "the folder of {} is gone from the bins, with {mags} copied before",
+            e.name,
+            mags = crate::util::count(n, "mag")
+        );
         log.warn("export", &format!("{what}: it gets the mags still to copy"));
     }
     Ok(())
@@ -219,7 +223,13 @@ pub fn check_one(cfg: &Config, db: &Db, log: &Log, stop: &AtomicBool) -> Result<
     };
     store::set_checked(db, &e.id, &m.mag_id, &found, &super::export::now())?;
     if found.is_empty() {
-        log.info("export", &format!("full check of {what}: every hash is right ({} file(s))", files.len()));
+        log.info(
+            "export",
+            &format!(
+                "full check of {what}: every hash is right ({files})",
+                files = crate::util::count(files.len(), "file")
+            ),
+        );
     } else {
         log.warn("export", &format!("full check of {what}: changed: {found}"));
     }
@@ -319,7 +329,7 @@ mod tests {
         assert!(!store::get(&s.db, X).unwrap().unwrap().removed_at.is_empty());
         assert_eq!(store::mags(&s.db, X).unwrap().len(), 2, "still listed, with its mags");
         let msg = add(&s, B);
-        assert!(msg.contains("added to Cuts (1 mag(s))"), "{msg}");
+        assert!(msg.contains("added to Cuts (1 mag)"), "{msg}");
         assert!(hidden(&s.cfg, "Cuts").is_dir() && store::get(&s.db, X).unwrap().unwrap().removed_at.is_empty());
         look_now(&s);
         assert_eq!(removals(&s), 1, "on its way: not removed");
@@ -380,7 +390,7 @@ mod tests {
         let go = AtomicBool::new(false);
         assert!(!check_one(&s.cfg, &s.db, &log, &go).unwrap(), "only when asked");
         let msg = send(&s, &Request::export_check(X).unwrap()).unwrap();
-        assert!(msg.contains("full check of Cuts queued: 2 mag(s)"), "{msg}");
+        assert!(msg.contains("full check of Cuts queued: 2 mags"), "{msg}");
         assert!(check_one(&s.cfg, &s.db, &log, &AtomicBool::new(true)).unwrap());
         assert_eq!(mag(&s, A).hash_error, "", "cut short: still asked for");
         while check_one(&s.cfg, &s.db, &log, &go).unwrap() {}

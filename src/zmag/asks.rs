@@ -152,7 +152,11 @@ pub fn cancel(db: &Db, id: &str, by: &str, now: &str) -> Result<String> {
     }
     set_pull(db, id, PullStatus::Cancelled, None, Some(&format!("cancelled by {by}")), now)?;
     let others = open.iter().filter(|o| o.mag_id == p.mag_id && o.id != p.id).count();
-    let rest = if others > 0 { format!("; {others} other request(s) for it still wait") } else { String::new() };
+    let rest = if others > 0 {
+        format!("; still waiting for it: {requests}", requests = crate::util::count(others, "other request"))
+    } else {
+        String::new()
+    };
     Ok(format!("the pull of {} {} is cancelled{rest}", p.folder, p.asked()))
 }
 
@@ -280,7 +284,7 @@ mod tests {
         assert_eq!(
             cancel(&s.db, &of(0), "magvault", T).unwrap(),
             format!(
-                "the pull of {} asked by program speciesnet is cancelled; 1 other request(s) for it still wait",
+                "the pull of {} asked by program speciesnet is cancelled; still waiting for it: 1 other request",
                 folder(0)
             )
         );

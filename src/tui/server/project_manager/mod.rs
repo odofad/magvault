@@ -4,6 +4,7 @@
 use super::*;
 use crate::tui::forms::ReqField;
 use crate::tui::nav;
+use crate::tui::question::Question;
 
 pub mod view;
 
@@ -74,9 +75,9 @@ impl App {
                     }
                     // serve refuses it: said before the question, in serve's words.
                     ('c', true, Kind::Temp) if p.mags > 0 => Popup::Message(vec![format!(
-                        "{} holds {} mag(s); a temp with mags is merged (m) or approved (a), not closed.",
+                        "{} holds {mags}; a temp with mags is merged (m) or approved (a), not closed.",
                         p.label(),
-                        p.mags
+                        mags = crate::util::count(p.mags, "mag")
                     )]),
                     ('c', _, _) => {
                         let action = if p.open { RequestAction::Close } else { RequestAction::Reopen };
@@ -86,7 +87,11 @@ impl App {
                         } else {
                             format!("Reopen {}? It is offered at ingest again.", p.label())
                         };
-                        Popup::Confirm { text: vec![what], reqs: vec![r] }
+                        Popup::Confirm(Question {
+                            text: vec![what],
+                            yes: if p.open { "close it" } else { "reopen it" },
+                            reqs: vec![r],
+                        })
                     }
                     ('e', false, _) => {
                         Popup::Message(vec![format!("{} is closed; reopen it (c) to change it.", p.label())])
@@ -125,8 +130,9 @@ impl App {
                 let mut text = vec![
                     format!("Merge {} into {}?", temp.label(), target.name),
                     format!(
-                        "Its {} mag(s) move to {}; their cards are rewritten; the temp is closed.",
-                        temp.mags, target.name
+                        "Its {mags} move to {}; their cards are rewritten; the temp is closed.",
+                        target.name,
+                        mags = crate::util::count(temp.mags, "mag")
                     ),
                 ];
                 if !target.requirements.is_empty() && target.requirements != temp.requirements {
@@ -137,7 +143,7 @@ impl App {
                         target.name
                     ));
                 }
-                self.popup = Some(Popup::Confirm { text, reqs: vec![r] });
+                self.popup = Some(Popup::Confirm(Question { text, yes: "merge them", reqs: vec![r] }));
                 None
             }
             _ => {
@@ -286,11 +292,11 @@ mod tests {
         press(&mut a, &[key(KeyCode::Esc)]);
         // The temp: merge into the open real project, confirm, send.
         press(&mut a, &[key(KeyCode::Down), ch('m')]);
-        assert!(screen(&a, 120, 36).contains("Merge Night (T) (2 mag(s)) into:"));
+        assert!(screen(&a, 120, 36).contains("Merge Night (T) (2 mags) into:"));
         press(&mut a, &[key(KeyCode::Enter)]);
         let s = screen(&a, 120, 36);
-        assert!(s.contains("Merge Night (T) into ACME?") && s.contains("y Send to serve"), "{s}");
-        let acts = press(&mut a, &[ch('y')]);
+        assert!(s.contains("Merge Night (T) into ACME?") && s.contains("Enter merge them"), "{s}");
+        let acts = press(&mut a, &[key(KeyCode::Enter)]);
         let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!(
             (
@@ -303,7 +309,7 @@ mod tests {
         // A temp with mags is not closed: said at once, no question.
         press(&mut a, &[ch('c')]);
         assert!(
-            matches!(&a.popup, Some(Popup::Message(m)) if m[0] == "Night (T) holds 2 mag(s); a temp with mags is merged (m) or approved (a), not closed."),
+            matches!(&a.popup, Some(Popup::Message(m)) if m[0] == "Night (T) holds 2 mags; a temp with mags is merged (m) or approved (a), not closed."),
             "{:?}",
             a.popup
         );
@@ -332,14 +338,14 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("Discard what was typed in Edit"), "{}", screen(&a, 120, 36));
         press(&mut a, &[ch('n')]);
         assert!(matches!(&a.popup, Some(Popup::Form(f)) if f.name.ends_with('Z')), "back to the form, text kept");
-        press(&mut a, &[key(KeyCode::Esc), ch('y')]);
+        press(&mut a, &[key(KeyCode::Esc), key(KeyCode::Enter)]);
         assert!(a.popup.is_none(), "discarded");
         press(&mut a, &[ch('e'), key(KeyCode::Esc)]);
         assert!(a.popup.is_none(), "an unchanged form closes at once");
         // Close / reopen asks first.
         press(&mut a, &[key(KeyCode::Down), ch('c')]);
         assert!(
-            matches!(&a.popup, Some(Popup::Confirm { text, reqs }) if text[0].starts_with("Reopen Old?") && reqs[0].action == RequestAction::Reopen)
+            matches!(&a.popup, Some(Popup::Confirm(q)) if q.text[0].starts_with("Reopen Old?") && q.reqs[0].action == RequestAction::Reopen)
         );
         assert!(press(&mut a, &[key(KeyCode::Esc)]).is_empty() && a.popup.is_none());
     }

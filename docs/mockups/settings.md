@@ -220,7 +220,7 @@ Server (admin only):
 - The ten roots are `path.conf`'s required roots. Checks: `✓ exists` (and writable by this account), `+ will be created` (the nearest existing folder is writable), `✖` what is wrong (no value, not a folder, a folder where a telemetry file goes, not writable, cannot be created). Telemetry roots are files: the save creates their folder.
 - A changed value is marked `*`; the header says `unsaved changes`.
 - Ctrl+S sends the changed roots to serve in one `settings-save` request; serve checks them again, writes only those lines of `path.conf` (comments and other keys kept), creates missing folders, logs it and answers. A save moves no data; serve is restarted to use the new roots (the answer says so).
-- Ctrl+S with an error says why in the status line, with nothing changed it says `nothing to save`. `r` and Esc ask "Discard changes?" (y / n) when something is unsaved.
+- Ctrl+S with an error says why in the status line, with nothing changed it says `nothing to save`. `r` and Esc ask "Discard changes?" (Enter yes, Esc not now) when something is unsaved.
 - No Tab: the right pane only shows. The title is `Settings (admin)`; the account and serve state are in the usual header. `magvault.conf` says that it is changed in the file itself.
 
 Client:

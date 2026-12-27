@@ -196,7 +196,8 @@ pub fn seal_committed(cfg: &Config, db: &Db, log: &Log) {
         log.info(
             "system",
             &format!(
-                "{n} mag folder(s) sealed ({moved} from the upload account, {closed} of serve's own that others could enter)"
+                "{folders} sealed ({moved} from the upload account, {closed} of serve's own that others could enter)",
+                folders = crate::util::count(n, "mag folder")
             ),
         );
     }
@@ -385,7 +386,7 @@ mod tests {
         seal_committed(&s.cfg, &s.db, &s.log);
         assert!(dir.join("A/C1.MP4").is_file());
         let text = testkit::log_text(&s.cfg.paths.logs);
-        assert_eq!(text.matches("1 mag folder(s) sealed").count(), 2, "{text}");
+        assert_eq!(text.matches("1 mag folder sealed").count(), 2, "{text}");
         seal_committed(&s.cfg, &s.db, &s.log);
         assert_eq!(testkit::log_text(&s.cfg.paths.logs), text, "nothing left to seal, nothing said");
     }

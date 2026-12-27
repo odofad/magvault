@@ -375,7 +375,7 @@ magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not
 | `export-started` | `export`, `export_id`, `export_path`, `mag` (its folder), `clips` (that mag's), `cold_pulls` (`1` for a cold mag), `by`; one per mag added the first time (a mag added again is checked: no event) |
 | `export-removed` | `export`, `export_id`, `export_path`, `mags` (how many it had); its folder was deleted from the bins (D38), once |
 | `export-done` | `export`, `export_id`, `export_path`, `mags` (how many); when the last mag on the export is copied and checked (again after mags were added or copied again; a mag only checked, nothing copied, writes none unless it shows the export) |
-| `mag-mended` | `mag`, `mag_id`, `mag_path`, `files` (how many were put back), `from` (a snapshot or a zmag), `asked_by` (`docking`: a zmag that was docked mended it by itself); once the whole mag matches its card |
+| `mag-mended` | `mag`, `mag_id`, `mag_path`, `files` (how many were put back), `records` (how many files had a wrong record that was put right), `from` (a snapshot or a zmag), `asked_by` (`docking`: a zmag that was docked mended it by itself); once the whole mag matches its card |
 | `problem` | `kind` (`encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`, `proxy-broken`), `what`, and where it applies `mag`, `clip`, `zmag`, `drive`, `serial` |
 
 **Request order.** Every request writer takes the next number of its spool

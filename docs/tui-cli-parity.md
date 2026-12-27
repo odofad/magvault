@@ -28,7 +28,7 @@ New commands are additions and change no existing behaviour.
 | `d` | technical details on / off | — | n/a (display) |
 | `l` | open the Library | — | see Library screen (client) |
 | `s` | open Settings | — | see Settings screen (client) |
-| `g` `h` | Logging, Server dashboard | — | n/a (later phases, stub screens; Logging is on the server TUI first) |
+| `g` | Logging | — | done (its own table below) |
 | F1, `q` | help, quit | `--help` | n/a |
 | F2 in any help | the About page: version and commit, licence, third-party software (D44) | `magvault about`, `magvault --version` | same |
 
@@ -137,7 +137,7 @@ request to serve, as in the Project manager; a client keeps it in its outbox unt
 | Key | Action | CLI | Status |
 |---|---|---|---|
 | — | mags with logged counts and the complete mark; a mag's clips with their names, logging and notes | `magvault logging`, `logging show <mag>` | done |
-| `i` `p` `w` `b` `e` `o` `t`, `1`–`5`, `s` `a` `h` `g` `d`, `r` | a clip's fields (`log-items`) | `magvault logging set <mag> <clip> <field>=<value>…` | done |
+| `i` `p` `w` `b` `e` `o` `t`, `1`–`5`, `s` `a` `h` `g` `d`, `r`, `z` (slow motion) | a clip's fields (`log-items`) | `magvault logging set <mag> <clip> <field>=<value>…` | done |
 | `m`, `Shift+↓` | the same value on several clips | one `logging set` per clip | n/a (a script's loop) |
 | `Enter`, `n` | take what the clip before suggests; the next unlogged clip, in the next mag when this one has none | — | n/a (screen only) |
 | typing in the animals | search the species catalogue | `magvault logging species <words>` | done |

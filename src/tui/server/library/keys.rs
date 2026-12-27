@@ -55,8 +55,7 @@ impl App {
                 None
             }
             KeyCode::Char('x') => {
-                let (text, reqs) = self.lib.remove_ask()?;
-                self.popup = Some(Popup::Confirm { text, reqs });
+                self.popup = Some(Popup::Confirm(self.lib.remove_ask()?));
                 None
             }
             KeyCode::Char('e') => {
@@ -79,8 +78,8 @@ impl App {
         if self.busy() {
             return Some(None);
         }
-        if let Some((text, reqs)) = cancel {
-            self.popup = Some(Popup::Confirm { text, reqs });
+        if let Some(ask) = cancel {
+            self.popup = Some(Popup::Confirm(ask));
             return Some(None);
         }
         Some(self.bring_back())
@@ -138,8 +137,8 @@ impl App {
             return Some(self.lib.name_key(k, waiting).map(Action::Submit));
         }
         if self.lib.picker.is_some() {
-            if let Some((text, reqs)) = self.lib.picker_key(k) {
-                self.popup = Some(Popup::Confirm { text, reqs });
+            if let Some(ask) = self.lib.picker_key(k) {
+                self.popup = Some(Popup::Confirm(ask));
             }
             return Some(None);
         }
@@ -261,12 +260,12 @@ mod tests {
         assert!(a.popup.is_none() && a.lib.picker.is_some(), "kept: the filter may change");
         press(&mut a, &[key(KeyCode::Esc)]);
         assert!(a.lib.picker.is_none());
-        let (text, _) = a.lib.remove_ask().unwrap();
+        let text = a.lib.remove_ask().unwrap().text;
         press(&mut a, &[ch('x')]);
         assert!(
-            matches!(&a.popup, Some(Popup::Confirm { text: t, reqs }) if *t == text && reqs[0].action == RequestAction::MagRemove)
+            matches!(&a.popup, Some(Popup::Confirm(q)) if q.text == text && q.reqs[0].action == RequestAction::MagRemove)
         );
-        let acts = press(&mut a, &[ch('y')]);
+        let acts = press(&mut a, &[key(KeyCode::Enter)]);
         assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::MagRemove));
     }
 

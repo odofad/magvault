@@ -179,8 +179,7 @@ impl App {
                 let lines = vec![
                     format!("Destroy {} ?", snap.name),
                     format!("Frees about {}. This cannot be undone.", human(snap.used)),
-                    "Needs sudo password.   y confirm   n cancel".into(),
-                    String::new(),
+                    "The sudo password is asked next.".into(),
                 ];
                 self.zmag.ask = Some(Ask::Confirm { op: Op::Destroy(snap.name), lines });
             }
@@ -311,13 +310,13 @@ mod tests {
             "Confirm destroy",
             "Destroy zmag-02@auto-20251115-0200 ?",
             "Frees about 3.8 GB. This cannot be undone.",
-            "y confirm   n cancel",
+            "Enter destroy it   Esc keep it",
         ] {
             assert!(crate::tui::testing::row_has(&sc, want), "{want}\n{sc}");
         }
-        assert_eq!(one(&mut a, ch('n')), None);
+        assert_eq!(one(&mut a, key(KeyCode::Esc)), None);
         assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().text.ends_with("cancelled"));
-        press(&mut a, &[ch('x'), ch('y'), ch('x')]);
+        press(&mut a, &[ch('x'), key(KeyCode::Enter), ch('x')]);
         assert_eq!(
             one(&mut a, key(KeyCode::Enter)),
             Some(Action::Zmag(ZAct::Helper(Op::Destroy("zmag-02@auto-20251115-0200".into()), Some(Pw("x".into())))))

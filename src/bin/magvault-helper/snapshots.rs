@@ -195,7 +195,7 @@ fn clear(args: &[String]) {
         }
     }
     destroy(&go);
-    println!("{} daily snapshot(s) destroyed", go.len());
+    println!("daily snapshots destroyed: {}", go.len());
 }
 
 /// Run a snapshots verb. Returns false when it is not one.

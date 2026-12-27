@@ -13,6 +13,7 @@ use crate::projects::Request;
 use crate::tui::input::cycle_in;
 use crate::tui::library::{Library, Pane as LibPane, Selected};
 use crate::tui::nav;
+use crate::tui::question::Question;
 use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
@@ -68,7 +69,11 @@ pub fn load(cfg: &Config, b: &mut Bins) {
 pub fn refresh(cfg: &Config, app: &mut App) {
     load(cfg, &mut app.bins);
     let b = &app.bins;
-    let what = format!("read {} export(s) from {}", b.list.len(), cfg.paths.bins.display());
+    let what = format!(
+        "read {exports} from {}",
+        cfg.paths.bins.display(),
+        exports = crate::util::count(b.list.len(), "export")
+    );
     let line = match &b.error {
         Some(e) => format!("export bins not read: {e}"),
         None => format!("export bins refreshed: {what}"),
@@ -76,7 +81,7 @@ pub fn refresh(cfg: &Config, app: &mut App) {
     let logged = crate::log::Log::new(&cfg.paths.logs).try_write(crate::log::Level::Info, "bins", &line, &[]);
     let mut status = match &b.error {
         Some(e) => format!("not refreshed: {e}"),
-        None => format!("refreshed · {} export(s)", b.list.len()),
+        None => format!("refreshed · {exports}", exports = crate::util::count(b.list.len(), "export")),
     };
     if let Err(e) = logged {
         status.push_str(&format!(" (not logged: {e})"));
@@ -136,11 +141,15 @@ impl App {
             return None;
         };
         let text = vec![
-            format!("Read every file of {} ({copied} mag(s)) and check its hash?", b.name),
+            format!(
+                "Read every file of {} ({mags}) and check its hash?",
+                b.name,
+                mags = crate::util::count(copied, "mag")
+            ),
             "It can take long; copies go first. The result shows here and in the log.".into(),
         ];
         let reqs = vec![Request::export_check(id).ok()?];
-        self.popup = Some(super::Popup::Confirm { text, reqs });
+        self.popup = Some(super::Popup::Confirm(Question { text, yes: "check it", reqs }));
         None
     }
 
@@ -268,7 +277,7 @@ mod tests {
         press(&mut a, &[key(KeyCode::BackTab), key(KeyCode::BackTab)]);
         assert_eq!(a.bins.pane, Pane::Exports);
         assert!(matches!(press(&mut a, &[ch('r')]).as_slice(), [Action::BinsRefresh]));
-        a.status = Some(Note::good("refreshed · 3 export(s)".into()));
+        a.status = Some(Note::good("refreshed · 3 exports".into()));
         assert!(matches!(press(&mut a, &[key(KeyCode::Esc)]).as_slice(), [Action::Refresh]));
         assert_eq!(a.screen, Screen::Dashboard);
         assert!(a.status.is_none(), "the refresh line stays with the browser");
@@ -282,10 +291,10 @@ mod tests {
         press(&mut a, &[ch('e')]);
         refresh(&s.cfg, &mut a);
         assert_eq!(a.bins.list.len(), 1);
-        assert_eq!(a.status, Some(Note::good("refreshed · 1 export(s)".to_string())));
+        assert_eq!(a.status, Some(Note::good("refreshed · 1 export".to_string())));
         let log = crate::testkit::log_text(&s.cfg.paths.logs);
         assert!(
-            crate::tui::testing::row_has(&log, "INFO   bins      export bins refreshed: read 1 export(s) from "),
+            crate::tui::testing::row_has(&log, "INFO   bins      export bins refreshed: read 1 export from "),
             "{log}"
         );
         // An account that may not write the log: refreshed all the same, and it says so.
@@ -295,7 +304,7 @@ mod tests {
         refresh(&cfg, &mut a);
         let n = a.status.clone().unwrap();
         let (ok, line) = (n.ok(), n.text);
-        assert!(ok && line.starts_with("refreshed · 1 export(s) (not logged: "), "{line}");
+        assert!(ok && line.starts_with("refreshed · 1 export (not logged: "), "{line}");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
@@ -329,8 +338,8 @@ mod tests {
         assert!(a.bins.note.as_deref().unwrap().contains("admin only"));
         a.producer = false;
         press(&mut a, &[ch('v')]);
-        assert!(matches!(&a.popup, Some(Popup::Confirm { text, .. }) if text[0].contains("Bamba-Cutaways (1 mag(s))")));
-        let acts = press(&mut a, &[ch('y')]);
+        assert!(matches!(&a.popup, Some(Popup::Confirm(q)) if q.text[0].contains("Bamba-Cutaways (1 mag)")));
+        let acts = press(&mut a, &[key(KeyCode::Enter)]);
         assert!(
             matches!(acts.as_slice(), [Action::Submit(r)] if r[0] == Request { id: r[0].id.clone(), ..Request::export_check(X).unwrap() })
         );

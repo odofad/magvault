@@ -86,9 +86,9 @@ pub fn warn_stale_incoming(incoming: &Path, log: &Log, ui: &dyn Ui) {
         return;
     }
     let msg = format!(
-        "{} holds {} folder(s) from an interrupted ingest (not in mags/, not in the database; remove by hand)",
+        "{} holds {folders} from an interrupted ingest (not in mags/, not in the database; remove by hand)",
         incoming.display(),
-        items.len()
+        folders = crate::util::count(items.len(), "folder")
     );
     ui.say(&format!("warning: {}", esc(&msg)));
     for i in &items {

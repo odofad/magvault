@@ -186,10 +186,10 @@ pub fn walk(root: &Path) -> Result<Vec<ProbedFile>> {
     if !problems.is_empty() {
         let shown: Vec<String> = problems.iter().take(20).cloned().collect();
         crate::bail!(
-            "the source contains {} item(s) that cannot be ingested:\n  {}{}",
-            problems.len(),
+            "the source contains {items} that cannot be ingested:\n  {}{}",
             shown.join("\n  "),
-            if problems.len() > 20 { "\n  …" } else { "" }
+            if problems.len() > 20 { "\n  …" } else { "" },
+            items = crate::util::count(problems.len(), "item")
         );
     }
     files.sort_by(|a, b| a.rel.cmp(&b.rel));

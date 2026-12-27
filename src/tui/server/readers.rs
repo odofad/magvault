@@ -11,6 +11,7 @@ use super::*;
 use crate::config::Config;
 use crate::readers::Access;
 use crate::tui::nav;
+use crate::tui::question::{self, answer, Answer};
 use crate::tui::widgets::{bold, dim, good, needs_look_rows, sel, wrap_line, Note};
 use crate::zmag::helper::{Give, May, Op};
 
@@ -81,7 +82,11 @@ impl App {
             },
             Step::Account(text) => account_key(&mut r, text, k),
             Step::People(account) => people_key(&mut r, account, k),
-            Step::Remove(account) if k.code == KeyCode::Char('y') => check(r.access.remove(account)),
+            Step::Remove(account) if answer(k) == Answer::Yes => check(r.access.remove(account)),
+            Step::Remove(account) if answer(k) == Answer::NotYet => {
+                r.step = Step::Remove(account);
+                None
+            }
             Step::Remove(account) => {
                 r.error = Some(format!("{account} keeps its access; nothing was run"));
                 None
@@ -339,7 +344,7 @@ fn step_lines(r: &Readers) -> Vec<Line<'static>> {
         Step::Remove(account) => vec![
             Line::styled(format!("  Take read access from {account}?"), bold()),
             Line::raw(format!("  {}", crate::readers::also_ends(&r.access, account).unwrap_or_default())),
-            keys("  y take it · n / Esc keep it"),
+            question::keys("take it away", "keep it"),
         ],
         Step::Password(op, text) => super::zmag::password_lines(op, text),
         // The help has the whole popup.
@@ -406,9 +411,9 @@ mod tests {
         let mut a = open();
         press(&mut a, &[key(KeyCode::Down), ch('x')]);
         assert!(screen(&a, 120, 36).contains("Take read access from speciesnet?"));
-        assert!(press(&mut a, &[ch('n')]).is_empty());
+        assert!(press(&mut a, &[ch('n'), key(KeyCode::Esc)]).is_empty());
         assert!(screen(&a, 120, 36).contains("speciesnet keeps its access; nothing was run"));
-        let acts = press(&mut a, &[ch('x'), ch('y')]);
+        let acts = press(&mut a, &[ch('x'), key(KeyCode::Enter)]);
         assert_eq!(op(&acts), Op::ReadersRemove { account: "speciesnet".into(), event_folder: "/m".into() });
     }
 
@@ -483,9 +488,9 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("root can write everything of Magvault's"));
         let Some(Popup::Readers(r)) = &mut a.popup else { panic!() };
         let end = "speciesnet may read the mags, the proxies, the exports and the catalogue, from its next start";
-        r.done = Some(format!("1019 folder(s) and file(s) of the archive looked at, 1489 ACL entry(ies) set; {end}"));
+        r.done = Some(format!("folders and files of the archive looked at: 1019; ACL entries set: 1489; {end}"));
         let s = screen(&a, 120, 36);
-        assert!(s.contains("1489 ACL entry(ies) set") && s.contains("  next start "), "{s}");
+        assert!(s.contains("ACL entries set: 1489") && s.contains("  next start "), "{s}");
     }
 
     #[test]

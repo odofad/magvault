@@ -715,7 +715,9 @@ In the Mags pane:
 | `x` | Add a note to the mag |
 | `i` | On the server: the preview of an import for this mag (`Space` leaves an item out, `+` `-` change the minimum confidence, `Enter` applies, `Esc` closes) |
 
-The slow-motion correction and the camera operator have no key: `Tab` to the pane, `↑↓`, `Enter`.
+`z` turns slow motion on, off or automatic. The camera operator has no key: `Tab` to the Mag pane, `Enter`.
+
+While another logger has the mag, the Mag pane says who and until when, and the clip's pane shows no keys: a change would be refused. A note can always be added.
 
 **Only in Logging** `Space` plays (elsewhere it marks), the digits set the shot (elsewhere they jump to a pane), and `[` `]` `←` `→` move in the clip (elsewhere they change tab and pane), and `d` is the description (elsewhere it shows the technical details).
 

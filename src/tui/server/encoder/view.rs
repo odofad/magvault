@@ -40,18 +40,20 @@ pub(in crate::tui::server) fn encoder_screen(f: &mut Frame, area: Rect, app: &Ap
             JobStatus::Running => {
                 l.push(Line::raw(head));
                 let says = format!(
-                    " {:>3}%  {}/{} clip(s){}",
+                    " {:>3}%  {}/{clips}{}",
                     j.progress,
                     j.clips_done,
-                    j.clips_total,
-                    if j.cancel_requested { " · cancelling" } else { "" }
+                    if j.cancel_requested { " · cancelling" } else { "" },
+                    clips = crate::util::count(j.clips_total, "clip")
                 );
                 let [done, to_do] = bar(j.progress, 40);
                 l.push(Line::from(vec![Span::raw("     "), done, to_do, Span::raw(says)]));
             }
-            JobStatus::Queued => {
-                l.push(Line::raw(format!("{head}  · prio {:+} · {} clip(s)", j.priority, j.clips_total)))
-            }
+            JobStatus::Queued => l.push(Line::raw(format!(
+                "{head}  · prio {:+} · {clips}",
+                j.priority,
+                clips = crate::util::count(j.clips_total, "clip")
+            ))),
             JobStatus::Failed => {
                 l.push(Line::from(vec![Span::raw(format!("{head}  ")), Span::styled(look::FAILED, bad())]));
                 l.push(Line::raw(format!("     {}", j.error.chars().take(100).collect::<String>())));

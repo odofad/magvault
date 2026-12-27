@@ -1246,7 +1246,7 @@ message: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> cancelled
 format: magvault-outcome/1
 status: ok
 project: 
-message: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> queued: 1 clip(s) to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
+message: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> queued: 1 clip to custom_encode/20250520_E2E-Field_A7SIII_mixed_<UUID>/default-320p/ (not a proxy)
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1296,22 +1296,22 @@ message: reader key cuda revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xx
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (4 mag(s)); its copy is queued
+message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (4 mags); its copy is queued
 --- next copy
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (4 mag(s)); its copy is queued
+message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added again to Cuts (4 mags); its copy is queued
 --- next copy
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
+message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag); its copy is queued
 --- next copy
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag(s)); its copy is queued
+message: 20250520_E2E-Field_A7SIII_mixed_<UUID> added to Cuts (1 mag); its copy is queued
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1321,7 +1321,7 @@ message: 2025_05_20_Field_A7SIII_Mag01 copied to Unassigned (mag 1 there)
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: 2025_05_20_Field_A7SIII_Mag01 removed from Unassigned (in 1 other project(s))
+message: 2025_05_20_Field_A7SIII_Mag01 removed from Unassigned (in 1 other project)
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1331,7 +1331,7 @@ message: 3 mags, 4 on the export now: 3 added to Cuts; their copies are queued
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: Dusk (T) merged into Field: 1 mag(s); 1 mag(s) do not meet its requirements (project log)
+message: Dusk (T) merged into Field: 1 mag; not as the project asks: 1 mag (project log)
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1376,12 +1376,12 @@ message: export Cuts created for Field
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: full check of Cuts queued: 4 mag(s), every file's hash; Export bins says how it went
+message: full check of Cuts queued: 4 mags, every file's hash; Export bins says how it went
 --- next copy
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: import speciesnet: 1 value(s) added to 1 clip(s) of 20250520_E2E-Field_A7SIII_mixed_<UUID>
+message: import speciesnet: 1 value added to 1 clip of 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- next copy
 format: magvault-outcome/1
 status: ok

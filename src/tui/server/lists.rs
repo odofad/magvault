@@ -8,6 +8,7 @@
 use super::*;
 use crate::lists::{Location, Person};
 use crate::tui::nav;
+use crate::tui::question::{answer, keys, Answer};
 use crate::tui::widgets::{bold, key_words, needs_look};
 
 /// Which list the popup shows.
@@ -31,7 +32,7 @@ pub struct Lists {
     pub tab: Tab,
     pub sel: usize,
     pub typing: Option<(Typing, String)>,
-    /// The location `x` asks about; `y` retires it.
+    /// The location `x` asks about; Enter retires it.
     pub retiring: Option<String>,
     /// The last line said: what went wrong, or what was not done.
     pub error: Option<String>,
@@ -89,9 +90,14 @@ impl App {
 }
 
 impl App {
-    /// The retire question: `y` sends it; anything else keeps the list, saying nothing was sent.
+    /// The retire question: Enter sends it; Esc keeps the list, saying nothing was sent.
     fn lists_retiring(&mut self, mut l: Lists, name: String, k: KeyEvent) -> Option<Action> {
-        if k.code == KeyCode::Char('y') {
+        if answer(k) == Answer::NotYet {
+            l.retiring = Some(name);
+            self.popup = Some(Popup::Lists(l));
+            return None;
+        }
+        if answer(k) == Answer::Yes {
             return match Request::location_retire(&name) {
                 Ok(r) => Some(Action::Submit(vec![r])),
                 Err(e) => {
@@ -177,7 +183,7 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
     if let Some(name) = &l.retiring {
         lines.push(Line::styled(format!("  Retire {name}?"), bold()));
         lines.push(Line::raw("  It leaves the pickers and is never taken again; mags that have it keep it."));
-        lines.push(key_words("  y retire · n / Esc keep it"));
+        lines.push(keys("retire it", "keep it"));
     } else if let Some((what, text)) = &l.typing {
         let label = match what {
             Typing::AddLocation => "New location (spaces become -)",
@@ -271,9 +277,9 @@ mod tests {
         press(&mut a, &[key(KeyCode::Down), ch('x')]);
         assert!(screen(&a, 120, 36).contains("Retire Maasai-Mara?"));
         // n keeps the list open and says nothing was sent.
-        assert!(press(&mut a, &[ch('n')]).is_empty());
+        assert!(press(&mut a, &[key(KeyCode::Esc)]).is_empty());
         assert!(screen(&a, 120, 36).contains("Maasai-Mara not retired; nothing sent"));
-        let acts = press(&mut a, &[ch('x'), ch('y')]);
+        let acts = press(&mut a, &[ch('x'), key(KeyCode::Enter)]);
         let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!((r[0].action, r[0].list().unwrap().name.as_str()), (RequestAction::LocationRetire, "Maasai-Mara"));
         // Opening the popup reads the lists again.

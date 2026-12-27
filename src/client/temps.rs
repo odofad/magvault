@@ -58,7 +58,8 @@ impl Lock {
         match self {
             Lock::Free => None,
             Lock::Pending(n) => Some(format!(
-                "locked: {n} mag(s) assigned here; the temp goes to the server with them and the producer edits it there"
+                "locked: {mags} assigned here; the temp goes to the server with them and the producer edits it there",
+                mags = crate::util::count(*n, "mag")
             )),
             Lock::OnServer => Some("on the server: the producer renames or merges it in the Project manager".into()),
             Lock::Real => Some("real project: changed only in the Project manager on the server".into()),

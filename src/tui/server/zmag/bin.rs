@@ -126,7 +126,8 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
     let total: u64 = d.bin.iter().map(|m| m.size).sum();
     let marked: u64 = d.bin.iter().filter(|m| b.marked.contains(&m.id)).map(|m| m.size).sum();
     let waiting = d.waiting_sizes();
-    let mut head = format!(" {} mag(s) warm & cold, {} on the server", d.bin.len(), human(total));
+    let mut head =
+        format!(" {mags} warm & cold, {} on the server", human(total), mags = crate::util::count(d.bin.len(), "mag"));
     if !waiting.is_empty() {
         let left: u64 = waiting.iter().map(|w| w.1).sum();
         head.push_str(&format!(" + {} waiting to be deleted", human(left)));
@@ -209,7 +210,7 @@ mod tests {
         let mut a = zmag_app();
         // 20250520_a3f9c2 has no copy: refused here.
         assert_eq!(one(&mut a, ch('e')), None);
-        assert!(a.status.as_ref().unwrap().text.ends_with("has 0 zmag copy(ies); evicting needs two"));
+        assert!(a.status.as_ref().unwrap().text.ends_with("has 0 zmag copies; evicting needs two"));
         press(&mut a, &[key(KeyCode::Down), key(KeyCode::Down)]);
         let Some(Action::Submit(r)) = one(&mut a, ch('e')) else { panic!("an evict request") };
         assert_eq!(
@@ -276,7 +277,7 @@ mod tests {
             for want in [
                 "Zmag manager  ·  recycle bin",
                 "Recycle bin · warm & cold",
-                "2 mag(s) warm & cold, 236.0 GB on the server",
+                "2 mags warm & cold, 236.0 GB on the server",
                 "Bamba     FX6     03    96.0 GB  zmag-01, zmag-02",
                 "x deletes only the server's working copy; the zmag copies stay.",
             ] {
@@ -290,7 +291,7 @@ mod tests {
         press(&mut a, &[ch('a'), ch('x')]);
         let s = screen(&a, 150, 42);
         assert!(
-            s.contains("Clear 2 mag(s) from the server, 236.0 GB in all:") && s.contains("Type yes to clear:"),
+            s.contains("Clear 2 mags from the server, 236.0 GB in all:") && s.contains("Type yes to clear:"),
             "{s}"
         );
         press(&mut a, &[ch('n'), ch('o')]);

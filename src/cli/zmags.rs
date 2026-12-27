@@ -172,7 +172,7 @@ fn send_project(cfg: &config::Config, d: &ZData, args: &[String], wait: std::tim
 
 /// Each mounted zmag for a project, as the Project manager's popup shows it.
 fn project_lines(label: &str, total: usize, rows: &[data::OnZmag]) -> Vec<String> {
-    let mut out = vec![format!("{label}: {total} mag(s)")];
+    let mut out = vec![format!("{label}: {mags}", mags = crate::util::count(total, "mag"))];
     if rows.is_empty() {
         out.push("no zmag is mounted here".into());
     }
@@ -197,11 +197,11 @@ fn project_requests(label: &str, r: &data::OnZmag) -> Result<Vec<Request>> {
     }
     if !r.fits() {
         bail!(
-            "{} missing mag(s) of {label} take {}; {} has {} free: nothing was queued",
-            r.missing.len(),
+            "{mags} of {label}: {} in all; {} has {} free: nothing was queued",
             util::human(r.needs()),
             r.zmag,
-            util::human(r.free)
+            util::human(r.free),
+            mags = crate::util::count(r.missing.len(), "missing mag")
         );
     }
     r.missing.iter().map(|(m, _)| Request::zmag_copy(m, &r.zmag)).collect()
@@ -292,7 +292,7 @@ fn evict_request(d: &ZData, key: &str) -> Result<Request> {
     let m = mag(d, key)?;
     let copies = d.copies(&m.id);
     if copies.len() < 2 {
-        bail!("{} has {} zmag copy(ies); evicting needs two", d.name(&m.folder), copies.len());
+        bail!("{} has {}; evicting needs two", d.name(&m.folder), crate::util::count(copies.len(), "zmag copy"));
     }
     Request::on_mag(RequestAction::MagEvict, &m.id)
 }
@@ -382,9 +382,9 @@ fn list_lines(d: &ZData) -> Vec<String> {
         d.pulls.iter().map(|p| format!("{} {}: {}", d.name(&p.folder), p.asked(), p.waits_for())).collect();
     out.push(format!("pulls        {}", if pulls.is_empty() { "none open".into() } else { pulls.join("; ") }));
     out.push(format!(
-        "bin          {} warm & cold mag(s); {} cleared mag(s) wait to be deleted",
-        d.bin.len(),
-        d.waiting.len()
+        "bin          {}; to be deleted: {mags}",
+        crate::util::count(d.bin.len(), "warm & cold mag"),
+        mags = crate::util::count(d.waiting.len(), "cleared mag")
     ));
     out
 }
@@ -552,7 +552,7 @@ mod tests {
         assert!(copy_request(&d, A, "zmag-01").unwrap_err().msg().contains("already on zmag-01"));
         assert!(copy_request(&d, A, "zmag-02").unwrap_err().msg().contains("not plugged in and mounted"));
         assert!(copy_request(&d, "20261202_b", "zmag-03").unwrap_err().msg().contains("not online"));
-        assert!(evict_request(&d, A).unwrap_err().msg().contains("1 zmag copy(ies); evicting needs two"));
+        assert!(evict_request(&d, A).unwrap_err().msg().contains("1 zmag copy; evicting needs two"));
         assert!(bin_mag(&d, A).is_err() && bin_mag(&d, "20261202_b/").is_ok());
         assert_eq!(forget_request(&d, "zmag-02").unwrap().zmag().unwrap().zmag, "zmag-02");
         assert!(forget_request(&d, "zmag-01").unwrap_err().msg().contains("is here, mounted"));
@@ -638,7 +638,7 @@ mod tests {
         let l = list_lines(&d);
         assert!(l[1].starts_with("zmag-01   primary  here, mounted") && l[1].ends_with("2"), "{l:?}");
         assert!(l[2].contains("not plugged in (last seen 2026-12-01)") && l[2].ends_with("1"), "{l:?}");
-        assert!(l.contains(&"bin          1 warm & cold mag(s); 0 cleared mag(s) wait to be deleted".to_string()));
+        assert!(l.contains(&"bin          1 warm & cold mag; to be deleted: 0 cleared mags".to_string()));
         let m = mag_lines(&d, Some("Bamba"));
         assert!(m[1].starts_with("20261201_a") && m[1].contains("Bamba") && m[1].ends_with("zmag-01"), "{m:?}");
         assert_eq!(mag_lines(&d, Some("Nope")).len(), 1);
@@ -652,7 +652,7 @@ mod tests {
         let ids: Vec<String> = ["m1", "m2", "m3", "m4"].map(String::from).to_vec();
         let rows = data::on_zmags(&data::fixture::project_zmags(), &ids);
         let l = project_lines("ACME", 4, &rows);
-        assert_eq!(l[0], "ACME: 4 mag(s)");
+        assert_eq!(l[0], "ACME: 4 mags");
         assert!(
             l[1].starts_with("zmag-01")
                 && l[1].contains("0 of 4 here · 3 to send")

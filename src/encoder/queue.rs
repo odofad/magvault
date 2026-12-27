@@ -760,7 +760,7 @@ mod tests {
         assert_eq!(requeue_interrupted(&db).unwrap(), 1);
         assert_eq!(clips_to_do(&db, &a).unwrap().len(), 1, "done clips stay done");
         set_clip(&db, &a, "c2", JobClipStatus::Failed, Some("ffmpeg exit 1")).unwrap();
-        mark_failed(&db, &a, Some(1), "t2", "1 of 2 clip(s) failed").unwrap();
+        mark_failed(&db, &a, Some(1), "t2", "1 of 2 clips failed").unwrap();
         let ref_a = job_ref(&db, &a).unwrap();
         assert_eq!((ref_a.status, ref_a.kind, ref_a.folder.as_str()), (JobStatus::Failed, JobType::P320, "MAG1"));
         retry(&db, &a, JobType::P320, "t3").unwrap();

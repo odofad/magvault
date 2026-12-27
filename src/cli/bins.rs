@@ -88,7 +88,7 @@ fn show_lines(b: &Bin) -> Vec<String> {
         out.push(format!("why      {}", util::esc(&why)));
     }
     if b.to_check > 0 {
-        out.push(format!("check    full check: {} mag(s) to go", b.to_check));
+        out.push(format!("check    full check: {mags} to go", mags = crate::util::count(b.to_check, "mag")));
     }
     out.push(String::new());
     out.push(format!("mags ({}: name, status, folder)", b.mags.len()));

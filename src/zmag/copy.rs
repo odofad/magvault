@@ -15,6 +15,7 @@ use crate::error::{Context, ErrorKind, Result};
 use crate::events;
 use crate::log::Log;
 use crate::time;
+use crate::util::count;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -72,12 +73,12 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
     };
     match store::requeue_interrupted(&db) {
         Ok(0) => {}
-        Ok(n) => log.info("zmag", &format!("{n} copy(ies) that were running when serve stopped are queued again")),
+        Ok(n) => log.info("zmag", &format!("{} queued again: running when serve stopped", count(n, "copy"))),
         Err(e) => log.error("zmag", &format!("cannot queue the interrupted copies again: {}", e.msg()), &[]),
     }
     match super::pull::requeue_interrupted(&db) {
         Ok(0) => {}
-        Ok(n) => log.info("zmag", &format!("{n} cold pull(s) that were running when serve stopped wait again")),
+        Ok(n) => log.info("zmag", &format!("{} waiting again: running when serve stopped", count(n, "cold pull"))),
         Err(e) => log.error("zmag", &format!("cannot reset the interrupted cold pulls: {}", e.msg()), &[]),
     }
     let mut said_no_zfs = false;

@@ -5,6 +5,7 @@ use crate::cardinfo::Requirements;
 use crate::projects::store::{LogLine, Project};
 use crate::projects::Counts;
 use crate::projects::{Outcome, Request, Status};
+use crate::tui::question::Question;
 use crate::tui::widgets::Note;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,11 +144,8 @@ pub enum Popup {
         into: Vec<Project>,
         sel: usize,
     },
-    /// y sends the request(s).
-    Confirm {
-        text: Vec<String>,
-        reqs: Vec<Request>,
-    },
+    /// Enter sends the request(s).
+    Confirm(Question),
     /// Library `u`: what bringing a cold mag back needs; Enter asks for it.
     Back(super::library::Back),
     Message(Vec<String>),
@@ -158,7 +156,7 @@ pub enum Popup {
     Help,
     /// The About page (from the help: `a`).
     About,
-    /// Esc on a changed project form: `y` drops the changes, any other key goes back to it.
+    /// Esc on a changed project form: Enter drops the changes, Esc goes back to it.
     Discard(Form),
     /// The locations and people lists (`l` in the Project manager, Ctrl+L in Settings).
     Lists(super::lists::Lists),

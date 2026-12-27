@@ -17,6 +17,7 @@ use crate::log::Log;
 use crate::mag::store::LogMag;
 use crate::projects::{Request, RequestAction};
 use crate::tui::logging::{draw, keys_line, title, Do, Fresh, Logbook, Place, SaveState};
+use crate::tui::question::{answer, Answer, Question};
 use crate::tui::widgets::{dim, needs_look, show_keys};
 use crate::util::cut;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -72,8 +73,8 @@ impl App {
             Do::Send(reqs, load) => LogAct::Keep(reqs, load),
             Do::Submit(reqs) => LogAct::Keep(reqs, None),
             Do::Play(p) => return Some(Action::Play(p)),
-            Do::Confirm { text, reqs } => {
-                self.popup = Some(Popup::Reopen { text, reqs });
+            Do::Confirm(ask) => {
+                self.popup = Some(Popup::Confirm(ask));
                 return None;
             }
             Do::Leave(reqs) => {
@@ -84,9 +85,16 @@ impl App {
         Some(Action::Logging(act))
     }
 
-    /// Open a complete mag again? Enter does, any other key does not.
-    pub(super) fn reopen_key(&mut self, reqs: Vec<Request>, k: KeyEvent) -> Option<Action> {
-        (k.code == KeyCode::Enter).then_some(Action::Logging(LogAct::Keep(reqs, None)))
+    /// Open a complete mag again?
+    pub(super) fn reopen_key(&mut self, ask: Question, k: KeyEvent) -> Option<Action> {
+        match answer(k) {
+            Answer::Yes => Some(Action::Logging(LogAct::Keep(ask.reqs, None))),
+            Answer::No => None,
+            Answer::NotYet => {
+                self.popup = Some(Popup::Confirm(ask));
+                None
+            }
+        }
     }
 
     /// The mag a request is about: the one it names, or the one whose clips are open.

@@ -124,7 +124,7 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
         Ok(v) if v.is_empty() => {}
         Ok(v) => log.info(
             "export",
-            &format!("{} export copy(ies) that were running when serve stopped are queued again", v.len()),
+            &format!("{} queued again: running when serve stopped", crate::util::count(v.len(), "export copy")),
         ),
         Err(e) => log.error("export", &format!("cannot queue the interrupted export copies again: {}", e.msg()), &[]),
     }
@@ -132,7 +132,10 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
         log.error("export", &format!("cannot look for finished exports still hidden: {}", e.msg()), &[]);
     }
     match store::waiting(&db) {
-        Ok(w) => log.info("export", &format!("export worker started: {} mag(s) waiting", w.len())),
+        Ok(w) => log.info(
+            "export",
+            &format!("export worker started: {mags} waiting", mags = crate::util::count(w.len(), "mag")),
+        ),
         Err(e) => log.warn("export", &format!("export worker started; its queue cannot be read: {}", e.msg())),
     }
     let mut said = None;
@@ -273,7 +276,16 @@ fn copy_one(cfg: &Config, db: &Db, log: &Log, e: &Export, w: &Waiting, stop: &At
                 log.error("export", &format!("cannot record the copy of {}: {}", w.folder, err.msg()), &[]);
             }
             let how = if c.skipped { "already there and checked" } else { "copied and checked" };
-            log.info("export", &format!("{} in {}: {how} ({} file(s), {} bytes)", w.folder, e.name, c.files, c.bytes));
+            log.info(
+                "export",
+                &format!(
+                    "{} in {}: {how} ({files}, {} bytes)",
+                    w.folder,
+                    e.name,
+                    c.bytes,
+                    files = crate::util::count(c.files, "file")
+                ),
+            );
             if let Err(err) = complete(cfg, db, log, e, &c) {
                 not_shown(db, log, e, (&w.mag_id, &w.folder), &err);
             }
@@ -361,7 +373,10 @@ fn complete(cfg: &Config, db: &Db, log: &Log, e: &Export, c: &Copied) -> Result<
     if c.skipped && !revealed {
         return Ok(());
     }
-    log.info("export", &format!("{} is complete: {} mag(s), every file checked", e.name, mags.len()));
+    log.info(
+        "export",
+        &format!("{} is complete: {mags}, every file checked", e.name, mags = crate::util::count(mags.len(), "mag")),
+    );
     let f = [
         ("export", e.name.clone()),
         ("export_id", e.id.clone()),

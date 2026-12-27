@@ -41,6 +41,11 @@ impl What {
         matches!(self, What::Differs | What::Missing | What::Unreadable)
     }
 
+    /// Something can be done about it: a good copy put in its place, or its record put right.
+    pub fn mendable(self) -> bool {
+        self.damaged() || self == What::CatalogueWrong
+    }
+
     /// As the screen says it of a file.
     pub fn says(self) -> &'static str {
         match self {
@@ -166,7 +171,10 @@ pub fn of(db: &Db, mag: &str) -> Result<Option<Damage>> {
 /// # Errors
 /// A database error.
 pub fn files(db: &Db, mag: &str) -> Result<Vec<FileDamage>> {
-    db.query_as("SELECT relative_path, what FROM damage_files WHERE mag_id = ?1 ORDER BY relative_path", &[mag.into()])
+    db.query_as(
+        "SELECT relative_path, what FROM damage_files WHERE mag_id = ?1 ORDER BY relative_path <> ?2, relative_path",
+        &[mag.into(), crate::mhl::DIR.into()],
+    )
 }
 
 /// # Errors

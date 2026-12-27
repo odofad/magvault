@@ -91,11 +91,10 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
         Screen::Dashboard => (
             "Help · Dashboard",
             vec![
-                "  i Ingest   j Job card   g Logging   h Server dashboard   s Settings".to_string(),
+                "  i Ingest   j Job card   g Logging   s Settings".to_string(),
                 "  l what happened here   r read again   c empty the field drives (when it is offered)".to_string(),
                 "  Mags that wait are sent by themselves.".to_string(),
                 "  \"Ready for the field\": check it before leaving; every line must have its tick.".to_string(),
-                "  The Server dashboard comes in a later phase.".to_string(),
             ],
         ),
         Screen::Ingest => ("Help · Ingest", ingest_help()),
@@ -112,7 +111,7 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
             ],
         ),
         Screen::Settings => ("Help · Settings", settings_help()),
-        Screen::Logging | Screen::Stub(_) => {
+        Screen::Logging => {
             ("Help", vec!["  This module comes in a later phase. Esc returns to the dashboard.".to_string()])
         }
     };

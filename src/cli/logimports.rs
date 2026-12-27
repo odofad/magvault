@@ -78,7 +78,15 @@ pub(super) fn apply(cfg: &Config, cli: &mut Cli) -> Result<()> {
     }
     let m = mag(&data.mags, key)?;
     let (r, values, clips) = request(m, &side.clips(m)?, &asked)?;
-    confirmed(yes, &format!("add {values} value(s) to {clips} clip(s) of {}", m.name))?;
+    confirmed(
+        yes,
+        &format!(
+            "add {values_n} to {clips_n} of {}",
+            m.name,
+            values_n = crate::util::count(values, "value"),
+            clips_n = crate::util::count(clips, "clip")
+        ),
+    )?;
     super::common::send_all(cfg, &[r], wait)
 }
 
@@ -129,7 +137,7 @@ mod tests {
         Watch::default().look(&s.cfg, &s.db, &s.log);
         let data = view::load(&s.cfg);
         let m = &data.mags[0];
-        assert!(all_lines(&side, &data.mags).unwrap()[0].ends_with("speciesnet          3 value(s) for 2 item(s)"));
+        assert!(all_lines(&side, &data.mags).unwrap()[0].ends_with("speciesnet          3 values for 2 items"));
         let open = side.clips(m).unwrap();
         let l = mag_lines(&open, &data.lists);
         assert!(l[1].contains("001  A/C1.MP4") && l[1].contains("Lion") && l[1].ends_with(" 0.97"), "{l:?}");

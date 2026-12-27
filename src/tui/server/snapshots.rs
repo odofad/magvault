@@ -1,6 +1,6 @@
 //! Dashboard → Snapshots (PLAN.md D36): what the daily snapshots of mags and proxies hold,
 //! and Free snapshot space. A popup opened with `f`: each choice with what it frees (a dry
-//! run), Enter destroys the chosen ones after `y` and the sudo password, `s` sets the
+//! run), Enter destroys the chosen ones after the question and the sudo password, `s` sets the
 //! nightly timer up. Both are root helper actions, as `magvault snapshots`. Never automatic.
 
 use super::zmag::{Pw, PwKey};
@@ -8,6 +8,7 @@ use super::*;
 use crate::config::Config;
 use crate::snapshots::{Choice, View, DAYS};
 use crate::tui::nav;
+use crate::tui::question::{self, answer, Answer};
 use crate::tui::widgets::{bold, dim, good, key_words, needs_look, needs_look_rows, sel, wrap_line, Note};
 use crate::zmag::helper::Op;
 use ratatui::text::Span;
@@ -59,7 +60,11 @@ impl App {
         let act = match std::mem::take(&mut s.step) {
             Step::Rest if k.code == KeyCode::Esc => return None,
             Step::Rest => rest_key(&mut s, k),
-            Step::Sure(c) if k.code == KeyCode::Char('y') => ask_password(&mut s, c.op()),
+            Step::Sure(c) if answer(k) == Answer::Yes => ask_password(&mut s, c.op()),
+            Step::Sure(c) if answer(k) == Answer::NotYet => {
+                s.step = Step::Sure(c);
+                None
+            }
             Step::Sure(_) => {
                 s.error = Some("every snapshot stays; nothing was run".into());
                 None
@@ -215,7 +220,7 @@ fn step_lines(s: &Snapshots) -> Vec<Line<'static>> {
         Step::Sure(c) => vec![
             Line::styled(format!("  Destroy the daily snapshots, {}: {}?", c.what, c.says()), bold()),
             Line::raw("  The mags and proxies stay. What was deleted before then cannot be brought back."),
-            keys("  y destroy them · n / Esc keep them"),
+            question::keys("destroy them", "keep them"),
         ],
         Step::Password(op, text) => super::zmag::password_lines(op, text),
     }
@@ -260,7 +265,7 @@ mod tests {
             for want in [
                 "mags     tank/mags  ",
                 "         400.0 GB held · about 360.0 GB can be freed · 7 daily · 1 of others  ",
-                "▶ older than 3 days   6 snapshot(s) · frees about 6.0 GB",
+                "▶ older than 3 days   6 snapshots · frees about 6.0 GB",
                 "older than 1 day    none",
                 "Enter free it (asks)",
             ] {
@@ -268,12 +273,12 @@ mod tests {
             }
         }
         press(&mut a, &[key(KeyCode::Enter)]);
-        assert!(screen(&a, 120, 36).contains("older than 3 days: 6 snapshot(s) · frees about 6.0 GB?"));
-        assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty(), "Enter is not yes");
+        assert!(screen(&a, 120, 36).contains("older than 3 days: 6 snapshots · frees about 6.0 GB?"));
+        assert!(press(&mut a, &[ch('y'), key(KeyCode::Esc)]).is_empty());
         assert!(screen(&a, 120, 36).contains("every snapshot stays; nothing was run"));
         press(&mut a, &[key(KeyCode::Down), key(KeyCode::Enter)]);
         assert!(screen(&a, 120, 36).contains("older than 1 day: there is none"));
-        let acts = press(&mut a, &[key(KeyCode::Down), key(KeyCode::Enter), ch('y')]);
+        let acts = press(&mut a, &[key(KeyCode::Down), key(KeyCode::Enter), key(KeyCode::Enter)]);
         assert!(matches!(op(&a, &acts), Op::SnapshotsClear { names, what } if names.len() == 12 && what == "all"));
     }
 

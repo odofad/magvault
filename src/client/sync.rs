@@ -241,9 +241,9 @@ impl Pass<'_> {
                 SetStatus::Valid => String::new(),
             };
             crate::out!(
-                "waiting   set {}: {} pending mag(s), not synced: {why} (mount both drives)",
+                "waiting   set {}: {}, not synced: {why} (mount both drives)",
                 set.label,
-                pending.len()
+                crate::util::count(pending.len(), "pending mag")
             );
             self.rep.waiting.push(set.label.clone());
             return Ok(());

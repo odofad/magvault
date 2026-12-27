@@ -124,7 +124,14 @@ fn removed(cx: &ApplyCtx, m: &Mag, name: &str, from: &str) -> Result<(String, St
     }
     mags::unlink_mag(cx.db, &m.id, &from.id, cx.now, cx.by)?;
     touch(cx, m)?;
-    Ok((format!("{name} removed from {} (in {others} other project(s))", from.label()), from.id))
+    Ok((
+        format!(
+            "{name} removed from {} (in {projects})",
+            from.label(),
+            projects = crate::util::count(others, "other project")
+        ),
+        from.id,
+    ))
 }
 
 fn touch(cx: &ApplyCtx, m: &Mag) -> Result<()> {
@@ -198,7 +205,7 @@ mod tests {
         both.sort();
         assert_eq!(both, ["Bamba", "Karoo"]);
         let msg = send(&s, Request::mag_remove(M, Q).unwrap()).unwrap();
-        assert!(msg.contains("removed from Karoo (in 1 other project(s))"), "{msg}");
+        assert!(msg.contains("removed from Karoo (in 1 other project)"), "{msg}");
         let msg = send(&s, Request::mag_remove(M, P).unwrap()).unwrap();
         assert!(msg.ends_with("removed from Bamba: back in Unassigned"), "{msg}");
         assert_eq!(projects_of(&s, M), ["Unassigned"]);

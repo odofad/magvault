@@ -83,7 +83,7 @@ fn what_serve_cannot_store_is_refused_and_logged() {
     let o = projects::result(&s.cfg, &bad.id).unwrap();
     assert!(!o.ok() && o.message.contains("on the people list"), "{}", o.message);
     let o = projects::result(&s.cfg, &complete.id).unwrap();
-    assert!(!o.ok() && o.message.contains("not logged yet"), "{}", o.message);
+    assert!(!o.ok() && o.message.ends_with("to log"), "{}", o.message);
     assert!(log_lines(&s, "WARN", "logging").iter().any(|l| l.contains("log-complete by ")));
     assert_eq!(mags::clip_log(&s.db, &clip_id(&mag_id, 0)).unwrap(), Some(ClipLog::default()));
 }

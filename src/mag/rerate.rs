@@ -55,9 +55,7 @@ pub fn at_start(db: &Db, mags: &Path, log: &crate::log::Log) {
                 log.warn(
                     "system",
                     &format!(
-                        "{} clip(s) keep a half frame rate (12.5i): not on the server, or ffprobe could not read them; read again at the next start",
-                        r.left
-                    ),
+                        "{clips} left with a half frame rate (12.5i): not on the server, or ffprobe could not read them; read again at the next start", clips = crate::util::count(r.left, "clip")),
                 );
             }
         }

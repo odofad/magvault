@@ -43,7 +43,7 @@ pub fn ask(db: &Db, zmag: &str, mags: &[String]) -> Result<String> {
     if n == 0 {
         crate::bail!("no complete copy on {zmag}: nothing to check");
     }
-    Ok(format!("check of {n} copy(ies) on {zmag} queued: every file's hash, one mag at a time"))
+    Ok(format!("check of {} on {zmag} queued: every file's hash, one mag at a time", crate::util::count(n, "copy")))
 }
 
 /// `zmag-check-stop`: the checks still to come are dropped (one that runs ends by itself).
@@ -53,7 +53,7 @@ pub fn ask(db: &Db, zmag: &str, mags: &[String]) -> Result<String> {
 pub fn stop(db: &Db, zmag: &str) -> Result<String> {
     match store::drop_checks(db, zmag)? {
         0 => crate::bail!("no check of {zmag} is asked for"),
-        n => Ok(format!("checks of {zmag} stopped: {n} copy(ies) not checked")),
+        n => Ok(format!("checks of {zmag} stopped: {} not checked", crate::util::count(n, "copy"))),
     }
 }
 
@@ -223,7 +223,7 @@ mod tests {
         std::fs::write(&file, b"tw0").unwrap();
         pass();
         assert_eq!(on(&s, N).status, PlacementStatus::Complete, "nothing is read unasked");
-        assert!(ask(&s.db, "zmag-01", &[]).unwrap().starts_with("check of 2 copy(ies) on zmag-01 queued"));
+        assert!(ask(&s.db, "zmag-01", &[]).unwrap().starts_with("check of 2 copies on zmag-01 queued"));
         // Not plugged in: it waits.
         tick(&s.cfg, &s.db, &log, &[]);
         assert!(on(&s, M).check_asked && on(&s, N).check_asked);
@@ -289,7 +289,7 @@ mod tests {
         assert!(!on(&s, M).check_asked, "the first neither");
         assert!(err(stop(&s.db, "zmag-01")).contains("no check"));
         ask(&s.db, "zmag-01", &[M.into()]).unwrap();
-        assert!(stop(&s.db, "zmag-01").unwrap().ends_with("1 copy(ies) not checked"));
+        assert!(stop(&s.db, "zmag-01").unwrap().ends_with("1 copy not checked"));
         assert!(!on(&s, M).check_asked);
         // A forgotten zmag's copies do not count: nothing to check, and none stays asked for.
         ask(&s.db, "zmag-01", &[M.into()]).unwrap();

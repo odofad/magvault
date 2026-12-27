@@ -54,7 +54,7 @@ pub(super) fn panel(label: &str, mags: usize) -> Panel {
         Line::raw(""),
         Line::raw(format!("  All mags on {label} are on the server. Wipe master and slave?")),
         Line::raw(""),
-        Line::raw(format!("  Deletes the {mags} mag folder(s) on both drives.")),
+        Line::raw(format!("  Deletes the {folders} on both drives.", folders = crate::util::count(mags, "mag folder"))),
         Line::raw("  Keeps the set: magvault-backup.txt, set id, size limit, and"),
         Line::raw("  the master / slave roles. No re-prepare."),
         Line::raw("  After clean the set is empty, still valid, ready for new mags."),
@@ -95,7 +95,7 @@ mod tests {
         // The refusal is shown and handed to the runtime for the log.
         let acts = press(&mut app, &[ch('c')]);
         assert!(
-            matches!(acts.as_slice(), [Action::Refused(l)] if l == "Clean of TESTSET1 refused: 1 mag(s) on TESTSET1 are pending server sync; Clean is only offered when every mag is synced"),
+            matches!(acts.as_slice(), [Action::Refused(l)] if l == "Clean of TESTSET1 refused: TESTSET1 still holds 1 mag pending server sync; Clean is only offered when every mag is synced"),
             "{acts:?}"
         );
         assert!(
@@ -105,7 +105,7 @@ mod tests {
         // Prepare is blocked on the set too.
         let acts = press(&mut app, &[ch('o')]);
         assert!(
-            matches!(acts.as_slice(), [Action::Refused(l)] if l.starts_with("Prepare of TESTSET1 refused: TESTSET1 holds 1 mag(s) pending server sync")),
+            matches!(acts.as_slice(), [Action::Refused(l)] if l.starts_with("Prepare of TESTSET1 refused: TESTSET1 holds 1 mag pending server sync")),
             "{acts:?}"
         );
         assert!(

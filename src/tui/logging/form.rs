@@ -129,8 +129,17 @@ fn shown(c: &Clip, f: Field, text: String) -> String {
 
 /// A field's line: its label, its value, a hint.
 fn row(l: &Logbook, f: Field, text: &str, (value, style): (String, Style), hint: String) -> Line<'static> {
+    let hint = hint_for(l, hint);
     let shown = if l.differs(f) { Span::styled(DIFFERS, dim()) } else { Span::styled(value, style) };
     Line::from(vec![label(l, f, text), shown, Span::styled(format!("   {hint}"), dim())])
+}
+
+/// A key hint, or nothing while another logger has the mag: a change would be refused.
+fn hint_for(l: &Logbook, hint: String) -> String {
+    if l.taken().is_some() {
+        return String::new();
+    }
+    hint
 }
 
 /// The clip and its name, or the marked clips and theirs.
@@ -139,7 +148,16 @@ fn heading(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, w: usize) {
     let (Some(first), Some(last)) = (of.first(), of.last()) else { return };
     let mag = l.mag().map(|m| m.mag.clone()).unwrap_or_default();
     let (left, right, style) = if !l.marked.is_empty() {
-        (format!("{} clip(s) marked · {:03} to {:03}", of.len(), first.number, last.number), "◆ marked", good())
+        (
+            format!(
+                "{clips} marked · {:03} to {:03}",
+                first.number,
+                last.number,
+                clips = crate::util::count(of.len(), "clip")
+            ),
+            "◆ marked",
+            good(),
+        )
     } else {
         let file = first.rel.rsplit('/').next().unwrap_or(&first.rel);
         let left = format!("Clip {:03} · {file} · {}", first.number, first.info);
@@ -177,7 +195,7 @@ fn shot(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, shape: Shape) {
     lines.push(row(l, Field::Type, "Type *", one(Field::Type), String::new()));
     let keys: Vec<String> = ClipType::ALL.iter().map(|t| format!("{} {}", t.key(), t.label())).collect();
     let rows = if shape == Shape::Wide { vec![&keys[..]] } else { vec![&keys[..4], &keys[4..]] };
-    lines.extend(rows.into_iter().map(|r| Line::styled(r.join(" · "), dim())));
+    lines.extend(rows.into_iter().map(|r| Line::styled(hint_for(l, r.join(" · ")), dim())));
     // The size and the movements are one field to the eye, `Tight + Zoom`, and two to set.
     let on = l.pane == Pane::Form && l.field == Field::Movements;
     let moves: Vec<&str> = Movement::ALL.iter().map(|m| m.label()).collect();
@@ -191,10 +209,10 @@ fn shot(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, shape: Shape) {
     }
     let hint = shape.of(&format!("s movements: {}", moves.join(" ")), "s movements");
     let style = if on { chosen() } else { dim() };
-    line.spans.extend([Span::raw("   "), Span::styled(hint, style)]);
+    line.spans.extend([Span::raw("   "), Span::styled(hint_for(l, hint), style)]);
     lines.push(line);
     let sizes: Vec<String> = Size::ALL.iter().enumerate().map(|(i, s)| format!("{} {}", i + 1, s.label())).collect();
-    lines.push(Line::styled(sizes.join(" · "), dim()));
+    lines.push(Line::styled(hint_for(l, sizes.join(" · ")), dim()));
 }
 
 /// People, animals and the location.
@@ -230,7 +248,7 @@ fn description(lines: &mut Vec<Line<'static>>, l: &Logbook, w: usize) {
             text_box(&input.with_cursor(bw.saturating_sub(4)), "", bw, Focus::On)
         }
         _ if l.differs(Field::Description) => text_box("", DIFFERS, bw, Focus::Off),
-        _ => text_box(&l.shown().description, "short free text · d", bw, Focus::Off),
+        _ => text_box(&l.shown().description, &hint_for(l, "short free text · d".into()), bw, Focus::Off),
     };
     for (i, line) in boxed.into_iter().enumerate() {
         let head = if i == 0 { label(l, Field::Description, "Description") } else { Span::raw(" ".repeat(LABEL)) };
@@ -255,7 +273,7 @@ fn extras(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, shape: Shape) {
         _ => "set by the logger".to_string(),
     };
     let value = (format!("{tick} {how}"), Style::default());
-    lines.push(row(l, Field::SlowMotion, "Slow motion", value, shape.of("Tab here, ↓, then Enter", "Tab, ↓, Enter")));
+    lines.push(row(l, Field::SlowMotion, "Slow motion", value, shape.of("z on, off or automatic", "z changes it")));
 }
 
 /// The clip's notes, the latest ones that fit.
@@ -293,6 +311,7 @@ fn message(l: &Logbook) -> Line<'static> {
         );
     }
     match l.suggested() {
+        _ if l.taken().is_some() => Line::styled("You can read the logging and add a note (x)", dim()),
         Some((n, _)) => Line::styled(format!("In brackets: from clip {n:03}, not saved · Enter keeps them"), dim()),
         None if l.clip().is_some_and(|c| c.saved.is_logged()) && l.logged() < l.open.clips.len() => {
             let keys = if l.pane == Pane::Clips { "Enter or n" } else { "n" };

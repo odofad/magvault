@@ -7,6 +7,7 @@ use super::super::*;
 use crate::mag::shown;
 use crate::tui::forms::ReqField;
 use crate::tui::look;
+use crate::tui::question;
 use crate::tui::widgets::{bold, dim, key_words, look_mark, needs_look, next_keys, show_keys};
 use ratatui::text::Span;
 
@@ -112,7 +113,10 @@ fn log_part(d: &mut Vec<Line<'static>>, log: &Log, width: u16) {
     let more = log.total.max(log.lines.len()).saturating_sub(shown);
     if more > 0 {
         let name = crate::util::shell_word(log.project);
-        d.push(Line::styled(format!("  … {more} older line(s): magvault projects show {name} --all"), dim()));
+        d.push(Line::styled(
+            format!("  … {lines}: magvault projects show {name} --all", lines = crate::util::count(more, "older line")),
+            dim(),
+        ));
     }
 }
 
@@ -175,8 +179,8 @@ pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
         (FormMode::Approve, Some(p)) => (
             format!("Approve {}", p.label()),
             format!(
-                "It becomes a real project with {} mag(s); their cards are rewritten. Keep or change the name.",
-                p.mags
+                "It becomes a real project with {mags}; their cards are rewritten. Keep or change the name.",
+                mags = crate::util::count(p.mags, "mag")
             ),
         ),
         _ => ("Project".into(), String::new()),
@@ -203,7 +207,7 @@ pub(in crate::tui::server) fn discard_panel(fm: &Form) -> Panel {
         Line::raw(""),
         Line::raw(format!("  Discard what was typed in {}?", form_panel(fm).0)),
         Line::raw(""),
-        Line::styled("  y discard · any other key keeps editing", dim()),
+        question::keys("discard it", "keep editing"),
     ];
     ("Discard changes?".into(), lines, 70)
 }
@@ -347,7 +351,7 @@ mod tests {
             let s = screen(&a, w, h);
             assert!(s.contains("line 11:") && !s.contains("line 9:"), "{s}");
             assert!(
-                s.contains("… 11 older line(s): magvault projects show ACME --all") && s.contains("FX6     01"),
+                s.contains("… 11 older lines: magvault projects show ACME --all") && s.contains("FX6     01"),
                 "{s}"
             );
         }

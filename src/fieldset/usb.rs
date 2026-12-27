@@ -350,15 +350,16 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
             &log,
             &what,
             Err(Error::new(format!(
-                "{} holds mag folder(s) that are not in its list ({}); they may not be on the server. Not cleaning.",
+                "{} holds {folders} not in its list ({}), perhaps not on the server. Not cleaning.",
                 set.label,
-                stray.join(", ")
+                stray.join(", "),
+                folders = crate::util::count(stray.len(), "mag folder")
             ))),
         );
     }
     crate::say!("Clean field backup set · {}", set.label);
     crate::say!("  All mags on {} are on the server. Wipe master and slave?", set.label);
-    crate::say!("  Deletes the {} mag folder(s) on both drives.", set.mags.len());
+    crate::say!("  Deletes {} on both drives.", crate::util::count(set.mags.len(), "mag folder"));
     crate::say!("  Keeps the set: {}, set id, size limit and the master / slave roles. No re-prepare.", fieldset::FILE);
     crate::say!("  After clean the set is empty, still valid, ready for new mags. This action is logged.");
     crate::say!("  Nothing is deleted until the sudo password is accepted.");
@@ -379,9 +380,14 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
     let n = set.mags.len();
     log.info(
         "fieldset",
-        &format!("Field set {} cleaned: {n} mag(s) removed from master and slave ({})", set.label, out),
+        &format!(
+            "Field set {} cleaned: {mags} removed from master and slave ({})",
+            set.label,
+            out,
+            mags = crate::util::count(n, "mag")
+        ),
     );
-    crate::out!("cleaned   {}  ({n} mag(s) removed; set still valid and empty)", set.label);
+    crate::out!("cleaned   {}  ({} removed; set still valid and empty)", set.label, crate::util::count(n, "mag"));
     Ok(())
 }
 

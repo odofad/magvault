@@ -132,7 +132,11 @@ fn check(cfg: &Config, db: &Db, r: &Request) -> Result<(String, String)> {
         crate::bail!("no mag is copied into {} yet: nothing to check", e.name);
     }
     Ok((
-        format!("full check of {} queued: {n} mag(s), every file's hash; Export bins says how it went", e.name),
+        format!(
+            "full check of {} queued: {mags}, every file's hash; Export bins says how it went",
+            e.name,
+            mags = crate::util::count(n, "mag")
+        ),
         e.project_id,
     ))
 }
@@ -153,7 +157,14 @@ fn add(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(Strin
     }
     let on = store::mags(db, &e.id)?.len();
     let msg = match said.as_slice() {
-        [one] => format!("{} {} {} ({on} mag(s)); {}", one.folder, one.done, e.name, one.how),
+        [one] => format!(
+            "{} {} {} ({mags}); {}",
+            one.folder,
+            one.done,
+            e.name,
+            one.how,
+            mags = crate::util::count(on, "mag")
+        ),
         // Counted, not named: a whole project may be hundreds of mags.
         all => {
             let mut kinds: Vec<(String, usize)> = Vec::new();
@@ -343,11 +354,11 @@ mod tests {
         assert!(c.mags.is_empty());
         let (msg, project) = add(&s, WARM).unwrap();
         let warm = testkit::folder(WARM);
-        assert_eq!(msg, format!("{warm} added to Bamba-Cutaways (1 mag(s)); its copy is queued"));
+        assert_eq!(msg, format!("{warm} added to Bamba-Cutaways (1 mag); its copy is queued"));
         assert_eq!(project, P);
         assert!(store::pulls_of(&s.db, X).unwrap().is_empty(), "a warm mag needs no pull");
         let (msg, _) = add(&s, COLD).unwrap();
-        assert!(msg.ends_with("(2 mag(s)); cold: a pull request for the Zmag manager first"), "{msg}");
+        assert!(msg.ends_with("(2 mags); cold: a pull request for the Zmag manager first"), "{msg}");
         let pulls = store::pulls_of(&s.db, X).unwrap();
         assert_eq!((pulls.len(), pulls[0].mag_id.as_str(), pulls[0].status), (1, COLD, PullStatus::Pending));
         let c = card(&s);
@@ -363,7 +374,7 @@ mod tests {
         assert_eq!(started.len(), 2, "one per mag added");
         // Twice: nothing changes while it waits; once copied, it is checked again.
         let (msg, _) = add(&s, WARM).unwrap();
-        assert!(msg.ends_with("is already on Bamba-Cutaways (2 mag(s)); its copy is queued"), "{msg}");
+        assert!(msg.ends_with("is already on Bamba-Cutaways (2 mags); its copy is queued"), "{msg}");
         store::set_state(&s.db, X, WARM, ExportState::Done, None, "t").unwrap();
         let (msg, _) = add(&s, WARM).unwrap();
         assert!(msg.contains("added again to Bamba-Cutaways"), "{msg}");
@@ -428,7 +439,7 @@ mod tests {
         std::fs::create_dir(&card_file).unwrap();
         let (msg, _) = crate::projects::apply(&s.cfg, &s.db, &log, &add, "odofad").unwrap();
         assert!(
-            msg.contains("added to Bamba-Cutaways (1 mag(s)); its copy is queued; but its files were not written: "),
+            msg.contains("added to Bamba-Cutaways (1 mag); its copy is queued; but its files were not written: "),
             "{msg}"
         );
         assert!(testkit::log_text(&s.cfg.paths.logs).contains("ERROR  library   export-add: done, but its files"));

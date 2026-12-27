@@ -68,7 +68,7 @@ fn the_search_lists_the_mags_found_with_their_project_and_matching_clips() {
     }];
     for (w, h) in [(120, 36), (150, 42)] {
         let s = screen(&a, w, h);
-        for want in ["1 mag(s) found", "17 May 2025 FX6 Mag 01", "Bamba Cutaways · 2/3 clips", "Enter open"] {
+        for want in ["1 mag found", "17 May 2025 FX6 Mag 01", "Bamba Cutaways · 2/3 clips", "Enter open"] {
             assert!(s.contains(want) || s.contains("17 May 2025 · FX6 · Mag 01"), "{w}x{h}: {want}\n{s}");
         }
     }

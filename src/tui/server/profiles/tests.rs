@@ -77,12 +77,12 @@ fn a_camera_with_a_default_gamma_off_its_list_is_not_saved() {
         "{shot}"
     );
     assert!(screen(&a, 120, 36).contains("Edit"), "the minimum size draws");
-    // Esc asks; any other key keeps editing; y leaves.
+    // Esc asks; Esc again keeps editing; Enter leaves.
     run(&s, &mut a, &[key(KeyCode::Esc)]);
     assert!(matches!(a.profiles.ask, Some(Ask::Discard(Then::Leave))));
-    run(&s, &mut a, &[ch('n')]);
+    run(&s, &mut a, &[ch('n'), key(KeyCode::Esc)]);
     assert_eq!(a.screen, Screen::Profiles);
-    run(&s, &mut a, &[key(KeyCode::Esc), ch('y')]);
+    run(&s, &mut a, &[key(KeyCode::Esc), key(KeyCode::Enter)]);
     assert_eq!(a.screen, Screen::Dashboard);
     let _ = std::fs::remove_dir_all(&s.root);
 }
@@ -109,7 +109,7 @@ fn new_duplicate_save_and_delete_go_to_the_files_and_the_log() {
     run(&s, &mut a, &keys);
     run(&s, &mut a, &[ctrl_s()]);
     assert!(dir.join("review-720.enc").is_file());
-    run(&s, &mut a, &[ch('x'), ch('y')]);
+    run(&s, &mut a, &[ch('x'), key(KeyCode::Enter)]);
     assert!(!dir.join("review-720.enc").exists());
     let log = crate::testkit::log_text(&s.cfg.paths.logs);
     assert!(

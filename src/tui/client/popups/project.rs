@@ -5,6 +5,7 @@
 use super::*;
 use crate::client::temps::{Known, Lock};
 use crate::tui::forms::ReqField;
+use crate::tui::question::{answer, keys, Answer};
 use crate::tui::widgets::{dim, key_words, needs_look_rows};
 
 impl App {
@@ -55,12 +56,16 @@ impl App {
         None
     }
 
-    /// y deletes; any other key keeps the temp project.
-    pub(super) fn delete_temp_key(&mut self, id: String, label: &str, k: KeyEvent) -> Option<Action> {
-        match k.code {
-            KeyCode::Char('y') => Some(Action::DeleteTemp { id }),
-            _ => {
+    /// Enter deletes, Esc keeps the temp project.
+    pub(super) fn delete_temp_key(&mut self, id: String, label: String, k: KeyEvent) -> Option<Action> {
+        match answer(k) {
+            Answer::Yes => Some(Action::DeleteTemp { id }),
+            Answer::No => {
                 self.log(format!("delete cancelled {label}"));
+                None
+            }
+            Answer::NotYet => {
+                self.popup = Some(Popup::DeleteTemp { id, label });
                 None
             }
         }
@@ -176,8 +181,7 @@ pub(super) fn delete_panel(label: &str) -> Panel {
         Line::raw(format!("  Delete temp project {label}?")),
         Line::raw("  It has no mags; it is not on the server."),
         Line::raw(""),
-        key_words("  y  Delete"),
-        Line::styled("  any other key keeps it", dim()),
+        keys("delete it", "keep it"),
     ];
     ("Delete temp project".into(), l, 70)
 }
@@ -251,14 +255,14 @@ mod tests {
         press(&mut app, &[key(KeyCode::Char('x'))]);
         assert!(matches!(&app.popup, Some(Popup::DeleteTemp { .. })));
         assert!(screen(&app, 150, 42, "delete-temp").contains("Delete temp project Night 2 (T)?"));
-        assert!(press(&mut app, &[ch('n')]).is_empty(), "anything but y keeps it");
+        assert!(press(&mut app, &[ch('n'), key(KeyCode::Esc)]).is_empty(), "Esc keeps it");
         assert!(app.popup.is_none() && app.project.is_some());
-        let acts = press(&mut app, &[key(KeyCode::Char('x')), ch('y')]);
+        let acts = press(&mut app, &[key(KeyCode::Char('x')), key(KeyCode::Enter)]);
         assert!(matches!(acts.as_slice(), [Action::DeleteTemp { id }] if id == TEMP_ID));
         app.temp_deleted(Ok(saved("Night 2", fps25, "")));
         assert!(app.project.is_none() && app.snap.projects.len() == 1);
         // Locked: a mag assigned here, or on the server.
-        for (lock, want) in [(Lock::Pending(1), "locked: 1 mag(s)"), (Lock::OnServer, "on the server")] {
+        for (lock, want) in [(Lock::Pending(1), "locked: 1 mag"), (Lock::OnServer, "on the server")] {
             let k = Known { id: TEMP_ID.into(), name: "Night".into(), kind: Kind::Temp, lock };
             app.snap.projects.retain(|p| p.id != TEMP_ID);
             app.snap.projects.push(k.clone());

@@ -7,6 +7,7 @@
 mod keep;
 mod look;
 mod put;
+mod record;
 pub mod shown;
 pub mod store;
 
@@ -54,7 +55,15 @@ pub fn ask(db: &Db, m: &MagSize, copy: &str, by: &str) -> Result<String> {
         State::Away => crate::bail!("{copy} is not docked; dock it, and Magvault compares its copy"),
     }
     store::next(db, &m.id, Step::Put, copy, by)?;
-    Ok(format!("{}: {} file(s) are put back from {copy}, then the whole mag is checked", m.folder, c.good))
+    if !any_damaged(&store::files(db, &m.id)?) {
+        let n = crate::util::count(usize::try_from(c.good).unwrap_or_default(), "file");
+        return Ok(format!("{}: the server's record of {n} is put right, then the whole mag is checked", m.folder));
+    }
+    Ok(format!(
+        "{}: {files} to be put back from {copy}, then the whole mag is checked",
+        m.folder,
+        files = crate::util::count(c.good, "file")
+    ))
 }
 
 /// `mag-look`: compare the mag's files and its copies again.
@@ -171,16 +180,23 @@ fn look_at(cfg: &Config, db: &Db, log: &Log, m: &MagSize, sources: &[Source]) ->
         return whole_after_all(cfg, db, log, m, &lists);
     }
     let mut copies = Vec::new();
-    if any_damaged(&files) {
+    if files.iter().any(|f| f.what.mendable()) {
         let mut c = Copies::new(&lists, &files, &cfg.paths.mags.join(&m.folder));
         let bytes = lists.size_of(c.want.iter().copied()).saturating_mul(sources.len() as u64);
         copies = c.all(sources, &mut Meter::new(db, &m.id, bytes), &now())?;
         copies.extend(away(db, m, sources)?);
-        distrust(db, log, m, &copies)?;
+        // With a wrong record it is not known which of a copy's files are.
+        if files.iter().all(|f| f.what != What::CatalogueWrong) {
+            distrust(db, log, m, &copies)?;
+        }
     }
     store::looked(db, &m.id, &files, &copies, "", &now())?;
     let said: Vec<String> = files.iter().map(|f| format!("{}: {}", f.rel, f.what.says())).collect();
-    log.error("zmag", &format!("{}: {} file(s) are not as they should be", m.folder, files.len()), &said);
+    log.error(
+        "zmag",
+        &format!("{}: {files} not as the card had it", m.folder, files = crate::util::count(files.len(), "file")),
+        &said,
+    );
     Ok(())
 }
 
@@ -233,9 +249,12 @@ fn docked_now(cfg: &Config, db: &Db, log: &Log, m: &MagSize, at_hand: AtHand) ->
     if let Some(row) = copies.get_mut(i) {
         *row = found;
     }
-    distrust(db, log, m, copies.get(i..=i).unwrap_or_default())?;
+    if files.iter().all(|f| f.what != What::CatalogueWrong) {
+        distrust(db, log, m, copies.get(i..=i).unwrap_or_default())?;
+    }
     db.transaction(|db| store::set_copies(db, &m.id, &copies))?;
-    if none_before && good {
+    // Files by themselves; a record only when somebody says so.
+    if none_before && good && any_damaged(&files) {
         log.info("zmag", &format!("{}: the copy on {} is good; its files are put back from it", m.folder, s.name));
         store::next(db, &m.id, Step::Put, &s.name, BY_DOCKING)?;
     }
@@ -268,10 +287,15 @@ fn put_from(cfg: &Config, db: &Db, log: &Log, m: &MagSize, d: &Damage, sources: 
         (lists, store::files(db, &m.id)?)
     };
     if any_damaged(&files) {
-        let n = put::put(cfg, &m.folder, from, &files, &lists, &mut Meter::new(db, &m.id, m.size))?;
+        let damaged: Vec<FileDamage> = files.iter().filter(|f| f.what.damaged()).cloned().collect();
+        let n = put::put(cfg, &m.folder, from, &damaged, &lists, &mut Meter::new(db, &m.id, m.size))?;
         store::add_put_back(db, &m.id, n as i64)?;
     }
-    let (_, mut left) = read_server(cfg, db, m, sources)?;
+    let records = match d.asked_by.as_str() {
+        BY_DOCKING => Vec::new(),
+        _ => record::put_right(cfg, db, log, (m, from, &lists), &files)?,
+    };
+    let (lists, mut left) = read_server(cfg, db, m, sources)?;
     if any_damaged(&left) || left.iter().any(|f| f.what != What::NotFromCard) {
         let mut copies = Copies::new(&lists, &left, &cfg.paths.mags.join(&m.folder)).all(
             sources,
@@ -290,29 +314,47 @@ fn put_from(cfg: &Config, db: &Db, log: &Log, m: &MagSize, d: &Damage, sources: 
             return store::looked(db, &m.id, &[], &[], &why, &now());
         }
     }
-    finish(cfg, db, log, m, d, from, &left)
+    finish(cfg, db, log, m, d, from, (left, records))
 }
 
 /// The whole mag matches the card: the damaged files kept aside go, the programs that read
 /// the archive are let in to the new ones, and the other copies are checked.
-fn finish(cfg: &Config, db: &Db, log: &Log, m: &MagSize, d: &Damage, from: &Source, left: &[FileDamage]) -> Result<()> {
+fn finish(
+    cfg: &Config,
+    db: &Db,
+    log: &Log,
+    m: &MagSize,
+    d: &Damage,
+    from: &Source,
+    (left, records): (Vec<FileDamage>, Vec<FileDamage>),
+) -> Result<()> {
     if left.is_empty() {
         db.record_verified(&m.folder, &checked_at())?;
     }
     remove_aside(&put::aside(&cfg.paths.mags, &m.folder), log);
     crate::readers::let_in(cfg, log, &m.folder);
-    store::looked(db, &m.id, left, &store::copies(db, &m.id)?, "", &now())?;
+    // The files whose record was put right stay on the row, for the screen to say so.
+    let right = records.len();
+    let known = [left, records].concat();
+    store::looked(db, &m.id, &known, &store::copies(db, &m.id)?, "", &now())?;
     store::mended(db, &m.id, &from.name, &d.asked_by, &now())?;
     let put = store::of(db, &m.id)?.map_or(0, |d| d.put_back);
     log.info(
         "zmag",
-        &format!("{}: {put} file(s) put back from {}; the whole mag matches the card", m.folder, from.name),
+        &format!(
+            "{}: {files} put back from {}, {records} put right; the whole mag matches the card",
+            m.folder,
+            from.name,
+            files = crate::util::count(put, "file"),
+            records = crate::util::count(right, "record")
+        ),
     );
     let fields = [
         ("mag", m.folder.clone()),
         ("mag_id", m.id.clone()),
         ("mag_path", cfg.paths.mags.join(&m.folder).display().to_string()),
         ("files", put.to_string()),
+        ("records", right.to_string()),
         ("from", from.name.clone()),
         ("asked_by", d.asked_by.clone()),
     ];
@@ -518,7 +560,7 @@ mod tests {
         assert_eq!((b.row().step, b.whole()), (Step::Looked, false));
         assert!(b.ask("zmag-07").unwrap_err().msg().contains("not docked"));
         assert!(b.ask("zmag-09").unwrap_err().msg().contains("not one of the copies"));
-        assert!(b.ask("auto-a").unwrap().contains("2 file(s) are put back from auto-a"));
+        assert!(b.ask("auto-a").unwrap().contains("2 files to be put back from auto-a"));
         assert!(b.ask("auto-a").unwrap_err().msg().contains("being put back"));
         let untouched = std::fs::metadata(b.mag.join("A/C2.MP4")).unwrap().modified().unwrap();
         b.pass();

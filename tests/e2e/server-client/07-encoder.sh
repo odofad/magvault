@@ -28,7 +28,7 @@ fi
 N1=$(name_of "$F1" 320p)
 [ -n "$N1" ] && [ "$N1" != "$F1" ] || fail "the job's mag has its display name ($N1)"
 ms encoder show "$(job_of "$F1" 320p)" | has -x "  folder    $F1" || fail "encoder show: the folder line"
-grep -q "  320p   $N1  Field  default-320p  waiting  prio +0  1 clip(s)" <<<"$st" || { echo "$st"; fail "status: waiting 320p job of $N1"; }
+grep -q "  320p   $N1  Field  default-320p  waiting  prio +0  1 clip" <<<"$st" || { echo "$st"; fail "status: waiting 320p job of $N1"; }
 pass "encoder status: backend ($([ "$GPU" = 1 ] && echo GPU || echo "CPU, GPU not usable")), queue PAUSED, waiting jobs listed"
 
 # A 50 fps card with two audio streams (mono and 4 channels) and a non-16:9 picture.
@@ -40,7 +40,8 @@ mkclip "$E1/PRIVATE/M4ROOT/CLIP/C0002.MP4"
 out=$(ms ingest --location E2E-Field "$E1" --project EncTest --camera sony-a7siii --shoot-date 2026-12-03 --yes </dev/null 2>&1) || { echo "$out"; fail "EncTest ingest"; }
 EF=$(awk '/^ingested /{print $2}' <<<"$out")
 J320=$(job_of "$EF" 320p); [ -n "$J320" ] || fail "no 320p job for $EF"
-ms encoder priority "${J320:0:8}" 9 | has "^320p job ${J320:0:8} for $EF: priority 9$" || fail "priority"
+EN=$(name_of "$EF" 320p) # as an answer names it
+ms encoder priority "${J320:0:8}" 9 | has "^320p job ${J320:0:8} for $EN: priority 9$" || fail "priority"
 grep -qx "encoder queue resumed" <<<"$(ms encoder resume)" || fail "resume"
 wait_job "$J320" done 120
 JF1=$(job_of "$F1" 320p); wait_job "$JF1" done 120
@@ -57,8 +58,8 @@ w=$(fp "$P/C0002.MP4.mp4" v:0 stream=width); [ "$w" -ge 566 ] && [ "$w" -le 570 
 [ "$(fp "$P/C0002.MP4.mp4" v:0 stream=r_frame_rate)" = 25/1 ] && [ "$(fp "$P/C0002.MP4.mp4" a stream=channels)" = 1,1 ] || fail "25 fps / stereo clip as two mono streams"
 [ "$(sql "select group_concat(distinct c.proxy_status) from clips c join mags m on m.id=c.mag_id where m.folder='$EF'")" = ready ] || fail "proxy_status not ready"
 F1P=$(find "$SRV/proxies/db/$F1" -name '*.mp4' | head -1); [ "$(fp "$F1P" v:0 stream=height)" = 320 ] || fail "client mag proxy"
-grep -q "INFO   encoder   320p job ${J320:0:8} for $EF started: 2 clip(s), $([ "$GPU" = 1 ] && echo GPU || echo CPU) profile" "$SRV"/logs/*.log || fail "job start not logged"
-grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the " "$SRV"/logs/*.log || fail "job done not logged"
+grep -q "INFO   encoder   320p job ${J320:0:8} for $EF started: 2 clips, $([ "$GPU" = 1 ] && echo GPU || echo CPU) profile" "$SRV"/logs/*.log || fail "job start not logged"
+grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clips on the " "$SRV"/logs/*.log || fail "job done not logged"
 grep -q "job ${J320:0:8} for $EF started" <<<"$(grep -m1 -E "320p job [0-9a-f]{8} for .* started" "$SRV"/logs/*.log)" || fail "priority 9 job did not run first"
 pass "320p proxies: priority first, height 320, aspect kept (even width), exact fps and frame count, every audio channel its own mono stream (1 + 4 ch), <name>.mp4, proxy_status ready, logged"
 [ "$GPU" = 0 ] && grep -q "WARN   encoder   GPU not used, 320p jobs run on the CPU profile default-320p: /dev/dri/renderD128" "$SRV"/logs/*.log && pass "GPU not usable at start: CPU profile, one WARN"
@@ -108,14 +109,14 @@ audio_codec: aac
 container: mov
 EOF
 out=$(ms encoder new "$EF" --profile broken --file PRIVATE/M4ROOT/CLIP/C0002.MP4) || { echo "$out"; fail "new job"; }
-grep -q "^custom job [0-9a-f]\{8\} for $EF queued: 1 clip(s) to custom_encode/$EF/broken/ (not a proxy)$" <<<"$out" || { echo "$out"; fail "new job message"; }
+grep -q "^custom job [0-9a-f]\{8\} for $EN queued: 1 clip to custom_encode/$EF/broken/ (not a proxy)$" <<<"$out" || { echo "$out"; fail "new job message"; }
 JB=$(job_of "$EF" custom); wait_job "$JB" failed
-grep -q "1 of 1 clip(s) failed; first: PRIVATE/M4ROOT/CLIP/C0002.MP4: ffmpeg exit [0-9]*: .*libnope" <<<"$(sql "select error from encoder_jobs where id='$JB'")" || { sql "select error from encoder_jobs where id='$JB'"; fail "failure reason"; }
-grep -q "FAILED   1 of 1 clip(s) failed" <<<"$(ms encoder status)" || fail "status shows the failure"
+grep -q "1 of 1 clip failed; first: PRIVATE/M4ROOT/CLIP/C0002.MP4: ffmpeg exit [0-9]*: .*libnope" <<<"$(sql "select error from encoder_jobs where id='$JB'")" || { sql "select error from encoder_jobs where id='$JB'"; fail "failure reason"; }
+grep -q "FAILED   1 of 1 clip failed" <<<"$(ms encoder status)" || fail "status shows the failure"
 [ "$(ms encoder status --all | wc -l)" -ge "$(ms encoder status | grep -vc '^… ')" ] || fail "status --all lists every job"
 grep -q "WARN   encoder   custom job ${JB:0:8} for $EF failed on the CPU: " "$SRV"/logs/*.log || fail "failure not logged"
 sed -i 's/^codec: libnope/codec: libx264/' "$ENC/broken.enc"
-grep -q "custom job ${JB:0:8} for $EF queued again" <<<"$(ms encoder retry "${JB:0:8}")" || fail "retry"
+grep -q "custom job ${JB:0:8} for $EN queued again" <<<"$(ms encoder retry "${JB:0:8}")" || fail "retry"
 wait_job "$JB" done
 CE="$SRV/custom_encode/$EF/broken/PRIVATE/M4ROOT/CLIP/C0002.MP4.mov"
 [ -f "$CE" ] && [ "$(fp "$CE" v:0 stream=codec_name)" = h264 ] || fail "custom output in custom_encode/<mag>/<profile>/"
@@ -131,24 +132,24 @@ ms encoder new "$EF" --profile default-320p >/dev/null; JC=$(job_of "$EF" custom
 ms encoder priority "${JC:0:8}" 3 >/dev/null
 st=$(ms encoder status)
 [ "$(grep -n "${JC:0:8}" <<<"$st" | cut -d: -f1)" -lt "$(grep -n "${JA:0:8}" <<<"$st" | cut -d: -f1)" ] || { echo "$st"; fail "higher priority not listed first"; }
-grep -q "custom job ${JA:0:8} for $EF cancelled" <<<"$(ms encoder cancel "${JA:0:8}")" || fail "cancel waiting"
+grep -q "custom job ${JA:0:8} for $EN cancelled" <<<"$(ms encoder cancel "${JA:0:8}")" || fail "cancel waiting"
 [ "$(job_status "$JA")" = cancelled ] || fail "not cancelled"
 expect_fail "retry of a done job refused" "is done; only a failed or cancelled job is retried" ms encoder retry "${J320:0:8}"
 expect_fail "priority out of range" "between -9 and 9" ms encoder priority "${JC:0:8}" 12
 expect_fail "unknown job" "no encoder job ffffffff" ms encoder cancel ffffffff
-expect_fail "a file that is not a clip of the mag" "nope.mov is not a clip of mag $EF" ms encoder new "$EF" --profile broken --file nope.mov
+expect_fail "a file that is not a clip of the mag" "nope.mov is not a clip of mag $EN" ms encoder new "$EF" --profile broken --file nope.mov
 expect_fail "an unknown profile" "no valid encoder profile \"ghost\"" ms encoder new "$EF" --profile ghost
 grep -q "re-queued (every clip is encoded again)" <<<"$(ms encoder requeue "${JA:0:8}")" || fail "requeue cancelled"
 ms encoder resume >/dev/null
 wait_job "$JC" done; wait_job "$JA" done
 [ "$(grep -n "custom job ${JC:0:8} for $EF started" "$SRV"/logs/*.log | cut -d: -f1)" -lt "$(grep -n "custom job ${JA:0:8} for $EF started" "$SRV"/logs/*.log | cut -d: -f1)" ] || fail "priority 3 job did not start first"
-grep -q "320p job ${J320:0:8} for $EF re-queued" <<<"$(ms encoder requeue "${J320:0:8}")" || fail "requeue done 320p"
+grep -q "320p job ${J320:0:8} for $EN re-queued" <<<"$(ms encoder requeue "${J320:0:8}")" || fail "requeue done 320p"
 wait_job "$J320" done
 [ "$(sql "select attempts from encoder_jobs where id='$J320'")" = 2 ] || fail "requeued job attempts"
 # Every mag's 320p job again (PLAN.md D53): asked first, then all of them, a proxy at a time.
 expect_fail "requeue --all-320p without a yes" "add --yes to go ahead" ms encoder requeue --all-320p
 expect_fail "requeue: a job and --all-320p" "not both" ms encoder requeue "${J320:0:8}" --all-320p --yes
-grep -qE "^[0-9]+ 320p job\(s\), [0-9]+ clip\(s\) queued again, after every other job" <<<"$(ms encoder requeue --all-320p --yes)" || fail "requeue --all-320p"
+grep -qE "^[0-9]+ 320p jobs?, [0-9]+ clips? queued again, after every other job" <<<"$(ms encoder requeue --all-320p --yes)" || fail "requeue --all-320p"
 wait_idle
 [ "$(job_status "$J320")" = done ] && [ "$(sql "select attempts from encoder_jobs where id='$J320'")" = 3 ] || fail "requeue --all-320p: $J320 encoded again"
 [ -f "$P/C0001.MP4.mp4" ] || fail "requeue --all-320p: the proxy is there"
@@ -199,12 +200,12 @@ offer() { # <source> <lines>
 }
 C1=PRIVATE/M4ROOT/CLIP/C0001.MP4; C2=PRIVATE/M4ROOT/CLIP/C0002.MP4
 offer speciesnet "$C1\tanimal\tLion\t0.97\n$C1\tanimal\tKoala\t0.90\n$C2\tanimal\tLion\t0.40\n"
-offered() { ms logging imports "$EF" > "$W/imp.out" && grep -q "^speciesnet · 2 value(s) for 2 item(s)" "$W/imp.out"; }
+offered() { ms logging imports "$EF" > "$W/imp.out" && grep -q "^speciesnet · 2 values for 2 items" "$W/imp.out"; }
 wait_for 10 offered || { cat "$W/imp.out"; fail "logging imports <mag>"; }
-grep -q "import speciesnet for $EF: 2 value(s) for 2 item(s); 1 passed over, not on the species list: Koala$" "$SRV"/logs/*.log || fail "the import is not in the log"
+grep -q "import speciesnet for $EF: 2 values for 2 items; 1 passed over, not on the species list: Koala$" "$SRV"/logs/*.log || fail "the import is not in the log"
 on_client() { mc logging fetch >/dev/null && mc logging imports "$EF" 2>&1 | grep -q "C0001.MP4 .*Lion .*0.97$"; }
 wait_for 30 on_client || fail "the client does not show the import"
-expect_fail "logging import without a yes" "add 1 value(s) to 1 clip(s)" ms logging import "$EF"
+expect_fail "logging import without a yes" "add 1 value to 1 clip" ms logging import "$EF"
 ms logging import "$EF" --yes > "$W/imp.out" 2>&1 || { cat "$W/imp.out"; fail "logging import"; }
 [ "$(sql "select group_concat(c.relative_path) from clip_animals a join clips c on c.id=a.clip_id join mags m on m.id=c.mag_id where m.folder='$EF'")" = "$C1" ] || fail "the sure animal alone is on its clip"
 [ ! -e "$IMP/speciesnet--$EF.txt" ] || fail "an applied import file stays"
@@ -290,7 +291,7 @@ pass "encoder status: serve's live backend (not the caller's reading of the conf
 ms encoder requeue "${J320:0:8}" >/dev/null
 wait_job "$J320" done
 grep -qF "WARN   encoder   320p job ${J320:0:8} for $EF: GPU not usable (ffmpeg exit 1: Device creation failed: -22 (stand-in ffmpeg: no VAAPI) (the VAAPI device /dev/null could not be used: check vaapi_device in magvault.conf; is magvault in group render? check with vainfo)); the rest of the job runs on the CPU profile default-320p" "$SRV"/logs/*.log || fail "GPU failure WARN, with the device hint"
-grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the CPU (default-320p)" "$SRV"/logs/*.log || fail "fallback job not done on the CPU"
+grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clips on the CPU (default-320p)" "$SRV"/logs/*.log || fail "fallback job not done on the CPU"
 [ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,1,1,1,1" ] || fail "CPU rerun output"
 [ "$(sql "select profile_id from encoder_jobs where id='$J320'")" = default-320p ] || fail "fallback job: profile"
 pass "GPU → CPU: a render device that cannot be opened is logged as WARN and the rest of the job runs on the CPU profile (done)"
@@ -300,7 +301,7 @@ touch "$W/ffgpuok"
 ms encoder requeue "${J320:0:8}" >/dev/null
 wait_job "$J320" done
 rm -f "$W/ffgpuok"
-grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the GPU (default-320p-gpu)" "$SRV"/logs/*.log || fail "stand-in GPU run"
+grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clips on the GPU (default-320p-gpu)" "$SRV"/logs/*.log || fail "stand-in GPU run"
 grep -q "^${J320:0:8}  320p   $(name_of "$EF" 320p)  .*  default-320p-gpu  " <<<"$(ms encoder status)" || { ms encoder status; fail "finished job: the profile it ran with"; }
 # A format the card cannot decode: decoded on the CPU, still encoded on the GPU. The card
 # is tried once per format while serve runs (one INFO line, a fixed limit, not a fault);
@@ -308,7 +309,7 @@ grep -q "^${J320:0:8}  320p   $(name_of "$EF" 320p)  .*  default-320p-gpu  " <<<
 touch "$W/ffgpuok" "$W/ffnodecode"; rm -f "$W/ffhw.count"
 ms encoder requeue "${J320:0:8}" >/dev/null
 wait_job "$J320" done
-grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the GPU (default-320p-gpu) in [0-9]* s; fell back: 2 decoded on the CPU$" "$SRV"/logs/*.log || fail "CPU decoding, GPU encoding"
+grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clips on the GPU (default-320p-gpu) in [0-9]* s; fell back: 2 decoded on the CPU$" "$SRV"/logs/*.log || fail "CPU decoding, GPU encoding"
 said() { grep -h "INFO   encoder   the GPU cannot decode .* (PRIVATE/M4ROOT/CLIP/C000[12].MP4 in $EF: ffmpeg exit 1: Impossible to convert between the formats (stand-in ffmpeg: no GPU decode)); .* clips are decoded on the CPU, still scaled and encoded on the GPU, until serve restarts$" "$SRV"/logs/*.log | wc -l; }
 tries=$(wc -l < "$W/ffhw.count"); n1=$(said)
 [ "$n1" -ge 1 ] && [ "$n1" -le 2 ] && [ "$tries" = "$n1" ] || fail "GPU decode tried and said once per format (said $n1, tried $tries)"
@@ -322,7 +323,7 @@ touch "$W/ffnoenc"
 ms encoder requeue "${J320:0:8}" >/dev/null
 wait_job "$J320" done
 rm -f "$W/ffnoenc" "$W/ffgpuok"
-grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the GPU (default-320p-gpu) in [0-9]* s; fell back: 2 on the CPU profile default-320p$" "$SRV"/logs/*.log || fail "per-clip CPU profile"
+grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clips on the GPU (default-320p-gpu) in [0-9]* s; fell back: 2 on the CPU profile default-320p$" "$SRV"/logs/*.log || fail "per-clip CPU profile"
 grep -qF "WARN   encoder   320p job ${J320:0:8} for $EF: PRIVATE/M4ROOT/CLIP/C0001.MP4 failed on the GPU (ffmpeg exit 1: Error while opening encoder (stand-in ffmpeg: GPU run failed)); it runs on the CPU profile default-320p" "$SRV"/logs/*.log || fail "per-clip CPU WARN"
 [ "$(sql "select profile_id from encoder_jobs where id='$J320'")" = default-320p-gpu ] || fail "per-clip fallback: the job keeps the GPU profile"
 [ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,1,1,1,1" ] || fail "per-clip CPU output"
@@ -344,7 +345,7 @@ t0=$(date +%s); wait_job "$JS" cancelled 10
 # it; the init process may take a moment to reap it.
 for _ in $(seq 30); do pgrep -f '^sleep 30$' >/dev/null || break; sleep 0.1; done
 pgrep -f '^sleep 30$' >/dev/null && { pgrep -af '^sleep 30$'; fail "the cancelled ffmpeg's process group is still running"; }
-grep -q "INFO   encoder   custom job ${JS:0:8} for $EF cancelled (0 of 1 clip(s) done)" "$SRV"/logs/*.log || fail "cancel not logged"
+grep -q "INFO   encoder   custom job ${JS:0:8} for $EF cancelled (0 of 1 clip done)" "$SRV"/logs/*.log || fail "cancel not logged"
 rm -f "$W/ffslow"
 pass "cancel a running job: ffmpeg (its whole process group) stopped within seconds, temp file and empty folders removed, logged"
 

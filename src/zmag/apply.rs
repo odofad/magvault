@@ -124,9 +124,9 @@ fn two_copies(db: &Db, m: &crate::mag::store::MagSize) -> Result<Vec<String>> {
     let z = copies(db, &m.id)?;
     if z.len() < 2 {
         crate::bail!(
-            "{} has {} verified zmag copy(ies){}; evicting needs copies on two different zmags",
+            "{} has {}{}; evicting needs copies on two different zmags",
             m.folder,
-            z.len(),
+            crate::util::count(z.len(), "verified zmag copy"),
             if z.is_empty() { String::new() } else { format!(" ({})", z.join(", ")) }
         );
     }
@@ -192,7 +192,10 @@ fn forget(db: &Db, zmag: &str) -> Result<String> {
         crate::bail!("{zmag} is forgotten already");
     }
     let n = store::forget(db, zmag)?;
-    Ok(format!("{zmag} forgotten: its {n} copy(ies) no longer count (they come back only by copying again)"))
+    Ok(format!(
+        "{zmag} forgotten: {} no longer counted (only copying again brings that back)",
+        crate::util::count(n, "copy")
+    ))
 }
 
 /// `mag-purge`: clear a warm & cold mag's working copy. Checked against the database only
@@ -321,7 +324,7 @@ mod tests {
         store::placement_complete(&s.db, M, "zmag-01", "t0").unwrap();
         let one = ap(RequestAction::MagEvict).unwrap_err();
         assert!(
-            one.contains("has 1 verified zmag copy(ies) (zmag-01); evicting needs copies on two different zmags"),
+            one.contains("has 1 verified zmag copy (zmag-01); evicting needs copies on two different zmags"),
             "{one}"
         );
         store::placement_copying(&s.db, "p2", M, "zmag-02").unwrap();
@@ -356,7 +359,7 @@ mod tests {
         // Forgetting zmag-02: M's copy there stops counting.
         let f = req(RequestAction::ZmagForget, "", "zmag-02");
         let said = apply(&s.cfg, &s.db, &f, "magvault", "t4").unwrap();
-        assert_eq!(said, "zmag-02 forgotten: its 1 copy(ies) no longer count (they come back only by copying again)");
+        assert_eq!(said, "zmag-02 forgotten: 1 copy no longer counted (only copying again brings that back)");
         assert!(apply(&s.cfg, &s.db, &f, "magvault", "t4").unwrap_err().into_msg().contains("forgotten already"));
         assert_eq!(copies(&s.db, M).unwrap(), ["zmag-01"]);
         // A drive SMART calls failing is remembered by serial, once however often it is said.

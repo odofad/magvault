@@ -70,7 +70,7 @@ pub(super) fn client_locations(cc: &config::ClientConfig, cli: &mut Cli) -> Resu
     only_list(cli, "locations are added and retired")?;
     let have: Locations = client::locations(cc, client::Transport::new(cc).as_ref())?;
     let names: Vec<&str> = have.in_use().collect();
-    print(&client_lines(&have, &names, ("locations", "location(s)"), crate::time::when))
+    print(&client_lines(&have, &names, ("locations", "location", "locations"), crate::time::when))
 }
 
 /// Client `magvault people`, as `locations`.
@@ -78,7 +78,7 @@ pub(super) fn client_people(cc: &config::ClientConfig, cli: &mut Cli) -> Result<
     only_list(cli, "people are added and corrected")?;
     let have: People = client::people(cc, client::Transport::new(cc).as_ref())?;
     let names: Vec<&str> = have.list.iter().map(|p| p.name.as_str()).collect();
-    print(&client_lines(&have, &names, ("people", "people"), crate::time::when))
+    print(&client_lines(&have, &names, ("people", "person", "people"), crate::time::when))
 }
 
 /// A client only lists: the lists change on the server.
@@ -118,24 +118,26 @@ fn people_lines(list: &[Person]) -> Vec<String> {
     out.extend(list.iter().map(|p| format!("{:<50}{:<22}{:<18}{}", p.name, p.added_at, p.added_by, p.id)));
     out.push(match list.len() {
         0 => "nobody on the list yet (`magvault people add <name>`)".to_string(),
+        1 => "1 person".into(),
         n => format!("{n} people"),
     });
     out
 }
 
 /// The names, then how many and when they were synced (`when` formats a time). `what` is
-/// the list's word and the count's.
+/// the list's word, then the word for one and for more.
 fn client_lines<T>(
     have: &Synced<T>,
     names: &[&str],
-    (list, count): (&str, &str),
+    (list, one, more): (&str, &str, &str),
     when: impl Fn(i64) -> String,
 ) -> Vec<String> {
     let Some(synced) = have.synced else {
         return vec![format!("no {list} yet: connect to the server and run `magvault sync`")];
     };
     let mut out: Vec<String> = names.iter().map(|n| n.to_string()).collect();
-    out.push(format!("{} {count}, synced {}", names.len(), when(time::system_time_secs(synced))));
+    let word = if names.len() == 1 { one } else { more };
+    out.push(format!("{} {word}, synced {}", names.len(), when(time::system_time_secs(synced))));
     if let Some(e) = &have.refresh_failed {
         out.push(format!("not read from the server just now ({e}): this is the copy kept"));
     }
@@ -170,7 +172,7 @@ mod tests {
         };
         let lines = people_lines(std::slice::from_ref(&p));
         assert!(lines[1].starts_with("Zoë O'Brien ") && lines[1].ends_with(&p.id), "{lines:?}");
-        assert_eq!(lines.last().unwrap(), "1 people");
+        assert_eq!(lines.last().unwrap(), "1 person");
         assert!(people_lines(&[]).last().unwrap().starts_with("nobody on the list yet"));
     }
 
@@ -178,7 +180,7 @@ mod tests {
     fn a_client_says_how_many_and_when_it_synced_or_that_it_never_did() {
         let never = Locations::default();
         assert_eq!(
-            client_lines(&never, &[], ("locations", "location(s)"), |_| unreachable!()),
+            client_lines(&never, &[], ("locations", "location", "locations"), |_| unreachable!()),
             ["no locations yet: connect to the server and run `magvault sync`"]
         );
         let mut have = Locations {
@@ -187,13 +189,13 @@ mod tests {
             refresh_failed: None,
         };
         assert_eq!(
-            client_lines(&have, &["Mara"], ("locations", "location(s)"), |s| format!("at {s}")),
-            ["Mara", "1 location(s), synced at 0"]
+            client_lines(&have, &["Mara"], ("locations", "location", "locations"), |s| format!("at {s}")),
+            ["Mara", "1 location, synced at 0"]
         );
         // A refresh that failed shows the copy kept, and says so.
         have.refresh_failed = Some("cannot replace locations.cache".into());
         assert_eq!(
-            client_lines(&have, &["Mara"], ("locations", "location(s)"), |s| format!("at {s}"))[2],
+            client_lines(&have, &["Mara"], ("locations", "location", "locations"), |s| format!("at {s}"))[2],
             "not read from the server just now (cannot replace locations.cache): this is the copy kept"
         );
     }

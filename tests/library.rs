@@ -59,7 +59,7 @@ fn whole_mags_added_through_the_spool_write_the_card_and_ask_for_the_cold_mag() 
     assert_eq!(std::fs::read(dir.join(name(&warm)).join("A/C2.MP4")).unwrap(), b"two");
     let states: Vec<String> = ExportCard::read(&dir).unwrap().mags.into_iter().map(|m| m.state).collect();
     assert!(states.contains(&"done".to_string()) && states.contains(&"pulling".to_string()), "{states:?}");
-    assert!(log_lines(&s, "INFO", "export").iter().any(|l| l.contains("copied and checked (2 file(s), 6 bytes)")));
+    assert!(log_lines(&s, "INFO", "export").iter().any(|l| l.contains("copied and checked (2 files, 6 bytes)")));
 }
 
 /// The gate as a client key runs it (`magvault --config <server> gate …`), with

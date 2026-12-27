@@ -39,14 +39,15 @@ pub fn listed(d: &super::ZData, folder: &str, w: usize) -> String {
 pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::App) {
     let z = &app.zmag;
     let (title, line) = match &z.sub {
-        Sub::Main => ("two-pane", main_keys(z)),
+        Sub::Main => ("", main_keys(z)),
         Sub::Bin(_) => ("recycle bin", super::bin::keys_line(&z.data)),
         Sub::Pulls(_) => ("cold pulls", super::pulls::keys_line(&z.data)),
         Sub::Snaps(s) => ("snapshots", super::snaps::keys_line(s)),
         Sub::Health(h) => ("pool health", super::health::keys_line(h)),
         Sub::Create(c) => ("new zmag", super::create::keys_line(c)),
     };
-    super::super::view::header(f, head, &format!("Zmag manager  ·  {title}"), app);
+    let title = if title.is_empty() { "Zmag manager".into() } else { format!("Zmag manager  ·  {title}") };
+    super::super::view::header(f, head, &title, app);
     match &z.sub {
         Sub::Main => draw(f, body, z),
         Sub::Bin(b) => super::bin::draw(f, body, b, &z.data),
@@ -383,7 +384,11 @@ fn clear_lines(
     let total: u64 = mags.iter().map(|(_, _, size)| size).sum();
     let mut l = vec![
         Line::raw(""),
-        Line::raw(format!("  Clear {} mag(s) from the server, {} in all:", mags.len(), human(total))),
+        Line::raw(format!(
+            "  Clear {mags} from the server, {} in all:",
+            human(total),
+            mags = crate::util::count(mags.len(), "mag")
+        )),
     ];
     l.extend(mags.iter().take(6).map(|(_, f, size)| Line::raw(format!("    {}  {}", short(names, f), human(*size)))));
     if mags.len() > 6 {
@@ -412,7 +417,8 @@ fn ask(
     match a {
         Ask::Confirm { lines, .. } => {
             let mut l: Vec<Line> = vec![Line::raw("")];
-            l.extend(lines.iter().map(|t| Line::raw(format!(" {t}"))));
+            l.extend(lines.iter().map(|t| Line::raw(format!("  {t}"))));
+            l.extend([Line::raw(""), crate::tui::question::keys("destroy it", "keep it")]);
             popup_frame(f, area, "Confirm destroy", l, 76);
         }
         Ask::Forget { zmag, text } => {
@@ -512,7 +518,7 @@ mod tests {
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             for want in [
-                "Zmag manager  ·  two-pane",
+                "MAGVAULT   Zmag manager  ",
                 "Server mags",
                 "Zmag contents",
                 "Operations",

@@ -156,7 +156,15 @@ fn import(cx: &ApplyCtx, b: &LogBody) -> Result<(String, String)> {
     }
     claim(cx, &m)?;
     let source = b.import.as_ref().map(|i| i.source.clone()).unwrap_or_default();
-    Ok((format!("import {source}: {values} value(s) added to {clips} clip(s) of {}", m.folder), m.project_id))
+    Ok((
+        format!(
+            "import {source}: {values_n} added to {clips_n} of {}",
+            m.folder,
+            values_n = crate::util::count(values, "value"),
+            clips_n = crate::util::count(clips, "clip")
+        ),
+        m.project_id,
+    ))
 }
 
 /// A client fetched a proxy twice and it does not play: said to the admin, who can have it
@@ -203,7 +211,7 @@ fn operator(cx: &ApplyCtx, b: &LogBody, lists: &Lists) -> Result<(String, String
 fn complete(cfg: &Config, db: &Db, m: &store::Mag, by: &str, now: &str) -> Result<()> {
     let open = store::mag_logs(db, &m.id)?.iter().filter(|(_, l): &&(_, ClipLog)| !l.is_logged()).count();
     if open > 0 {
-        crate::bail!("{open} clip(s) of {} are not logged yet", m.folder);
+        crate::bail!("{} still has {clips} to log", m.folder, clips = crate::util::count(open, "clip"));
     }
     store::mark_logging(db, &m.id, MagLogging::Complete, now)?;
     // For outside scripts, committed with the sign-off (PLAN.md D29).
@@ -425,7 +433,7 @@ mod tests {
         let (s, _, clips) = install("log-apply-complete");
         log(&s, &clips[..1], broll()).unwrap();
         let e = send(&s, &req(RequestAction::LogComplete)).unwrap_err();
-        assert!(e.msg().starts_with("1 clip(s) of ") && e.msg().ends_with("not logged yet"), "{}", e.msg());
+        assert!(e.msg().ends_with(" still has 1 clip to log"), "{}", e.msg());
         log(&s, &clips, broll()).unwrap();
         let (msg, _) = run(&s.cfg, &s.db, &req(RequestAction::LogComplete), "op", "t").unwrap();
         assert!(msg.ends_with("marked complete"), "{msg}");

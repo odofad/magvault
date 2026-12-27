@@ -33,7 +33,7 @@ grep -q "WARN   Camera footage does not meet project requirements. Mag $RF: reso
 grep -q "WARN   project   project ReqTest: Camera footage does not meet project requirements." "$SRV"/logs/*.log || fail "server log"
 expect_fail "an existing project keeps its requirements" "already exists with requirements 25 fps · HD · intra" \
   ms ingest --location E2E-Field "$CARD" --project ReqTest --camera sony-a7siii --shoot-date 2026-11-20 --require-fps 50 --yes
-grep -q "ReqTest (T)  requires 25 fps · HD · intra  · 1 warning(s) in the project log" <<<"$(ms projects)" || { ms projects; fail "server projects"; }
+grep -q "ReqTest (T)  requires 25 fps · HD · intra  · 1 warning in the project log" <<<"$(ms projects)" || { ms projects; fail "server projects"; }
 wait_for 10 client_lists "ReqTest (T)  requires 25 fps · HD · intra$" || true
 grep -q "ReqTest (T)  requires 25 fps · HD · intra$" <<<"$(mc projects)" || { mc projects; fail "client projects: requirements from the server"; }
 out=$(mc ingest --location E2E-Field "$CARD" --project ReqTest --camera sony-a7siii --shoot-date 2026-11-20 --yes --force 2>&1) || { echo "$out"; fail "client ingest into a project with requirements"; }
@@ -81,8 +81,8 @@ DUSK=$(awk -F' [|] ' '$2=="Dusk"{print $1}' "$CCFG/temp-projects.txt")
 mc ingest --location E2E-Field "$CARD" --project Dusk --camera sony-a7siii --shoot-date 2026-11-20 --yes --force --no-sync > "$W/t2.out" 2>/dev/null || fail "ingest into a local temp"
 DF=$(awk '/^ingested /{print $2}' "$W/t2.out")
 grep -q " | Dusk | fps=25 | .* | $DF | Night unit$" "$CCFG/temp-projects.txt" || { cat "$CCFG/temp-projects.txt"; fail "mag not recorded on the temp"; }
-expect_fail "a temp with a mag is locked (edit)" "locked: 1 mag(s) assigned here" mc projects edit Dusk --require-fps 50
-expect_fail "a temp with a mag is locked (delete)" "locked: 1 mag(s) assigned here" mc projects delete Dusk --yes
+expect_fail "a temp with a mag is locked (edit)" "locked: 1 mag assigned here" mc projects edit Dusk --require-fps 50
+expect_fail "a temp with a mag is locked (delete)" "locked: 1 mag assigned here" mc projects delete Dusk --yes
 [ "$(card_puuid "$CLI/staging/$DF/magcard.txt")" = "$DUSK" ] \
   && grep -qx "project_requirements: fps=25" "$CLI/staging/$DF/magcard.txt" && grep -qx "project_notes: Night unit" "$CLI/staging/$DF/magcard.txt" || fail "temp keys on the staged magcard"
 mc sync > "$W/t3.out" 2>&1 || { cat "$W/t3.out"; fail "sync Dusk"; }
@@ -147,7 +147,7 @@ pass "create (FPS required, name free, logged with the account), requirements, c
 # Approve a temp under a new name: it becomes real and its card follows; its mag has had its
 # 320p job since its commit (D5), so none is queued.
 out=$(ms projects approve Dusk --name "Dusk Final") || fail "approve Dusk"
-grep -qx "Dusk (T) approved as real project Dusk Final (renamed from Dusk): 1 mag(s)" <<<"$out" || { echo "$out"; fail "approve message"; }
+grep -qx "Dusk (T) approved as real project Dusk Final (renamed from Dusk): 1 mag" <<<"$out" || { echo "$out"; fail "approve message"; }
 [ "$(sql "select kind, name, approved_by from projects where id='$DUSK'")" = "real|Dusk Final|$ME" ] || fail "approved row"
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$DF' and j.status='queued'")" = 1 ] || fail "not one 320p job after approve"
 [ "$(sql "select count(*) from clips c join mags m on m.id=c.mag_id where m.folder='$DF' and c.proxy_status!='pending'")" = 0 ] || fail "clips not pending"
@@ -158,11 +158,11 @@ pass "approve: temp becomes real under a new name, its one 320p job kept, server
 
 # Merge the client's temp Night into the real Night.
 out=$(ms projects merge "$U1" --into "$NIGHT") || fail "merge"
-grep -qx "Night (T) merged into Night: 2 mag(s)" <<<"$out" || { echo "$out"; fail "merge message"; }
+grep -qx "Night (T) merged into Night: 2 mags" <<<"$out" || { echo "$out"; fail "merge message"; }
 [ "$(sql "select count(*) from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null where l.project_id='$NIGHT' and m.folder in ('$N1','$N2')")" = 2 ] || fail "mags not moved"
 [ "$(sql "select status, approved_by from projects where id='$U1'")" = "closed|$ME" ] || fail "merged temp not closed"
-sql "select message from project_log where project_id='$U1'" | has "^Merged into Night \[$NIGHT\] by $ME: 2 mag(s)$" || fail "merge not in the temp's project log"
-sql "select message from project_log where project_id='$NIGHT'" | has "merged in by $ME: 2 mag(s)$" || fail "merge not in the target's project log"
+sql "select message from project_log where project_id='$U1'" | has "^Merged into Night \[$NIGHT\] by $ME: 2 mags$" || fail "merge not in the temp's project log"
+sql "select message from project_log where project_id='$NIGHT'" | has "merged in by $ME: 2 mags$" || fail "merge not in the target's project log"
 for f in "$N1" "$N2"; do
   [ "$(card_puuid "$SRV/mags/$f/magcard.txt")" = "$NIGHT" ] || fail "server card of $f after merge"
   grep -q "^ok  *$f" <<<"$(ms reconcile "$f")" || fail "reconcile $f after merge"

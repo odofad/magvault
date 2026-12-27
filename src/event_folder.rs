@@ -177,7 +177,13 @@ fn move_in(cfg: &Config, db: &Db, log: &Log) {
         .collect();
     let applied = if old.is_empty() { 0 } else { crate::projects::spool::apply_left_behind(cfg, db, log) };
     if applied > 0 {
-        log.info("system", &format!("{applied} request(s) left in the old request folders applied"));
+        log.info(
+            "system",
+            &format!(
+                "{requests} left in the old request folders applied",
+                requests = crate::util::count(applied, "request")
+            ),
+        );
     }
     for (f, dir) in old {
         let requests = f == layout::ADMIN_SPOOL || f == layout::PRODUCER_SPOOL;
@@ -348,7 +354,7 @@ mod tests {
         assert_eq!(by_key_line, ClientRequests::of(&cfg), "the gate finds the inbox through the link");
         assert_eq!(std::fs::read_link(old.paths.events.as_ref().unwrap()).unwrap(), root.join("events"));
         let text = crate::testkit::log_text(&s.cfg.paths.logs);
-        assert!(text.contains("2 request(s) left in the old request folders applied"), "{text}");
+        assert!(text.contains("2 requests left in the old request folders applied"), "{text}");
         assert!(!text.contains("not moved whole"), "{text}");
         assert!(text.contains("in path.conf is not used: the events are in"), "{text}");
         prepare(&cfg, &s.db, &s.log).unwrap();

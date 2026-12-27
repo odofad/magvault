@@ -17,6 +17,7 @@ use crate::config::Config;
 use crate::projects::{Request, RequestAction};
 use crate::tui::input::{typed_key, TextInput, Typed};
 use crate::tui::nav;
+use crate::tui::question::{answer, Answer};
 use crate::tui::widgets::Note;
 use crate::zmag::helper::Op;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -39,7 +40,7 @@ pub enum Pane {
     Contents,
 }
 
-/// The screen on show: the main two-pane view, or one opened from it (Esc returns to it).
+/// The screen on show: the main view, or one opened from it (Esc returns to it).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub enum Sub {
     #[default]
@@ -118,7 +119,7 @@ pub(super) const TYPED_MAX: usize = 40;
 /// A question in front of the screen.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Ask {
-    /// `y` goes on to the password, `n` / Esc cancels.
+    /// Enter goes on to the password, Esc cancels.
     Confirm { op: Op, lines: Vec<String> },
     /// The password being typed: a [`Pw`], so a debug print shows `***` (S11).
     Password { op: Op, text: Pw },
@@ -270,8 +271,8 @@ impl App {
             return self.forget_key(zmag, text, k);
         }
         match ask {
-            Ask::Confirm { op, .. } if k.code == KeyCode::Char('y') => self.zmag.sudo_step(op),
-            Ask::Confirm { op, lines } if !matches!(k.code, KeyCode::Char('n') | KeyCode::Esc) => {
+            Ask::Confirm { op, .. } if answer(k) == Answer::Yes => self.zmag.sudo_step(op),
+            Ask::Confirm { op, lines } if answer(k) == Answer::NotYet => {
                 self.zmag.ask = Some(Ask::Confirm { op, lines });
                 None
             }
@@ -360,8 +361,11 @@ impl App {
         };
         let copies = self.zmag.data.copies(&m.id);
         if copies.len() < 2 {
-            self.status =
-                Some(Note::warn(format!("{} has {} zmag copy(ies); evicting needs two", m.folder, copies.len())));
+            self.status = Some(Note::warn(format!(
+                "{} has {}; evicting needs two",
+                self.zmag.data.name(&m.folder),
+                crate::util::count(copies.len(), "zmag copy")
+            )));
             return None;
         }
         let r = Request::on_mag(RequestAction::MagEvict, &m.id).ok()?;

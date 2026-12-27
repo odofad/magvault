@@ -125,7 +125,7 @@ mod tests {
         let animals = |c: &str| mags::clip_log(&s.db, c).unwrap().unwrap().animals;
         assert_eq!(animals(&one), std::slice::from_ref(&bird), "all or none");
         let said = send(&s, &ask(&i.sha256, vec![one.clone(), two.clone()], 80), "uid:1").unwrap();
-        assert!(said.contains("1 value(s) added to 1 clip(s)"), "{said}");
+        assert!(said.contains("1 value added to 1 clip"), "{said}");
         assert_eq!((animals(&one), animals(&two)), (vec![bird, lion], vec![]), "added after what was logged");
         let by = s.db.query("SELECT edited_by FROM clip_field_times WHERE field = 'animals'", &[]).unwrap();
         assert_eq!(by[0][0].s(), "op (import speciesnet)");

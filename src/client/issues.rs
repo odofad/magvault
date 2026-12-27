@@ -159,7 +159,10 @@ fn queued(text: &str) -> &str {
 fn to_send(text: &str, dropped: usize) -> String {
     let mut text = queued(text).to_string();
     if dropped > 0 {
-        text.push_str(&format!("WARN {dropped} more client line(s) dropped (client queue full)\n"));
+        text.push_str(&format!(
+            "WARN {lines} dropped (client queue full)\n",
+            lines = crate::util::count(dropped, "more client line")
+        ));
     }
     text
 }
@@ -234,7 +237,7 @@ mod tests {
         // With and without the version line (a queue from an older build), the same lines.
         assert_eq!(to_send(&with(a), 0), a);
         assert_eq!(to_send(a, 0), a);
-        assert_eq!(to_send(&with(a), 2), format!("{a}WARN 2 more client line(s) dropped (client queue full)\n"));
+        assert_eq!(to_send(&with(a), 2), format!("{a}WARN 2 more client lines dropped (client queue full)\n"));
         assert_eq!(requeue(&with(a), &with(b)), with(&format!("{a}{b}")));
         assert_eq!(requeue(a, ""), with(a));
     }

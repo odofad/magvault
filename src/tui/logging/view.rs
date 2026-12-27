@@ -139,17 +139,15 @@ fn mag_pane(f: &mut Frame, area: Rect, l: &Logbook) {
             w,
         )));
         let operator = l.data.lists.person(&m.mag.camera_operator).unwrap_or("—");
-        let (hint, style) = if m.mag.edited {
-            ("Complete, edited after · c signs it off again", dim())
-        } else if l.pane == Pane::Mag {
-            ("Enter corrects it", dim())
-        } else {
-            ("Tab here to correct it", dim())
+        let hint = match l.pane {
+            _ if m.mag.edited => " · Complete, edited after · c signs it off again",
+            Pane::Mag => " · Enter corrects it",
+            _ => " · Tab here to correct it",
         };
-        lines.push(Line::from(vec![
-            Span::raw(format!("Camera operator {operator}")),
-            Span::styled(format!(" · {hint}"), style),
-        ]));
+        lines.push(match l.taken() {
+            Some(c) => Line::raw(cut(&format!("{} {} · camera operator {operator}", look::NOW, c.said()), w)),
+            None => Line::from(vec![Span::raw(format!("Camera operator {operator}")), Span::styled(hint, dim())]),
+        });
         lines.push(match l.open.notes.last() {
             Some(n) => {
                 let more = l.open.notes.len() - 1;
@@ -277,6 +275,7 @@ pub fn keys_line(l: &Logbook, width: u16) -> String {
         Pane::Mags => "Enter opens the mag · n next clip to log · x note on the mag · Tab pane".into(),
         Pane::Mag => "Enter camera operator · x note on the mag · Tab pane".into(),
         Pane::Clips | Pane::Form if l.clip().is_none() => "Esc back to the mags".into(),
+        Pane::Clips | Pane::Form if l.taken().is_some() => "n next clip to log · x note on the clip".into(),
         Pane::Clips | Pane::Form => clip_keys(l),
     };
     let all = [next.as_str(), "F1 all keys", "Esc"];
@@ -332,7 +331,8 @@ pub fn help(place: Place) -> (String, Vec<Line<'static>>, u16) {
         "  i p w b e o t  type · 1-5 size, extreme wide to extreme close",
         "  s movements · a animals · h people · g location · d description",
         "  y  take the animals an outside tool saw in the clip (named beside Animals)",
-        "  r then 1-5 rating (0 clears) · x a note, on the clip or in the Mags pane",
+        "  r then 1-5 rating (0 clears) · z slow motion on, off or automatic",
+        "  x a note, on the clip or in the Mags pane",
         "  Enter  keep the values suggested from the clip before (in brackets), then",
         "         on to the next unlogged",
         "  n next unlogged, in the next mag too · m mark · Shift+↓ mark a run",
@@ -342,8 +342,7 @@ pub fn help(place: Place) -> (String, Vec<Line<'static>>, u16) {
         "  !  a complete mag was edited after: c signs it off again",
         "  ●  somebody is logging the mag. It is reserved for them from the first value",
         "     on: u lets it go. Notes can always be added",
-        "  Tab  pane. Mag: Enter picks the camera operator. Clip: ↓ goes down its lines;",
-        "       on Slow motion, Enter turns it on, off or automatic",
+        "  Tab  pane. Mag: Enter picks the camera operator. Clip: ↓ goes down its lines",
         "  Esc  takes the marks away, then to the mag list, then to the dashboard",
         "",
         "  A person or place that is not on the list goes into a note, for the admin to",

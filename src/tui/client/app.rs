@@ -7,7 +7,7 @@
 //! Keys follow PLAN.md "Shared key convention": Esc back to the dashboard (or closes a
 //! popup), q quits only on the dashboard, Left / Right (or Tab / Shift+Tab) panes, Up /
 //! Down the item, Enter selects, F1 help for the current screen. Dashboard letters: i
-//! Ingest, j Job card, g Logging, h server dashboard, s Settings. Settings (its own file): Enter edit, Ctrl+S save, r read again. Ingest letters: n new
+//! Ingest, j Job card, g Logging, s Settings. Settings (its own file): Enter edit, Ctrl+S save, r read again. Ingest letters: n new
 //! project (with its requirements), r read again, p pull, o Prepare, c Clean, l log. Both
 //! screens: y send waiting mags now (it happens by itself: `autosync`), d show / hide technical details (paths, UUIDs, devices).
 //! While a step a person started runs only x / Ctrl-C (abort) and d work.
@@ -77,12 +77,6 @@ pub enum Screen {
     Settings,
     /// PLAN.md "Logging module" (`logging`).
     Logging,
-    Stub(Stub),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Stub {
-    ServerDashboard,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -190,10 +184,7 @@ pub enum Popup {
     /// Logging: the first change serve refused, to send again or drop.
     Refused,
     /// Logging: open a complete mag again?
-    Reopen {
-        text: Vec<String>,
-        reqs: Vec<crate::projects::Request>,
-    },
+    Confirm(crate::tui::question::Question),
     /// The card has no clips: pull its files only after a deliberate yes.
     Empty {
         args: Box<ClientArgs>,
@@ -362,8 +353,7 @@ pub struct App {
     pub refused: super::refused::Refusals,
 }
 
-pub const MENU: [(char, &str); 5] =
-    [('i', "Ingest"), ('j', "Job card"), ('g', "Logging"), ('h', "Server dashboard"), ('s', "Settings")];
+pub const MENU: [(char, &str); 4] = [('i', "Ingest"), ('j', "Job card"), ('g', "Logging"), ('s', "Settings")];
 
 impl App {
     pub fn new(snap: Snapshot, scan_roots: Vec<PathBuf>) -> App {

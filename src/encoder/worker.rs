@@ -13,6 +13,7 @@ use crate::db::Db;
 use crate::log::Log;
 use crate::profiles::EncoderProfile;
 use crate::time;
+use crate::util::count;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -70,7 +71,7 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
     // A job left running by a stopped serve goes back to the queue (done clips stay done).
     match queue::requeue_interrupted(&db) {
         Ok(0) => {}
-        Ok(n) => log.info("encoder", &format!("{n} job(s) that were running when serve stopped are queued again")),
+        Ok(n) => log.info("encoder", &format!("{} queued again: running when serve stopped", count(n, "job"))),
         Err(e) => logged(&log, "the jobs left running as queued", Err(e)),
     }
     let mut live_at = Some(Instant::now());
@@ -217,9 +218,9 @@ fn run_job(cfg: &Config, db: &Db, log: &Log, be: &Backend, job: &str, tools: Too
     log.info(
         "encoder",
         &format!(
-            "{kind} job {} for {folder} started: {} clip(s), {} profile {}",
+            "{kind} job {} for {folder} started: {}, {} profile {}",
             short(job),
-            clips.len(),
+            count(clips.len(), "clip"),
             backend_name(&profile),
             profile.id
         ),
@@ -568,7 +569,11 @@ impl JobRun<'_> {
                 logged(log, &format!("job {} cancelled", short(job)), queue::mark_cancelled_running(db, job, &now()));
                 log.info(
                     "encoder",
-                    &format!("{kind} job {} for {folder} cancelled ({done} of {total} clip(s) done)", short(job)),
+                    &format!(
+                        "{kind} job {} for {folder} cancelled ({done} of {} done)",
+                        short(job),
+                        count(total, "clip")
+                    ),
                 );
                 return ControlFlow::Break(());
             }
@@ -600,15 +605,16 @@ impl JobRun<'_> {
             log.info(
                 "encoder",
                 &format!(
-                    "{kind} job {} for {folder} done: {done} clip(s) on the {used} ({}) in {secs} s{}",
+                    "{kind} job {} for {folder} done: {} on the {used} ({}) in {secs} s{}",
                     short(job),
+                    count(done, "clip"),
                     self.profile.id,
                     self.fallbacks()
                 ),
             );
             self.record_event(secs, None);
         } else {
-            let err = format!("{} of {total} clip(s) failed; first: {}", self.failed.len(), self.failed[0]);
+            let err = format!("{} of {} failed; first: {}", self.failed.len(), count(total, "clip"), self.failed[0]);
             logged(log, &format!("job {} failed", short(job)), queue::mark_failed(db, job, Some(done), &now(), &err));
             log.warn("encoder", &format!("{kind} job {} for {folder} failed on the {used}: {err}", short(job)));
             self.record_event(secs, Some(&err));
@@ -652,19 +658,18 @@ impl JobRun<'_> {
             parts.push(format!("{} on the CPU profile {}", self.cpu_profiled, self.be.cpu.id));
         }
         if parts.is_empty() {
-            String::new()
-        } else {
-            format!("; fell back: {}", parts.join(", "))
+            return String::new();
         }
+        format!("; fell back: {}", parts.join(", "))
     }
 }
 
 /// The line for a clip whose encode has another number of frames than its source (PLAN.md D58).
-fn uneven(clip: &str, f: Frames, source: u64) -> String {
+fn uneven(clip: &str, Frames { repeated, left_out, written, .. }: Frames, source: u64) -> String {
+    let repeated = count(repeated, "frame");
     format!(
-        "{clip} has gaps or an uneven frame rate: {} frame(s) repeated and {} left out, so that picture and sound \
-         stay in step ({} frames, the source has {source})",
-        f.repeated, f.left_out, f.written
+        "{clip} has gaps or an uneven frame rate: {repeated} repeated and {left_out} left out, so that picture and \
+         sound stay in step ({written} frames, the source has {source})"
     )
 }
 
@@ -736,7 +741,7 @@ mod tests {
         let line = uneven("320p job 1a2b3c4d for 20261201_x: A/C1.MP4", f, 100);
         assert!(line.starts_with("320p job 1a2b3c4d for 20261201_x: A/C1.MP4 has gaps or an uneven"), "{line}");
         assert!(
-            line.contains("5 frame(s) repeated and 0 left out") && line.ends_with("(105 frames, the source has 100)")
+            line.contains("5 frames repeated and 0 left out") && line.ends_with("(105 frames, the source has 100)")
         );
     }
 

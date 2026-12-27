@@ -92,7 +92,7 @@ fn client_lines(server: &Server, role: &Role, staging: usize, sets: &[(String, u
     wait.extend(sets.iter().map(|(label, n)| format!("{n} on field set {label}")));
     let pending = match total {
         0 => "none: every mag is on the server".to_string(),
-        n => format!("{n} mag(s) wait for the server: {}", wait.join(", ")),
+        n => format!("{mags}, waiting for the server: {}", wait.join(", "), mags = crate::util::count(n, "mag")),
     };
     vec![format!("server   {server}"), format!("role     {role}"), format!("pending  {pending}")]
 }
@@ -143,13 +143,16 @@ fn server_lines(serve: &gate::ServeState, c: &projects::Counts, q: &Queue) -> Ve
         format!("projects  {} open real · {} temp (T) · {} closed", c.open_real, c.temps, c.closed),
     ];
     if c.temps > 0 {
-        l.push(format!("waiting   {} mag(s) in temp projects, for a producer to merge or approve them", c.temp_mags));
+        l.push(format!(
+            "waiting   {mags} in temp projects, for a producer to merge or approve them",
+            mags = crate::util::count(c.temp_mags, "mag")
+        ));
     }
     l.push(format!(
-        "encoder   {} job(s) queued{}{}",
-        c.queued_jobs,
+        "encoder   {jobs} queued{}{}",
         if q.paused { " · PAUSED" } else { "" },
-        if q.running.is_empty() { String::new() } else { format!(" · running {}", q.running.join(", ")) }
+        if q.running.is_empty() { String::new() } else { format!(" · running {}", q.running.join(", ")) },
+        jobs = crate::util::count(c.queued_jobs, "job")
     ));
     l
 }
@@ -166,7 +169,7 @@ mod tests {
             [
                 "server   ready (magvaultclient@archive): uploads are verified and committed",
                 "role     producer key: may change the Job card",
-                "pending  3 mag(s) wait for the server: 1 in local staging, 2 on field set FIELD-A",
+                "pending  3 mags, waiting for the server: 1 in local staging, 2 on field set FIELD-A",
             ]
         );
         let down = Server::CommitterDown("magvaultclient@archive".into(), "serve down: not running".into());
@@ -195,8 +198,8 @@ mod tests {
             [
                 "serve     serve alive",
                 "projects  2 open real · 1 temp (T) · 4 closed",
-                "waiting   3 mag(s) in temp projects, for a producer to merge or approve them",
-                "encoder   5 job(s) queued · PAUSED · running 20261201_a 40%",
+                "waiting   3 mags in temp projects, for a producer to merge or approve them",
+                "encoder   5 jobs queued · PAUSED · running 20261201_a 40%",
             ]
         );
         let quiet = projects::Counts::default();
@@ -206,7 +209,7 @@ mod tests {
                 &quiet,
                 &Queue { paused: false, running: Vec::new() }
             )[1..],
-            ["projects  0 open real · 0 temp (T) · 0 closed", "encoder   0 job(s) queued",]
+            ["projects  0 open real · 0 temp (T) · 0 closed", "encoder   0 jobs queued",]
         );
     }
 }

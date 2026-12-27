@@ -8,6 +8,7 @@ use crate::library::store::{Asker, PullStatus};
 use crate::mag::store::MagStatus;
 use crate::projects::Request;
 use crate::tui::look::{DONE, FAILED, NOT_YET, NOW};
+use crate::tui::question::Question;
 use crate::tui::widgets::{bad, cut, dim, good, key_words, look_mark};
 use crate::util::human;
 use crate::zmag::asks::Needs;
@@ -64,12 +65,12 @@ impl Library {
 
     /// `x` on a mag that a person asked back: the question to take the request back, and its
     /// request. `None`: the selected mag is not one, or mags are marked.
-    pub fn cancel_ask(&self) -> Option<(Vec<String>, Vec<Request>)> {
+    pub fn cancel_ask(&self) -> Option<Question> {
         let m = self.mag().filter(|_| self.marked.is_empty())?;
         let p = self.pulls.get(&m.id).filter(|p| p.asker() == Asker::Person && p.status != PullStatus::Pulling)?;
         let name = crate::mag::shown::on_screen(&self.name_of(m));
         let text = vec![format!("Leave {name} on its zmags?"), format!("It was {}.", p.asked())];
-        Some((text, vec![Request::pull_cancel(&p.id).ok()?]))
+        Some(Question { text, yes: "leave it there", reqs: vec![Request::pull_cancel(&p.id).ok()?] })
     }
 
     /// What a mag's row says while it is on its way back: `○ coming back · dock zmag-03`.
@@ -210,7 +211,7 @@ mod tests {
         assert_eq!(l.back(), None);
         assert_eq!(l.note.as_deref(), Some("it is asked for already"));
         assert_eq!(l.coming(COLD).unwrap(), "○ coming back · dock zmag-03 or zmag-07");
-        let (question, reqs) = l.cancel_ask().unwrap();
+        let Question { text: question, reqs, .. } = l.cancel_ask().unwrap();
         assert!(question[1].contains("asked by anna"), "{question:?}");
         assert_eq!(reqs[0].action, RequestAction::PullCancel);
         // An export's request, or a program's, is not a person's to take back here; asking

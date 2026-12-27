@@ -5,6 +5,7 @@
 use super::{Action, App, Module, Popup, Screen, MODULES, WAITING};
 use crate::projects::{Request, RequestAction};
 use crate::tui::nav;
+use crate::tui::question::{answer, Answer};
 use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -164,11 +165,11 @@ impl App {
                 None
             }
             Popup::Message(_) | Popup::Notice(..) | Popup::Failed(..) | Popup::Help | Popup::About => None,
-            Popup::Confirm { reqs, text } => match k.code {
-                KeyCode::Char('y') => Some(Action::Submit(reqs)),
-                KeyCode::Esc | KeyCode::Char('n') => None,
-                _ => {
-                    self.popup = Some(Popup::Confirm { reqs, text });
+            Popup::Confirm(ask) => match answer(k) {
+                Answer::Yes => Some(Action::Submit(ask.reqs)),
+                Answer::No => None,
+                Answer::NotYet => {
+                    self.popup = Some(Popup::Confirm(ask));
                     None
                 }
             },
@@ -184,7 +185,7 @@ impl App {
             Popup::Readers(r) => self.readers_key(r, k),
             Popup::Snapshots(s) => self.snapshots_key(s, k),
             Popup::Discard(f) => {
-                if k.code != KeyCode::Char('y') {
+                if answer(k) != Answer::Yes {
                     self.popup = Some(Popup::Form(f));
                 }
                 None
@@ -198,15 +199,17 @@ impl App {
 mod tests {
     use super::super::tests::{admin, app, ch, key, press};
     use super::*;
+    use crate::tui::question::Question;
 
     #[test]
     fn the_shared_popups_close_send_or_open_the_about_page() {
         let mut a = app();
         let r = Request::new(RequestAction::Close).unwrap();
-        a.popup = Some(Popup::Confirm { text: vec!["Close?".into()], reqs: vec![r.clone()] });
+        a.popup =
+            Some(Popup::Confirm(Question { text: vec!["Close?".into()], yes: "close it", reqs: vec![r.clone()] }));
         assert!(press(&mut a, &[ch('x')]).is_empty() && matches!(a.popup, Some(Popup::Confirm { .. })), "kept");
-        assert_eq!(press(&mut a, &[ch('y')]), vec![Action::Submit(vec![r])]);
-        a.popup = Some(Popup::Confirm { text: Vec::new(), reqs: Vec::new() });
+        assert_eq!(press(&mut a, &[key(KeyCode::Enter)]), vec![Action::Submit(vec![r])]);
+        a.popup = Some(Popup::Confirm(Question { text: Vec::new(), yes: "", reqs: Vec::new() }));
         assert!(press(&mut a, &[key(KeyCode::Esc)]).is_empty() && a.popup.is_none(), "Esc cancels");
         a.popup = Some(Popup::Help);
         press(&mut a, &[key(KeyCode::F(2))]);

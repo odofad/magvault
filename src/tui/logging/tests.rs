@@ -119,7 +119,8 @@ fn a_mag_says_who_logs_it_and_only_its_logger_lets_it_go() {
     a.log.me = "key:dit-a".into();
     assert!(press(&mut a, &[ch('u')]).is_empty());
     for s in both(&a) {
-        assert!(s.contains("being logged by dit-b") && !s.contains("u lets it go"), "{s}");
+        assert!(s.contains("● being logged by dit-b, until 25 Dec 2026"), "{s}");
+        assert!(!["u lets it go", "picks", "z ", "Interview", "1 Extreme"].iter().any(|k| s.contains(k)), "{s}");
         assert!(s.contains("Only dit-b can let it go. It is free again by itself in the end"), "{s}");
     }
     claim.holder = crate::claims::Holder::key("dit-a");

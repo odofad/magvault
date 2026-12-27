@@ -94,6 +94,42 @@ impl Damaged {
         self.files.iter().filter(|f| f.what.damaged()).count()
     }
 
+    /// Those, and the files that are good with a wrong record.
+    pub fn to_mend(&self) -> usize {
+        self.files.iter().filter(|f| f.what.mendable()).count()
+    }
+
+    /// The files whose record is wrong; on a mended mag those whose record was put right.
+    pub fn records(&self) -> usize {
+        self.files.iter().filter(|f| f.what == What::CatalogueWrong).count()
+    }
+
+    /// No file is damaged: only the server's record is wrong.
+    pub fn only_records(&self) -> bool {
+        self.damaged() == 0 && self.records() > 0
+    }
+
+    /// What is known of one of its copies.
+    pub fn copy_says(&self, c: &MagCopy) -> String {
+        let docked = if c.kind == Kind::Zmag { "docked · " } else { "" };
+        let all = self.to_mend();
+        let said = match c.state {
+            State::Good if self.only_records() => format!("holds the same {}", if all == 1 { "file" } else { "files" }),
+            State::Partly if self.only_records() => format!("holds {} of the {all} files the same", c.good),
+            State::Bad if self.only_records() => "does not hold the same".into(),
+            State::Good => match all {
+                1 => "the file is good".into(),
+                2 => "both files good".into(),
+                n => format!("all {n} files good"),
+            },
+            State::Partly => format!("{} of {all} files good", c.good),
+            State::Bad => "the same files are damaged".into(),
+            State::Away if c.checked_at.is_empty() => return "not docked".into(),
+            State::Away => return format!("not docked · good on {}", day(&c.checked_at)),
+        };
+        format!("{docked}{said}")
+    }
+
     fn any(&self, what: What) -> bool {
         self.files.iter().any(|f| f.what == what)
     }
@@ -156,28 +192,22 @@ pub fn n_files(n: usize) -> String {
     format!("{n} file{}", if n == 1 { "" } else { "s" })
 }
 
+impl FileDamage {
+    /// As a person reads it: the file's path in the mag; the card's own list by what it is.
+    pub fn name(&self) -> String {
+        if self.rel == crate::mhl::DIR {
+            return "The card's own list".into();
+        }
+        crate::util::esc(&self.rel)
+    }
+}
+
 impl MagCopy {
     /// `Snapshot of 25 Dec 2026`; a zmag's name.
     pub fn name(&self) -> String {
         match self.kind {
             Kind::Snapshot => format!("Snapshot of {}", day(&self.taken_at)),
             Kind::Zmag => self.source.clone(),
-        }
-    }
-
-    /// What is known of it, against `damaged` files.
-    pub fn says(&self, damaged: usize) -> String {
-        let docked = if self.kind == Kind::Zmag { "docked · " } else { "" };
-        match self.state {
-            State::Good => match damaged {
-                1 => format!("{docked}good here"),
-                2 => format!("{docked}both good here"),
-                n => format!("{docked}all {n} good here"),
-            },
-            State::Partly => format!("{docked}{} of {damaged} good here", self.good),
-            State::Bad => format!("{docked}the same files are damaged here"),
-            State::Away if self.checked_at.is_empty() => "not docked".into(),
-            State::Away => format!("not docked · good on {}", day(&self.checked_at)),
         }
     }
 }

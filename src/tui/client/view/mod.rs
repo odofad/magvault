@@ -12,7 +12,7 @@ mod job;
 mod jobcard;
 mod settings;
 
-use super::app::{set_state, App, Job, Pane, Screen, Stub, TargetRow, MENU};
+use super::app::{set_state, App, Job, Pane, Screen, TargetRow, MENU};
 use super::data::{DriveRow, LogEntry, ServerState};
 use crate::client::staging::DumpStatus;
 use crate::fieldset::Disk;
@@ -185,7 +185,6 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::JobCard => jobcard::draw(f, area, app),
         Screen::Settings => settings::draw(f, area, app),
         Screen::Logging => super::logging::screen(f, area, app),
-        Screen::Stub(s) => stub(f, area, app, s),
     }
     match &app.job {
         Some(j) if !j.inline && !j.quiet => job::draw(f, area, app, j),
@@ -196,19 +195,6 @@ pub fn draw(f: &mut Frame, app: &App) {
             }
         }
     }
-}
-
-fn stub(f: &mut Frame, area: Rect, app: &App, s: Stub) {
-    let [head, body, foot] =
-        Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
-    let (title, text) = match s {
-        Stub::ServerDashboard => {
-            ("Server dashboard", "The server dashboard comes in Phase 2. It will open on the server over SSH (key h).")
-        }
-    };
-    header(f, head, title, app);
-    f.render_widget(Paragraph::new(format!("\n  {text}")).block(pane(title, true)), body);
-    show_keys(f, foot, " Esc dashboard");
 }
 
 /// Word-wrap `text` to `width` columns, every line starting with `indent`.

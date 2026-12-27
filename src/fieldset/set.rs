@@ -190,13 +190,13 @@ impl FieldSet {
         };
         let p = self.pending().len();
         format!(
-            "USB set {}  ·  {}  ·  {}  ·  {status}  ·  {} mag(s): {} pending, {} synced",
+            "USB set {}  ·  {}  ·  {}  ·  {status}  ·  {mags}: {} pending, {} synced",
             self.label,
             self.roles(),
             human(self.set_size),
-            self.mags.len(),
             p,
-            self.synced()
+            self.synced(),
+            mags = crate::util::count(self.mags.len(), "mag")
         )
     }
     /// Both drive roots of a valid set.
@@ -368,10 +368,7 @@ pub fn prepare_allowed(existing: Option<&BackupFile>) -> Result<()> {
         let p = b.pending();
         if p > 0 {
             crate::bail!(
-                "{} ({}) holds {p} mag(s) pending server sync; Prepare waits until every mag is on the server (they are sent by themselves)",
-                b.label,
-                b.role.as_str()
-            );
+                "{} ({}) holds {mags} pending server sync; Prepare waits until every mag is on the server (they are sent by themselves)", b.label, b.role.as_str(), mags = crate::util::count(p, "mag"));
         }
     }
     Ok(())
@@ -382,9 +379,7 @@ pub fn prepare_allowed_set(set: &FieldSet) -> Result<()> {
     let p = set.pending().len();
     if p > 0 {
         crate::bail!(
-            "{} holds {p} mag(s) pending server sync; Prepare waits until every mag is on the server (they are sent by themselves)",
-            set.label
-        );
+            "{} holds {mags} pending server sync; Prepare waits until every mag is on the server (they are sent by themselves)", set.label, mags = crate::util::count(p, "mag"));
     }
     Ok(())
 }
@@ -396,9 +391,9 @@ pub fn clean_allowed(set: &FieldSet) -> Result<()> {
     let p = set.pending().len();
     if p > 0 {
         crate::bail!(
-            "{} mag(s) on {} are pending server sync; Clean is only offered when every mag is synced",
-            p,
-            set.label
+            "{} still holds {mags} pending server sync; Clean is only offered when every mag is synced",
+            set.label,
+            mags = crate::util::count(p, "mag")
         );
     }
     if set.mags.is_empty() {

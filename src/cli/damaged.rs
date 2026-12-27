@@ -29,7 +29,9 @@ USAGE
 mend puts only the damaged files back, from the nearest good copy or the one named (a
 snapshot or a zmag, as show names it), and then checks the whole mag. The damaged files are
 kept aside until that check has passed. When the only good copy is on a zmag that is not
-docked, dock it: the files are then put back by themselves. look compares everything again.
+docked, dock it: the files are then put back by themselves. When a file matches the card and
+only the server's record is wrong, mend puts the record right, as long as a docked zmag
+holds the same file. look compares everything again.
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE
@@ -72,7 +74,7 @@ fn mend_request(v: &View, m: &Damaged, from: Option<&str>) -> Result<Request> {
     if let Some(copy) = from {
         return Request::mag_mend(&m.id, copy);
     }
-    if m.damage.step == Step::Looked && m.damaged() == 0 {
+    if m.damage.step == Step::Looked && m.to_mend() == 0 {
         bail!("{} {}; there is nothing to put back", m.name, m.says());
     }
     match m.best(v.drives.as_deref()) {
@@ -98,16 +100,20 @@ fn show_lines(v: &View, m: &Damaged) -> Vec<String> {
     if !m.damage.error.is_empty() {
         out.push(format!("the last try: {}", m.damage.error));
     }
-    out.extend(m.files.iter().map(|f| format!("  {}: {}", f.rel, f.what.says())));
-    if !m.copies.is_empty() && m.damaged() > 0 && m.damage.step == Step::Looked {
+    out.extend(m.files.iter().map(|f| format!("  {}: {}", f.name(), f.what.says())));
+    if !m.copies.is_empty() && m.to_mend() > 0 && m.damage.step == Step::Looked {
         out.push("copies:".into());
-        out.extend(m.copies.iter().map(|c| format!("  {:<32}{}", c.source, c.says(m.damaged()))));
+        out.extend(m.copies.iter().map(|c| format!("  {:<32}{}", c.source, m.copy_says(c))));
     }
     if m.can_mend() {
         if let Some(c) = m.best(v.drives.as_deref()) {
-            out.push(format!("`magvault damaged mend` puts the files back from {}", c.source));
+            out.push(if m.only_records() {
+                format!("`magvault damaged mend` puts the record right; {} holds the same", c.source)
+            } else {
+                format!("`magvault damaged mend` puts the files back from {}", c.source)
+            });
         }
-    } else if m.damaged() > 0 && !m.to_dock().is_empty() {
+    } else if m.to_mend() > 0 && !m.to_dock().is_empty() {
         out.push(format!("no good copy is here: dock {}", m.to_dock()));
     }
     out

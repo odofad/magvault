@@ -12,15 +12,22 @@ fn job_line(j: &encoder::queue::Job) -> String {
     use encoder::queue::JobStatus;
     let what = match j.status {
         JobStatus::Running => format!(
-            "running {:>3}%  {}/{} clip(s){}",
+            "running {:>3}%  {}/{clips}{}",
             j.progress,
             j.clips_done,
-            j.clips_total,
-            if j.cancel_requested { "  · cancelling" } else { "" }
+            if j.cancel_requested { "  · cancelling" } else { "" },
+            clips = crate::util::count(j.clips_total, "clip")
         ),
-        JobStatus::Queued => format!("waiting  prio {:+}  {} clip(s)", j.priority, j.clips_total),
+        JobStatus::Queued => {
+            format!("waiting  prio {:+}  {clips}", j.priority, clips = crate::util::count(j.clips_total, "clip"))
+        }
         JobStatus::Failed => format!("FAILED   {}", j.error),
-        st => format!("{st:<8} {}/{} clip(s)  {}", j.clips_done, j.clips_total, j.finished_at),
+        st => format!(
+            "{st:<8} {}/{clips}  {}",
+            j.clips_done,
+            j.finished_at,
+            clips = crate::util::count(j.clips_total, "clip")
+        ),
     };
     format!("{}  {:<6} {}  {}  {}  {what}", encoder::short(&j.id), j.kind, j.name, util::esc(&j.project), j.profile)
 }
@@ -66,7 +73,10 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
                 println!("{}", job_line(&j));
             }
             if older > 0 {
-                println!("… {older} older finished job(s): magvault encoder status --all");
+                println!(
+                    "… {jobs}: magvault encoder status --all",
+                    jobs = crate::util::count(older, "older finished job")
+                );
             }
             return Ok(());
         }

@@ -14,6 +14,7 @@ use crate::profile_edit::{self as pe, Check, Draft, Entry, ProfileKind, Row};
 use crate::tui::input::cycle_in;
 use crate::tui::input::TextInput;
 use crate::tui::nav;
+use crate::tui::question::{answer, Answer};
 use crate::tui::widgets::Note;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -333,17 +334,18 @@ impl App {
                     None
                 }
             },
-            Ask::Delete if k.code == KeyCode::Char('y') => {
+            Ask::Delete if answer(k) == Answer::Yes => {
                 let id = p.files.get(p.fsel)?.id.clone();
                 let r = crate::projects::Request::profile_delete(p.kind, &id).ok()?;
                 p.pending = Some(id);
                 Some(Action::Submit(vec![r]))
             }
-            Ask::Delete => None,
-            Ask::Discard(t) => match k.code {
-                KeyCode::Char('y') => self.profiles_then(t),
-                _ => None,
-            },
+            Ask::Discard(t) if answer(k) == Answer::Yes => self.profiles_then(t),
+            Ask::Delete | Ask::Discard(_) if answer(k) == Answer::No => None,
+            ask => {
+                p.ask = Some(ask);
+                None
+            }
         }
     }
 }

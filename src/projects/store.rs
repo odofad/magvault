@@ -598,7 +598,7 @@ mod tests {
             .unwrap();
         assert_eq!(warning_count(&db, "t1").unwrap(), 1);
         let target = "cce28b9f-0000-4000-8000-0000000000d2";
-        add_log(&db, "t1", None, Level::Info, &format!("Merged into ACME [{target}] by anna: 1 mag(s)"), "t3").unwrap();
+        add_log(&db, "t1", None, Level::Info, &format!("Merged into ACME [{target}] by anna: 1 mag"), "t3").unwrap();
         let last = log_lines(&db, "t1", 2).unwrap();
         assert_eq!(last.iter().map(|l| l.at.as_str()).collect::<Vec<_>>(), ["t2", "t3"], "the newest, oldest first");
         assert_eq!(last[0].level, "WARN");

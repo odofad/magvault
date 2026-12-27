@@ -7,7 +7,8 @@ use super::{Action, App, Sub, ZAct, ZData};
 use crate::library::store::{Asker, OpenPull};
 use crate::projects::Request;
 use crate::tui::nav;
-use crate::tui::widgets::{bold, cut, dim, key_words, next_keys, pane, sel, Note};
+use crate::tui::question::{answer, keys, Answer};
+use crate::tui::widgets::{bold, cut, dim, next_keys, pane, sel, Note};
 use crate::zmag::asks::WAIT_DAYS;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -19,7 +20,7 @@ use ratatui::Frame;
 pub struct Pulls {
     /// The selected request's id: the list changes while it is on show.
     pub at: Option<String>,
-    /// `x` was pressed on this one: `y` cancels it.
+    /// `x` was pressed on this one: Enter cancels it.
     pub sure: Option<String>,
 }
 
@@ -63,8 +64,13 @@ impl App {
         let Sub::Pulls(p) = &mut self.zmag.sub else { return None };
         // One that ended meanwhile is not asked about any more.
         if let Some(id) = p.sure.take().filter(|id| list.iter().any(|x| x.id == *id)) {
-            if k.code == KeyCode::Char('y') {
-                return self.zmag_submit(Request::pull_cancel(&id).ok()?);
+            match answer(k) {
+                Answer::Yes => return self.zmag_submit(Request::pull_cancel(&id).ok()?),
+                Answer::No => {}
+                Answer::NotYet => {
+                    p.sure = Some(id);
+                    return None;
+                }
             }
             self.status = Some(Note::warn(STAYS.into()));
             return None;
@@ -94,11 +100,11 @@ pub(super) fn settle(app: &mut App) {
     }
 }
 
-/// ` 2 mag(s) asked back from a zmag, by 3 requests`.
+/// ` 2 mags asked back from a zmag, by 3 requests`.
 fn count(pulls: &[OpenPull]) -> String {
     let mags: std::collections::BTreeSet<&str> = pulls.iter().map(|p| p.mag_id.as_str()).collect();
     let by = if mags.len() < pulls.len() { format!(", by {} requests", pulls.len()) } else { String::new() };
-    format!(" {} mag(s) asked back from a zmag{by}", mags.len())
+    format!(" {mags} asked back from a zmag{by}", mags = crate::util::count(mags.len(), "mag"))
 }
 
 /// `at` (as stored, UTC) and `days` later, in local time to the minute.
@@ -149,7 +155,7 @@ pub fn draw(f: &mut Frame, area: Rect, p: &Pulls, d: &ZData) {
         }
         if p.sure.as_ref() == Some(&x.id) {
             l.push(Line::styled(cut(&format!(" Cancel the pull of {} {}?", mag(x), x.asked()), w), bold()));
-            l.push(key_words(" y cancel it · n / Esc it stays"));
+            l.push(keys("cancel it", "it stays"));
         }
     }
     f.render_widget(Paragraph::new(l).block(pane("Cold pulls", true)), area);
@@ -190,7 +196,7 @@ mod tests {
             let s = screen(&a, w, h);
             for want in [
                 "Zmag manager  ·  cold pulls",
-                "2 mag(s) asked back",
+                "2 mags asked back",
                 "for the export Bamba_Cutaways",
                 "dock zmag-03",
                 "asked by program speciesnet",
@@ -204,9 +210,9 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("ends 27 Dec 2026 ") && screen(&a, 120, 36).contains(" · species run"));
         press(&mut a, &[ch('x')]);
         assert!(screen(&a, 120, 36).contains("asked by program speciesnet?"));
-        assert!(press(&mut a, &[ch('n')]).is_empty());
+        assert!(press(&mut a, &[key(KeyCode::Esc)]).is_empty());
         assert!(screen(&a, 120, 36).contains("the request stays; nothing was sent"));
-        let acts = press(&mut a, &[ch('x'), ch('y')]);
+        let acts = press(&mut a, &[ch('x'), key(KeyCode::Enter)]);
         let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!(r[0].action, RequestAction::PullCancel);
         assert_eq!(r[0].zmag().unwrap().pull, "cce28b9f-0000-4000-8000-0000000000e2");
@@ -234,12 +240,12 @@ mod tests {
         press(&mut a, &[ch('u'), key(KeyCode::Down)]);
         let mut d = a.zmag.data.clone();
         d.pulls[1].mag_id = d.pulls[0].mag_id.clone();
-        assert_eq!(count(&d.pulls), " 1 mag(s) asked back from a zmag, by 2 requests");
+        assert_eq!(count(&d.pulls), " 1 mag asked back from a zmag, by 2 requests");
         d.pulls.remove(0);
         a.zmag.set_data(d.clone());
         press(&mut a, &[ch('x')]);
         assert!(screen(&a, 120, 36).contains("Cancel the pull of Bamba · FX6 · Mag 06"));
-        press(&mut a, &[ch('n')]);
+        press(&mut a, &[key(KeyCode::Esc)]);
         settle(&mut a);
         assert!(screen(&a, 120, 36).contains(STAYS));
         d.pulls.clear();

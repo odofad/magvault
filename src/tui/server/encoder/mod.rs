@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::tui::nav;
+use crate::tui::question::Question;
 
 pub mod view;
 
@@ -49,10 +50,11 @@ impl App {
             _ => None,
         };
         self.popup = Some(match retry {
-            Some(r) => Popup::Confirm {
+            Some(r) => Popup::Confirm(Question {
                 text: vec![format!("Try {what} again?"), "It is queued again; clips already done are kept.".into()],
+                yes: "try it again",
                 reqs: vec![r],
-            },
+            }),
             None => Popup::Message(vec![format!("{what} is {}: only a failed job is tried again.", j.status)]),
         });
     }
@@ -75,7 +77,7 @@ mod tests {
         a.jsel = a.data.jobs.iter().position(|j| j.status == JobStatus::Failed).unwrap();
         assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty(), "asks first");
         assert!(screen(&a, 120, 36).contains("clips already done are kept"));
-        let acts = press(&mut a, &[ch('y')]);
+        let acts = press(&mut a, &[key(KeyCode::Enter)]);
         assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::JobRetry), "{acts:?}");
     }
 

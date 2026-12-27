@@ -2788,7 +2788,7 @@ From the workflow planner's proposals (Forgejo issues 33 to 36). Each is built w
 The owner asked for prettier screens; the workflow planner drew them and the designer reviewed them (Forgejo issue 38). There is one look, without themes or colour settings.
 
 - **Eight colours**, each with one meaning: the ground, text, quiet (labels and hints), line (borders), accent (where you are), good, look and stop. Magvault paints its own dark ground, so it looks the same in every terminal. The dark look is tried outdoors on a field computer in the alpha test before a light one is considered.
-- **Eleven rules:**
+- **Twelve rules:**
   1. Values are bright, labels are quiet.
   2. One thin rounded border; the pane in use has it in the accent.
   3. The selected row is a bar across its pane, and keeps its `▶`.
@@ -2800,6 +2800,7 @@ The owner asked for prettier screens; the workflow planner drew them and the des
   9. A line that needs a look has three weights: the mark `!` in the look colour, the fact in the text colour, and what to do quiet with its key bold. No word is ever drawn in the look colour; a test counts them on every screen.
   10. The look colour is only for what needs the person. A normal, safe state is quiet, however unusual its word: "cold" is quiet, like "here".
   11. A key hint looks the same wherever it stands, and stands in one place: a pane does not repeat what the last line shows.
+  12. Every question is answered with Enter or Esc, and Enter says what it does ("Enter delete it   Esc not now"). Any other key does nothing. Only a real choice between two ways has two letters.
 - **Terminals with less:** the nearest of 256 colours (most terminals through SSH), then the terminal's own sixteen on its own ground, then none (`NO_COLOR`, a serial console), where the pane in use gets a double border and the selected row is reversed. The layout is the same in all.
 - **A mag's name on a screen** is `27 Nov 2026 · Lions At Home · FX6 · Mag 03`; in a list the same parts stand in columns. Files, cards, logs, the catalogue and what a command prints keep D2's form. Searching finds both.
 - **Every screen is tested** at 150x42 and 120x36: closed borders, nothing over a border, columns lined up, widths as they are displayed.
@@ -2816,12 +2817,13 @@ Two screens take the last typed commands for footage away from the admin. The dr
   | The file on the server | What it is | What the screen offers |
   |---|---|---|
   | matches the catalogue and the MHL | good | nothing |
-  | matches the MHL only | the catalogue is wrong | nothing; it says so |
+  | matches the MHL only | the catalogue is wrong | the record put right, if a docked zmag holds the same file |
   | matches the catalogue only | the MHL is wrong | nothing; it says so |
   | matches neither, cannot be read, or is missing | damaged | a good copy, if there is one |
   | is on neither list | not from the card | nothing; it is named and left where it is |
 
   **A copy of a file is good only when it matches both lists**, never because it equals another copy. A copy that matches one of them shows that the lists disagree: nothing is offered. When the mag's own MHL is gone or does not match its chain file, the MHL beside the copy takes its place.
+- **A wrong record** (added after the test of 27 December, where the only way out was to put an old database back). The file is good and the catalogue is what is wrong, by the card's own list. Enter puts the size and SHA-256 of that file in the catalogue right, after one question, when a docked zmag holds a copy that matches the card's list too. A snapshot does not count: it holds the server's own file, not a second one. Without such a zmag nothing is offered. It never happens by itself, not when a zmag is docked either. No file is touched; the log names each file with its new SHA-256.
 - **How it is put back.** By serve, after one question and without a password. The good file is copied beside the damaged one under another name, written out to the drive, read back and hashed; only then is the damaged file moved aside and the new one given its name. From a snapshot it is a copy of that one file, never a rollback. The damaged files wait outside the mag's folder, on the same dataset, until the whole mag has checked out.
 - **While a mag is damaged** it is not exported, not copied to a zmag, and not deleted from the server or a zmag. It can still be logged. The snapshots of the mags stay too, those the nightly run would remove among them: the good files may be only there. A pool with errors is said first, above the copies. There is an event when damage is found and one when the mag is mended, and a command does what the screen does.
 - **The card's own list is checked with the mag** (added after the test of 27 December): a list that is missing, or not the one its chain file names, is an integrity problem like a damaged file, and is put back like one.

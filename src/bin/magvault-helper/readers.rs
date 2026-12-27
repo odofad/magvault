@@ -163,7 +163,7 @@ fn setup(r: &Roots) {
         }
     }
     let Walked { seen, set, left } = &walk.walked;
-    println!("{seen} folder(s) and file(s) of the archive looked at, {set} ACL entry(ies) set");
+    println!("folders and files of the archive looked at: {seen}; ACL entries set: {set}");
     if let Some(first) = left.first() {
         println!("{} left without access, as they are not Magvault's own, the first: {first}", left.len());
     }

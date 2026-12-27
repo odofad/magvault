@@ -38,7 +38,7 @@ pub(super) fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Resul
                 let r = reqs.get(&k.id).copied().unwrap_or_default();
                 let note = match &k.lock {
                     temps::Lock::Free => "  · local temp, not on the server yet (e edit, delete)".to_string(),
-                    temps::Lock::Pending(n) => format!("  · local temp, {n} mag(s) not on the server yet (locked)"),
+                    temps::Lock::Pending(n) => format!("  · local temp, {mags} not on the server yet (locked)", mags = crate::util::count(*n, "mag")),
                     _ => String::new(),
                 };
                 println!("{}  {}  requires {}{note}", k.id, util::esc(&k.label()), r.display());
@@ -105,7 +105,11 @@ fn project_show(db: &db::Db, cli: &mut Cli) -> Result<()> {
     }
     let more = projects::store::log_count(db, &p.id)?.saturating_sub(log.len());
     if more > 0 {
-        println!("    … {more} older line(s): magvault projects show {} --all", util::shell_word(&p.name));
+        println!(
+            "    … {lines}: magvault projects show {} --all",
+            util::shell_word(&p.name),
+            lines = crate::util::count(more, "older line")
+        );
     }
     Ok(())
 }
@@ -173,7 +177,11 @@ pub(super) fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()>
             let db = db()?;
             for p in projects::store::list(&db)?.into_iter().filter(|p| all || p.open) {
                 let warns = projects::store::warning_count(&db, &p.id)?;
-                let log = if warns > 0 { format!("  · {warns} warning(s) in the project log") } else { String::new() };
+                let log = if warns > 0 {
+                    format!("  · {warnings} in the project log", warnings = crate::util::count(warns, "warning"))
+                } else {
+                    String::new()
+                };
                 let closed = if p.open { "" } else { "  · closed" };
                 println!("{}  {}  requires {}{closed}{log}", p.id, util::esc(&p.label()), p.requirements.display());
             }

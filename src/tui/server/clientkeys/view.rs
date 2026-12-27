@@ -400,7 +400,7 @@ fn shown(l: &mut Vec<Line<'static>>, k: &KeyScreen, hand: &Whom, w: usize) {
 
 /// The Key module with its header, keys line and footer.
 pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
-    header(f, head, "Key module  ·  server (admin)", app);
+    header(f, head, "Key module", app);
     draw(f, body, &app.clientkeys);
     show_keys(f, keys, keys_line(&app.clientkeys));
     footer(f, foot, app);
@@ -430,7 +430,7 @@ mod tests {
             has(
                 &t,
                 &[
-                    "Key module  ·  server (admin)",
+                    "Key module",
                     "Keys",
                     "clients             fingerprint",
                     "▶ dit-cart-a          SHA256:Vq/4Hc7",

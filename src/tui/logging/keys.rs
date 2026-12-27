@@ -8,6 +8,7 @@ use crate::cliplog::{ClipType, Field, Size, Value};
 use crate::projects::{Request, RequestAction};
 use crate::tui::input::cycle_in;
 use crate::tui::nav;
+use crate::tui::question::Question;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 const NO_PLAYER: &str = "No player on the server: loggers play the proxies on a client";
@@ -138,6 +139,7 @@ impl Logbook {
         }
         match c {
             's' => l.open_picker(Pick::Movements),
+            'z' if l.clip().is_some() => return l.turn_slow_motion(),
             'h' => l.open_picker(Pick::People),
             'a' => l.open_picker(Pick::Animals),
             'g' => l.open_picker(Pick::Location),
@@ -242,7 +244,10 @@ impl Logbook {
             return self.say("The mag is complete already: v opens it again");
         }
         if open > 0 {
-            return self.say(&format!("{open} clip(s) are not logged yet: n goes to the next one"));
+            return self.say(&format!(
+                "{clips} still to log: n goes to the next one",
+                clips = crate::util::count(open, "clip")
+            ));
         }
         let mut reqs = self.leave_clip();
         reqs.extend(self.mag_request(RequestAction::LogComplete));
@@ -261,7 +266,7 @@ impl Logbook {
         ];
         let mut reqs = self.leave_clip();
         reqs.extend(self.mag_request(RequestAction::LogReopen));
-        Some(Do::Confirm { text, reqs })
+        Some(Do::Confirm(Question { text, yes: "open it again", reqs }))
     }
 
     /// `Esc`: the marks go; without any, back to the mag list, and from there to the
@@ -362,7 +367,7 @@ mod tests {
         press(&mut a, &[key(KeyCode::Down), down, down]);
         assert_eq!(items(&press(&mut a, &[ch('b')])).0, [2, 3, 4]);
         for s in both(&a) {
-            assert!(s.contains("3 clip(s) marked · 002 to 004") && s.contains("◆○ Clip_003"), "{s}");
+            assert!(s.contains("3 clips marked · 002 to 004") && s.contains("◆○ Clip_003"), "{s}");
             assert!(s.contains("The next value goes to all 3 marked clips"), "{s}");
         }
         press(&mut a, &[ch('m')]);
@@ -385,7 +390,7 @@ mod tests {
     fn complete_is_offered_with_the_last_clip_and_needs_them_all() {
         let mut a = logging();
         assert!(press(&mut a, &[ch('c')]).is_empty());
-        assert!(both(&a)[0].contains("3 clip(s) are not logged yet"));
+        assert!(both(&a)[0].contains("3 clips still to log"));
         a.log.marked = (2..=4).map(clip_id).collect();
         press(&mut a, &[ch('b'), ch('2')]);
         for s in both(&a) {
@@ -405,7 +410,7 @@ mod tests {
         assert!(press(&mut a, &[ch('i')]).is_empty(), "an interview without a person");
         assert!(both(&a)[0].contains("v opens it again") && a.log.shown().kind == Some(ClipType::Wildlife));
         assert!(press(&mut a, &[ch('v')]).is_empty());
-        let Some(Popup::Confirm { text, reqs }) = &a.popup else { panic!("no question") };
+        let Some(Popup::Confirm(Question { text, reqs, .. })) = &a.popup else { panic!("no question") };
         assert!(text[0].contains("Open the logging of 1 Dec 2026 · ACME · FX6 · Mag 01"), "{text:?}");
         assert_eq!(reqs.last().unwrap().action, RequestAction::LogReopen);
         // A correction on a complete mag shows until it is signed off again.

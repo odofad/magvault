@@ -493,7 +493,10 @@ pub fn apply_programs(cfg: &Config, db: &Db, log: &Log, held: &mut Held) -> usiz
     }
     say_inboxes(cfg, log, held);
     for (who, n) in held.left_out(Instant::now()) {
-        log.warn("zmag", &format!("{who}: {n} more refusal(s) in that minute were not logged"));
+        log.warn(
+            "zmag",
+            &format!("{who}: {refusals} in that minute not logged", refusals = crate::util::count(n, "more refusal")),
+        );
     }
     let pass = Pass::new(cfg, db, log, Ok(Vec::new()), held);
     askers.iter().map(|a| pass.run(&a.inbox, Queue::Pulls(a), &Answers::Local(&a.answers, a.mode))).sum()

@@ -383,10 +383,13 @@ pub fn wait(cfg: &Config, id: &str, timeout: Duration) -> Result<Outcome> {
     }
 }
 
-/// Submit and wait: the request's outcome as a result (refused → error).
+/// Submit and wait: the request's outcome as a result (refused → error), with the mags in it
+/// by name.
 pub fn run(cfg: &Config, req: &Request, timeout: Duration) -> Result<Outcome> {
     submit(cfg, req)?;
-    wait(cfg, &req.id, timeout)?.into_result()
+    let mut o = wait(cfg, &req.id, timeout)?;
+    o.message = crate::mag::names::in_answer(cfg, &o.message, str::to_string);
+    o.into_result()
 }
 
 #[cfg(test)]

@@ -11,7 +11,7 @@ for role, d in (("master", "FIELD-B_M"), ("slave", "FIELD-B_S")):
         f"format: magvault-backup/1\nrole: {role}\nset_id: {sid}\nset_size: 1073741824\nlabel: FIELD-B\n"
         "created: 2026-11-26T20:00:00Z\nhost: test\n\n# mags\n# mag_folder | state | updated\n")
 EOF
-grep -q "USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  0 mag(s)" <<<"$(mc usb status --scan-root "$USB")" || fail "set status"
+grep -q "USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  0 mags" <<<"$(mc usb status --scan-root "$USB")" || fail "set status"
 mc ingest "$CARD" "${ING[@]}" --via set --set FIELD-B --scan-root "$USB" --no-sync > "$W/i5.out" 2> "$W/i5.err" || { cat "$W/i5.err"; fail "ingest via set"; }
 F5=$(awk '/^ingested /{print $2}' "$W/i5.out")
 diff -r "$USB/FIELD-B_M/$F5" "$USB/FIELD-B_S/$F5" >/dev/null || fail "master and slave copies differ"
@@ -96,7 +96,7 @@ out=$(mc staging clean 2>&1); grep -q "kept      $F1" <<<"$out" && [ -d "$CLI/st
 mc ingest "$CARD" "${ING[@]}" --no-sync > "$W/i10.out" 2>/dev/null; F10=$(awk '/^ingested /{print $2}' "$W/i10.out")
 expect_fail "a pending staged mag is never removed" "staging is the only copy besides the card; never removed" mc staging clean "$F10" --yes
 mc staging clean "$F1" --yes > "$W/sc.out" 2>&1 || { cat "$W/sc.out"; fail "staging clean <folder>"; }
-[ ! -e "$CLI/staging/$F1" ] && grep -q "removed from local staging by the operator (1 backup(s))" "$CLI"/logs/*.log || fail "named clean"
+[ ! -e "$CLI/staging/$F1" ] && grep -q "removed from local staging by the operator (1 backup)" "$CLI"/logs/*.log || fail "named clean"
 pass "staging list and clean: two-backup rule; a named server-confirmed mag can be removed; pending never"
 echo "staging_autoclean: no" >> "$CCFG/magvault.conf"
 mc ingest "$CARD" "${ING[@]}" --mirror-set --set FIELD-B --scan-root "$USB" > "$W/i11.out" 2>"$W/i11.err" || fail "mirror with the old switch"

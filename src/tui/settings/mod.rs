@@ -9,6 +9,7 @@ use crate::config::check_setting as check;
 use crate::config::roots::RootCheck;
 use crate::tui::input::TextInput;
 use crate::tui::nav;
+use crate::tui::question::{answer, Answer};
 use crate::tui::widgets::{wrap_line, Note};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::text::Line;
@@ -134,10 +135,14 @@ impl Settings {
     /// A key on the screen.
     pub fn key(&mut self, k: KeyEvent) -> Step {
         if let Some(what) = self.asking.take() {
-            return match (k.code, what) {
-                (KeyCode::Char('y'), Discard::Reload) => Step::Reload,
-                (KeyCode::Char('y'), Discard::Leave) => Step::Leave,
-                _ => Step::Stay,
+            return match (answer(k), what) {
+                (Answer::Yes, Discard::Reload) => Step::Reload,
+                (Answer::Yes, Discard::Leave) => Step::Leave,
+                (Answer::No, _) => Step::Stay,
+                (Answer::NotYet, _) => {
+                    self.asking = Some(what);
+                    Step::Stay
+                }
             };
         }
         if self.editing.is_some() {
@@ -272,11 +277,11 @@ mod tests {
         assert_eq!(s.key(key(KeyCode::Esc)), Step::Leave);
         s.rows[0].value = "/elsewhere".into();
         assert_eq!((s.key(key(KeyCode::Esc)), s.asking), (Step::Stay, Some(Discard::Leave)));
-        assert_eq!((s.key(key(KeyCode::Char('n'))), s.asking), (Step::Stay, None), "n stays");
+        assert_eq!((s.key(key(KeyCode::Esc)), s.asking), (Step::Stay, None), "Esc stays");
         s.key(key(KeyCode::Char('r')));
-        assert_eq!(s.key(key(KeyCode::Char('y'))), Step::Reload);
+        assert_eq!(s.key(key(KeyCode::Enter)), Step::Reload);
         s.key(key(KeyCode::Esc));
-        assert_eq!(s.key(key(KeyCode::Char('y'))), Step::Leave);
+        assert_eq!(s.key(key(KeyCode::Enter)), Step::Leave);
         // Esc while typing puts the value back.
         s.key(key(KeyCode::Enter));
         s.editing.as_mut().unwrap().set("relative");

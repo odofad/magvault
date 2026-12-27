@@ -197,9 +197,10 @@ pub(super) fn draw(f: &mut Frame, area: Rect, l: &Logbook) {
     let mut lines = vec![
         Line::raw(format!("{} · created {at}", i.said())),
         Line::raw(format!(
-            "Minimum confidence  {}    {values} value(s) would be added to {} item(s)",
+            "Minimum confidence  {}    {values_n} would be added to {items}",
             file::shown(Some(p.least)),
-            taken.len()
+            values_n = crate::util::count(values, "value"),
+            items = crate::util::count(taken.len(), "item")
         )),
         Line::raw(""),
         Line::styled(format!("      {:<10}{:<26}would add (animal)", "item", "camera file"), dim()),
@@ -224,7 +225,14 @@ pub(super) fn draw(f: &mut Frame, area: Rect, l: &Logbook) {
         lines.push(Line::styled(cut(&text, w), style));
     }
     let below = gains.len().saturating_sub(start + rows);
-    lines.push(Line::styled(if below > 0 { format!("      ↓ {below} more item(s)") } else { String::new() }, dim()));
+    lines.push(Line::styled(
+        if below > 0 {
+            format!("      ↓ {items}", items = crate::util::count(below, "more item"))
+        } else {
+            String::new()
+        },
+        dim(),
+    ));
     lines.push(Line::raw("Only added: nothing a person logged is replaced or removed. All of it or none."));
     let other = if l.open.imports.len() > 1 { " · Tab next import" } else { "" };
     lines.push(Line::styled(
@@ -281,10 +289,10 @@ mod tests {
     fn a_whole_import_is_looked_through_and_applied_at_once() {
         let mut a = offered();
         a.log.pane = Pane::Mags;
-        assert!(both(&a).iter().all(|s| s.contains("i Import: speciesnet · 4 value(s) for 3")));
+        assert!(both(&a).iter().all(|s| s.contains("i Import: speciesnet · 4 values for 3")));
         press(&mut a, &[ch('i')]);
         for s in both(&a) {
-            assert!(s.contains("2 value(s) would be added to 1 item(s)"), "{s}");
+            assert!(s.contains("2 values would be added to 1 item"), "{s}");
             assert!(s.contains("Minimum confidence  0.80") && s.contains("Clip_002  A001_C002.MP4"), "{s}");
             assert!(s.contains("Lion 0.91, Bird 0.84") && s.contains("nothing new that sure"), "{s}");
         }

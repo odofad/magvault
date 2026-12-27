@@ -439,13 +439,13 @@ mod tests {
             Line::raw(text.clone()),
             Line::raw(text),
             Line::raw(""),
-            Line::styled("y Send to serve", good()),
-            Line::styled("Esc / n cancels", dim()),
+            Line::styled("Enter send it", good()),
+            Line::styled("Esc not now", dim()),
         ];
         let mut t = ratatui::Terminal::new(TestBackend::new(80, 30)).unwrap();
         t.draw(|f| popup_frame(f, f.area(), "Confirm", lines.clone(), 60)).unwrap();
         let shown: String = t.backend().buffer().content().iter().map(|c| c.symbol()).collect();
-        assert!(shown.contains("y Send to serve") && shown.contains("Esc / n cancels"), "cut off");
+        assert!(shown.contains("Enter send it") && shown.contains("Esc not now"), "cut off");
         assert_eq!(wrapped_height(&lines, 60), 6 + 6 + 1 + 1 + 1, "two words a row: 3 rows a line");
     }
 
@@ -490,7 +490,7 @@ mod tests {
 
     #[test]
     fn a_long_line_counts_as_the_rows_it_wraps_to() {
-        let lines = vec![Line::raw("x".repeat(100)), Line::raw(""), key_words("  y  Send to serve")];
+        let lines = vec![Line::raw("x".repeat(100)), Line::raw(""), key_words("  Enter send it")];
         // 98 cells inside a 100-wide box: 100 characters take 2 rows, the empty line 1.
         assert_eq!(wrapped_height(&lines, 100), 4);
         assert_eq!(wrapped_height(&lines, 200), 3);

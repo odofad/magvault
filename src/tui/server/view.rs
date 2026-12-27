@@ -184,10 +184,10 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         .map(|j| format!("{} {}%", j.name, j.progress))
         .collect::<Vec<_>>();
     l.push(Line::raw(format!(
-        "  Encoder      {} job(s) queued{}{}",
-        c.queued_jobs,
+        "  Encoder      {jobs} queued{}{}",
         if app.data.paused { " · PAUSED" } else { "" },
-        if running.is_empty() { String::new() } else { format!(" · running {}", running.join(", ")) }
+        if running.is_empty() { String::new() } else { format!(" · running {}", running.join(", ")) },
+        jobs = crate::util::count(c.queued_jobs, "job")
     )));
     l.extend(health_lines(app.data.health.as_ref(), &app.data.damaged));
     l.extend(super::damaged::view::dashboard_lines(app, right.width.saturating_sub(2) as usize));
@@ -247,19 +247,16 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
         }
         Popup::Help => crate::tui::widgets::help_popup(screen_help(app)),
         Popup::About => crate::tui::widgets::about_panel(),
-        Popup::Confirm { text, .. } => {
-            let mut l = vec![Line::raw("")];
-            l.extend(text.iter().map(|s| Line::raw(format!("  {s}"))));
-            l.push(Line::raw(""));
-            l.push(key_words("  y  Send to serve"));
-            l.push(key_words("  Esc / n cancels"));
-            ("Confirm".into(), l, 100)
-        }
+        Popup::Confirm(ask) => ask.panel(),
         Popup::Back(b) => ("Bring back".into(), b.panel(), 74),
         Popup::Merge { temp, into, sel: s } => {
             let mut l = vec![
                 Line::raw(""),
-                Line::raw(format!("  Merge {} ({} mag(s)) into:", temp.label(), temp.mags)),
+                Line::raw(format!(
+                    "  Merge {} ({mags}) into:",
+                    temp.label(),
+                    mags = crate::util::count(temp.mags, "mag")
+                )),
                 Line::raw(""),
             ];
             for (i, p) in into.iter().enumerate() {
@@ -346,7 +343,7 @@ mod tests {
             "m  Project manager",
             "1 open · 1 from the field · 1 closed",
             "! 2 mags in projects from the field",
-            "3 job(s) queued",
+            "3 jobs queued",
         ] {
             assert!(crate::tui::testing::row_has(&s, want), "dashboard misses {want:?}\n{s}");
         }
@@ -417,12 +414,16 @@ mod tests {
     #[test]
     fn a_popup_with_wrapped_lines_keeps_its_last_lines_in_view() {
         // Regression: the popup was as high as its line count, so long
-        // lines that wrap pushed "Send to serve" and the cancel hint out of view.
+        // lines that wrap pushed the keys out of view.
         let mut a = app();
         let long = "a confirmation line long enough to wrap twice in a hundred-wide popup ".repeat(3);
-        a.popup = Some(Popup::Confirm { text: vec![long.clone(), long.clone(), long], reqs: Vec::new() });
+        a.popup = Some(Popup::Confirm(crate::tui::question::Question {
+            text: vec![long.clone(), long.clone(), long],
+            yes: "send it",
+            reqs: Vec::new(),
+        }));
         let s = screen(&a, 120, 36);
-        assert!(s.contains("y Send to serve"), "the button is cut off\n{s}");
-        assert!(s.contains("Esc / n cancels"), "the cancel hint is cut off\n{s}");
+        assert!(s.contains("Enter send it"), "the button is cut off\n{s}");
+        assert!(s.contains("Esc not now"), "the cancel hint is cut off\n{s}");
     }
 }

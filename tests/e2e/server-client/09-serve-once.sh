@@ -16,7 +16,7 @@ echo "2020-01-01T00:00:00Z  INFO   system    old" > "$SRV/logs/2020-01-01.log"
 "$MV" --config "$SCFG" serve --once > "$W/once.out" 2>&1 || { cat "$W/once.out"; fail "serve --once"; }
 [ ! -e "$SRV/logs/2020-01-01.log" ] || fail "--once: a day log older than 30 days was kept"
 [ -n "$(ls "$SRV"/logs/"$(date -u +%F)".log 2>/dev/null)" ] || fail "--once: today's log is gone"
-grep -q "INFO   system    log retention: removed 1 day file(s) older than 30 days; oldest date kept " "$SRV"/logs/*.log || fail "--once: retention not logged"
+grep -q "INFO   system    log retention: removed 1 day file older than 30 days; oldest date kept " "$SRV"/logs/*.log || fail "--once: retention not logged"
 [ -d "$SRV/mags/$FO" ] && [ ! -e "$SPOOL/dit-a/.$FO.ready" ] || { cat "$W/once.out"; fail "serve --once did not commit the queued upload"; }
 grep -q "INFO   ingest    Mag $FO committed from client dit-a" "$SRV"/logs/*.log || fail "--once: commit not logged"
 st=$(gate "status $FO")

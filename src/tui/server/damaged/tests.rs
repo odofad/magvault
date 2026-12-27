@@ -43,7 +43,7 @@ fn enter_puts_the_files_back_from_the_copy_under_the_cursor() {
             "missing",
             "20 other files match",
             "▶ Snapshot of 25 Dec 2026",
-            "both good here",
+            "both files good",
             "not docked · good on 2 Dec 2026",
             "A snapshot is on the same drives",
             "Enter put the files back",
@@ -54,7 +54,7 @@ fn enter_puts_the_files_back_from_the_copy_under_the_cursor() {
     assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty());
     let s = screen(&a, 120, 36);
     assert!(s.contains("Put 2 files back from the snapshot of 25 Dec 2026?"), "{s}");
-    let acts = press(&mut a, &[ch('y')]);
+    let acts = press(&mut a, &[key(KeyCode::Enter)]);
     let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
     let b = r[0].zmag().unwrap();
     assert_eq!((r[0].action, b.mag.as_str(), b.zmag.as_str()), (RequestAction::MagMend, fixtures::MAG, "auto-1225"));

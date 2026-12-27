@@ -259,7 +259,7 @@ fn search_pane(f: &mut Frame, area: Rect, l: &Library, s: &super::Search) {
     if s.typing {
         lines.push(key_words("  Enter search · Esc close"));
     } else {
-        lines.push(Line::styled(format!("  {} mag(s) found", s.hits.len()), dim()));
+        lines.push(Line::styled(format!("  {mags} found", mags = crate::util::count(s.hits.len(), "mag")), dim()));
         let rows = (area.height.saturating_sub(12) / 2) as usize;
         for i in window(s.hits.len(), s.sel, rows) {
             let h = &s.hits[i];

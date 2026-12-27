@@ -308,7 +308,7 @@ mod tests {
         let s = screen(&app(), 120, 36);
         assert!(s.contains("e  Export bins"), "{s}");
         let mut a = browser();
-        a.status = Some(Note::good("refreshed · 3 export(s)".into()));
-        assert!(screen(&a, 120, 36).contains(" refreshed · 3 export(s)"), "the status area under the keys");
+        a.status = Some(Note::good("refreshed · 3 exports".into()));
+        assert!(screen(&a, 120, 36).contains(" refreshed · 3 exports"), "the status area under the keys");
     }
 }

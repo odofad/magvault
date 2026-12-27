@@ -4,6 +4,7 @@
 use super::{Ask, Pane, Profiles, Then};
 use crate::profile_edit::{Mark, ProfileKind, Row, LOCKED};
 use crate::tui::look;
+use crate::tui::question;
 use crate::tui::widgets::{
     bad, cut, dim, good, key_words, look_mark, needs_look, next_keys, pane, popup_frame, sel, show_keys,
 };
@@ -216,7 +217,7 @@ fn ask(f: &mut Frame, area: Rect, p: &Profiles, a: &Ask) {
             l.extend([
                 Line::styled("  The file is removed from the folder.", dim()),
                 Line::raw(""),
-                Line::styled("  y delete · any other key keeps it", dim()),
+                question::keys("delete it", "keep it"),
             ]);
             ("Delete profile?", l)
         }
@@ -233,7 +234,7 @@ fn ask(f: &mut Frame, area: Rect, p: &Profiles, a: &Ask) {
                     Line::raw(format!("  Discard changes and {what}?")),
                     Line::styled("  The edited values are not saved.", dim()),
                     Line::raw(""),
-                    Line::styled("  y discard · any other key keeps editing", dim()),
+                    question::keys("discard them", "keep editing"),
                 ],
             )
         }

@@ -345,7 +345,10 @@ pub fn in_use(cfg: &Config, kind: ProfileKind, id: &str) -> Vec<Check> {
                 .filter(|j| j.profile == id && matches!(j.status, JobStatus::Queued | JobStatus::Running))
                 .count();
             if n > 0 {
-                out.push(warn(format!("used by {n} queued or running job(s): they use the file as saved")));
+                out.push(warn(format!(
+                    "used by {jobs}, with the file as saved",
+                    jobs = crate::util::count(n, "queued or running job")
+                )));
             }
         }
         Err(e) => {

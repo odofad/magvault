@@ -290,6 +290,8 @@ mod tests {
         assert_eq!(items(&press(&mut a, &[enter])).1, [Value::SlowMotion(SlowMotion::No)]);
         assert!(both(&a)[1].contains("[ ] set by the logger"));
         assert_eq!(items(&press(&mut a, &[enter])).1, [Value::SlowMotion(SlowMotion::Auto)]);
+        a.log.pane = Pane::Clips;
+        assert_eq!(items(&press(&mut a, &[ch('z')])).1, [Value::SlowMotion(SlowMotion::No)], "a key of its own");
     }
 
     #[test]

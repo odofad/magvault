@@ -532,9 +532,9 @@ mod tests {
                ('t1','Twice','closed','t','t','temp'), ('t2','Lost','closed','t','t','temp'),
                ('t3','Open','open','t','t','temp');
              INSERT INTO project_log(project_id,at,level,message) VALUES
-               ('t1','t','INFO','Merged into Night [B] [{r1}] by anna: 2 mag(s)'),
-               ('t1','t','INFO','Merged into ACME [{r2}] by anna: 1 mag(s)'),
-               ('t2','t','INFO','Merged into Gone [{gone}] by anna: 1 mag(s)'),
+               ('t1','t','INFO','Merged into Night [B] [{r1}] by anna: 2 mags'),
+               ('t1','t','INFO','Merged into ACME [{r2}] by anna: 1 mag'),
+               ('t2','t','INFO','Merged into Gone [{gone}] by anna: 1 mag'),
                ('{r1}','t','INFO','Merged into ACME [{r2}] by anna: written on a real project'),
                ('t3','t','INFO','Temp project created with mag x (by a@b)');
              INSERT INTO mags(id,project_id,folder,shoot_date,file_format,gamma,gamut,status,size_bytes,file_count,
@@ -574,8 +574,8 @@ mod tests {
     #[test]
     fn a_merge_line_names_its_target() {
         let id = "cce28b9f-0000-4000-8000-0000000000d2";
-        assert_eq!(merge_target(&format!("Merged into Night [B] [{id}] by anna: 2 mag(s)")), Some(id));
-        assert_eq!(merge_target("Merged into Night [not-a-uuid] by anna: 1 mag(s)"), None);
+        assert_eq!(merge_target(&format!("Merged into Night [B] [{id}] by anna: 2 mags")), Some(id));
+        assert_eq!(merge_target("Merged into Night [not-a-uuid] by anna: 1 mag"), None);
         assert_eq!(merge_target("Merged into Night"), None);
     }
 

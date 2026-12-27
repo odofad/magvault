@@ -3,6 +3,7 @@
 //! renaming a project or changing a profile's `short_name:` never leaves a stale name. The
 //! folder (`YYYYMMDD_<uuid>`) and the UUID stay the mag's identity; a name is display only.
 
+use crate::config::Config;
 use crate::db::Db;
 use crate::error::Result;
 use crate::profiles::CameraProfile;
@@ -152,9 +153,65 @@ impl Names {
     }
 }
 
+/// An answer of serve as a person reads it: each mag by its name in `shape` (as it is for a
+/// command, [`super::shown::on_screen`] for a screen) where the answer has its folder.
+pub fn in_answer(cfg: &Config, answer: &str, shape: fn(&str) -> String) -> String {
+    let mut names = None;
+    in_text(answer, |uuid| {
+        // Read once, and only for an answer that names a mag.
+        names.get_or_insert_with(|| read(cfg)).get(uuid, None).map(shape)
+    })
+}
+
+fn read(cfg: &Config) -> Names {
+    let cams = crate::profiles::load_cameras(&cfg.paths.cameras).profiles;
+    let names = Db::open_readonly(&cfg.paths.db_file()).and_then(|db| Names::load(&db, &cams));
+    // Without the names the answer still says which folder.
+    names.unwrap_or_else(|e| {
+        crate::log::dbg("names", &format!("no names for an answer: {}", e.msg()));
+        Names::default()
+    })
+}
+
+/// `text` with every mag folder in it replaced by what `name` gives for its UUID. A folder
+/// that is part of a path stays: the path would be wrong without it.
+fn in_text(text: &str, mut name: impl FnMut(&str) -> Option<String>) -> String {
+    let part = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '/' | '.');
+    let mut out = String::new();
+    for piece in text.split_inclusive(|c| !part(c)) {
+        let word = piece.trim_end_matches(|c| !part(c));
+        let folder = word.trim_end_matches('.');
+        let named = crate::shared::rules::mag_folder_uuid(folder).and_then(&mut name);
+        match named {
+            Some(n) => {
+                out.push_str(&n);
+                out.push_str(piece.get(folder.len()..).unwrap_or_default());
+            }
+            None => out.push_str(piece),
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_answer_has_the_mags_name_where_serve_wrote_its_folder() {
+        let id = "a25b4c7b-0000-4000-8000-0000000000f2";
+        let f = format!("20261127_{id}");
+        let long = format!("20261127_Karoo_FX6_video_{id}");
+        let said = |t: &str| in_text(t, |u| (u == id).then(|| "Mag 03".to_string()));
+        assert_eq!(said(&format!("{f}: 2 files are put back")), "Mag 03: 2 files are put back");
+        assert_eq!(said(&format!("no copy of {long}.")), "no copy of Mag 03.");
+        assert_eq!(said(&format!("({f}, \"{long}\") — é {f}")), "(Mag 03, \"Mag 03\") — é Mag 03");
+        for same in [format!("/data/mags/{f}/A.MP4 is gone"), "nothing here…".into(), String::new()] {
+            assert_eq!(said(&same), same);
+        }
+        let other = "20261127_a25b4c7b-0000-4000-8000-0000000000f3 waits";
+        assert_eq!(said(other), other, "one with no name keeps its folder");
+    }
 
     #[test]
     fn a_name_joins_the_day_the_project_the_camera_and_the_number() {
