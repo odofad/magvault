@@ -7,6 +7,7 @@
 //! does not meet them gets the warning "Camera footage does not meet project
 //! requirements." It is not a hard stop; the mismatch is logged to the project.
 
+use crate::cliplog::Held;
 use crate::probe::Probe;
 use std::collections::BTreeMap;
 
@@ -184,7 +185,10 @@ pub struct Fps {
 
 #[derive(Debug, Clone)]
 pub struct Summary {
+    /// Videos, and photos; of the photos, those with a RAW and a JPEG.
     pub clips: usize,
+    pub photos: usize,
+    pub pairs: usize,
     pub bytes: u64,
     /// Earliest and latest clip time (creation time, else file mtime), epoch seconds.
     pub first: Option<i64>,
@@ -195,16 +199,21 @@ pub struct Summary {
 }
 
 pub fn summarize(p: &Probe) -> Summary {
+    // A photo has no frame rate, and its size and codec are nobody's requirement (D40).
+    let clips = || p.clips.iter().filter(|c| c.photo.is_none());
+    let photos: Vec<_> = p.clips.iter().filter_map(|c| c.photo.as_ref()).collect();
     let times: Vec<i64> = if p.clips.is_empty() {
         p.files.iter().map(|f| f.mtime).collect()
     } else {
         p.clips.iter().map(|c| c.info.creation_time.unwrap_or(p.files[c.file].mtime)).collect()
     };
-    let fps = p.clips.iter().filter_map(|c| c.info.fps.as_deref().and_then(fps_of)).collect();
-    let res = p.clips.iter().filter_map(|c| Some(Res::of(c.info.width?, c.info.height?))).collect();
-    let gop = p.clips.iter().filter_map(|c| Gop::of(c.info.codec.as_deref()?, c.info.profile.as_deref())).collect();
+    let fps = clips().filter_map(|c| c.info.fps.as_deref().and_then(fps_of)).collect();
+    let res = clips().filter_map(|c| Some(Res::of(c.info.width?, c.info.height?))).collect();
+    let gop = clips().filter_map(|c| Gop::of(c.info.codec.as_deref()?, c.info.profile.as_deref())).collect();
     Summary {
-        clips: p.clips.len(),
+        clips: p.clips.len() - photos.len(),
+        photos: photos.len(),
+        pairs: photos.iter().filter(|p| p.files.contains(" + ")).count(),
         bytes: p.total_bytes,
         first: times.iter().min().copied(),
         last: times.iter().max().copied(),
@@ -222,6 +231,8 @@ pub fn summarize_stored(clips: &[(Option<String>, Option<i64>, Option<i64>)]) ->
     let res = clips.iter().filter_map(|(_, w, h)| Some(Res::of((*w)?, (*h)?))).collect();
     Summary {
         clips: clips.len(),
+        photos: 0,
+        pairs: 0,
         bytes: 0,
         first: None,
         last: None,
@@ -232,6 +243,25 @@ pub fn summarize_stored(clips: &[(Option<String>, Option<i64>, Option<i64>)]) ->
 }
 
 impl Summary {
+    /// Clips, photos and how many of those have a RAW and a JPEG:
+    /// `1,480 photos (212 with RAW + JPEG)`.
+    pub fn media(&self) -> String {
+        let pairs = match self.pairs {
+            0 => String::new(),
+            n => format!(" ({} with RAW + JPEG)", crate::util::number(n)),
+        };
+        format!("{}{pairs}", self.held().text())
+    }
+
+    pub fn held(&self) -> Held {
+        Held { clips: self.clips as i64, photos: self.photos as i64 }
+    }
+
+    /// Photos and no clip: nothing here is about frame rate, resolution or GOP.
+    pub fn only_photos(&self) -> bool {
+        self.clips == 0 && self.photos > 0
+    }
+
     pub fn fps_label(&self) -> String {
         self.fps.label(|f| f.label.clone())
     }
@@ -341,6 +371,9 @@ impl Requirements {
     /// GOP). A value the card does not report is not a mismatch (`unchecked` says so).
     pub fn check(&self, s: &Summary) -> Check {
         let mut c = Check::default();
+        if s.only_photos() {
+            return c;
+        }
         if let Some(want) = self.fps {
             match &s.fps {
                 Measure::Unknown => c.unchecked.push("frame rate (not reported)".into()),
@@ -437,6 +470,7 @@ mod tests {
                     profile: profile.map(String::from),
                     ..Default::default()
                 },
+                photo: None,
             });
         }
         Probe { root: PathBuf::new(), total_bytes: files.len() as u64 * 100, files, clips: cl }

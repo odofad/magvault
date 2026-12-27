@@ -3,7 +3,7 @@
 //! the shared lists, and a mag's clips with their logging and notes. Kept out of the TUI so
 //! the command line does not depend on it.
 
-use super::{clip_name, ClipLog, Lists, Note};
+use super::{clip_name, ClipLog, Kind, Lists, Note};
 use crate::claims::Claim;
 use crate::config::Config;
 use crate::db::Db;
@@ -35,7 +35,7 @@ pub struct ClipRow {
     pub number: i64,
     pub rel: String,
     pub proxy: ProxyStatus,
-    /// `1920x1080 · 25 fps · 0:41`.
+    /// Its media in one line ([`media_line`]).
     pub info: String,
     /// The recorded and the playback frame rate, as people say them.
     pub rates: (Option<String>, Option<String>),
@@ -43,16 +43,27 @@ pub struct ClipRow {
     pub slowed: Option<bool>,
     pub saved: ClipLog,
     pub notes: Vec<Note>,
+    /// What only a photo has; `None` for a clip.
+    pub photo: Option<store::Photo>,
 }
 
 impl ClipRow {
+    pub fn kind(&self) -> Kind {
+        self.photo.as_ref().map_or(Kind::Video, |_| Kind::Photo)
+    }
+
+    /// The number of the first photo of its burst.
+    pub fn burst(&self) -> Option<i64> {
+        self.photo.as_ref()?.burst
+    }
+
     pub fn is_slow(&self) -> bool {
         self.saved.slow_motion.is_slow(self.slowed)
     }
 
     /// Its readable name in this mag (PLAN.md D39).
     pub fn name(&self, mag: &LogMag, lists: &Lists) -> String {
-        clip_name(&self.saved, self.number, &mag.location, lists)
+        clip_name(&self.saved, self.kind(), self.number, &mag.location, lists)
     }
 }
 
@@ -173,6 +184,7 @@ pub fn read_clips(db: &Db, mag: &LogMag) -> Result<MagClips> {
             proxy: c.proxy_status,
             saved,
             notes: Vec::new(),
+            photo: c.photo,
         });
     }
     for n in store::notes_of(db, &mag.id)? {
@@ -184,8 +196,12 @@ pub fn read_clips(db: &Db, mag: &LogMag) -> Result<MagClips> {
     Ok(out)
 }
 
-/// `1920x1080 · 25 fps · 0:41` (the parts known).
+/// `1920x1080 · 25 fps · 0:41` (the parts known); of a photo its files and the camera's
+/// settings: `RAW + JPEG · 200 mm · 1/2000 s · f/4 · ISO 800`.
 pub fn media_line(c: &Clip) -> String {
+    if let Some(p) = &c.photo {
+        return [&p.files, &p.settings].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
+    }
     let mut parts = Vec::new();
     if let (Some(w), Some(h)) = (c.width, c.height) {
         parts.push(format!("{w}x{h}"));
@@ -267,8 +283,11 @@ mod tests {
             width: Some(1920),
             height: Some(1080),
             proxy_status: store::ProxyStatus::Ready,
+            photo: None,
         };
         assert_eq!(media_line(&c), "1920x1080 · 23.976 fps · 41:10");
-        assert_eq!(media_line(&Clip { width: None, fps: None, ..c }), "41:10");
+        assert_eq!(media_line(&Clip { width: None, fps: None, ..c.clone() }), "41:10");
+        let photo = store::Photo { files: "RAW + JPEG".into(), settings: "200 mm · f/4".into(), ..Default::default() };
+        assert_eq!(media_line(&Clip { photo: Some(photo), ..c }), "RAW + JPEG · 200 mm · f/4");
     }
 }

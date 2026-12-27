@@ -158,9 +158,11 @@ for f in files:
 roles = {f["relative_path"]: f["role"] for f in files}
 assert roles["PRIVATE/M4ROOT/CLIP/A001_C001.mov"] == "media"
 assert roles["PRIVATE/M4ROOT/CLIP/A001_C001.XML"] == "sidecar"
-assert roles["INFO.TXT"] == "other" and roles["DCIM/100MSDCF/DSC00001.JPG"] == "other"
+assert roles["INFO.TXT"] == "other" and roles["DCIM/100MSDCF/DSC00001.JPG"] == "media"
 assert roles[".DS_Store"] == "other" and roles["MISC/._A001_C001.mov"] == "other", "copied, but AppleDouble is not a clip"
-clips = db.execute("select * from clips where mag_id = ? order by relative_path", (mag_uuid,)).fetchall()
+photos = db.execute("select * from clips where mag_id = ? and kind = 'photo'", (mag_uuid,)).fetchall()
+assert [(p["relative_path"], p["proxy_status"], p["photo_files"]) for p in photos] == [("DCIM/100MSDCF/DSC00001.JPG", "pending", "JPEG")]
+clips = db.execute("select * from clips where mag_id = ? and kind = 'video' order by relative_path", (mag_uuid,)).fetchall()
 assert [c["relative_path"] for c in clips] == ["PRIVATE/M4ROOT/CLIP/A001_C001.mov", "PRIVATE/M4ROOT/CLIP/A001_C002.mov"]
 side = [f for f in files if f["role"] == "sidecar"][0]
 assert side["clip_id"] == clips[0]["id"]
@@ -172,7 +174,7 @@ for c in clips:
 jobs = db.execute("select * from encoder_jobs where mag_id = ?", (mag_uuid,)).fetchall()
 assert len(jobs) == 1
 j = jobs[0]
-assert (j["type"], j["status"], j["profile_id"], j["clips_total"]) == ("320p", "queued", "default-320p", 2)
+assert (j["type"], j["status"], j["profile_id"], j["clips_total"]) == ("320p", "queued", "default-320p", 3)
 assert j["output_root"] == f"proxies/db/{folder}"
 assert not os.listdir(os.path.join(data, "proxies", "db")), "Phase 0 must not encode"
-ok("database: project, mag (online), 2 clips with ffprobe data, files with roles, queued 320p job, no proxies written")
+ok("database: project, mag (online), 2 clips with ffprobe data, 1 photo, files with roles, queued 320p job, no proxies written")

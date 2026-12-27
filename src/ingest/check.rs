@@ -57,11 +57,10 @@ pub fn load_cameras_logged(dir: &Path, log: &Log, ui: &dyn Ui) -> Vec<CameraProf
 
 pub fn probe_source(src: &Path, ui: &dyn Ui) -> Result<Probe> {
     ui.say(&format!("probing {} …", esc(&src.display().to_string())));
-    let use_ffprobe = probe::ffprobe_available();
-    if !use_ffprobe {
-        ui.say(&format!("WARNING: {}", probe::FFPROBE_MISSING));
+    let probe = probe::probe(src, true)?;
+    for missing in probe::missing_tools(Some(&probe)) {
+        ui.say(&format!("WARNING: {missing}"));
     }
-    let probe = probe::probe(src, use_ffprobe)?;
     if probe.files.is_empty() {
         crate::bail!("nothing to ingest: {} contains no files", esc(&src.display().to_string()));
     }
@@ -91,6 +90,23 @@ fn pick(
     Ok((v, known))
 }
 
+/// The format, the gamma and the gamut. They are facts of video: a photo mag has none (D40).
+fn picture_details(a: &Args, probe: &Probe, cam: &CameraProfile, kind: &str) -> Result<[(String, Known); 3]> {
+    let given = [("format", &a.format), ("gamma", &a.gamma), ("gamut", &a.gamut)];
+    if kind == MagKind::Photo.as_str() {
+        if let Some((what, _)) = given.iter().find(|(_, v)| v.as_ref().is_some_and(|v| !v.is_empty())) {
+            crate::bail!("this card holds photos only: photos have no {what}");
+        }
+        return Ok([(); 3].map(|()| (String::new(), Known::Card)));
+    }
+    let says = super::picture::read(probe);
+    Ok([
+        pick(cam, "format", &a.format, &cam.file_formats, says.format(cam))?,
+        pick(cam, "gamma", &a.gamma, &cam.gamma, says.gamma(cam))?,
+        pick(cam, "gamut", &a.gamut, &cam.gamut, says.gamut(cam))?,
+    ])
+}
+
 /// Camera, format, gamma, gamut, shoot day and notes: from flags, else guessed; values
 /// only from the camera profile (PLAN.md "Camera profiles").
 pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Path) -> Result<Details> {
@@ -108,10 +124,8 @@ pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Pat
         check_card_field("model hint", h)?;
     }
     let cam = choose_camera(a, probe, cams, &hints)?.clone();
-    let says = super::picture::read(probe);
-    let (file_format, k_format) = pick(&cam, "format", &a.format, &cam.file_formats, says.format(&cam))?;
-    let (gamma, k_gamma) = pick(&cam, "gamma", &a.gamma, &cam.gamma, says.gamma(&cam))?;
-    let (gamut, k_gamut) = pick(&cam, "gamut", &a.gamut, &cam.gamut, says.gamut(&cam))?;
+    let facts = super::facts::card_facts(probe);
+    let [(file_format, k_format), (gamma, k_gamma), (gamut, k_gamut)] = picture_details(a, probe, &cam, &facts.kind)?;
     let (shoot_date, shoot_src) = match &a.shoot_date {
         Some(d) => {
             if time::parse_date(d).is_none() {
@@ -126,7 +140,6 @@ pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Pat
     check_card_field("--notes", &notes)?;
     let source_label = src.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     check_card_field("source folder name", &source_label)?;
-    let facts = super::facts::card_facts(probe);
     Ok(Details {
         cam,
         file_format,
@@ -148,7 +161,7 @@ pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Pat
 /// One mag is one camera (PLAN.md "Mag rules"). A card whose live media names more than
 /// one camera is never ingested silently: the operator is warned and asked; `--yes`
 /// refuses unless `--mixed-ok` is given.
-/// A card with no clips (licence files, a card the camera only formatted): its files are kept
+/// A card with neither clips nor photos (licence files, a card the camera only formatted): its files are kept
 /// as a mag only after a deliberate yes, or with `--allow-empty`; `--yes` alone refuses
 /// (owner, 21 December 2026). Before anything is copied.
 ///
@@ -158,7 +171,7 @@ pub fn confirm_clips(a: &Args, probe: &Probe, ui: &dyn Ui) -> Result<()> {
     if !probe.clips.is_empty() {
         return Ok(());
     }
-    let msg = "no clips on this card: only its files would be kept (no 320p proxies, nothing to log)";
+    let msg = "no clips and no photos on this card: only its files would be kept (no 320p proxies, nothing to log)";
     if a.allow_empty {
         ui.say(&format!("WARNING: {msg} (accepted with --allow-empty)"));
         return Ok(());
@@ -206,13 +219,16 @@ pub fn check_requirements(req: &Requirements, probe: &Probe) -> (Summary, Check)
     (s, c)
 }
 
-/// The summary's line for a card with no clips: its files are kept, nothing more.
+/// The summary's line for a card with neither clips nor photos: its files are kept, nothing more.
 pub const NO_CLIPS: &str =
-    "WARNING     no clips on this card: only its files are kept (no 320p proxies, nothing to log)";
+    "WARNING     no clips and no photos on this card: only its files are kept (no 320p proxies, nothing to log)";
 
 /// Summary lines for the confirmation: the card's frame rate / resolution / GOP and, when
 /// the project has requirements, the result.
 pub fn requirement_lines(req: &Requirements, s: &Summary, c: &Check) -> Vec<String> {
+    if s.only_photos() {
+        return vec![format!("card        {}", s.media())];
+    }
     let mut v = vec![format!("card        {} · {} · {}", s.fps_label(), s.res_label(), s.gop_label())];
     if s.clips == 0 {
         v.push(NO_CLIPS.to_string());
@@ -255,16 +271,16 @@ pub fn print_summary(
     extra: &[String],
     ui: &dyn Ui,
 ) {
-    let media_count = probe.clips.len();
+    let media = probe.files.iter().filter(|f| f.role == Role::Media).count();
     let sidecars = probe.files.iter().filter(|f| f.role == Role::Sidecar).count();
     ui.say("");
     ui.say(&format!("  source      {}", esc(&src.display().to_string())));
     ui.say(&format!(
-        "  files       {} ({} clips, {} sidecars, {} other) · {}",
+        "  files       {} ({}, {}, {} other) · {}",
         probe.files.len(),
-        media_count,
-        sidecars,
-        probe.files.len() - media_count - sidecars,
+        cardinfo::summarize(probe).media(),
+        util::count(sidecars, "sidecar"),
+        probe.files.len() - media - sidecars,
         human(probe.total_bytes)
     ));
     let guessed = |given: bool| if given { "" } else { "  (guessed)" };
@@ -272,9 +288,10 @@ pub fn print_summary(
     if let Some(h) = &d.model_hint {
         ui.say(&format!("  model hint  {h}  — confirm, or pass --model <name>"));
     }
-    ui.say(&format!("  format      {}{}", d.file_format, d.known[0].note()));
-    ui.say(&format!("  gamma       {}{}", d.gamma, d.known[1].note()));
-    ui.say(&format!("  gamut       {}{}", d.gamut, d.known[2].note()));
+    let picture = [("format", &d.file_format), ("gamma", &d.gamma), ("gamut", &d.gamut)];
+    for ((what, v), known) in picture.iter().zip(d.known).filter(|((_, v), _)| !v.is_empty()) {
+        ui.say(&format!("  {what:<10}  {v}{}", known.note()));
+    }
     ui.say(&format!(
         "  shoot day   {}{}",
         d.shoot_date,
@@ -401,7 +418,8 @@ mod tests {
         let yes = Args { yes: true, ..Default::default() };
         let e = confirm_clips(&yes, &empty, &Recorder::default()).unwrap_err().into_msg();
         assert!(
-            e.starts_with("no clips on this card") && e.ends_with("Pass --allow-empty to ingest its files anyway.")
+            e.starts_with("no clips and no photos on this card")
+                && e.ends_with("Pass --allow-empty to ingest its files anyway.")
         );
         assert!(confirm_clips(&Args { allow_empty: true, ..yes.clone() }, &empty, &Recorder::default()).is_ok());
         for (answer, ok) in [(true, true), (false, false)] {
@@ -438,7 +456,7 @@ mod tests {
         let lines = ui.lines.lock().unwrap().clone();
         assert_eq!((lines.first().map(String::as_str), lines.last().map(String::as_str)), (Some(""), Some("")));
         assert!(lines.contains(&format!("  source      {}", src.display())), "{lines:#?}");
-        assert!(lines.iter().any(|l| l.starts_with("  files       3 (2 clips, 1 sidecars, 0 other) · ")), "{lines:#?}");
+        assert!(lines.iter().any(|l| l.starts_with("  files       3 (2 clips, 1 sidecar, 0 other) · ")), "{lines:#?}");
         assert!(lines.contains(&"  gamma       S-Log2  (guessed)".to_string()), "{lines:#?}");
         assert!(lines.contains(&"  notes       B cam".to_string()), "{lines:#?}");
         assert!(lines.contains(&"  route  x".to_string()), "{lines:#?}");

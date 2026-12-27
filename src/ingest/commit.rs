@@ -88,6 +88,7 @@ fn committed_fields(
     clips: &[Clip],
     final_dir: &Path,
 ) -> Vec<(&'static str, String)> {
+    let photos = clips.iter().filter(|c| c.photo.is_some()).count();
     vec![
         ("mag", rec.folder.clone()),
         ("mag_id", rec.mag_uuid.clone()),
@@ -96,7 +97,8 @@ fn committed_fields(
         ("project_id", rec.project_uuid.clone()),
         ("project_kind", rec.project_kind.clone()),
         ("camera", rec.camera_profile_id.clone().unwrap_or_default()),
-        ("clips", clips.len().to_string()),
+        ("clips", (clips.len() - photos).to_string()),
+        ("photos", photos.to_string()),
         ("files", entries.len().to_string()),
         ("bytes", entries.iter().map(|e| e.size).sum::<u64>().to_string()),
         ("by", rec.ingested_by.clone()),
@@ -192,40 +194,80 @@ fn insert_clips_and_files(
     // The clips in the manifest's order get the numbers 1, 2, 3 … for good (D9).
     let mut in_manifest: Vec<usize> = clips.iter().map(|c| c.file).collect();
     in_manifest.sort_unstable();
+    let number = |c: &Clip| in_manifest.partition_point(|&file| file < c.file) as i64 + 1;
     for (i, c) in clips.iter().enumerate() {
         let f = &entries[c.file];
-        let id = util::uuid_v4()?;
-        let place = in_manifest.partition_point(|&file| file < c.file);
         let recorded = entries
             .iter()
             .filter(|e| e.clip == Some(i) && crate::probe::recorded::is_sidecar(&e.rel))
             .find_map(|e| crate::probe::recorded::of_sidecar(&staging.join(&e.rel)));
-        let name = crate::probe::file_name(&f.rel);
-        mags::insert_clip(
-            db,
-            &mags::NewClip {
-                id: &id,
-                mag_id: &rec.mag_uuid,
-                relative_path: &f.rel,
-                number: place as i64 + 1,
-                original_filename: &name,
-                size: f.size,
-                checksum: &f.sha256,
-                duration_ms: c.info.duration_ms,
-                fps: c.info.fps.as_deref(),
-                recorded_fps: recorded.as_deref(),
-                width: c.info.width,
-                height: c.info.height,
-                audio_streams: c.info.audio_streams,
-                audio_channels: c.info.audio_channels.as_deref(),
-                proxy_status: if queue_proxy { mags::ProxyStatus::Pending } else { mags::ProxyStatus::None },
-                now: now_iso,
-            },
-        )?;
+        let item = Item {
+            mag: &rec.mag_uuid,
+            rel: &f.rel,
+            size: f.size,
+            sha256: &f.sha256,
+            clip: c,
+            number: number(c),
+            burst: c.photo.as_ref().and_then(|p| p.burst).map(|first| number(&clips[first])),
+            recorded,
+            proxy: if queue_proxy { mags::ProxyStatus::Pending } else { mags::ProxyStatus::None },
+            now: now_iso,
+        };
+        let id = item.insert(db)?;
         clip_ids.push(id);
     }
     insert_files(db, rec, entries, &clip_ids)?;
     Ok(clip_ids)
+}
+
+/// A clip or a photo for the database, with what its file says.
+pub(super) struct Item<'a> {
+    pub mag: &'a str,
+    pub rel: &'a str,
+    pub size: u64,
+    pub sha256: &'a str,
+    pub clip: &'a Clip,
+    pub number: i64,
+    /// The number of its burst's first photo.
+    pub burst: Option<i64>,
+    pub recorded: Option<String>,
+    pub proxy: crate::mag::store::ProxyStatus,
+    pub now: &'a str,
+}
+
+impl Item<'_> {
+    /// Its new id.
+    pub(super) fn insert(&self, db: &Db) -> Result<String> {
+        let id = util::uuid_v4()?;
+        let info = &self.clip.info;
+        let photo = self.clip.photo.as_ref().map(|p| crate::mag::store::Photo {
+            files: p.files.clone(),
+            taken_at: p.taken_at.clone().unwrap_or_default(),
+            burst: self.burst,
+            settings: p.settings.clone(),
+        });
+        let row = crate::mag::store::NewClip {
+            id: &id,
+            mag_id: self.mag,
+            relative_path: self.rel,
+            number: self.number,
+            original_filename: &crate::probe::file_name(self.rel),
+            size: self.size,
+            checksum: self.sha256,
+            duration_ms: info.duration_ms,
+            fps: info.fps.as_deref(),
+            recorded_fps: self.recorded.as_deref(),
+            width: info.width,
+            height: info.height,
+            audio_streams: info.audio_streams,
+            audio_channels: info.audio_channels.as_deref(),
+            proxy_status: self.proxy,
+            photo: photo.as_ref(),
+            now: self.now,
+        };
+        crate::mag::store::insert_clip(db, &row)?;
+        Ok(id)
+    }
 }
 
 /// Every file, with its clip's id.

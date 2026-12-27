@@ -3,6 +3,7 @@
 //! selected mag's Details, with the project's strip under them.
 
 use super::{Library, Pane};
+use crate::cliplog::Kind;
 use crate::library::source::MagDetail;
 use crate::library::store::{ExportState, Since};
 use crate::mag::store::MagStatus;
@@ -11,6 +12,7 @@ use crate::tui::look::DONE;
 use crate::tui::widgets::{
     accent, bad, cut, cut_left, dim, good, key_words, needs_look, needs_look_rows, pane, popup_frame, sel, wrap_line,
 };
+use crate::util::number;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -191,9 +193,12 @@ fn folder_rows(folder: &str, w: usize) -> Vec<String> {
     rows
 }
 
-/// A mag's frame rates and logged count: `25, 50 fps · 2/3 logged`.
+/// A mag's frame rates and logged count: `25, 50 fps · 2/3 logged`; a photo has no rate.
 fn facts_line(l: &Library, id: &str) -> String {
     let Some(f) = l.facts.get(id) else { return String::new() };
+    if f.held().kind() == Kind::Photo {
+        return format!("photos · {}/{} logged", number(f.logged), number(f.clips));
+    }
     let fps = crate::cliplog::view::rate_labels(f.fps.iter().map(String::as_str));
     let fps = if fps.is_empty() { "fps ?".to_string() } else { format!("{} fps", fps.join(", ")) };
     format!("{fps} · {}/{} logged", f.logged, f.clips)
@@ -271,7 +276,7 @@ fn search_pane(f: &mut Frame, area: Rect, l: &Library, s: &super::Search) {
                 Span::styled(word, style),
             ]));
             let project = l.projects.iter().find(|p| p.id == h.project_id).map(project_name).unwrap_or_default();
-            let what = format!("{project} · {}/{} clips", h.matched, h.clips);
+            let what = format!("{project} · {}/{} {}", h.matched, h.held.all(), h.held.name());
             lines.push(Line::styled(format!("  {}", cut(&what, w.saturating_sub(2))), dim()));
         }
         if s.hits.is_empty() {
@@ -296,7 +301,9 @@ fn clips_pane(f: &mut Frame, area: Rect, l: &Library) {
         lines.push(Line::styled("  no clips", dim()));
     }
     let lines = with_legend(lines, &["read-only: mags are", "exported whole"], area);
-    f.render_widget(Paragraph::new(lines).block(pane("Clips", l.pane() == Pane::Clips)), area);
+    let of = l.mag().and_then(|m| l.facts.get(&m.id)).map(|f| f.held()).unwrap_or_default();
+    let title = if of.kind() == Kind::Photo { "Photos" } else { "Clips" };
+    f.render_widget(Paragraph::new(lines).block(pane(title, l.pane() == Pane::Clips)), area);
 }
 
 /// `label  value`, the value cut to the pane.
@@ -375,8 +382,10 @@ fn record_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: u
     }
     if let Some(f) = l.facts.get(&d.mag.id) {
         let fps = crate::cliplog::view::rate_labels(f.fps.iter().map(String::as_str));
-        lines.push(field("fps", &fps.join(", "), w));
-        lines.push(field("clips", &format!("{} ({} logged)", f.clips, f.logged), w));
+        if f.held().kind() == Kind::Video {
+            lines.push(field("fps", &fps.join(", "), w));
+        }
+        lines.push(field("holds", &format!("{} ({} logged)", f.held().text(), number(f.logged)), w));
     }
     lines.push(field("size", &format!("{} in {} files", crate::util::human(d.bytes), d.files), w));
     back_lines(lines, l, d, w);

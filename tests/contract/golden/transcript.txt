@@ -79,7 +79,8 @@ Animals    the Painted Dog species list, build <BUILD>, made from:
            Mammal Diversity Database v2.5 (2026), © Mammal Diversity Database, CC-BY-4.0
 Family     MagPlay (player), Vitalstatistix (machine health), MagStudio (rules, backups)
 
-Built from 163 Rust crates, each under its own licence:
+Built from 205 Rust crates, each under its own licence:
+  adler2 2.0.1                  0BSD OR MIT OR Apache-2.0
   aho-corasick 1.1.5            Unlicense OR MIT
   allocator-api2 0.2.22         MIT OR Apache-2.0
   anyhow 1.0.105                MIT OR Apache-2.0
@@ -87,12 +88,17 @@ Built from 163 Rust crates, each under its own licence:
   ar_archive_writer 0.5.5       Apache-2.0 WITH LLVM-exception
   autocfg 1.5.1                 Apache-2.0 OR MIT
   base64 0.22.1                 MIT OR Apache-2.0
+  base64-simd 0.8.0             MIT
   bit-set 0.5.3                 MIT/Apache-2.0
   bit-vec 0.6.3                 MIT/Apache-2.0
   bitflags 1.3.2                MIT/Apache-2.0
   bitflags 2.13.2               MIT OR Apache-2.0
+  bitvec 1.1.1                  MIT
   block-buffer 0.10.4           MIT OR Apache-2.0
   by_address 1.2.1              MIT OR Apache-2.0
+  bytemuck 1.25.2               Zlib OR Apache-2.0 OR MIT
+  bytemuck_derive 1.12.1        Zlib OR Apache-2.0 OR MIT
+  byteorder-lite 0.1.0          Unlicense OR MIT
   castaway 0.2.4                MIT
   cc 1.11.3                     MIT OR Apache-2.0
   cfg-if 1.0.5                  MIT OR Apache-2.0
@@ -100,6 +106,7 @@ Built from 163 Rust crates, each under its own licence:
   compact_str 0.9.1             MIT
   convert_case 0.10.0           MIT
   cpufeatures 0.2.17            MIT OR Apache-2.0
+  crc32fast 1.5.6               MIT OR Apache-2.0
   critical-section 1.2.0        MIT OR Apache-2.0
   crossterm 0.29.0              MIT
   crypto-common 0.1.7           MIT OR Apache-2.0
@@ -118,19 +125,25 @@ Built from 163 Rust crates, each under its own licence:
   errno 0.3.15                  MIT OR Apache-2.0
   euclid 0.22.14                MIT OR Apache-2.0
   fancy-regex 0.11.0            MIT
+  fdeflate 0.3.7                MIT OR Apache-2.0
   filedescriptor 0.8.3          MIT
   find-msvc-tools 0.1.15        MIT OR Apache-2.0
   finl_unicode 1.5.1            (MIT OR Apache-2.0) AND Unicode-DFS-2016
   fixedbitset 0.4.2             MIT/Apache-2.0
+  flate2 1.1.11                 MIT OR Apache-2.0
   fnv 1.0.7                     Apache-2.0 / MIT
   foldhash 0.2.0                Zlib
+  funty 2.0.0                   MIT
   generic-array 0.14.7          MIT
+  getrandom 0.2.17              MIT OR Apache-2.0
   getrandom 0.3.4               MIT OR Apache-2.0
   getrandom 0.4.3               MIT OR Apache-2.0
   hashbrown 0.17.2              MIT OR Apache-2.0
   heck 0.5.0                    MIT OR Apache-2.0
   hex 0.4.3                     MIT OR Apache-2.0
+  icy_sixel 0.5.1               MIT OR Apache-2.0
   ident_case 1.0.1              MIT/Apache-2.0
+  image 0.25.10                 MIT OR Apache-2.0
   indoc 2.0.8                   MIT OR Apache-2.0
   instability 0.3.14            MIT
   itertools 0.14.0              MIT OR Apache-2.0
@@ -142,6 +155,7 @@ Built from 163 Rust crates, each under its own licence:
   libm 0.2.16                   MIT
   line-clipping 0.3.8           MIT OR Apache-2.0
   linux-raw-sys 0.12.1          Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
+  linux-raw-sys 0.4.15          Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
   litrs 1.1.0                   MIT OR Apache-2.0
   lock_api 0.4.14               MIT OR Apache-2.0
   log 0.4.35                    MIT OR Apache-2.0
@@ -151,7 +165,10 @@ Built from 163 Rust crates, each under its own licence:
   memmem 0.1.1                  MIT/Apache-2.0
   memoffset 0.9.1               MIT
   minimal-lexical 0.2.1         MIT/Apache-2.0
+  miniz_oxide 0.8.9             MIT OR Zlib OR Apache-2.0
+  miniz_oxide 0.9.1             MIT OR Zlib OR Apache-2.0
   mio 1.2.5                     MIT
+  moxcms 0.8.2                  BSD-3-Clause OR Apache-2.0
   nix 0.29.0                    MIT
   nix 0.31.4                    MIT
   nom 7.1.3                     MIT
@@ -161,6 +178,8 @@ Built from 163 Rust crates, each under its own licence:
   num_threads 0.1.8             MIT OR Apache-2.0
   object 0.39.1                 Apache-2.0 OR MIT
   ordered-float 4.6.0           MIT
+  ordered-float 5.5.1           MIT
+  outref 0.5.2                  MIT
   palette 0.7.7                 MIT OR Apache-2.0
   palette_derive 0.7.7          MIT OR Apache-2.0
   palette_math 0.7.7            MIT OR Apache-2.0
@@ -176,28 +195,42 @@ Built from 163 Rust crates, each under its own licence:
   phf_generator 0.11.3          MIT
   phf_macros 0.11.3             MIT
   phf_shared 0.11.3             MIT
+  png 0.18.1                    MIT OR Apache-2.0
   portable-atomic 1.15.0        Apache-2.0 OR MIT
   powerfmt 0.2.1                MIT OR Apache-2.0
+  ppv-lite86 0.2.21             MIT OR Apache-2.0
   proc-macro2 1.0.107           MIT OR Apache-2.0
   psm 0.1.32                    MIT OR Apache-2.0
+  pxfm 0.2.4                    BSD-3-Clause OR Apache-2.0
+  quantette 0.6.0               MIT OR Apache-2.0
   quote 1.0.47                  MIT OR Apache-2.0
+  radium 0.7.0                  MIT
+  rand 0.10.5                   MIT OR Apache-2.0
   rand 0.8.8                    MIT OR Apache-2.0
+  rand_chacha 0.3.1             MIT OR Apache-2.0
+  rand_core 0.10.1              MIT OR Apache-2.0
   rand_core 0.6.4               MIT OR Apache-2.0
+  rand_xoshiro 0.8.2            MIT OR Apache-2.0
   ratatui 0.30.2                MIT
   ratatui-core 0.1.2            MIT
   ratatui-crossterm 0.1.2       MIT
+  ratatui-image 12.0.0          MIT
   ratatui-macros 0.7.2          MIT
   ratatui-termina 0.1.0         MIT
   ratatui-termwiz 0.1.2         MIT
   ratatui-widgets 0.3.2         MIT
+  ref-cast 1.0.27               MIT OR Apache-2.0
+  ref-cast-impl 1.0.27          MIT OR Apache-2.0
   regex 1.13.2                  MIT OR Apache-2.0
   regex-automata 0.4.19         MIT OR Apache-2.0
   regex-syntax 0.8.12           MIT OR Apache-2.0
   rustc_version 0.4.1           MIT OR Apache-2.0
+  rustix 0.38.44                Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
   rustix 1.1.6                  Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
   rustversion 1.0.23            MIT OR Apache-2.0
   ryu 1.0.23                    Apache-2.0 OR BSL-1.0
   scopeguard 1.2.0              MIT OR Apache-2.0
+  self_cell 1.3.0               Apache-2.0 OR GPL-2.0-only
   semver 1.0.28                 MIT OR Apache-2.0
   serde 1.0.229                 MIT OR Apache-2.0
   serde_core 1.0.229            MIT OR Apache-2.0
@@ -207,6 +240,7 @@ Built from 163 Rust crates, each under its own licence:
   signal-hook 0.3.18            Apache-2.0/MIT
   signal-hook-mio 0.2.5         MIT OR Apache-2.0
   signal-hook-registry 1.4.8    MIT OR Apache-2.0
+  simd-adler32 0.3.10           MIT
   siphasher 1.0.4               MIT OR Apache-2.0
   smallvec 1.16.6               MIT OR Apache-2.0
   stacker 0.1.25                MIT OR Apache-2.0
@@ -217,6 +251,7 @@ Built from 163 Rust crates, each under its own licence:
   syn 1.0.109                   MIT OR Apache-2.0
   syn 2.0.119                   MIT OR Apache-2.0
   syn 3.0.10                    MIT OR Apache-2.0
+  tap 1.0.1                     MIT
   termina 0.3.3                 MIT OR MPL-2.0
   terminfo 0.9.0                WTFPL
   termios 0.3.3                 MIT
@@ -236,6 +271,7 @@ Built from 163 Rust crates, each under its own licence:
   utf8parse 0.2.2               Apache-2.0 OR MIT
   uuid 1.29.3                   Apache-2.0 OR MIT
   version_check 0.9.5           MIT/Apache-2.0
+  vsimd 0.8.0                   MIT
   vtparse 0.6.2                 MIT
   wezterm-bidi 0.2.3            MIT AND Unicode-DFS-2016
   wezterm-blob-leases 0.1.1     MIT
@@ -243,6 +279,12 @@ Built from 163 Rust crates, each under its own licence:
   wezterm-dynamic 0.2.1         MIT
   wezterm-dynamic-derive 0.1.1  MIT
   wezterm-input-types 0.1.0     MIT
+  wide 1.8.0                    Zlib OR Apache-2.0 OR MIT
+  wyz 0.5.1                     MIT
+  zerocopy 0.8.66               BSD-2-Clause OR Apache-2.0 OR MIT
+  zlib-rs 0.6.10                Zlib
+  zune-core 0.5.6               MIT OR Apache-2.0 OR Zlib
+  zune-jpeg 0.5.19              MIT OR Apache-2.0 OR Zlib
 
 SQLite (public domain) is linked from the system. Runs, not included:
   rsync and rrsync             GPL-3.0
@@ -1420,7 +1462,7 @@ $ ms ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Field --came
 probing <W>/cards/vol/A7SIII_128 …
 
   source      <W>/cards/vol/A7SIII_128
-  files       6 (2 clips, 1 sidecars, 3 other) · 380.0 KB
+  files       6 (2 clips · 1 photo, 1 sidecar, 2 other) · 380.0 KB
   camera      Sony A7S III [sony-a7siii]
   format      ProRes RAW  (guessed)
   gamma       S-Log3  (guessed)
@@ -1462,13 +1504,13 @@ $ ms ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Field --came
 6 files copied (test double)
 ingested 20250520_E2E-Field_A7SIII_mixed_<UUID>
   folder  <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>
-  files   6 (2 clips) · 380.0 KB
+  files   6 (2 clips · 1 photo) · 380.0 KB
   proxy   320p job queued
 --- stderr
 probing <W>/cards/vol/A7SIII_128 …
 
   source      <W>/cards/vol/A7SIII_128
-  files       6 (2 clips, 1 sidecars, 3 other) · 380.0 KB
+  files       6 (2 clips · 1 photo, 1 sidecar, 2 other) · 380.0 KB
   camera      Sony A7S III [sony-a7siii]
   format      ProRes RAW  (guessed)
   gamma       S-Log3  (guessed)
@@ -1556,7 +1598,7 @@ $ ms encoder status
 --- stdout
 encoder  CPU · default-320p
 queue    PAUSED (p resumes)
-<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clips
+<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clips · 1 photo
 --- stderr
 --- exit 0
 
@@ -1627,8 +1669,8 @@ $ mc cards --details --scan-root <W>/cards/vol
 --- stdout
  1  <W>/cards/vol/A7SIII_128  ·  Sony XAVC (PRIVATE/M4ROOT)  ·  camera not guessed  ·  6 files · 380.0 KB  ·  - directory
     dump: not dumped
-    shoot date  20 May 2025  14:02 – 15:30
-    clips       2
+    shoot date  20 May 2025  14:00 – 15:30
+    media       2 clips · 1 photo
     total size  380.0 KB
     frame rate  25 fps
     resolution  4K  mixed
@@ -1651,7 +1693,7 @@ ingested 20250521_E2E-Field_A7SIII_mixed_<UUID>
 probing <W>/cards/vol/A7SIII_128 …
 
   source      <W>/cards/vol/A7SIII_128
-  files       6 (2 clips, 1 sidecars, 3 other) · 380.0 KB
+  files       6 (2 clips · 1 photo, 1 sidecar, 2 other) · 380.0 KB
   camera      Sony A7S III [sony-a7siii]
   format      ProRes RAW  (guessed)
   gamma       S-Log3  (guessed)
@@ -1682,7 +1724,7 @@ $ mc ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Field --came
 probing <W>/cards/vol/A7SIII_128 …
 
   source      <W>/cards/vol/A7SIII_128
-  files       6 (2 clips, 1 sidecars, 3 other) · 380.0 KB
+  files       6 (2 clips · 1 photo, 1 sidecar, 2 other) · 380.0 KB
   camera      Sony A7S III [sony-a7siii]
   format      ProRes RAW  (guessed)
   gamma       S-Log3  (guessed)
@@ -1741,7 +1783,7 @@ ingested 20250522_E2E-Field_A7SIII_mixed_<UUID>
 probing <W>/cards/vol/A7SIII_128 …
 
   source      <W>/cards/vol/A7SIII_128
-  files       6 (2 clips, 1 sidecars, 3 other) · 380.0 KB
+  files       6 (2 clips · 1 photo, 1 sidecar, 2 other) · 380.0 KB
   camera      Sony A7S III [sony-a7siii]
   format      ProRes RAW  (guessed)
   gamma       S-Log3  (guessed)
@@ -1803,7 +1845,7 @@ ingested 20250523_E2E-Field_A7SIII_mixed_<UUID>
 probing <W>/cards/vol/A7SIII_128 …
 
   source      <W>/cards/vol/A7SIII_128
-  files       6 (2 clips, 1 sidecars, 3 other) · 380.0 KB
+  files       6 (2 clips · 1 photo, 1 sidecar, 2 other) · 380.0 KB
   camera      Sony A7S III [sony-a7siii]
   format      ProRes RAW  (guessed)
   gamma       S-Log3  (guessed)
@@ -1983,16 +2025,17 @@ $ ms encoder status
 --- stdout
 encoder  CPU · default-320p
 queue    PAUSED (p resumes)
-<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clips
-<ID8>  320p   2025_05_21_Field_A7SIII_Mag02  Field  default-320p  waiting  prio +0  2 clips
-<ID8>  320p   2025_05_22_Field_A7SIII_Mag04  Field  default-320p  waiting  prio +0  2 clips
-<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clips
+<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clips · 1 photo
+<ID8>  320p   2025_05_21_Field_A7SIII_Mag02  Field  default-320p  waiting  prio +0  2 clips · 1 photo
+<ID8>  320p   2025_05_22_Field_A7SIII_Mag04  Field  default-320p  waiting  prio +0  2 clips · 1 photo
+<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clips · 1 photo
 --- stderr
 --- exit 0
 
 ### encoder clips
 $ ms encoder clips 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
+DCIM/100MSDCF/DSC00001.JPG
 PRIVATE/M4ROOT/CLIP/C0001.MP4
 PRIVATE/M4ROOT/CLIP/C0002.MP4
 --- stderr
@@ -2092,10 +2135,10 @@ $ ms encoder status
 encoder  CPU · default-320p
 queue    PAUSED (p resumes)
 <ID8>  custom 2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +3  1 clip
-<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clips
-<ID8>  320p   2025_05_21_Field_A7SIII_Mag02  Field  default-320p  waiting  prio +0  2 clips
-<ID8>  320p   2025_05_22_Field_A7SIII_Mag04  Field  default-320p  waiting  prio +0  2 clips
-<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clips
+<ID8>  320p   2025_05_20_Field_A7SIII_Mag01  Field  default-320p  waiting  prio +0  2 clips · 1 photo
+<ID8>  320p   2025_05_21_Field_A7SIII_Mag02  Field  default-320p  waiting  prio +0  2 clips · 1 photo
+<ID8>  320p   2025_05_22_Field_A7SIII_Mag04  Field  default-320p  waiting  prio +0  2 clips · 1 photo
+<ID8>  320p   2025_05_23_Field_A7SIII_Mag03  Field  default-320p  waiting  prio +0  2 clips · 1 photo
 --- stderr
 --- exit 0
 
@@ -2362,10 +2405,10 @@ error: --out: write the key to a full path (starting with /)
 $ ms logging
 --- stdout
 mag                                           project                   logged    complete
-2025_05_20_Field_A7SIII_Mag01                 Field                     0/2       
-2025_05_21_Field_A7SIII_Mag02                 Field                     0/2       
-2025_05_22_Field_A7SIII_Mag04                 Field                     0/2       
-2025_05_23_Field_A7SIII_Mag03                 Field                     0/2       
+2025_05_20_Field_A7SIII_Mag01                 Field                     0/3       
+2025_05_21_Field_A7SIII_Mag02                 Field                     0/3       
+2025_05_22_Field_A7SIII_Mag04                 Field                     0/3       
+2025_05_23_Field_A7SIII_Mag03                 Field                     0/3       
 --- stderr
 --- exit 0
 
@@ -2385,7 +2428,7 @@ error: "Unicorn" is not in the species catalogue
 --- exit 1
 
 ### logging set: cleared, by the clip's number
-$ ms logging set 20250520_E2E-Field_A7SIII_mixed_<UUID> 1 rating=
+$ ms logging set 20250520_E2E-Field_A7SIII_mixed_<UUID> 2 rating=
 --- stdout
 PRIVATE/M4ROOT/CLIP/C0001.MP4 in 2025_05_20_Field_A7SIII_Mag01: saved rating
 the logging of 2025_05_20_Field_A7SIII_Mag01 is on its mag card
@@ -2436,12 +2479,15 @@ folder   20250520_E2E-Field_A7SIII_mixed_<UUID>
 project  Field
 location E2E-Field
 operator none
-logged   1 of 2 clips
+logged   1 of 3 clips and photos
 claim    being logged by <USER>, until <TIME> at the latest
   note              <TIME> root: wind all day
 
+DCIM/100MSDCF/DSC00001.JPG  (JPEG · proxy pending)
+  name              Photo_001
+
 PRIVATE/M4ROOT/CLIP/C0001.MP4  (1920x1080 · 25 fps · 0:10 · proxy pending)
-  name              Wildlife_Lion+African-Wild-Dog_Wide_001
+  name              Wildlife_Lion+African-Wild-Dog_Wide_002
   type              Wildlife
   size              Wide
   movements         Pan; Zoom
@@ -2451,7 +2497,7 @@ PRIVATE/M4ROOT/CLIP/C0001.MP4  (1920x1080 · 25 fps · 0:10 · proxy pending)
   note              <TIME> root: who is this ranger?
 
 PRIVATE/M4ROOT/CLIP/C0002.MP4  (3840x2160 · 25 fps · 0:04 · proxy pending)
-  name              Clip_002
+  name              Clip_003
 --- stderr
 --- exit 0
 
@@ -2473,8 +2519,8 @@ $ ms logging imports
 $ ms logging imports 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 speciesnet · 2 values for 1 item · created <TIME>
-  001  PRIVATE/M4ROOT/CLIP/C0001.MP4     Lion                               0.99  logged
-  001  PRIVATE/M4ROOT/CLIP/C0001.MP4     Cheetah                            0.91
+  002  PRIVATE/M4ROOT/CLIP/C0001.MP4     Lion                               0.99  logged
+  002  PRIVATE/M4ROOT/CLIP/C0001.MP4     Cheetah                            0.91
 --- stderr
 --- exit 0
 
@@ -2496,7 +2542,7 @@ import speciesnet: 1 value added to 1 clip of 2025_05_20_Field_A7SIII_Mag01
 $ ms logging complete 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 --- stderr
-error: 1 of 2 clips of 20250520_E2E-Field_A7SIII_mixed_<UUID> are logged: every clip needs its type, size and subject first (see `logging show`)
+error: 1 of 3 clips and photos of 20250520_E2E-Field_A7SIII_mixed_<UUID> are logged: each needs its type, size and subject first (see `logging show`)
 --- exit 1
 
 ### mags (one project)
@@ -2519,6 +2565,7 @@ projects Field (2025_05_20_Field_A7SIII_Mag01)
 state    warm
 rate     25 fps
 
+DCIM/100MSDCF/DSC00001.JPG                      preview pending
 PRIVATE/M4ROOT/CLIP/C0001.MP4                   320p pending
 PRIVATE/M4ROOT/CLIP/C0002.MP4                   320p pending
 --- stderr
@@ -2527,18 +2574,18 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4                   320p pending
 ### mags search (the location and the camera)
 $ ms mags search e2e-field a7siii
 --- stdout
-mag                                           state       clips matched   project
-2025_05_20_Field_A7SIII_Mag01                 warm        2 of 2          Field
-2025_05_21_Field_A7SIII_Mag02                 warm        2 of 2          Field
-2025_05_22_Field_A7SIII_Mag04                 warm        2 of 2          Field
-2025_05_23_Field_A7SIII_Mag03                 warm        2 of 2          Field
+mag                                           state       matched                         project
+2025_05_20_Field_A7SIII_Mag01                 warm        3 of 3 clips and photos         Field
+2025_05_21_Field_A7SIII_Mag02                 warm        3 of 3 clips and photos         Field
+2025_05_22_Field_A7SIII_Mag04                 warm        3 of 3 clips and photos         Field
+2025_05_23_Field_A7SIII_Mag03                 warm        3 of 3 clips and photos         Field
 --- stderr
 --- exit 0
 
 ### mags search: nothing matches
 $ ms mags search zebra
 --- stdout
-mag                                           state       clips matched   project
+mag                                           state       matched                         project
 no mags match "zebra" (words ANDed over what was logged and the mags' names)
 --- stderr
 --- exit 0
@@ -2797,10 +2844,10 @@ $ ms exports add Cuts 20250520_E2E-Field_A7SIII_mixed_<UUID>
 $ mc logging
 --- stdout
 mag                                           project                   logged    complete
-2025_05_20_Field_A7SIII_Mag01                 Field                     1/2       
-2025_05_21_Field_A7SIII_Mag02                 Field                     0/2       
-2025_05_22_Field_A7SIII_Mag04                 Field                     0/2       
-2025_05_23_Field_A7SIII_Mag03                 Field                     0/2       
+2025_05_20_Field_A7SIII_Mag01                 Field                     1/3       
+2025_05_21_Field_A7SIII_Mag02                 Field                     0/3       
+2025_05_22_Field_A7SIII_Mag04                 Field                     0/3       
+2025_05_23_Field_A7SIII_Mag03                 Field                     0/3       
 --- stderr
 --- exit 0
 
@@ -2822,6 +2869,7 @@ projects Field (2025_05_20_Field_A7SIII_Mag01)
 state    warm
 rate     25 fps
 
+DCIM/100MSDCF/DSC00001.JPG                      preview pending
 PRIVATE/M4ROOT/CLIP/C0001.MP4                   320p pending
 PRIVATE/M4ROOT/CLIP/C0002.MP4                   320p pending
 --- stderr

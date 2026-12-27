@@ -27,6 +27,8 @@ pub struct DetailsState {
     /// How the format, the gamma and the gamut are known.
     pub known: [Known; 3],
     pub says: CardSays,
+    /// A card of photos alone: format, gamma and gamut are facts of video and not here (D40).
+    pub photos: bool,
     pub shoot_date: String,
     pub shoot_src: String,
     /// The operator changed the shoot day (passed as --shoot-date; otherwise ingest guesses
@@ -78,6 +80,7 @@ impl App {
     /// The Details pane's lines now.
     pub(super) fn fields(&self) -> Vec<Field> {
         let asked = |f: &Field| match picture(*f) {
+            Some(_) if self.details.photos => false,
             Some(i) => self.details.camera.is_some() && !self.details.known[i].is_fact(),
             None => true,
         };
@@ -94,9 +97,13 @@ impl App {
         let Some(c) = self.snap.cameras.iter().find(|c| c.id == id).cloned() else { return };
         let d = &mut self.details;
         let (format, gamma, gamut) = (d.says.format(&c), d.says.gamma(&c), d.says.gamut(&c));
+        d.camera = Some(c.id.clone());
+        if d.photos {
+            (d.format, d.gamma, d.gamut) = Default::default();
+            return;
+        }
         d.known = [format.known, gamma.known, gamut.known];
         (d.format, d.gamma, d.gamut) = (format.value, gamma.value, gamut.value);
-        d.camera = Some(c.id);
     }
 }
 

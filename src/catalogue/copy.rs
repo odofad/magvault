@@ -21,6 +21,11 @@ const NO_IMPORTS: &str = "
 CREATE TEMP TABLE imports (file TEXT, source TEXT, mag_id TEXT, created TEXT, sha256 TEXT);
 CREATE TEMP TABLE import_values (file TEXT, clip_id TEXT, animal TEXT, confidence INTEGER);";
 
+/// What a photo has, in the clips' view; and the same for a copy from a server that knows no
+/// photos yet.
+const PHOTO: &str = "c.kind, c.files AS photo_files, c.taken_at, c.burst, c.camera_settings";
+const NO_PHOTO: &str = "'video' AS kind, '' AS photo_files, '' AS taken_at, NULL AS burst, '' AS camera_settings";
+
 /// Open the copy at `path`, read-only, under the live tables' names.
 ///
 /// # Errors
@@ -35,7 +40,8 @@ pub fn open(path: &Path) -> Result<Db> {
     if format != FORMAT {
         crate::bail!("the copy of the server's catalogue is {format:?}, not {FORMAT}: update this client");
     }
-    db.exec(AS_LIVE)
+    let photos = db.query_one("SELECT 1 FROM pragma_table_info('clips') WHERE name = 'burst'", &[])?;
+    db.exec(&AS_LIVE.replace("{photo}", if photos.is_some() { PHOTO } else { NO_PHOTO }))
         .and_then(|()| db.query("SELECT 1 FROM clips, clip_people, notes, mag_projects, main.claims LIMIT 0", &[]))
         .map_err(|e| Error::new(format!("the server is too old to log from a client: {}", e.msg())))?;
     let imports = db.query_one("SELECT 1 FROM main.sqlite_master WHERE name = 'import_values'", &[])?;
@@ -87,17 +93,17 @@ impl FromRow for Proxy {
     }
 }
 
-/// The 320p proxies of a mag that are done: their paths below the server's `proxies/`, by clip.
+/// The 320p proxies and the photos' previews of a mag that are done: their paths below the server's `proxies/`, by clip.
 ///
 /// # Errors
 /// A database error.
 pub fn proxies(db: &Db, mag: &str) -> Result<BTreeMap<String, String>> {
     let sql = "SELECT c.uuid AS clip, p.path AS path FROM main.clips c JOIN main.proxies p ON p.clip_uuid = c.uuid
-                WHERE c.mag_uuid = ?1 AND p.kind = '320p' AND p.path <> ''";
+                WHERE c.mag_uuid = ?1 AND p.kind IN ('320p', 'preview') AND p.path <> ''";
     Ok(db.query_as::<Proxy>(sql, &[mag.into()])?.into_iter().map(|Proxy(c, p)| (c, p)).collect())
 }
 
-/// Every 320p proxy of the projects of these names, the newest mags' first.
+/// Every 320p proxy and preview of the projects of these names, the newest mags' first.
 ///
 /// # Errors
 /// A database error.

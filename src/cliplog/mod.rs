@@ -6,11 +6,13 @@
 
 pub mod apply;
 pub mod gate;
+pub mod kind;
 pub mod names;
 pub mod recent;
 pub mod values;
 pub mod view;
 
+pub use kind::{Held, Kind};
 pub use names::{clip_name, Lists};
 pub use values::{ClipLog, ClipType, Field, Movement, Size, SlowMotion, Subject, Value};
 

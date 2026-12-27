@@ -66,7 +66,7 @@ impl App {
 
     pub(in crate::tui::client) fn pull_or_ask_mixed(&mut self, a: ClientArgs) -> Option<Action> {
         // No clips: asked first (owner, 21 December 2026); then mixed cameras.
-        let no_clips = matches!(&self.preview, Some(Ok(p)) if p.summary.clips == 0);
+        let no_clips = matches!(&self.preview, Some(Ok(p)) if p.summary.clips + p.summary.photos == 0);
         if no_clips && !a.base.allow_empty {
             self.popup = Some(Popup::Empty { args: Box::new(a) });
             return None;
@@ -113,7 +113,7 @@ pub(super) fn mixed_panel(models: &[String], args: &ClientArgs) -> Panel {
 pub(super) fn empty_panel() -> Panel {
     let l = vec![
         Line::raw(""),
-        needs_look("  No clips on this card."),
+        needs_look("  No clips and no photos on this card."),
         Line::raw(""),
         Line::raw("  Pulling keeps its files as a mag: no 320p proxies, nothing to log."),
         Line::raw(""),
@@ -162,7 +162,7 @@ mod tests {
         press(&mut app, &[key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Enter), key(KeyCode::Enter)]);
         assert!(press(&mut app, &[ch('p')]).is_empty(), "never pulled silently");
         let s = screen(&app, 150, 42, "no-clips-popup");
-        assert!(s.contains("No clips on this card.") && s.contains("Pull its files anyway"), "{s}");
+        assert!(s.contains("No clips and no photos on this card.") && s.contains("Pull its files anyway"), "{s}");
         assert!(press(&mut app, &[key(KeyCode::Esc)]).is_empty());
         assert!(app.log.iter().any(|l| l.contains("no clips on this card; nothing copied")));
         let acts = press(&mut app, &[ch('p'), key(KeyCode::Enter)]);

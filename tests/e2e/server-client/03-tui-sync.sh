@@ -83,6 +83,51 @@ TUI
 python3 "$REPO/tests/tui_pty.py" "$W/tui2.script" -- "$MV" --config "$CCFG" ui --scan-root "$ONE" > "$W/tui2.out" 2>&1 || { cat "$W/tui2.out"; fail "TUI prepare popup"; }
 pass "TUI: F1 help, → moves to Targets, Prepare popup opens with the smaller-first warning, Esc closes it; Pull refuses without a card"
 
+echo "== the window is closed during a copy: it stops as an abort does, nothing half copied stays"
+# The test double of rsync is slow on purpose: the window closes with half the card copied.
+before=$(sql "select count(*) from mags"; ls "$CLI/staging")
+cat > "$W/close.script" <<'TUI'
+wait Modules
+send i
+wait A7SIII_128
+send \r
+wait Frame rate   25 fps
+right
+right
+wait ╔═ Project
+send \r
+seek TuiTest
+send \r
+wait Project    TuiTest (T)
+right
+wait ╔═ Details
+seek Location
+send \r
+wait the server's list only
+send \r
+wait Location   E2E-Field
+send p
+wait Already dumped: ingested here
+send \r
+wait Ingesting
+wait %)
+close
+exit 0
+TUI
+PATH="$REPO/tests/fake-bin:$PATH" FAKE_RSYNC_FILE_DELAY=4 python3 "$REPO/tests/tui_pty.py" "$W/close.script" -- "$MV" --config "$CCFG" ui --scan-root "$ONE" > "$W/close.out" 2>&1 || { cat "$W/close.out"; fail "TUI closed during a copy"; }
+[ "$before" = "$(sql "select count(*) from mags"; ls "$CLI/staging")" ] || fail "a closed window left a mag"
+[ -z "$(ls "$CLI/staging/.incoming")" ] || { ls "$CLI/staging/.incoming"; fail "a closed window left a half copy"; }
+grep -q 'WARN   system    the window was closed during "Pull A7SIII_128"; it is stopped first' "$CLI"/logs/*.log || fail "the closed window is not in the log"
+printf 'wait copying\nsleep 1\nclose\nexit 1\n' > "$W/close1.script"
+PATH="$REPO/tests/fake-bin:$PATH" FAKE_RSYNC_FILE_DELAY=4 python3 "$REPO/tests/tui_pty.py" "$W/close1.script" -- "$MV" --config "$CCFG" ingest "$CARD" "${ING[@]}" --force > "$W/close1.out" 2>&1 || { cat "$W/close1.out"; fail "a command's window closed during a copy"; }
+[ "$before" = "$(sql "select count(*) from mags"; ls "$CLI/staging")" ] && [ -z "$(ls "$CLI/staging/.incoming")" ] || fail "a closed window of a command left something"
+grep -q "interrupted by operator (window closed)" "$CLI"/logs/*.log || fail "a command's closed window is not in the log"
+printf 'wait Modules\nclose\nexit 0\n' > "$W/close2.script"
+for c in "$CCFG" "$SCFG"; do
+  python3 "$REPO/tests/tui_pty.py" "$W/close2.script" -- "$MV" --config "$c" ui > "$W/close2.out" 2>&1 || { cat "$W/close2.out"; fail "TUI closed on the dashboard ($c)"; }
+done
+pass "the window closed: a copy stops and is cleaned away, both TUIs end by themselves"
+
 # The splash: the key that ends it does nothing else (`q` on the dashboard would quit).
 cat > "$W/splash.script" <<'TUI'
 wait Archive Media Vault

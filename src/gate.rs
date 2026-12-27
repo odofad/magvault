@@ -16,7 +16,8 @@
 //!                      folder (PLAN.md D41: clients log from their copy of it)
 //!   commit <folder>    ask the server to verify and commit an uploaded mag
 //!   status <folder>    queued | verifying | committed | error: … | unknown, then the
-//!                      committer line (see ping)
+//!                      committer line (see ping), then `<bytes> <bytes in all>` while
+//!                      serve reads the upload for its check
 //!   projects           open projects as `uuid | name | kind` lines (kind real / temp)
 //!   requirements       requirements of open projects as `uuid | fps=25 res=HD` lines
 //!   role               `producer` or `operator`: may this key change the Job card
@@ -432,7 +433,8 @@ fn jobcard((spool, results): (&Path, &Path), mine: &Path, client: &str, project:
     Ok(())
 }
 
-/// `status <folder>`: the commit state of an upload, then the committer line.
+/// `status <folder>`: the commit state of an upload, then the committer line, then how much
+/// of it serve has read while it checks it.
 fn status(results: &Path, mine: &Path, client: &str, folder: &str) -> Result<()> {
     check_folder(folder)?;
     if mine.join(format!(".{folder}.ready")).exists() {
@@ -443,6 +445,10 @@ fn status(results: &Path, mine: &Path, client: &str, folder: &str) -> Result<()>
         reply_line(CommitAnswer::Unknown.as_str())?;
     }
     reply_line(&serve_state(results).to_string())?;
+    // Read by newer clients only: how much of it is checked, in bytes.
+    if let Some((done, total)) = crate::heartbeat::reading(results, folder) {
+        reply_line(&format!("{done} {total}"))?;
+    }
     Ok(())
 }
 

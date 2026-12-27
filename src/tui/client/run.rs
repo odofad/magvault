@@ -180,9 +180,9 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
             Err(e) => break Err(e),
         }
     };
-    ratatui::restore();
-    interrupt::default_sigpipe();
     out::set_sink(None);
+    let res = crate::tui::leave(terminal, res);
+    interrupt::default_sigpipe();
     res
 }
 
@@ -200,16 +200,20 @@ fn fresh(cc: &ClientConfig, scan_roots: &[PathBuf], saved: Option<(String, app::
 }
 
 /// Draw the screen, or the splash while it is on.
-fn show(terminal: &mut ratatui::DefaultTerminal, splash: &mut Option<Splash>, app: &App) -> Result<()> {
+fn show(terminal: &mut ratatui::DefaultTerminal, splash: &mut Option<Splash>, app: &mut App) -> Result<()> {
     let loading = if app.refreshing { Loading::Running } else { Loading::Done };
     *splash = splash.take().filter(|s| !s.over(loading));
-    terminal.draw(|f| {
-        look::frame(f, |f| match splash {
-            Some(s) => s.draw(f),
-            None => view::draw(f, app),
-        });
-    })?;
-    Ok(())
+    loop {
+        terminal.draw(|f| {
+            look::frame(f, |f| match splash {
+                Some(s) => s.draw(f),
+                None => view::draw(f, app),
+            });
+        })?;
+        if !app.logbook.picture.make() {
+            return Ok(());
+        }
+    }
 }
 
 /// The screens on one set of settings; `saved` is what was said when these were saved, and
@@ -219,7 +223,7 @@ fn screens(
     scan_roots: &[PathBuf],
     terminal: &mut ratatui::DefaultTerminal,
     saved: Option<(String, app::Screen)>,
-    mut splash: Option<Splash>,
+    splash: Option<Splash>,
 ) -> Result<End> {
     let (tx, rx): (Sender<Bg>, Receiver<Bg>) = channel();
     let (otx, orx) = channel::<out::Msg>();
@@ -231,51 +235,82 @@ fn screens(
     let link = spawn_link(&tx, cc);
     let s = Session { cc, scan_roots: scan_roots.to_vec(), log, tx, otx, orx, link };
     spawn_refresh(&s.tx, cc, &s.scan_roots, None);
-    let mut looks = Looks::new(cc);
-    let mut play = PlayLink::new(cc, Log::new(&cc.logs));
-    loop {
-        // A step that runs ends on the settings it began with.
-        if let Some(said) = app.settings_due() {
-            return Ok(End::NewSettings(said, app.screen));
-        }
-        if looks.due(&app, cc) {
-            s.refresh(&mut app);
-        }
-        if app.sync_due() {
-            app.start_quiet_sync();
-            s.send_waiting();
-        }
-        while let Ok(m) = s.orx.try_recv() {
-            app.job_msg(m);
-        }
-        while let Ok(m) = rx.try_recv() {
-            if matches!(m, Bg::Logging(loglink::Heard::Fetched(Ok(())))) {
-                play.new_catalogue();
-            }
-            if s.background(&mut app, m).is_break() {
-                return Ok(End::Quit);
-            }
-        }
-        if s.player(&mut app, &mut play).is_break() {
-            return Ok(End::Quit);
-        }
-        show(terminal, &mut splash, &app)?;
-        if !event::poll(Duration::from_millis(100))? {
-            continue;
-        }
-        let Event::Key(k) = event::read()? else { continue };
-        // The key that ends the splash does nothing else.
-        if k.kind != KeyEventKind::Press || splash.take().is_some() {
-            continue;
-        }
-        let Some(action) = app.on_key(k) else { continue };
-        if s.act(&mut app, &mut play, action).is_break() {
-            return Ok(End::Quit);
-        }
+    let res = s.turns(terminal, &rx, &mut app, splash);
+    if res.is_err() || interrupt::closed() {
+        s.wind_down(&app, &rx);
     }
+    res
 }
 
 impl Session<'_> {
+    /// Draw, listen and do, until the person quits, saves settings or closes the window.
+    fn turns(
+        &self,
+        terminal: &mut ratatui::DefaultTerminal,
+        rx: &Receiver<Bg>,
+        app: &mut App,
+        mut splash: Option<Splash>,
+    ) -> Result<End> {
+        let mut looks = Looks::new(self.cc);
+        let mut play = PlayLink::new(self.cc, Log::new(&self.cc.logs));
+        while !interrupt::closed() {
+            // A step that runs ends on the settings it began with.
+            if let Some(said) = app.settings_due() {
+                return Ok(End::NewSettings(said, app.screen));
+            }
+            if looks.due(app, self.cc) {
+                self.refresh(app);
+            }
+            if app.sync_due() {
+                app.start_quiet_sync();
+                self.send_waiting();
+            }
+            while let Ok(m) = self.orx.try_recv() {
+                app.job_msg(m);
+            }
+            while let Ok(m) = rx.try_recv() {
+                if matches!(m, Bg::Logging(loglink::Heard::Fetched(Ok(())))) {
+                    play.new_catalogue();
+                }
+                if self.background(app, m).is_break() {
+                    return Ok(End::Quit);
+                }
+            }
+            if self.player(app, &mut play).is_break() {
+                return Ok(End::Quit);
+            }
+            show(terminal, &mut splash, app)?;
+            if !crate::tui::event_within(Duration::from_millis(100))? {
+                continue;
+            }
+            let Event::Key(k) = event::read()? else { continue };
+            // The key that ends the splash does nothing else.
+            if k.kind != KeyEventKind::Press || splash.take().is_some() {
+                continue;
+            }
+            let Some(action) = app.on_key(k) else { continue };
+            if self.act(app, &mut play, action).is_break() {
+                return Ok(End::Quit);
+            }
+        }
+        Ok(End::Quit)
+    }
+
+    /// The window was closed, or the terminal has gone: the step that runs stops as an abort
+    /// does, and is waited for, so that nothing half copied stays behind.
+    fn wind_down(&self, app: &App, rx: &Receiver<Bg>) {
+        interrupt::close();
+        let Some(job) = &app.job else { return };
+        self.log.warn("system", &format!("the window was closed during \"{}\"; it is stopped first", job.title));
+        while let Ok(m) = rx.recv() {
+            if let Bg::Done(r, _) = m {
+                let how = r.unwrap_or_else(|e| e);
+                self.log.info("system", &format!("stopped: {}", how.lines().next().unwrap_or("")));
+                return;
+            }
+        }
+    }
+
     fn refresh(&self, app: &mut App) {
         app.refreshing = true;
         spawn_refresh(&self.tx, self.cc, &self.scan_roots, None);

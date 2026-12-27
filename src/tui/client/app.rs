@@ -500,6 +500,7 @@ impl App {
             Ok(p) => {
                 self.details.camera = None;
                 self.details.says = p.says.clone();
+                self.details.photos = p.summary.only_photos();
                 self.details.model_hint = p.model_hint.clone();
                 self.details.model = None;
                 if let Some(h) = &p.model_hint {
@@ -525,14 +526,12 @@ impl App {
                     }
                 }
                 let range = p.summary.shoot_range().map(|r| format!(" · {r}")).unwrap_or_default();
-                self.log(format!("probe done      {} clips · {}{range}", p.summary.clips, human(p.total)));
+                self.log(format!("probe done      {} · {}{range}", p.summary.media(), human(p.total)));
                 if !p.mixed.is_empty() {
                     self.log(format!("mixed cameras   {} (one mag is one camera)", p.mixed.join(", ")));
                 }
-                if !p.ffprobe {
-                    self.log(
-                        "WARNING         ffprobe not found: frame rate, resolution, GOP and clip times not read".into(),
-                    );
+                for missing in &p.missing {
+                    self.log(format!("WARNING         {missing}"));
                 }
             }
             Err(e) => self.log(format!("probe failed    {e}")),

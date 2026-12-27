@@ -20,6 +20,7 @@ use crate::config::{self, Config};
 use crate::db::{self, Db};
 use crate::error::{Context, Error, Result};
 use crate::event_folder::mkdir_mode;
+use crate::heartbeat::{Committing, Heartbeat};
 use crate::ingest::{self, expected_of, is_mag_folder, FileEntry, ProjectChoice};
 use crate::interrupt;
 use crate::layout::{ClientRequests, List};
@@ -34,66 +35,7 @@ use crate::time;
 use crate::util::{esc, human};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
-
-/// Heartbeat for clients (`gate::serve_state`): written every 2 s by a thread while serve
-/// runs, with what it is doing; `stopped` when it ends.
-struct Heartbeat {
-    stop: Arc<AtomicBool>,
-    state: Arc<Mutex<String>>,
-    thread: Option<std::thread::JoinHandle<()>>,
-    paths: Vec<PathBuf>,
-}
-
-impl Heartbeat {
-    /// One heartbeat file per results folder: the clients' (gate) and the producer's (the
-    /// Project manager), so neither needs to read the other's folder.
-    fn start(results: &[&Path]) -> Heartbeat {
-        let stop = Arc::new(AtomicBool::new(false));
-        let state = Arc::new(Mutex::new("idle".to_string()));
-        let paths: Vec<PathBuf> = results.iter().map(|r| r.join(crate::layout::ALIVE_FILE)).collect();
-        let (s2, st2, p2) = (stop.clone(), state.clone(), paths.clone());
-        let thread = std::thread::spawn(move || {
-            while !s2.load(Ordering::SeqCst) {
-                let line = format!("alive {} {} {}\n", time::now_secs(), std::process::id(), crate::util::lock(&st2));
-                for p in &p2 {
-                    // The heartbeat is rewritten every 2 s; one missed beat is within its 10 s margin.
-                    let _ = crate::textfile::replace_quickly(p, line.as_bytes(), crate::layout::SHARED_FILE);
-                }
-                for _ in 0..20 {
-                    if s2.load(Ordering::SeqCst) {
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_millis(100));
-                }
-            }
-        });
-        Heartbeat { stop, state, thread: Some(thread), paths }
-    }
-    fn set(&self, s: &str) {
-        *crate::util::lock(&self.state) = s.to_string();
-    }
-}
-
-impl Drop for Heartbeat {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::SeqCst);
-        if let Some(t) = self.thread.take() {
-            // The heartbeat thread only writes files; a panic there has nothing to hand back.
-            let _ = t.join();
-        }
-        for p in &self.paths {
-            // Best effort at shutdown: without it the heartbeat goes stale and reads as down.
-            let _ = crate::textfile::replace_quickly(
-                p,
-                format!("stopped {}\n", time::now_secs()).as_bytes(),
-                crate::layout::SHARED_FILE,
-            );
-        }
-    }
-}
 
 /// Per-client rate limits for lines written to the server log on a client's behalf:
 /// operational lines (INFO / WARN / ERROR) and DEBUG lines have separate budgets, so a
@@ -177,6 +119,8 @@ fn bring_up_to_date(cfg: &Config, db: &Db, log: &Log) {
     ingest::seal::seal_committed(cfg, db, log);
     // Clips stored with a half interlaced rate are probed again (D57).
     crate::mag::rerate::at_start(db, &cfg.paths.mags, log);
+    // Photos kept before Magvault knew photos can be logged too (D40).
+    ingest::late_photos::at_start(cfg, db, log);
     // Installed profiles from before short names get the shipped ones (each save is logged).
     crate::profile_edit::add_shipped_short_names(cfg);
     tidy_config(cfg, log);
@@ -245,9 +189,8 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         }
         crate::event_folder::client_inboxes(cfg, &log);
         for (client, folder) in ready_requests(&spool) {
-            beat.set(&format!("committing {folder}"));
             log.debug("serve", &format!("accepted commit request {folder} from client {client}"));
-            handle(cfg, &db, &log, &spool, &results, &client, &folder);
+            handle(cfg, &db, &log, (&spool, &results), &client, &beat.committing(&folder));
             beat.set("idle");
             if interrupt::requested() {
                 break;
@@ -287,9 +230,9 @@ fn say_started(cfg: &Config, spool: &Path, log: &Log) {
     if let Some(dir) = &cfg.paths.events {
         log.info("events", &format!("event files for outside scripts are written to {}", dir.display()));
     }
-    if !crate::probe::ffprobe_available() {
-        log.warn("system", crate::probe::FFPROBE_MISSING);
-        crate::say!("WARNING: {}", crate::probe::FFPROBE_MISSING);
+    for missing in crate::probe::missing_tools(None) {
+        log.warn("system", missing);
+        crate::say!("WARNING: {missing}");
     }
 }
 
@@ -456,7 +399,8 @@ fn ready_requests(spool: &Path) -> Vec<(String, String)> {
     out
 }
 
-fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client: &str, folder: &str) {
+fn handle(cfg: &Config, db: &Db, log: &Log, spool: (&Path, &Path), client: &str, commit: &Committing) {
+    let ((spool, results), folder) = (spool, commit.folder);
     let dir = spool.join(client).join(folder);
     let marker = spool.join(client).join(format!(".{folder}.ready"));
     let rdir = results.join(client);
@@ -472,7 +416,7 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
         }
     };
     answer(format!("{}\n", crate::gate::CommitAnswer::Verifying));
-    match commit_upload(cfg, db, log, &dir, folder) {
+    match commit_upload(cfg, db, log, &dir, commit) {
         Ok(msg) => {
             crate::readers::let_in(cfg, log, folder);
             // The mapping and the lists first: a client reads them right after "committed"
@@ -511,7 +455,8 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: &Path, results: &Path, client
 
 /// Verify an uploaded mag folder and commit it. Idempotent: a mag that is already committed
 /// reports success again (the client may have missed the first answer).
-pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str) -> Result<String> {
+fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, commit: &Committing) -> Result<String> {
+    let folder = commit.folder;
     let final_dir = cfg.paths.mags.join(folder);
     if crate::mag::store::folder_exists(db, folder)? {
         if final_dir.is_dir() {
@@ -537,7 +482,7 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
     if !sealed.is_dir() {
         crate::bail!("upload {folder} is missing");
     }
-    let done = check_and_commit(cfg, db, log, &sealed, folder);
+    let done = check_and_commit(cfg, db, log, &sealed, commit);
     if done.is_err() && !interrupt::requested() {
         // A refused upload is dropped, as its folder in the spool is; the client sends it again.
         let _ = std::fs::remove_dir_all(&sealed);
@@ -546,7 +491,8 @@ pub fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str)
 }
 
 /// Check the sealed upload in `dir` and commit it.
-fn check_and_commit(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str) -> Result<String> {
+fn check_and_commit(cfg: &Config, db: &Db, log: &Log, dir: &Path, commit: &Committing) -> Result<String> {
+    let folder = commit.folder;
     let final_dir = cfg.paths.mags.join(folder);
     let text = std::fs::read_to_string(dir.join(magcard::FILE_NAME)).ctx("upload has no readable magcard.txt")?;
     let card = MagCard::parse(&text).map_err(|e| Error::new(format!("magcard.txt: {e}")))?;
@@ -559,7 +505,7 @@ fn check_and_commit(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str) 
     }
     let expected: Vec<(&str, u64, &str)> =
         rec.manifest.iter().map(|m| (m.rel.as_str(), m.size, m.sha256.as_str())).collect();
-    ingest::verify_tree(dir, &expected, "verifying upload", &crate::out::Out)?;
+    ingest::verify_tree(dir, &expected, "verifying upload", commit)?;
 
     // Camera values must exist in the server's profile (server is authoritative).
     let cams = profiles::load_cameras(&cfg.paths.cameras).profiles;
@@ -568,14 +514,9 @@ fn check_and_commit(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str) 
         .iter()
         .find(|c| c.id == cam_id)
         .ok_or_else(|| Error::new(format!("camera profile {cam_id:?} is not on the server")))?;
-    for (what, v, list) in [
-        ("format", &rec.file_format, &cam.file_formats),
-        ("gamma", &rec.gamma, &cam.gamma),
-        ("gamut", &rec.gamut, &cam.gamut),
-    ] {
-        if !list.contains(v) {
-            crate::bail!("{what} {v:?} is not offered by the server's camera profile {cam_id}");
-        }
+    // Facts of video: a photo mag has none (D40).
+    if rec.facts.kind != ingest::MagKind::Photo.as_str() {
+        cam.offers(&rec.file_format, &rec.gamma, &rec.gamut)?;
     }
     let project = project_for_upload(db, &card, &rec.project_uuid, &rec.project_name)?;
     let proxy = ingest::proxy_profile_id(cfg)?;
@@ -622,10 +563,10 @@ fn check_and_commit(cfg: &Config, db: &Db, log: &Log, dir: &Path, folder: &str) 
         ingest::log_to_project(db, log, &project, &rec.mag_uuid, folder, &check.line());
     }
     Ok(format!(
-        "{} · {} files, {} clips · project {}",
+        "{} · {}, {} · project {}",
         human(probe.total_bytes),
-        entries.len(),
-        probe.clips.len(),
+        crate::util::count(entries.len(), "file"),
+        crate::cardinfo::summarize(&probe).media(),
         project.name()
     ))
 }

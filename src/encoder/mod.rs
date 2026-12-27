@@ -5,7 +5,8 @@
 //! `custom_encode/<mag>/<profile>/`. Each clip is one ffmpeg run under the locked proxy rules:
 //! the shape it is shown in (even width, square pixels), the source's frame rate, constant, a
 //! keyframe every second, every audio channel a mono stream of its own (no downmix). Output
-//! is written to a temporary name and renamed.
+//! is written to a temporary name and renamed. A photo of the mag gets a preview in the same job
+//! (`photo`).
 //!
 //! Backend (`magvault.conf`): `encoder: gpu|cpu` (default gpu), `default_profile_320p` (CPU),
 //! `default_profile_320p_gpu`, `vaapi_device`. With `gpu`, 320p jobs use the GPU profile
@@ -19,7 +20,7 @@
 //! admin request applied by serve (`projects::apply_spool`), like the Project manager.
 //!
 //! Files: `settings` (settings, backend, what the running serve uses), `args` (one
-//! clip's command line), `ffmpeg` (where it is, one run), `worker` (the job loop in serve), `queue` (the job
+//! clip's command line), `photo` (a photo's preview), `ffmpeg` (where it is, one run), `worker` (the job loop in serve), `queue` (the job
 //! tables); the admin requests ([`apply_tx`]) and the words shared by them are here.
 
 use crate::config::Config;
@@ -29,6 +30,7 @@ use crate::log::Log;
 
 mod args;
 mod ffmpeg;
+mod photo;
 pub mod queue;
 mod settings;
 mod worker;
@@ -181,22 +183,7 @@ fn job_new(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &
         .iter()
         .find(|e| e.id == b.profile)
         .ok_or_else(|| Error::new(format!("no valid encoder profile {:?}", b.profile)))?;
-    let clips: Vec<(String, String)> =
-        crate::mag::store::clips_of(db, &mag_id)?.into_iter().map(|c| (c.id, c.relative_path)).collect();
-    let chosen: Vec<String> = if b.files.is_empty() {
-        clips.iter().map(|c| c.0.clone()).collect()
-    } else {
-        b.files
-            .iter()
-            .map(|f| {
-                clips
-                    .iter()
-                    .find(|c| &c.1 == f)
-                    .map(|c| c.0.clone())
-                    .ok_or_else(|| Error::new(format!("{f} is not a clip of mag {folder}")))
-            })
-            .collect::<Result<_>>()?
-    };
+    let chosen = chosen_clips(db, &mag_id, &folder, &b.files)?;
     if chosen.is_empty() {
         crate::bail!("mag {folder} has no clips to encode");
     }
@@ -220,6 +207,29 @@ fn job_new(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &
         p.id,
         clips = crate::util::count(chosen.len(), "clip")
     ))
+}
+
+/// The clips of an ad-hoc job, by id: the files named, or every clip of the mag.
+fn chosen_clips(db: &Db, mag_id: &str, folder: &str, files: &[String]) -> Result<Vec<String>> {
+    // A profile encodes video: the photos of a mag are left out.
+    let clips: Vec<(String, String)> = crate::mag::store::clips_of(db, mag_id)?
+        .into_iter()
+        .filter(|c| c.photo.is_none())
+        .map(|c| (c.id, c.relative_path))
+        .collect();
+    if files.is_empty() {
+        return Ok(clips.into_iter().map(|c| c.0).collect());
+    }
+    files
+        .iter()
+        .map(|f| {
+            clips
+                .iter()
+                .find(|c| &c.1 == f)
+                .map(|c| c.0.clone())
+                .ok_or_else(|| Error::new(format!("{f} is not a clip of mag {folder}")))
+        })
+        .collect()
 }
 
 /// Put each job's mag display name in (PLAN.md D1, D2: in its first project), from the

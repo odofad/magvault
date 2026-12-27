@@ -45,9 +45,9 @@ impl Splash {
 
     /// Stay on `terminal` until the time is up or a key is pressed; everything is loaded.
     pub fn hold(&self, terminal: &mut ratatui::DefaultTerminal) -> std::io::Result<()> {
-        while !self.over(Loading::Done) {
+        while !self.over(Loading::Done) && !crate::interrupt::closed() {
             terminal.draw(|f| look::frame(f, |f| self.draw(f)))?;
-            if event::poll(STAYS.saturating_sub(self.since.elapsed()))? && is_press(&event::read()?) {
+            if crate::tui::event_within(STAYS.saturating_sub(self.since.elapsed()))? && is_press(&event::read()?) {
                 break;
             }
         }

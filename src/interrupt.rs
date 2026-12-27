@@ -1,4 +1,4 @@
-//! Ctrl+C / SIGTERM during an ingest (PLAN.md Threat model: "Incoming cleaned on failure").
+//! Ctrl+C / SIGTERM / a closed window (SIGHUP) during an ingest (PLAN.md Threat model: "Incoming cleaned on failure").
 //!
 //! The handler is installed only after the operator has confirmed the pull; before that
 //! nothing has been written and the default behaviour (exit at once) is right, including at
@@ -6,24 +6,42 @@
 //! verifying) and the rsync wait check it and stop; the ingest error path then removes the
 //! staging folder and its list and lock files and logs ERROR. The rename into `mags/` and
 //! the database commit do not check it, so a signal arriving there is held off until the
-//! commit is done. SIGKILL cannot be caught: the leftover is reported by the next ingest.
+//! commit is done. The screens end on SIGTERM and SIGHUP, after the step that runs has
+//! stopped, as an abort and then a quit would (PLAN.md D67). SIGKILL cannot be caught: the leftover is reported by the next ingest.
 
 use crate::error::Error;
 use crate::sys;
 use std::ffi::c_int;
 use std::sync::atomic::{AtomicI32, Ordering};
 
+/// The signal that came, or 0. One that ends the program is never taken back.
 static RECEIVED: AtomicI32 = AtomicI32::new(0);
 
 extern "C" fn on_signal(sig: c_int) {
-    // Async-signal-safe: a single atomic store.
-    RECEIVED.store(sig, Ordering::SeqCst);
+    // Async-signal-safe: atomic stores, and two system calls.
+    if sig == sys::SIGHUP {
+        // A reader (crossterm) would read "the end" of a closed terminal over and over, and
+        // never come back to see that it was closed.
+        sys::quiet_stdin();
+    }
+    record(sig);
 }
 
-/// Catch SIGINT and SIGTERM from now on. Children started later get the default
+fn record(sig: c_int) {
+    if !ends(RECEIVED.load(Ordering::SeqCst)) || ends(sig) {
+        RECEIVED.store(sig, Ordering::SeqCst);
+    }
+}
+
+/// The window was closed, or the person logged out: not only "stop this step".
+const fn ends(sig: c_int) -> bool {
+    matches!(sig, sys::SIGHUP | sys::SIGTERM)
+}
+
+/// Catch SIGINT, SIGTERM and SIGHUP from now on. Children started later get the default
 /// disposition back on exec, so rsync still dies on Ctrl+C.
 pub fn install() {
-    sys::catch_signals(&[sys::SIGINT, sys::SIGTERM], on_signal);
+    sys::catch_signals(&[sys::SIGINT, sys::SIGTERM, sys::SIGHUP], on_signal);
 }
 
 /// Stop a child (rsync) with SIGTERM so it can stop its own helper processes, then wait;
@@ -57,12 +75,25 @@ pub fn ignore_sigpipe() {
 
 /// Ask the running step to stop, as Ctrl-C would (the TUI's Ctrl-C during a copy).
 pub fn request() {
-    RECEIVED.store(2, Ordering::SeqCst);
+    record(sys::SIGINT);
 }
 
-/// Forget an earlier signal (the TUI runs several ingests in one process).
+/// End the screens, as closing their window does: the terminal has gone.
+pub fn close() {
+    record(sys::SIGHUP);
+}
+
+/// The screens are to end now.
+pub fn closed() -> bool {
+    ends(RECEIVED.load(Ordering::SeqCst))
+}
+
+/// Forget an earlier signal (the TUI runs several ingests in one process); not that the
+/// window was closed.
 pub fn reset() {
-    RECEIVED.store(0, Ordering::SeqCst);
+    if !closed() {
+        RECEIVED.store(0, Ordering::SeqCst);
+    }
 }
 
 pub fn requested() -> bool {
@@ -72,6 +103,7 @@ pub fn requested() -> bool {
 pub fn error() -> Error {
     let name = match RECEIVED.load(Ordering::SeqCst) {
         sys::SIGTERM => "SIGTERM",
+        sys::SIGHUP => "window closed",
         _ => "SIGINT",
     };
     Error::new(format!("interrupted by operator ({name}); nothing committed"))
@@ -83,5 +115,37 @@ pub fn check() -> crate::error::Result<()> {
         Err(error())
     } else {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// In a process of its own: what is received here would stop the other tests' work.
+    #[test]
+    fn a_closed_window_is_not_forgotten_and_a_stop_is() {
+        const ALONE: &str = "MAGVAULT_TEST_INTERRUPT";
+        if std::env::var_os(ALONE).is_none() {
+            let me = std::env::current_exe().unwrap();
+            let name = "interrupt::tests::a_closed_window_is_not_forgotten_and_a_stop_is";
+            let run = crate::cmd::Cmd::new(me).args(["--exact", name]).env(ALONE, "1").output().unwrap();
+            assert!(run.status.success(), "{}", run.stdout_text());
+            return;
+        }
+        install();
+        request();
+        assert!(requested() && !closed(), "a stop is of one step");
+        reset();
+        assert!(!requested());
+        assert!(sys::signal_process(std::process::id(), sys::SIGHUP));
+        while !closed() {
+            std::thread::yield_now();
+        }
+        request();
+        reset();
+        assert!(requested() && closed(), "the next step does not start either");
+        assert!(check().unwrap_err().msg().contains("window closed"));
+        assert_eq!(sys::stdin_within(0), sys::Stdin::Quiet, "nothing is read from a terminal that has gone");
     }
 }

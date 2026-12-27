@@ -7,6 +7,7 @@
 //! `short_name:` (`Mixed` for a card of several cameras); the kind is the card's content.
 
 use super::*;
+use crate::cliplog::Kind;
 use crate::lists::{Location, Person};
 
 /// The lists the pickers offer, as this machine has them.
@@ -50,7 +51,7 @@ pub fn card_facts(probe: &Probe) -> crate::mag::store::MagFacts {
 /// the operator cancelled a question.
 pub fn choose_facts(a: &Args, lists: &PickLists, d: &mut Details, ui: &dyn Ui) -> Result<()> {
     d.facts.location = choose_location(a, lists, ui)?;
-    d.facts.camera_operator = choose_operator(a, &lists.people, ui)?;
+    d.facts.camera_operator = choose_operator(a, &lists.people, operator_word(&d.facts.kind), ui)?;
     let camera = camera_word(d)?;
     let kind = match d.facts.kind.as_str() {
         "photo" => MagKind::Photo,
@@ -82,7 +83,7 @@ fn choose_location(a: &Args, lists: &PickLists, ui: &dyn Ui) -> Result<String> {
 }
 
 /// The operator's id, or empty: not on the list (said in Notes for a logger to set).
-fn choose_operator(a: &Args, people: &[Person], ui: &dyn Ui) -> Result<String> {
+fn choose_operator(a: &Args, people: &[Person], who: &str, ui: &dyn Ui) -> Result<String> {
     match &a.operator {
         Some(o) => match crate::lists::find_person(people, o) {
             Some(p) => Ok(p.id.clone()),
@@ -92,13 +93,20 @@ fn choose_operator(a: &Args, people: &[Person], ui: &dyn Ui) -> Result<String> {
         None => {
             let mut names: Vec<&str> = people.iter().map(|p| p.name.as_str()).collect();
             names.push(NOT_ON_LIST);
-            match ui.choose("Camera operator", &names)? {
+            match ui.choose(who, &names)? {
                 Some(i) if i < people.len() => Ok(people[i].id.clone()),
                 Some(_) => Ok(String::new()),
                 None => crate::bail!("cancelled: no camera operator chosen; nothing was written"),
             }
         }
     }
+}
+
+/// What the person who shot a mag of this kind is called; a card of clips and photos has a
+/// camera operator.
+pub fn operator_word(kind: &str) -> &'static str {
+    let of = if kind == MagKind::Photo.as_str() { Kind::Photo } else { Kind::Video };
+    of.operator_word()
 }
 
 /// The last choice of the operator picker: nobody on the list (D39).
@@ -126,9 +134,10 @@ pub fn fact_lines(d: &Details, people: &[Person], dest: &str) -> Vec<String> {
         Some(p) => p.name.clone(),
         None => "not set (say who in Notes; a logger sets it)".into(),
     };
+    let who = operator_word(&d.facts.kind).rsplit(' ').next().unwrap_or_default().to_lowercase();
     vec![
         format!("location    {}", d.facts.location),
-        format!("operator    {operator}"),
+        format!("{who:<11} {operator}"),
         format!("kind        {}", d.facts.kind),
         format!("folder      {dest}{}/  (fixed for good)", d.folder),
     ]

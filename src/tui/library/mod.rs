@@ -551,6 +551,7 @@ pub(crate) mod fixtures {
             fps: fps.iter().map(|f| f.to_string()).collect(),
             logged,
             clips,
+            photos: 0,
         }
     }
 
@@ -668,7 +669,7 @@ mod tests {
             name: String::new(),
             project_id: "cce28b9f-0000-4000-8000-0000000000a2".into(),
             matched: 1,
-            clips: 2,
+            held: crate::cliplog::Held::of(2, 0),
         };
         l.search.as_mut().unwrap().hits = vec![hit(WARM), hit(COLD)];
         assert_eq!(l.shown().unwrap().0.id, WARM, "Clips and Details show the highlighted mag found");

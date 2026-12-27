@@ -191,9 +191,10 @@ fn show_lines(m: &MagRow, of: &MagClips, lists: &Lists) -> Vec<String> {
         format!("location {}", util::esc(&m.mag.location)),
         format!("operator {}", util::esc(operator)),
         format!(
-            "logged   {} of {} clips{}",
+            "logged   {} of {} {}{}",
             m.mag.logged,
             m.mag.clips,
+            m.mag.held().name(),
             match (m.mag.complete, m.mag.edited) {
                 (true, true) => " · complete, edited after",
                 (true, false) => " · complete",
@@ -251,9 +252,10 @@ fn complete_requests(m: &MagRow) -> Result<Vec<Request>> {
     }
     if m.mag.logged < m.mag.clips {
         bail!(
-            "{} of {} clips of {} are logged: every clip needs its type, size and subject first (see `logging show`)",
+            "{} of {} {} of {} are logged: each needs its type, size and subject first (see `logging show`)",
             m.mag.logged,
             m.mag.clips,
+            m.mag.held().name(),
             m.mag.folder
         );
     }
@@ -301,6 +303,7 @@ mod tests {
                 ..ClipLog::default()
             },
             notes: vec![Note { at: "t".into(), by: "op".into(), text: "who?".into() }],
+            photo: None,
         }]
     }
 

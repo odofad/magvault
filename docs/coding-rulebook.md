@@ -57,7 +57,7 @@ Follow the official Rust Style Guide and API Guidelines:
 
 ## 4. Error Handling
 
-Use the standard library. Do not add `thiserror` or `anyhow`; ratatui is the only dependency on purpose.
+Use the standard library. Do not add `thiserror` or `anyhow` (§11).
 
 - Add an `ErrorKind` enum to the existing `error.rs`. Keep its `.ctx()` for human context.
 - Callers match on the kind, not the message text.
@@ -131,7 +131,7 @@ Use the standard library. Do not add `thiserror` or `anyhow`; ratatui is the onl
 
 ## 11. Dependencies
 
-- Add a dependency only when it earns its place. Ratatui is the only dependency on purpose.
+- Add a dependency only when it earns its place. There are three on purpose: `ratatui`, and for the photos in Logging `ratatui-image` (draws a picture in the terminal) and `image` (reads the JPEG previews; its `jpeg` feature only). `tests/third-party.sh` lists what they bring.
 - Prefer well-maintained crates with clear ownership.
 - Pin versions in `Cargo.lock`.
 - Review the features enabled for each dependency.

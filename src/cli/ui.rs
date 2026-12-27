@@ -10,7 +10,7 @@ pub struct Terminal;
 
 impl Ui for Terminal {
     fn say(&self, line: &str) {
-        eprintln!("{line}");
+        out::stderr(&format!("{line}\n"));
     }
     fn progress_every(&self) -> Option<Duration> {
         out::stderr_is_terminal().then_some(Duration::from_millis(500))

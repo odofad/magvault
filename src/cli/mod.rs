@@ -142,9 +142,9 @@ pub fn run() -> ExitCode {
 fn print_error(e: &crate::error::Error) {
     // Errors can quote card file names and labels: escape control characters per line.
     let mut lines = e.msg().lines();
-    eprintln!("error: {}", util::esc(lines.next().unwrap_or("")));
+    crate::out::stderr(&format!("error: {}\n", util::esc(lines.next().unwrap_or(""))));
     for l in lines {
-        eprintln!("{}", util::esc(l));
+        crate::out::stderr(&format!("{}\n", util::esc(l)));
     }
 }
 

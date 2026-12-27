@@ -42,12 +42,19 @@ pub fn send(m: Msg) -> bool {
 
 pub fn line(err: bool, text: String) {
     if !send(Msg::Line { err, text: text.clone() }) {
-        if err {
-            eprintln!("{text}");
-        } else {
-            println!("{text}");
+        let text = format!("{text}\n");
+        match err {
+            true => stderr(&text),
+            false => raw_stdout(text.as_bytes()),
         }
     }
+}
+
+/// Write on stderr as it is. A terminal that was closed is no reason to stop: what runs still
+/// cleans up after itself, where `eprintln!` would end it on the spot.
+pub fn stderr(text: &str) {
+    // Nobody is there to read it, nor to be told so.
+    let _ = std::io::stderr().write_all(text.as_bytes());
 }
 
 /// Operator message on stderr (or into the TUI).
@@ -106,21 +113,21 @@ pub fn stderr_is_terminal() -> bool {
 /// The progress line on stderr, drawn over itself.
 pub fn progress_line(label: &str, done: u64, total: u64) {
     let pct = (done * 100).checked_div(total).unwrap_or(100);
-    eprint!("\r{label}  {} / {}  ({pct}%)   ", crate::util::human(done), crate::util::human(total));
+    stderr(&format!("\r{label}  {} / {}  ({pct}%)   ", crate::util::human(done), crate::util::human(total)));
 }
 
 /// The end of a progress line.
 pub fn end_progress_line() {
-    eprintln!();
+    stderr("\n");
 }
 
-/// Bytes passed on to stdout as they come (rsync's progress); a closed stdout must not stop
-/// the copy.
+/// Bytes passed on to stdout as they come (rsync's progress, a result); a closed stdout must
+/// not stop the copy.
 pub fn raw_stdout(bytes: &[u8]) {
     let mut so = std::io::stdout();
-    // Progress echo to the terminal only.
+    // Nobody is there to read it.
     let _ = so.write_all(bytes);
-    // Progress echo to the terminal only.
+    // As above.
     let _ = so.flush();
 }
 

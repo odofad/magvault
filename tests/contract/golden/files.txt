@@ -1190,7 +1190,7 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 
 # logging
 # relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
-PRIVATE/M4ROOT/CLIP/C0001.MP4 | Wildlife_Lion+African-Wild-Dog+1_Wide_001 | wildlife | wide | pan; zoom |  | Lion (<UUID>); African_Wild_Dog (<UUID>); Cheetah (<UUID>) |  |  | yes | dusk at the river
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | Wildlife_Lion+African-Wild-Dog+1_Wide_002 | wildlife | wide | pan; zoom |  | Lion (<UUID>); African_Wild_Dog (<UUID>); Cheetah (<UUID>) |  |  | yes | dusk at the river
 
 # notes
 # at | by | relative_path | text
@@ -1543,6 +1543,7 @@ project_id: <UUID>
 project_kind: real
 camera: sony-a7siii
 clips: 2
+photos: 1
 files: 6
 bytes: 380044
 by: <USER>@<HOST>
@@ -1570,6 +1571,7 @@ project_id: <UUID>
 project_kind: real
 camera: sony-a7siii
 clips: 2
+photos: 1
 files: 6
 bytes: 380044
 by: <USER>@<HOST>
@@ -1587,6 +1589,7 @@ project_id: <UUID>
 project_kind: temp
 camera: sony-a7siii
 clips: 2
+photos: 1
 files: 6
 bytes: 380044
 by: <USER>@<HOST>
@@ -1604,6 +1607,7 @@ project_id: <UUID>
 project_kind: real
 camera: sony-a7siii
 clips: 2
+photos: 1
 files: 6
 bytes: 380044
 by: <USER>@<HOST>
@@ -1626,7 +1630,7 @@ export: Cuts
 export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
 mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
-clips: 2
+clips: 3
 cold_pulls: 0
 by: root
 
@@ -1649,7 +1653,7 @@ export: Cuts
 export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
 mag: 20250523_E2E-Field_A7SIII_mixed_<UUID>
-clips: 2
+clips: 3
 cold_pulls: 0
 by: root
 
@@ -1662,7 +1666,7 @@ export: Cuts
 export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
 mag: 20250522_E2E-Field_A7SIII_mixed_<UUID>
-clips: 2
+clips: 3
 cold_pulls: 0
 by: root
 
@@ -1675,7 +1679,7 @@ export: Cuts
 export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
 mag: 20250521_E2E-Field_A7SIII_mixed_<UUID>
-clips: 2
+clips: 3
 cold_pulls: 0
 by: root
 
@@ -1718,7 +1722,7 @@ export: Cuts
 export_id: <UUID>
 export_path: <W>/srv/bins/Cuts
 mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
-clips: 2
+clips: 3
 cold_pulls: 0
 by: root
 
@@ -1799,7 +1803,7 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 
 # logging
 # relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
-PRIVATE/M4ROOT/CLIP/C0001.MP4 | Wildlife_Lion+African-Wild-Dog+1_Wide_001 | wildlife | wide | pan; zoom |  | Lion (<UUID>); African_Wild_Dog (<UUID>); Cheetah (<UUID>) |  |  | yes | dusk at the river
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | Wildlife_Lion+African-Wild-Dog+1_Wide_002 | wildlife | wide | pan; zoom |  | Lion (<UUID>); African_Wild_Dog (<UUID>); Cheetah (<UUID>) |  |  | yes | dusk at the river
 
 # notes
 # at | by | relative_path | text
@@ -1909,7 +1913,7 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 
 # logging
 # relative_path | name | type | size | movements | people | animals | location | rating | slow_motion | description
-PRIVATE/M4ROOT/CLIP/C0001.MP4 | Wildlife_Lion+African-Wild-Dog+1_Wide_001 | wildlife | wide | pan; zoom |  | Lion (<UUID>); African_Wild_Dog (<UUID>); Cheetah (<UUID>) |  |  | yes | dusk at the river
+PRIVATE/M4ROOT/CLIP/C0001.MP4 | Wildlife_Lion+African-Wild-Dog+1_Wide_002 | wildlife | wide | pan; zoom |  | Lion (<UUID>); African_Wild_Dog (<UUID>); Cheetah (<UUID>) |  |  | yes | dusk at the river
 
 # notes
 # at | by | relative_path | text

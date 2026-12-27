@@ -350,6 +350,7 @@ and follow it, and what each table holds; `src/catalogue/tables.sql` is the sche
   `content`, the SHA-256 by which serve knows that nothing changed. A reader needs only the first
   three.
 - A value that is not known is empty text, or NULL for a number.
+- A photo is a row of `clips` too (`kind` photo), with its own columns; its preview is a row of `proxies` (`kind` preview).
 - Within `/1` tables, columns, rows of `meta` and words may be added. Nothing is removed or renamed,
   and nothing changes its meaning.
 
@@ -366,8 +367,8 @@ magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not
 
 | Event | Fields |
 |---|---|
-| `mag-committed` | `mag`, `mag_id`, `mag_path`, `project`, `project_id`, `project_kind`, `camera`, `clips`, `files`, `bytes`, `by` |
-| `proxies-done` | `mag`, `mag_id`, `mag_path`, `job`, `job_kind` (320p or custom), `profile`, `proxies_path`, `clips`, `seconds`, `decoded_on_cpu`, `on_cpu_profile` |
+| `mag-committed` | `mag`, `mag_id`, `mag_path`, `project`, `project_id`, `project_kind`, `camera`, `clips` (videos), `photos`, `files`, `bytes`, `by` |
+| `proxies-done` | `mag`, `mag_id`, `mag_path`, `job`, `job_kind` (320p or custom), `profile`, `proxies_path`, `clips`, `photos` (their previews), `seconds`, `decoded_on_cpu`, `on_cpu_profile` |
 | `mag-logged` | `mag`, `mag_id`, `mag_path`, `by` |
 | `mag-claimed`, `mag-released`, `claim-expired`, `claim-cleared` | `mag`, `holder` (`key:<label>` or `uid:<n>`), `by` (the name people see); cleared: its file was deleted by hand |
 | `zmag-copy-done` | `mag`, `mag_id`, `zmag`, `zmag_path`, `copies` |

@@ -67,6 +67,8 @@ pub struct Job {
     pub profile: String,
     pub priority: i64,
     pub clips_total: i64,
+    /// How many of them are photos.
+    pub photos: i64,
     pub clips_done: i64,
     pub progress: i64,
     pub attempts: i64,
@@ -94,6 +96,7 @@ impl FromRow for Job {
             profile: r.text("profile_id")?,
             priority: int("priority")?,
             clips_total: int("clips_total")?,
+            photos: r.int("photos")?,
             clips_done: int("clips_done")?,
             progress: int("progress")?,
             attempts: int("attempts")?,
@@ -112,20 +115,15 @@ impl FromRow for Job {
 /// # Errors
 /// A database error.
 pub fn jobs(db: &Db, done_n: usize) -> Result<Vec<Job>> {
-    let rows: Vec<Job> = db.query_as(
+    let sql = format!(
         "SELECT id, type, status, mag_id, profile_id, priority, clips_total, clips_done, progress, attempts,
-                cancel_requested, error, created_at, started_at, finished_at, output_root
-         FROM encoder_jobs
+                cancel_requested, error, created_at, started_at, finished_at, output_root, {PHOTOS}
+         FROM encoder_jobs j
          ORDER BY CASE status WHEN ?1 THEN 0 WHEN ?2 THEN 1 WHEN ?3 THEN 2 ELSE 3 END,
-                  CASE WHEN status IN (?4, ?5) THEN finished_at END DESC, priority DESC, created_at, rowid",
-        &[
-            s(JobStatus::Running),
-            s(JobStatus::Queued),
-            s(JobStatus::Failed),
-            s(JobStatus::Done),
-            s(JobStatus::Cancelled),
-        ],
-    )?;
+                  CASE WHEN status IN (?4, ?5) THEN finished_at END DESC, priority DESC, created_at, rowid"
+    );
+    use JobStatus::{Cancelled, Done, Failed, Queued, Running};
+    let rows: Vec<Job> = db.query_as(&sql, &[Running, Queued, Failed, Done, Cancelled].map(s))?;
     // The mag's folder and the project's name, from their owners (a job whose mag is gone is
     // not listed).
     let mags: std::collections::BTreeMap<String, crate::mag::store::MagRef> =
@@ -243,6 +241,7 @@ pub struct JobToRun {
     pub folder: String,
     pub cancel_requested: bool,
     pub clips_total: i64,
+    pub photos: i64,
 }
 
 impl FromRow for JobToRun {
@@ -255,6 +254,7 @@ impl FromRow for JobToRun {
             folder: r.text("mag_id")?,
             cancel_requested: r.int("cancel_requested")? != 0,
             clips_total: r.int("clips_total")?,
+            photos: r.int("photos")?,
         })
     }
 }
@@ -263,7 +263,10 @@ impl FromRow for JobToRun {
 /// A database error, or a row that does not read.
 pub fn job_to_run(db: &Db, id: &str) -> Result<Option<JobToRun>> {
     let j: Option<JobToRun> = db.query_one_as(
-        "SELECT type, profile_id, output_root, mag_id, cancel_requested, clips_total FROM encoder_jobs WHERE id = ?1",
+        &format!(
+            "SELECT type, profile_id, output_root, mag_id, cancel_requested, clips_total, {PHOTOS}
+               FROM encoder_jobs j WHERE id = ?1"
+        ),
         &[id.into()],
     )?;
     let Some(mut j) = j else { return Ok(None) };
@@ -279,6 +282,8 @@ pub struct ClipTodo {
     pub rel: String,
     pub duration_ms: Option<i64>,
     pub wh: Option<(i64, i64)>,
+    /// The kinds of a photo's files (`RAW + JPEG`); `None` for a clip.
+    pub photo: Option<String>,
 }
 
 /// The ids of a job's clips that are (`=`) or are not (`<>`) in a state.
@@ -311,23 +316,19 @@ enum Is {
 /// # Errors
 /// A database error.
 pub fn clips_to_do(db: &Db, job: &str) -> Result<Vec<ClipTodo>> {
-    struct MagOf {
-        mag: String,
-    }
-    impl FromRow for MagOf {
-        fn from_row(r: &NamedRow) -> Result<Self> {
-            Ok(MagOf { mag: r.text("mag_id")? })
-        }
-    }
-    let Some(m) = db.query_one_as::<MagOf>("SELECT mag_id FROM encoder_jobs WHERE id = ?1", &[job.into()])? else {
-        return Ok(Vec::new());
-    };
+    let Some(mag) = mag_id(db, job)? else { return Ok(Vec::new()) };
     let todo: std::collections::BTreeSet<String> =
         job_clips(db, job, Is::NotIn, JobClipStatus::Done)?.into_iter().collect();
-    Ok(crate::mag::store::clips_of(db, &m.mag)?
+    Ok(crate::mag::store::clips_of(db, &mag)?
         .into_iter()
         .filter(|c| todo.contains(&c.id))
-        .map(|c| ClipTodo { id: c.id, rel: c.relative_path, duration_ms: c.duration_ms, wh: c.width.zip(c.height) })
+        .map(|c| ClipTodo {
+            id: c.id,
+            rel: c.relative_path,
+            duration_ms: c.duration_ms,
+            wh: c.width.zip(c.height),
+            photo: c.photo.map(|p| p.files),
+        })
         .collect())
 }
 
@@ -380,9 +381,11 @@ pub fn job_ref(db: &Db, id: &str) -> Result<JobRef> {
 // ---- creating: `create` (`create_proxy_job`, `NewJob`) -------------------------------------
 
 mod create;
-pub use create::{create, create_proxy_job, NewJob};
+pub use create::{create, create_proxy_job, more_clips, NewJob};
 mod again;
+mod held;
 pub use again::{every_320p, requeue_every_320p, Every320p};
+use held::PHOTOS;
 
 // ---- the worker -------------------------------------------------------------------------------
 
@@ -695,6 +698,7 @@ mod tests {
                 audio_streams: None,
                 audio_channels: None,
                 proxy_status: mags::ProxyStatus::None,
+                photo: None,
                 now: "t",
             };
             mags::insert_clip(&db, &c).unwrap();

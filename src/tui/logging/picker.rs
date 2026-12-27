@@ -3,7 +3,7 @@
 //! that is not on it goes into a note (PLAN.md D39).
 
 use super::Logbook;
-use crate::cliplog::{Field, Movement, Value, TEXT_MAX};
+use crate::cliplog::{Field, Kind, Movement, Value, TEXT_MAX};
 use crate::lists::species;
 use crate::projects::Request;
 use crate::tui::input::TextInput;
@@ -18,13 +18,13 @@ pub enum Pick {
 }
 
 impl Pick {
-    pub fn title(self) -> &'static str {
+    pub fn title(self, of: Kind) -> &'static str {
         match self {
             Pick::Movements => "Movements",
             Pick::People => "People",
             Pick::Animals => "Animals",
             Pick::Location => "Location",
-            Pick::Operator => "Camera operator",
+            Pick::Operator => of.operator_word(),
         }
     }
 

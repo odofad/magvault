@@ -172,12 +172,7 @@ fn files(dir: &Path, rec: &MagRecord) -> Result<(Vec<FileEntry>, Vec<probe::Clip
             clip: None,
         })
         .collect();
-    let mut clips = probe::classify(&mut files);
-    if probe::ffprobe_available() {
-        for c in clips.iter_mut().filter(|c| files[c.file].abs.is_file()) {
-            c.info = probe::ffprobe(&files[c.file].abs);
-        }
-    }
+    let clips = probe::read_media(&mut files);
     let entry = |(f, m): (ProbedFile, &magcard::ManifestRow)| FileEntry {
         rel: f.rel,
         size: f.size,

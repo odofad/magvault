@@ -13,6 +13,9 @@ publish = false
 # src/hash.rs, checked against coreutils in the test suite.
 [dependencies]
 ratatui = "0.30"
+# The photos in Logging (PLAN.md D30, D40): as pictures where the terminal can, as half blocks elsewhere.
+ratatui-image = { version = "12", default-features = false, features = ["crossterm"] }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 
 # The test fixtures (src/testkit.rs), for the integration tests; never in a release build.
 [features]

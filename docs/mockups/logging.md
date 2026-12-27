@@ -747,6 +747,6 @@ Only the first two are drawn. The pane also says when the proxy is still being f
 - The client logs the server's mags. It does not log from local staging or USB backups (D41).
 - At 120 columns a long mag name is cut in the project's part, so the day, camera and number stay readable.
 
-Photos (D40, Phase 8b) are not drawn.
+Photos (D40, Phase 8b) are drawn in `logging-photos.md`.
 
 All sample values (mags, clips, people, species, times, counts) are placeholders.

@@ -12,22 +12,16 @@ fn job_line(j: &encoder::queue::Job) -> String {
     use encoder::queue::JobStatus;
     let what = match j.status {
         JobStatus::Running => format!(
-            "running {:>3}%  {}/{clips}{}",
+            "running {:>3}%  {}{}",
             j.progress,
-            j.clips_done,
-            if j.cancel_requested { "  · cancelling" } else { "" },
-            clips = crate::util::count(j.clips_total, "clip")
+            j.so_far(),
+            if j.cancel_requested { "  · cancelling" } else { "" }
         ),
         JobStatus::Queued => {
-            format!("waiting  prio {:+}  {clips}", j.priority, clips = crate::util::count(j.clips_total, "clip"))
+            format!("waiting  prio {:+}  {}", j.priority, j.held().text())
         }
         JobStatus::Failed => format!("FAILED   {}", j.error),
-        st => format!(
-            "{st:<8} {}/{clips}  {}",
-            j.clips_done,
-            j.finished_at,
-            clips = crate::util::count(j.clips_total, "clip")
-        ),
+        st => format!("{st:<8} {}  {}", j.so_far(), j.finished_at),
     };
     format!("{}  {:<6} {}  {}  {}  {what}", encoder::short(&j.id), j.kind, j.name, util::esc(&j.project), j.profile)
 }
@@ -249,6 +243,7 @@ mod tests {
             profile: "hevc-hq".into(),
             priority: 2,
             clips_total: 3,
+            photos: 0,
             clips_done: 1,
             progress: 40,
             attempts: 2,

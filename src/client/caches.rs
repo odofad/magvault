@@ -31,6 +31,10 @@ pub fn check_server_camera(
             cams.iter().map(|c| c.id.as_str()).collect::<Vec<_>>().join(", ")
         ));
     };
+    // A photo mag has none of them (D40).
+    if [format, gamma, gamut].iter().all(|v| v.is_empty()) {
+        return Ok(());
+    }
     for (what, v, list) in [("format", format, &c.formats), ("gamma", gamma, &c.gamma), ("gamut", gamut, &c.gamut)] {
         if !list.iter().any(|x| x == v) {
             return Err(format!(

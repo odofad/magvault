@@ -5,14 +5,27 @@ use crate::error::{Context, Result};
 use std::io::Read;
 use std::path::Path;
 
-/// `1 mag`, `3 mags`; `2 copies`. Nothing is written "mag(s)".
+/// A number as a person reads it: `1,480`.
+pub fn number(n: impl std::fmt::Display) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, d) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(d);
+    }
+    out
+}
+
+/// `1 mag`, `3 mags`, `1,480 photos`; `2 copies`. Nothing is written "mag(s)".
 pub fn count(n: impl TryInto<u64> + std::fmt::Display + Copy, what: &str) -> String {
     if n.try_into().is_ok_and(|n| n == 1) {
         return format!("{n} {what}");
     }
     match what.strip_suffix('y') {
-        Some(stem) if !stem.ends_with(['a', 'e', 'o', 'u']) => format!("{n} {stem}ies"),
-        _ => format!("{n} {what}s"),
+        Some(stem) if !stem.ends_with(['a', 'e', 'o', 'u']) => format!("{} {stem}ies", number(n)),
+        _ => format!("{} {what}s", number(n)),
     }
 }
 

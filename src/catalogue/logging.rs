@@ -4,7 +4,7 @@
 //! person out.
 
 use super::build::Files;
-use crate::cliplog::{clip_name, ClipType, Field, Lists, Movement, Size};
+use crate::cliplog::{clip_name, Field, Kind, Lists, Movement, Size};
 use crate::db::{Db, FromRow, NamedRow};
 use crate::error::Result;
 use crate::lists::species;
@@ -37,7 +37,7 @@ impl ClipNames {
             );
         }
         let named = |lists: &Lists| -> Vec<String> {
-            logs.iter().map(|(c, log, place)| clip_name(log, c.number, place, lists)).collect()
+            logs.iter().map(|(c, log, place)| clip_name(log, c.kind(), c.number, place, lists)).collect()
         };
         let general = named(&lists);
         lists.people = files.people.clone();
@@ -61,16 +61,23 @@ impl ClipNames {
     }
 }
 
+/// `logging_values.field` of the types a photo can have.
+const PHOTO_TYPE: &str = "photo_type";
+
 /// The fixed values and the species list, for the pickers of a client.
 pub fn add_lists(db: &Db) -> Result<()> {
-    let mut values: Vec<(Field, String, &str, String)> = Vec::new();
-    values.extend(ClipType::ALL.iter().map(|t| (Field::Type, t.to_string(), t.label(), t.key().to_string())));
+    let mut values: Vec<(&str, String, &str, String)> = Vec::new();
+    let types = |k: Kind, field| k.types().iter().map(move |t| (field, t.to_string(), t.label(), t.key().to_string()));
+    values.extend(types(Kind::Video, Field::Type.as_str()));
     let digit = |i: usize| (i + 1).to_string();
-    values.extend(Size::ALL.iter().enumerate().map(|(i, s)| (Field::Size, s.to_string(), s.label(), digit(i))));
     values
-        .extend(Movement::ALL.iter().enumerate().map(|(i, m)| (Field::Movements, m.to_string(), m.label(), digit(i))));
+        .extend(Size::ALL.iter().enumerate().map(|(i, s)| (Field::Size.as_str(), s.to_string(), s.label(), digit(i))));
+    values.extend(
+        Movement::ALL.iter().enumerate().map(|(i, m)| (Field::Movements.as_str(), m.to_string(), m.label(), digit(i))),
+    );
+    values.extend(types(Kind::Photo, PHOTO_TYPE));
     for (i, (field, value, label, key)) in values.into_iter().enumerate() {
-        let row = [field.as_str().into(), value.into(), label.into(), key.into(), (i as i64).into()];
+        let row = [field.into(), value.into(), label.into(), key.into(), (i as i64).into()];
         db.execute("INSERT INTO logging_values VALUES (?1, ?2, ?3, ?4, ?5)", &row)?;
     }
     let mut list = species::catalogue()?;
@@ -156,10 +163,13 @@ mod tests {
             let line = |r: Vec<crate::db::Value>| r.iter().map(crate::db::Value::s).collect::<Vec<_>>().join("|");
             db.query(sql, &[]).unwrap().into_iter().map(line).collect()
         };
-        let all = ClipType::ALL.len() + Size::ALL.len() + Movement::ALL.len();
+        let all = Kind::Video.types().len() + Kind::Photo.types().len() + Size::ALL.len() + Movement::ALL.len();
         assert_eq!(rows("SELECT COUNT(*) FROM logging_values"), [all.to_string()]);
-        let first = "SELECT field, value, key FROM logging_values WHERE position IN (0, 7, 12) ORDER BY position";
-        assert_eq!(rows(first), ["type|interview|i", "size|extreme-wide|1", "movements|zoom|1"]);
+        let first = "SELECT field, value, key FROM logging_values WHERE position IN (0, 7, 12, 18) ORDER BY position";
+        assert_eq!(
+            rows(first),
+            ["type|interview|i", "size|extreme-wide|1", "movements|zoom|1", "photo_type|wildlife|w"]
+        );
         assert_eq!(rows("SELECT scientific, retired FROM species WHERE name = 'Lion'"), ["Panthera leo|0"]);
         let _ = std::fs::remove_dir_all(&dir);
     }

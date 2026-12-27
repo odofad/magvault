@@ -4,13 +4,14 @@
 
 use super::form::{self, stars};
 use super::picker::{Choice, From};
-use super::{import, player, Ask, ClipRow, Logbook, Pane, Pick, Place, Typing};
-use crate::cliplog::{ClipType, Subject, TEXT_MAX};
+use super::rows::{Row, What};
+use super::{import, photo, player, Ask, ClipRow, Logbook, Pane, Pick, Place, Typing};
+use crate::cliplog::{Kind, Subject, TEXT_MAX};
 use crate::mag::shown;
 use crate::tui::input::{text_box, Focus};
 use crate::tui::look;
 use crate::tui::widgets::{dim, good, key_words, pane, popup_frame, sel};
-use crate::util::cut;
+use crate::util::{cut, number};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -21,29 +22,46 @@ use ratatui::Frame;
 const PICK_ROWS: usize = 8;
 
 pub fn draw(f: &mut Frame, area: Rect, l: &Logbook) {
-    let wide = area.width >= 150;
-    let [left, right] =
-        Layout::horizontal([Constraint::Length(if wide { 54 } else { 46 }), Constraint::Fill(1)]).areas(area);
-    let [mags, clips] =
-        Layout::vertical([Constraint::Length(if wide { 12 } else { 10 }), Constraint::Fill(1)]).areas(left);
-    let [facts, clip, deck] =
-        Layout::vertical([Constraint::Length(5), Constraint::Fill(1), Constraint::Length(player::height(l.place))])
-            .areas(right);
-    mags_pane(f, mags, l);
-    clips_pane(f, clips, l);
-    mag_pane(f, facts, l);
-    form::draw(f, clip, l);
-    player::draw(f, deck, l.place, &l.deck);
+    let lists = if l.closer {
+        photo::closer(f, area, l);
+        area
+    } else {
+        panes(f, area, l)
+    };
     if l.picker.is_some() {
-        picker(f, clip, l);
+        picker(f, lists, l);
     }
     import::draw(f, area, l);
     questions(f, area, l);
 }
 
+/// The panes; returns where the lists to pick from go.
+fn panes(f: &mut Frame, area: Rect, l: &Logbook) -> Rect {
+    let wide = area.width >= 150;
+    let [left, right] =
+        Layout::horizontal([Constraint::Length(if wide { 54 } else { 46 }), Constraint::Fill(1)]).areas(area);
+    let [mags, clips] =
+        Layout::vertical([Constraint::Length(if wide { 12 } else { 10 }), Constraint::Fill(1)]).areas(left);
+    mags_pane(f, mags, l);
+    clips_pane(f, clips, l);
+    let facts = if l.kind() == Kind::Photo { 4 } else { 5 };
+    let [facts, rest] = Layout::vertical([Constraint::Length(facts), Constraint::Fill(1)]).areas(right);
+    mag_pane(f, facts, l);
+    if l.kind() == Kind::Photo {
+        photo::draw(f, rest, l);
+        // Low, so most of the picture stays in sight.
+        let height = rest.height.min(PICK_ROWS as u16 + 10);
+        return Rect { y: rest.bottom() - height, height, ..rest };
+    }
+    let [clip, deck] = Layout::vertical([Constraint::Fill(1), Constraint::Length(player::height(l.place))]).areas(rest);
+    form::draw(f, clip, l);
+    player::draw(f, deck, l.place, &l.deck);
+    clip
+}
+
 fn mags_pane(f: &mut Frame, area: Rect, l: &Logbook) {
     let w = area.width.saturating_sub(2) as usize;
-    let mut lines = vec![Line::styled(format!("  {} LOGGED ", shown::heads(w.saturating_sub(10))), dim())];
+    let mut lines = vec![Line::styled(format!("  {}  LOGGED ", shown::heads(w.saturating_sub(11))), dim())];
     if l.data.mags.is_empty() {
         lines.push(Line::styled("  No online mag with clips.", dim()));
     }
@@ -60,10 +78,10 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Logbook) {
             (true, false) => ("✓", good()),
             (false, _) => (" ", Style::default()),
         };
-        let count = format!("{}/{}{mark}", m.mag.logged, m.mag.clips);
-        let pad = w.saturating_sub(10);
+        let count = format!("{}/{}{mark}", number(m.mag.logged), number(m.mag.clips));
+        let pad = w.saturating_sub(11);
         let taken = if m.claim.is_some() { "●" } else { " " };
-        let row = format!("{}{}{taken}{count:>7}", sel(i == l.msel), shown::columns(&m.name, pad));
+        let row = format!("{}{}{taken}{count:>8}", sel(i == l.msel), shown::columns(&m.name, pad));
         lines.push(Line::styled(row, style));
     }
     while lines.len() + 1 < room {
@@ -87,39 +105,92 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Logbook) {
     f.render_widget(Paragraph::new(lines).block(pane("Mags", l.pane == Pane::Mags)), area);
 }
 
-/// One row of the clip list: the cursor, marked, logged or not, the name, stars, slow motion.
-fn clip_row(c: &ClipRow, l: &Logbook, on: Focus, w: usize) -> Line<'static> {
-    let mark = if l.marked.contains(&c.id) { "◆" } else { " " };
-    let done = if c.saved.is_logged() { "✓" } else { "○" };
-    let tail = format!("  {} {}", stars(c.saved.rating), if c.is_slow() { "SM" } else { "  " });
+/// One row of the list: the cursor, marked, logged or not, the name, stars, slow motion. A
+/// burst has its best rating and how many of its photos have one.
+fn list_row(r: &Row, l: &Logbook, on: Focus, w: usize) -> Line<'static> {
+    let of: Vec<&ClipRow> = r.items.iter().map(|&i| &l.open.clips[i]).collect();
+    let logged = of.iter().filter(|c| c.saved.is_logged()).count();
+    let marked = r.what != What::Opened && of.iter().all(|c| l.marked.contains(&c.id));
+    let mark = if marked { "◆" } else { " " };
+    let done = match logged {
+        0 => look::NOT_YET,
+        n if n == of.len() => look::DONE,
+        _ => look::PARTLY,
+    };
+    let rated = of.iter().filter(|c| c.saved.rating.is_some()).count();
+    let more = match r.what {
+        What::One if of[0].is_slow() => "SM".to_string(),
+        What::Burst | What::Opened if rated > 0 => rated.to_string(),
+        _ => String::new(),
+    };
+    let tail = format!("  {} {more:<2}", stars(of.iter().filter_map(|c| c.saved.rating).max()));
     let room = w.saturating_sub(tail.chars().count() + 5);
-    let name = l.mag().map(|m| c.name(&m.mag, &l.data.lists)).unwrap_or_default();
+    let name = match r.what {
+        What::One => l.mag().map(|m| of[0].name(&m.mag, &l.data.lists)).unwrap_or_default(),
+        What::Inside => format!("    {:03}", of[0].number),
+        What::Burst => format!("{:<1$} →", cut(&burst_text(l, r, &of), room - 2), room - 2),
+        What::Opened => format!("{:<1$} ←", cut(&burst_text(l, r, &of), room - 2), room - 2),
+    };
     let cursor = if on == Focus::On { look::SELECTED } else { " " };
     let text = format!("{cursor}{mark}{done} {:<room$}{tail}", shown::fitted(&name, room));
-    match (l.marked.contains(&c.id), c.saved.is_logged()) {
+    match (marked, logged == of.len()) {
         (true, _) => Line::styled(text, good()),
         (false, true) => Line::raw(text),
         (false, false) => Line::styled(text, dim()),
     }
 }
 
+/// `Burst 015-032 · 18 photos`, and their name once they all have the same.
+fn burst_text(l: &Logbook, r: &Row, of: &[&ClipRow]) -> String {
+    let named = |c: &ClipRow| {
+        let name = l.mag().map(|m| c.name(&m.mag, &l.data.lists)).unwrap_or_default();
+        name.rsplit_once('_').map_or(String::new(), |(what, _)| what.to_string())
+    };
+    let first = named(of[0]);
+    let one = of.iter().all(|c| c.saved.is_logged() && named(c) == first);
+    let what = if one { first } else { crate::util::count(of.len(), "photo") };
+    format!("{} · {what}", l.burst_name(&r.items))
+}
+
+/// The first row shown, with the cursor on row `at`: the list moves as little as it must,
+/// and makes room for the photos of a burst that is opened.
+fn first_row(rows: &[Row], at: usize, room: usize) -> usize {
+    let start = at.saturating_sub(room.saturating_sub(1));
+    let Some(heading) = rows.iter().position(|r| r.what == What::Opened) else { return start };
+    let end = heading + rows[heading].items.len();
+    start.max((end + 1).saturating_sub(room).min(heading))
+}
+
 fn clips_pane(f: &mut Frame, area: Rect, l: &Logbook) {
     let w = area.width.saturating_sub(2) as usize;
-    let rows = area.height.saturating_sub(4) as usize;
-    let start = l.csel.saturating_sub(rows.saturating_sub(1));
-    let focus = |i: usize| if i == l.csel { Focus::On } else { Focus::Off };
-    let clips = l.open.clips.iter().enumerate().skip(start).take(rows);
-    let mut lines: Vec<Line> = clips.map(|(i, c)| clip_row(c, l, focus(i), w)).collect();
-    if l.open.clips.is_empty() {
+    let room = area.height.saturating_sub(4) as usize;
+    let rows = l.rows();
+    let is_on = |r: &Row| r.what != What::Opened && r.items.contains(&l.csel);
+    let start = first_row(&rows, rows.iter().position(is_on).unwrap_or(0), room);
+    let focus = |r: &Row| if is_on(r) { Focus::On } else { Focus::Off };
+    let mut lines: Vec<Line> = rows.iter().skip(start).take(room).map(|r| list_row(r, l, focus(r), w)).collect();
+    if rows.is_empty() {
         lines.push(Line::styled("  No clips.", dim()));
     }
-    while lines.len() < rows {
+    while lines.len() < room {
         lines.push(Line::raw(""));
     }
     let marked = if l.marked.is_empty() { String::new() } else { format!(" · {} marked", l.marked.len()) };
-    lines.push(Line::raw(format!(" {} of {} logged{marked}", l.logged(), l.open.clips.len())));
-    lines.push(Line::styled(" n next unlogged · m mark · Shift+↓ run", dim()));
-    f.render_widget(Paragraph::new(lines).block(pane("Clips", l.pane == Pane::Clips)), area);
+    let (held, all) = (l.held(), l.open.clips.len());
+    let of = if held.photos > 0 { format!("{} {} logged", number(all), held.name()) } else { format!("{all} logged") };
+    lines.push(Line::raw(format!(" {} of {of}{marked}", number(l.logged()))));
+    let hint = match (l.burst().is_empty(), l.inside) {
+        (true, _) => " n next unlogged · m mark · Shift+↓ run",
+        (false, false) => " → opens the burst · m mark · Shift+↓ run",
+        (false, true) => " ← closes the burst · m mark · Shift+↓ run",
+    };
+    lines.push(Line::styled(hint, dim()));
+    let title = match held.name() {
+        "photos" => "Photos",
+        "clips" => "Clips",
+        _ => "Clips and photos",
+    };
+    f.render_widget(Paragraph::new(lines).block(pane(title, l.pane == Pane::Clips)), area);
 }
 
 /// What every clip inherits from its mag, and the mag's own notes.
@@ -139,14 +210,20 @@ fn mag_pane(f: &mut Frame, area: Rect, l: &Logbook) {
             w,
         )));
         let operator = l.data.lists.person(&m.mag.camera_operator).unwrap_or("—");
+        let who = m.mag.held().kind().operator_word();
         let hint = match l.pane {
             _ if m.mag.edited => " · Complete, edited after · c signs it off again",
             Pane::Mag => " · Enter corrects it",
             _ => " · Tab here to correct it",
         };
+        // The pane of a photo has one line less: a note on the mag stands beside its photographer.
+        let last_note = l.open.notes.last().filter(|_| l.kind() == Kind::Photo).map(form::note_text);
         lines.push(match l.taken() {
-            Some(c) => Line::raw(cut(&format!("{} {} · camera operator {operator}", look::NOW, c.said()), w)),
-            None => Line::from(vec![Span::raw(format!("Camera operator {operator}")), Span::styled(hint, dim())]),
+            None if last_note.is_some() => {
+                Line::raw(cut(&format!("{who} {operator} · {}", last_note.unwrap_or_default()), w))
+            }
+            Some(c) => Line::raw(cut(&format!("{} {} · {} {operator}", look::NOW, c.said(), who.to_lowercase()), w)),
+            None => Line::from(vec![Span::raw(format!("{who} {operator}")), Span::styled(hint, dim())]),
         });
         lines.push(match l.open.notes.last() {
             Some(n) => {
@@ -219,18 +296,24 @@ fn picker(f: &mut Frame, area: Rect, l: &Logbook) {
     let h = (lines.len() as u16 + 2).min(area.height);
     let r = Rect { x: area.x + 4, y: area.y + (area.height - h) / 2, width: w, height: h };
     crate::tui::look::clear(f, r);
-    f.render_widget(Paragraph::new(lines).block(pane(p.what.title(), true).padding(Padding::horizontal(1))), r);
+    f.render_widget(
+        Paragraph::new(lines).block(pane(p.what.title(l.held().kind()), true).padding(Padding::horizontal(1))),
+        r,
+    );
 }
 
 /// A note being typed, a changed text to keep or not, and the Complete offer.
 fn questions(f: &mut Frame, area: Rect, l: &Logbook) {
-    if let Some(e) = l.edit.as_ref().filter(|e| e.what != Typing::Description) {
-        let title = if e.what == Typing::MagNote { "Note on the mag" } else { "Note on the clip" };
+    if let Some(e) = l.edit.as_ref().filter(|e| e.what != Typing::Description || l.closer) {
+        let (title, how) = match (e.what, l.kind()) {
+            (Typing::MagNote, _) => ("Note on the mag", "Enter adds it"),
+            (Typing::ClipNote, Kind::Video) => ("Note on the clip", "Enter adds it"),
+            (Typing::ClipNote, Kind::Photo) => ("Note on the photo", "Enter adds it"),
+            (Typing::Description, _) => ("Description", "Enter keeps it"),
+        };
+        let only = if e.what == Typing::Description { "" } else { "; notes are only added" };
         let mut lines = Vec::from(text_box(&e.input.with_cursor(72), "", 76, Focus::On));
-        lines.push(Line::styled(
-            format!("Enter adds it · Esc · at most {TEXT_MAX} characters; notes are only added"),
-            dim(),
-        ));
+        lines.push(Line::styled(format!("{how} · Esc · at most {TEXT_MAX} characters{only}"), dim()));
         popup_frame(f, area, title, lines, 80);
     }
     match (l.ask, &l.edit) {
@@ -245,7 +328,7 @@ fn questions(f: &mut Frame, area: Rect, l: &Logbook) {
         }
         (Ask::Complete, _) => {
             let lines = vec![
-                Line::raw(format!("All {} clips are logged.", l.open.clips.len())),
+                Line::raw(format!("All {} are logged.", l.held().some(l.open.clips.len()))),
                 Line::raw("Mark this mag complete? It is a manual sign-off."),
                 Line::raw(""),
                 Line::raw("Enter complete · Esc not yet"),
@@ -272,10 +355,14 @@ pub fn keys_line(l: &Logbook, width: u16) -> String {
         _ if l.leaving => "saving, then back to the dashboard".to_string(),
         // A list, a question or a text says its own keys.
         _ if !l.at_rest() || l.ask != Ask::Nothing => String::new(),
-        Pane::Mags => "Enter opens the mag · n next clip to log · x note on the mag · Tab pane".into(),
-        Pane::Mag => "Enter camera operator · x note on the mag · Tab pane".into(),
+        Pane::Mags => "Enter opens the mag · n next one to log · x note on the mag · Tab pane".into(),
+        Pane::Mag => {
+            let who = l.held().kind().operator_word().to_lowercase();
+            format!("Enter {who} · x note on the mag · Tab pane")
+        }
         Pane::Clips | Pane::Form if l.clip().is_none() => "Esc back to the mags".into(),
-        Pane::Clips | Pane::Form if l.taken().is_some() => "n next clip to log · x note on the clip".into(),
+        Pane::Clips | Pane::Form if l.taken().is_some() => "n next one to log · x a note on it".into(),
+        Pane::Clips | Pane::Form if l.kind() == Kind::Photo => photo::keys(l),
         Pane::Clips | Pane::Form => clip_keys(l),
     };
     let all = [next.as_str(), "F1 all keys", "Esc"];
@@ -295,7 +382,7 @@ fn clip_keys(l: &Logbook) -> String {
         return "Enter keeps the values in brackets · or its own: a type, 1-5 the size".into();
     }
     if log.kind.is_none() {
-        let types: Vec<String> = ClipType::ALL.iter().map(|t| format!("{} {}", t.key(), t.label())).collect();
+        let types: Vec<String> = l.kind().types().iter().map(|t| format!("{} {}", t.key(), t.label())).collect();
         return format!("Type: {}", types.join(" · "));
     }
     if log.size.is_none() {
@@ -335,6 +422,8 @@ pub fn help(place: Place) -> (String, Vec<Line<'static>>, u16) {
         "  x a note, on the clip or in the Mags pane",
         "  Enter  keep the values suggested from the clip before (in brackets), then",
         "         on to the next unlogged",
+        "  Photos: w p l b t type · Space the whole screen, ← → go on there · → opens a",
+        "     burst, ← closes it; a key on a closed one sets all its photos",
         "  n next unlogged, in the next mag too · m mark · Shift+↓ mark a run",
         "     (the next value goes to every marked clip)",
         "  Ctrl+Z  the last change goes back, on every clip it was made on",
@@ -345,13 +434,13 @@ pub fn help(place: Place) -> (String, Vec<Line<'static>>, u16) {
         "  Tab  pane. Mag: Enter picks the camera operator. Clip: ↓ goes down its lines",
         "  Esc  takes the marks away, then to the mag list, then to the dashboard",
         "",
-        "  A person or place that is not on the list goes into a note, for the admin to",
-        "  add. So does a missing animal: pick the nearest broader one, and name it there.",
+        "  A person, place or animal that is not on the list goes into a note, for the",
+        "  admin to add. For the animal, pick the nearest broader one too.",
         "",
     ];
     let server = [
-        "  i  in the Mags pane: look through what an outside tool offers for the whole mag,",
-        "     and take it. Animals are only added, never replaced",
+        "  i  in the Mags pane: look through a whole mag's import from an outside tool, and",
+        "     take it. Animals are only added, never replaced",
         "",
     ];
     let more = if place == Place::Client { &here[..] } else { &server[..] };
@@ -361,6 +450,7 @@ pub fn help(place: Place) -> (String, Vec<Line<'static>>, u16) {
 #[cfg(test)]
 mod tests {
     use super::super::tests::*;
+    use super::{first_row, Row, What};
 
     #[test]
     fn the_keys_line_says_what_the_clip_still_needs() {
@@ -391,6 +481,22 @@ mod tests {
         has(&a, "Enter opens the mag");
         press(&mut a, &[ch('x')]);
         assert_eq!(line(&a)[0], " F1 all keys · Esc", "the note's box says its keys");
+    }
+
+    #[test]
+    fn an_opened_burst_at_the_bottom_makes_room_for_its_photos() {
+        let row = |what, items: &[usize]| Row { what, items: items.to_vec() };
+        let list = |photos: usize| {
+            let mut rows: Vec<Row> = (0..10).map(|i| row(What::One, &[i])).collect();
+            let of: Vec<usize> = (10..10 + photos).collect();
+            rows.push(row(What::Opened, &of));
+            rows.extend(of.iter().map(|&i| row(What::Inside, &[i])));
+            rows
+        };
+        assert_eq!(first_row(&list(3), 11, 8), 6, "the heading (10) and its three photos");
+        assert_eq!(first_row(&list(20), 11, 8), 10, "more than there is room for: from the heading on");
+        assert_eq!(first_row(&list(20), 20, 8), 13, "the cursor stays in sight");
+        assert_eq!(first_row(&list(3)[..10], 9, 8), 2, "none is open");
     }
 
     #[test]

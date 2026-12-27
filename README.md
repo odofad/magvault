@@ -42,9 +42,9 @@ What you do on the screens can also be done with commands.
 
 **Camera profiles included:** Sony A7 III, A7S III, FX6, FS5, FS7, FDR-AX33, FDR-AX53 and NEX-VG20, Panasonic AG-CX350, and generic AVCHD. A profile is a small text file, so you can add your own.
 
-**New, still being tested:** a new logging screen, with video playback beside it.
+**New, still being tested:** a new logging screen, with video playback beside it, and photos: RAW and JPEG pairs, bursts, previews and logging.
 
-**Not built yet:** photos, an installer and an Ubuntu package.
+**Not built yet:** an installer and an Ubuntu package.
 
 ## Principles
 
@@ -60,7 +60,7 @@ More in [the design philosophy](docs/design-philosophy.md).
 You need Ubuntu 26.04 or newer, and Rust 1.89 or newer.
 
 ```sh
-sudo apt install build-essential libsqlite3-dev rsync ffmpeg openssh-client
+sudo apt install build-essential libsqlite3-dev rsync ffmpeg libimage-exiftool-perl openssh-client
 cargo build --release
 sudo install -m 0755 target/release/magvault /usr/local/bin/magvault
 sudo install -D -o root -g root -m 0755 target/release/magvault-helper /usr/lib/magvault/magvault-helper

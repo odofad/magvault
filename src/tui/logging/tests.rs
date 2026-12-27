@@ -29,6 +29,7 @@ pub(in crate::tui) fn clip_row(n: i64, saved: ClipLog) -> ClipRow {
         slowed: Some(n == 2),
         saved,
         notes: Vec::new(),
+        photo: None,
     }
 }
 
@@ -73,6 +74,35 @@ pub(in crate::tui) fn logging() -> App {
     a.log.set_clips(MAG, MagClips { clips, animals: vec![lion()], ..MagClips::default() }, Fresh::Current);
     press(&mut a, &[key(KeyCode::Enter)]);
     assert_eq!(a.log.pane, Pane::Clips);
+    a
+}
+
+pub(in crate::tui) fn photo_row(n: i64, burst: Option<i64>, saved: ClipLog) -> ClipRow {
+    let taken_at = format!("2026-11-27T06:41:{n:02}");
+    let photo = crate::mag::store::Photo { files: "RAW + JPEG".into(), taken_at, burst, ..Default::default() };
+    ClipRow {
+        rel: format!("DCIM/100MSDCF/DSC_{n:04}.JPG"),
+        info: "RAW + JPEG · 200 mm · 1/2000 s · f/4 · ISO 800".into(),
+        rates: (None, None),
+        slowed: None,
+        photo: Some(photo),
+        ..clip_row(n, saved)
+    }
+}
+
+/// The screen on a mag of two clips (1 and 9) and seven photos, 4 to 7 one burst. Clip 1 and
+/// photo 2 are logged; photo 2 is selected.
+pub(in crate::tui) fn photos() -> App {
+    let mut a = logging();
+    let photo = ClipLog { movements: Vec::new(), ..lion_wide() };
+    let mut clips = vec![clip_row(1, lion_wide()), photo_row(2, None, photo)];
+    clips.extend((3..=8).map(|n| photo_row(n, (4..=7).contains(&n).then_some(4), ClipLog::default())));
+    clips.push(clip_row(9, ClipLog::default()));
+    a.log.data.mags[0].mag.clips = 9;
+    a.log.data.mags[0].mag.photos = 7;
+    a.log.set_clips(MAG, MagClips { clips, ..MagClips::default() }, Fresh::Current);
+    press(&mut a, &[key(KeyCode::Down)]);
+    assert_eq!(a.log.csel, 1);
     a
 }
 

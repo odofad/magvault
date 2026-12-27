@@ -20,6 +20,14 @@ rsync_or_double() {
 # leaves at the first match, the command then dies of SIGPIPE, and `pipefail` fails the check.
 has() { local t; t=$(cat); grep -q "$@" <<<"$t"; }
 
+# mkphoto <path> [<YYYY:MM:DD HH:MM:SS> [<WxH>]]: a JPEG, with the time it was taken when one is
+# given (needs exiftool). Plain bytes without ffmpeg.
+mkphoto() {
+  command -v ffmpeg >/dev/null || { head -c 200000 /dev/urandom > "$1"; return; }
+  ffmpeg -v error -y -f lavfi -i "testsrc2=size=${3:-1500x1000}" -frames:v 1 -q:v 2 -f mjpeg "$1"
+  [ -z "${2:-}" ] || exiftool -q -overwrite_original "-DateTimeOriginal=$2" -Model=ILCE-7M3 -FocalLength=200 "$1"
+}
+
 pass() { printf '  ok  %s\n' "$*"; }
 fail() { printf '  FAIL %s\n' "$*"; exit 1; }
 

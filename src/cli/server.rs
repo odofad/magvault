@@ -124,7 +124,7 @@ pub(super) fn ingest(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
     let out = ingest::run(cfg, a, &super::ui::Terminal)?;
     println!("ingested {}", out.folder);
     println!("  folder  {}", out.mag_dir.display());
-    println!("  files   {} ({} clips) · {}", out.files, out.clips, util::human(out.bytes));
+    println!("  files   {} ({}) · {}", out.files, out.media, util::human(out.bytes));
     if out.proxy_queued {
         println!("  proxy   320p job queued");
     }

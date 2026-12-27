@@ -68,10 +68,10 @@ log lines or terminal escape sequences (PLAN.md Threat model, "Log injection").
 
 ### Interrupts and leftovers
 
-- **Ctrl+C or SIGTERM** after the confirmation stops the ingest: hashing and verifying stop
-  at the next read, rsync is stopped (Ctrl+C reaches it directly; on SIGTERM Magvault sends
+- **Ctrl+C, SIGTERM or a closed window** after the confirmation stops the ingest: hashing and verifying stop
+  at the next read, rsync is stopped (Ctrl+C reaches it directly; for the other two Magvault sends
   it SIGTERM), the staging folder and its `.files` and `.lock` are removed, and ERROR
-  `interrupted by operator (SIGINT|SIGTERM)` is logged. Before the confirmation, Ctrl+C
+  `interrupted by operator (SIGINT|SIGTERM|window closed)` is logged. Before the confirmation, Ctrl+C
   exits at once (nothing has been written). A signal that arrives during the rename into
   `mags/` and the database commit is held off until the commit is done.
 - **SIGKILL, a crash or power loss** cannot be caught and leaves the staging folder with its

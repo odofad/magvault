@@ -11,6 +11,7 @@ use crate::config::Config;
 use crate::error::Result;
 use crate::projects;
 use crate::projects::Request;
+use crate::tui::picture::Over;
 use crate::tui::splash::Splash;
 use crate::tui::widgets::Note;
 use crate::tui::{logging, look};
@@ -23,6 +24,7 @@ pub fn run(cfg: &Config) -> Result<()> {
     // Not the admin (the account serve runs as): the Project manager only, as the producer.
     let mut app = App::new(&user, !projects::running_as_admin(cfg));
     app.recent_file = crate::cliplog::recent::on_server();
+    crate::interrupt::install();
     let mut terminal = ratatui::init();
     let mut last_refresh = Instant::now();
     let mut last_readers = Instant::now();
@@ -34,7 +36,7 @@ pub fn run(cfg: &Config) -> Result<()> {
         }
         app.set_data(gather(cfg));
         splash.map_or(Ok(()), |s| s.hold(&mut terminal)).map_err(gone)?;
-        loop {
+        while !crate::interrupt::closed() {
             take_answers(cfg, &mut app);
             log_answers(cfg, &mut app);
             let every = if matches!(app.screen, Screen::Encoder | Screen::Logs | Screen::Zmag) { 2 } else { 5 };
@@ -59,8 +61,8 @@ pub fn run(cfg: &Config) -> Result<()> {
                 super::readers::follow(cfg, &mut app);
                 last_readers = Instant::now();
             }
-            show(&mut terminal, &app)?;
-            if !event::poll(Duration::from_millis(250))
+            show(cfg, &mut terminal, &mut app)?;
+            if !crate::tui::event_within(Duration::from_millis(250))
                 .map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?
             {
                 continue;
@@ -90,19 +92,19 @@ pub fn run(cfg: &Config) -> Result<()> {
                 Action::Zmag(z) => {
                     // A root action can take a while (zpool create): "running" shows first.
                     if matches!(z, zmag::ZAct::Helper(..)) {
-                        show(&mut terminal, &app)?;
+                        show(cfg, &mut terminal, &mut app)?;
                     }
                     zmag::perform(cfg, &mut app, z);
                 }
                 Action::Readers(r) => {
                     if matches!(r, super::readers::ReadAct::Helper(..)) {
-                        show(&mut terminal, &app)?;
+                        show(cfg, &mut terminal, &mut app)?;
                     }
                     super::readers::perform(cfg, &mut app, r);
                 }
                 Action::Snapshots(s) => {
                     // The first look, or an action, can take a while: what is on show comes first.
-                    show(&mut terminal, &app)?;
+                    show(cfg, &mut terminal, &mut app)?;
                     super::snapshots::perform(cfg, &mut app, s);
                 }
                 Action::Keys(k) => {
@@ -112,14 +114,40 @@ pub fn run(cfg: &Config) -> Result<()> {
                 }
             }
         }
+        Ok(())
     })();
-    ratatui::restore();
-    res
+    crate::tui::leave(terminal, res)
 }
 
-fn show(terminal: &mut ratatui::DefaultTerminal, app: &App) -> Result<()> {
-    let drawn = terminal.draw(|f| look::frame(f, |f| draw(f, app)));
-    drawn.map(|_| ()).map_err(|e| crate::error::Error::new(format!("terminal: {e}")))
+fn show(cfg: &Config, terminal: &mut ratatui::DefaultTerminal, app: &mut App) -> Result<()> {
+    if app.screen == Screen::Logging {
+        log_picture(cfg, app);
+    }
+    loop {
+        let drawn = terminal.draw(|f| look::frame(f, |f| draw(f, app)));
+        drawn.map_err(|e| crate::error::Error::new(format!("terminal: {e}")))?;
+        if !app.log.picture.make() {
+            return Ok(());
+        }
+    }
+}
+
+/// Logging: the selected photo's preview, from the server's own proxies.
+fn log_picture(cfg: &Config, app: &mut App) {
+    let over = if app.popup.is_some() { Over::Something } else { Over::Nothing };
+    let photo = app.log.mag().zip(app.log.clip()).filter(|(_, c)| c.kind() == crate::cliplog::Kind::Photo);
+    // It shows as soon as it is made: what the screen has read of the photo can be older.
+    let file = photo.and_then(|(m, c)| {
+        let dir = cfg.paths.proxies.join("db").join(&m.mag.folder);
+        match crate::library::gate::proxy_ext(&dir, &c.rel) {
+            Ok(ext) => ext.map(|ext| dir.join(format!("{}.{ext}", c.rel))),
+            Err(e) => {
+                crate::log::dbg("logging", &format!("the preview of {} is not shown: {e}", c.rel));
+                None
+            }
+        }
+    });
+    app.log.show_picture(file, over);
 }
 
 /// Read the data again, and the open screen's own lists (after serve answered, or `r`).

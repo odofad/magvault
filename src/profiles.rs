@@ -278,6 +278,21 @@ fn load<T>(dir: &Path, ext: &str, parse: fn(&Path, &str) -> Result<T, String>) -
 
 /// Case-insensitive glob with `*` and `?`.
 impl CameraProfile {
+    /// The format, gamma and gamut of a clip mag are this camera's.
+    ///
+    /// # Errors
+    /// The first one it does not offer.
+    pub fn offers(&self, format: &str, gamma: &str, gamut: &str) -> crate::error::Result<()> {
+        let all =
+            [("format", format, &self.file_formats), ("gamma", gamma, &self.gamma), ("gamut", gamut, &self.gamut)];
+        match all.into_iter().find(|(_, v, list)| !list.iter().any(|x| x == v)) {
+            Some((what, v, _)) => {
+                crate::bail!("{what} {v:?} is not offered by the server's camera profile {}", self.id)
+            }
+            None => Ok(()),
+        }
+    }
+
     /// A fallback profile (`vendor: Generic`, e.g. generic-avchd): guessed only when no
     /// specific profile matches.
     pub fn is_generic(&self) -> bool {

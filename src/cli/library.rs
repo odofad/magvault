@@ -213,16 +213,16 @@ fn mag_search(lib: &dyn Lib, query: &str) -> Result<Vec<String>> {
     let projects = lib.read().projects()?;
     let label = |id: &str| projects.iter().find(|p| p.id == id).map(|p| p.label()).unwrap_or_default();
     let w = column(hits.iter().map(|h| h.name.as_str()), 44);
-    let mut out = vec![format!("{:<w$}{:<12}{:<16}project", "mag", "state", "clips matched")];
+    let mut out = vec![format!("{:<w$}{:<12}{:<32}project", "mag", "state", "matched")];
     for h in &hits {
         let state = match h.status {
             crate::mag::store::MagStatus::Online => "warm",
             s => s.as_str(),
         };
         out.push(format!(
-            "{:<w$}{state:<12}{:<16}{}",
+            "{:<w$}{state:<12}{:<32}{}",
             h.name,
-            format!("{} of {}", h.matched, h.clips),
+            format!("{} of {} {}", h.matched, h.held.all(), h.held.name()),
             label(&h.project_id)
         ));
     }
@@ -232,7 +232,7 @@ fn mag_search(lib: &dyn Lib, query: &str) -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// A mag's clips with the server's 320p proxy.
+/// A mag's clips and photos with the server's 320p proxies and previews.
 fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
     let (_, m) = find_mag(lib, key)?;
     // Every project it is in, with its name there (a mag copied with `c` is in several):
@@ -256,7 +256,8 @@ fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
     out.insert(4, format!("rate     {}", rates(&clips)));
     let w = column(clips.iter().map(|c| c.rel.as_str()), 46);
     for c in clips {
-        out.push(format!("{:<w$}320p {}", c.rel, c.proxy));
+        let what = if crate::probe::is_photo_path(&c.rel) { "preview" } else { "320p" };
+        out.push(format!("{:<w$}{what} {}", c.rel, c.proxy));
     }
     Ok(out)
 }
@@ -485,7 +486,7 @@ mod tests {
                 name: "2026_12_01_Bamba_FX6_Mag01".into(),
                 project_id: P.into(),
                 matched: 2,
-                clips: 5,
+                held: crate::cliplog::Held::of(5, 0),
             };
             Ok(if query == "lion" { vec![hit] } else { Vec::new() })
         }

@@ -57,8 +57,8 @@ pub(super) fn client_status(cc: &config::ClientConfig, scan_roots: &[PathBuf]) -
         println!("{line}");
     }
     // A fresh client often has none.
-    if !crate::probe::ffprobe_available() {
-        println!("ffprobe  missing: {}", crate::probe::FFPROBE_MISSING);
+    for missing in crate::probe::missing_tools(None) {
+        println!("missing  {missing}");
     }
     Ok(())
 }

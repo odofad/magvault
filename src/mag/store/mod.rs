@@ -3,17 +3,21 @@
 //! and roles are the enums below, bound as parameters (§14), and rows are read by column
 //! name.
 
-use crate::cliplog::SlowMotion;
+use crate::cliplog::{Kind, SlowMotion};
 use crate::db::{Db, FromRow, NamedRow, Value};
 use crate::error::Result;
 use std::collections::BTreeMap;
 
+mod files;
 mod links;
 mod logging;
 mod notes;
 mod proxies;
 mod rates;
 mod search;
+pub use files::{
+    files_of, insert_file, set_file_clip, set_file_hash, set_photo, with_loose_files, with_unread_photos, File, NewFile,
+};
 pub use links::{link_mag, mag_number, named_links, projects_of, restore_link, unlink_mag, MagProject, NamedLink};
 use links::{FIRST_PROJECT, IN_PROJECT};
 pub use logging::{
@@ -410,6 +414,19 @@ pub fn insert_row(db: &Db, m: &NewMag) -> Result<()> {
 
 // ---- clips ------------------------------------------------------------------------------------
 
+/// What a photo's row has that a video's leaves empty (schema 19, PLAN.md D40).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Photo {
+    /// The kinds of its files: `RAW + JPEG`.
+    pub files: String,
+    /// By the camera's own clock: `2026-11-27T06:41:12`; empty when it does not say.
+    pub taken_at: String,
+    /// The number of its burst's first photo.
+    pub burst: Option<i64>,
+    /// `200 mm · 1/2000 s · f/4 · ISO 800 · FE 200-600mm F5.6-6.3 G OSS`.
+    pub settings: String,
+}
+
 /// A clip row: its media details. Its logging is [`mag_logs`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Clip {
@@ -423,8 +440,16 @@ pub struct Clip {
     pub recorded_fps: Option<String>,
     pub width: Option<i64>,
     pub height: Option<i64>,
-    /// The 320p proxy.
+    /// The 320p proxy, or a photo's preview.
     pub proxy_status: ProxyStatus,
+    /// `None` for a video.
+    pub photo: Option<Photo>,
+}
+
+impl Clip {
+    pub fn kind(&self) -> Kind {
+        self.photo.as_ref().map_or(Kind::Video, |_| Kind::Photo)
+    }
 }
 
 impl FromRow for Clip {
@@ -439,20 +464,33 @@ impl FromRow for Clip {
             width: r.opt_int("width")?,
             height: r.opt_int("height")?,
             proxy_status: r.parse("proxy_status")?,
+            photo: photo_from(r)?,
         })
     }
 }
+
+fn photo_from(r: &NamedRow) -> Result<Option<Photo>> {
+    if r.parse::<Kind>("kind")? == Kind::Video {
+        return Ok(None);
+    }
+    Ok(Some(Photo {
+        files: r.text("photo_files")?,
+        taken_at: r.text("taken_at")?,
+        burst: r.opt_int("burst")?,
+        settings: r.text("camera_settings")?,
+    }))
+}
+
+/// The columns [`Clip`] is read from.
+const CLIP_COLUMNS: &str = "id, relative_path, clip_number, duration_ms, fps, recorded_fps, width, height, \
+     proxy_status, kind, photo_files, taken_at, burst, camera_settings";
 
 /// A mag's clips, by path.
 ///
 /// # Errors
 /// A database error.
 pub fn clips_of(db: &Db, mag: &str) -> Result<Vec<Clip>> {
-    db.query_as(
-        "SELECT id, relative_path, clip_number, duration_ms, fps, recorded_fps, width, height, proxy_status
-           FROM clips WHERE mag_id = ?1 ORDER BY relative_path",
-        &[mag.into()],
-    )
+    db.query_as(&format!("SELECT {CLIP_COLUMNS} FROM clips WHERE mag_id = ?1 ORDER BY relative_path"), &[mag.into()])
 }
 
 /// A clip to insert (ingest's commit).
@@ -473,6 +511,7 @@ pub struct NewClip<'a> {
     pub audio_streams: Option<i64>,
     pub audio_channels: Option<&'a str>,
     pub proxy_status: ProxyStatus,
+    pub photo: Option<&'a Photo>,
     pub now: &'a str,
 }
 
@@ -481,12 +520,15 @@ pub struct NewClip<'a> {
 /// # Errors
 /// A database error.
 pub fn insert_clip(db: &Db, c: &NewClip) -> Result<()> {
+    let none = Photo::default();
+    let photo = c.photo.unwrap_or(&none);
     let slow = SlowMotion::Auto.is_slow(crate::probe::slowed(c.recorded_fps, c.fps));
     db.execute(
         "INSERT INTO clips(id, mag_id, relative_path, original_filename, size, checksum, duration_ms, fps, width, height,
                            audio_streams, audio_channels, proxy_status, created_at, updated_at, clip_number,
-                           recorded_fps, slow_motion)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14, ?15, ?16, ?17)",
+                           recorded_fps, slow_motion, kind, photo_files, taken_at, burst, camera_settings)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14, ?15, ?16, ?17, ?18, ?19, ?20,
+                 ?21, ?22)",
         &[
             c.id.into(),
             c.mag_id.into(),
@@ -505,82 +547,14 @@ pub fn insert_clip(db: &Db, c: &NewClip) -> Result<()> {
             c.number.into(),
             Value::from(c.recorded_fps),
             slow.into(),
+            s(c.photo.map_or(Kind::Video, |_| Kind::Photo)),
+            photo.files.as_str().into(),
+            photo.taken_at.as_str().into(),
+            photo.burst.into(),
+            photo.settings.as_str().into(),
         ],
     )
     .map(drop)
-}
-
-// ---- files --------------------------------------------------------------------------------
-
-/// A file of a mag, as its manifest lists it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct File {
-    pub rel: String,
-    pub size: u64,
-    pub sha256: String,
-    pub mtime: String,
-}
-
-impl FromRow for File {
-    fn from_row(r: &NamedRow) -> Result<Self> {
-        Ok(File {
-            rel: r.text("relative_path")?,
-            size: r.opt_int("size")?.unwrap_or(0).max(0) as u64,
-            sha256: text(r, "sha256")?,
-            mtime: text(r, "mtime")?,
-        })
-    }
-}
-
-/// A mag's files, by path.
-///
-/// # Errors
-/// A database error.
-pub fn files_of(db: &Db, mag: &str) -> Result<Vec<File>> {
-    db.query_as(
-        "SELECT relative_path, size, sha256, mtime FROM files WHERE mag_id = ?1 ORDER BY relative_path",
-        &[mag.into()],
-    )
-}
-
-/// A file to insert (ingest's commit).
-pub struct NewFile<'a> {
-    pub mag_id: &'a str,
-    pub rel: &'a str,
-    pub size: u64,
-    pub mtime: &'a str,
-    pub sha256: &'a str,
-    pub role: crate::probe::Role,
-    /// The clip the file is (media), if any.
-    pub clip_id: Option<&'a str>,
-}
-
-/// # Errors
-/// A database error.
-pub fn insert_file(db: &Db, f: &NewFile) -> Result<()> {
-    db.execute(
-        "INSERT INTO files(mag_id, relative_path, size, mtime, sha256, role, clip_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        &[
-            f.mag_id.into(),
-            f.rel.into(),
-            f.size.into(),
-            f.mtime.into(),
-            f.sha256.into(),
-            f.role.as_str().into(),
-            Value::from(f.clip_id),
-        ],
-    )
-    .map(drop)
-}
-
-/// What a file and its clip have, when the record of it was wrong (PLAN.md D66).
-///
-/// # Errors
-/// A database error; call it in a transaction.
-pub fn set_file_hash(db: &Db, mag: &str, rel: &str, size: u64, sha256: &str) -> Result<()> {
-    let to = [mag.into(), rel.into(), size.into(), sha256.into()];
-    db.execute("UPDATE files SET size = ?3, sha256 = ?4 WHERE mag_id = ?1 AND relative_path = ?2", &to)?;
-    db.execute("UPDATE clips SET size = ?3, checksum = ?4 WHERE mag_id = ?1 AND relative_path = ?2", &to).map(drop)
 }
 
 #[cfg(test)]
@@ -650,6 +624,7 @@ mod tests {
             audio_streams: Some(1),
             audio_channels: Some("2"),
             proxy_status: ProxyStatus::None,
+            photo: None,
             now: "t",
         };
         insert_clip(db, &c).unwrap();
@@ -681,29 +656,6 @@ mod tests {
         assert_eq!(of_project(&db, "p1").unwrap().len(), 2);
         assert_eq!(get(&db, "m2").unwrap().unwrap().facts.primary_project, "p1", "a merge moves it (D39)");
         assert!(!count_by_project(&db).unwrap().contains_key("p2"));
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn files_are_written_and_read_in_order() {
-        let (db, dir) = db("files");
-        mag(&db, "m1", "p1", "20261203_B");
-        clip(&db, "c1", "m1", "CLIP/C0001.MP4", None);
-        for (rel, clip) in [("XML/C0001M01.XML", None), ("CLIP/C0001.MP4", Some("c1"))] {
-            let f = NewFile {
-                mag_id: "m1",
-                rel,
-                size: 7,
-                mtime: "2026-12-03T09:00:00Z",
-                sha256: "ab",
-                role: if clip.is_some() { crate::probe::Role::Media } else { crate::probe::Role::Sidecar },
-                clip_id: clip,
-            };
-            insert_file(&db, &f).unwrap();
-        }
-        let files = files_of(&db, "m1").unwrap();
-        assert_eq!(files.iter().map(|f| f.rel.as_str()).collect::<Vec<_>>(), ["CLIP/C0001.MP4", "XML/C0001M01.XML"]);
-        assert_eq!((files[0].size, files[0].mtime.as_str()), (7, "2026-12-03T09:00:00Z"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -3,7 +3,7 @@
 //! notes) and the mag's own words (its names, folder, location, camera and projects). The results are mags,
 //! each with how many of its clips matched. Nothing beyond what was logged.
 
-use crate::cliplog::Lists;
+use crate::cliplog::{Held, Kind, Lists};
 use crate::db::Db;
 use crate::error::Result;
 use crate::mag::shown::on_screen;
@@ -20,9 +20,9 @@ pub struct Hit {
     pub name: String,
     /// Its first project (the screen opens it there).
     pub project_id: String,
-    /// Its clips that matched, and all its clips.
+    /// How many of its clips and photos matched, and all it holds.
     pub matched: usize,
-    pub clips: usize,
+    pub held: Held,
 }
 
 /// The words of a query, lower case; none for a blank one.
@@ -42,17 +42,22 @@ pub fn run(db: &Db, cams: &[crate::profiles::CameraProfile], lists: &Lists, quer
         return Ok(Vec::new());
     }
     let names = crate::mag::names::Names::load(db, cams)?;
-    let mut clips: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut clips: BTreeMap<String, (Held, Vec<String>)> = BTreeMap::new();
     for c in store::search_clips(db)? {
         let text = clip_words(&c, lists);
-        clips.entry(c.mag_id).or_default().push(text);
+        let (held, texts) = clips.entry(c.mag_id).or_default();
+        match c.kind {
+            Kind::Video => held.clips += 1,
+            Kind::Photo => held.photos += 1,
+        }
+        texts.push(text);
     }
     let mut hits = Vec::new();
     for m in store::search_mags(db)? {
         let own: Vec<String> = names.all(&m.id).flat_map(|n| [n.to_string(), on_screen(n)]).collect();
         let mine = format!("{}\n{}\n{}\n{}\n{}", own.join("\n"), m.folder, m.location, m.camera_profile_id, m.projects)
             .to_lowercase();
-        let theirs = clips.get(&m.id).map(Vec::as_slice).unwrap_or_default();
+        let (held, theirs) = clips.remove(&m.id).unwrap_or_default();
         let all = |text: &str| words.iter().all(|w| mine.contains(w.as_str()) || text.contains(w.as_str()));
         let matched = theirs.iter().filter(|t| all(t)).count();
         if matched == 0 && !all("") {
@@ -66,7 +71,7 @@ pub fn run(db: &Db, cams: &[crate::profiles::CameraProfile], lists: &Lists, quer
             status: m.status,
             project_id: first,
             matched,
-            clips: theirs.len(),
+            held,
         });
     }
     hits.sort_by(|a, b| a.name.cmp(&b.name));
@@ -94,12 +99,12 @@ mod tests {
     const LIONS: &str = "cce28b9f-0000-4000-8000-0000000000b1";
     const BIRDS: &str = "cce28b9f-0000-4000-8000-0000000000b2";
 
-    fn found(s: &testkit::Server, q: &str) -> Vec<(String, usize, usize)> {
+    fn found(s: &testkit::Server, q: &str) -> Vec<(String, usize, i64)> {
         let cams = crate::profiles::load_cameras(&s.cfg.paths.cameras).profiles;
         run(&s.db, &cams, &Lists::load(&s.cfg).unwrap(), q)
             .unwrap()
             .into_iter()
-            .map(|h| (h.mag_id, h.matched, h.clips))
+            .map(|h| (h.mag_id, h.matched, h.held.all()))
             .collect()
     }
 

@@ -97,8 +97,8 @@ pub fn sha256(bytes: &[u8]) -> String {
 }
 
 /// A mag of `project` with these files (relative path, content): a database record whose
-/// manifest holds each file's size and SHA-256, and a clip for each `.MP4` (named by its
-/// file name, as ingest names it). Nothing is written to disk (see [`mag_on_disk`]).
+/// manifest holds each file's size and SHA-256, and a clip for each `.MP4` and each photo
+/// in a `DCIM` folder (named by its file name, as ingest names it). Nothing is written to disk (see [`mag_on_disk`]).
 pub fn mag(db: &Db, id: &str, project: &str, files: &[(&str, &[u8])]) {
     use crate::mag::store as mags;
     let folder = folder(id);
@@ -125,7 +125,9 @@ pub fn mag(db: &Db, id: &str, project: &str, files: &[(&str, &[u8])]) {
     let mut number = 0;
     for (i, (rel, bytes)) in files.iter().enumerate() {
         let sha = sha256(bytes);
-        let clip = rel.ends_with(".MP4").then(|| clip_id(id, i));
+        let photo =
+            crate::probe::is_photo_path(rel).then(|| mags::Photo { files: "JPEG".into(), ..Default::default() });
+        let clip = (rel.ends_with(".MP4") || photo.is_some()).then(|| clip_id(id, i));
         if let Some(c) = &clip {
             number += 1;
             let c = mags::NewClip {
@@ -144,6 +146,7 @@ pub fn mag(db: &Db, id: &str, project: &str, files: &[(&str, &[u8])]) {
                 audio_streams: Some(1),
                 audio_channels: Some("2"),
                 proxy_status: mags::ProxyStatus::None,
+                photo: photo.as_ref(),
                 now: NOW,
             };
             mags::insert_clip(db, &c).unwrap();

@@ -22,8 +22,8 @@ SELECT c.uuid AS id, c.mag_uuid AS mag_id, c.path AS relative_path, c.number AS 
        NULLIF(c.fps, '') AS fps, NULLIF(c.recorded_fps, '') AS recorded_fps, c.width, c.height,
        c.type AS clip_type, c.size AS shot_size, c.location, c.slow_motion_set, c.description, c.rating,
        CASE p.status WHEN 'done' THEN 'ready' WHEN 'queued' THEN 'pending' WHEN 'failed' THEN 'failed'
-                     ELSE 'none' END AS proxy_status
-FROM main.clips c LEFT JOIN main.proxies p ON p.clip_uuid = c.uuid AND p.kind = '320p';
+                     ELSE 'none' END AS proxy_status, {photo}
+FROM main.clips c LEFT JOIN main.proxies p ON p.clip_uuid = c.uuid AND p.kind IN ('320p', 'preview');
 
 CREATE TEMP VIEW clip_movements AS
 SELECT clip_uuid AS clip_id, position, movement FROM main.clip_movements;

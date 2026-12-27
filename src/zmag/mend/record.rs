@@ -47,7 +47,11 @@ pub fn put_right(
     let said: Vec<String> = right.iter().map(|(rel, h)| format!("{rel}: SHA-256 is now {}", h.sha256)).collect();
     if !said.is_empty() {
         let n = crate::util::count(said.len(), "file");
-        log.warn("zmag", &format!("{}: the server's record of {n} was wrong and is put right from the card's list; {} holds the same\n  {}", m.folder, from.name, said.join("\n  ")));
+        let what = format!(
+            "{}: the server's record of {n} was wrong and is put right from the card's list; {} holds the same",
+            m.folder, from.name
+        );
+        log.write(crate::log::Level::Warn, "zmag", &what, &said);
     }
     Ok(wrong.into_iter().filter(|f| right.iter().any(|(rel, _)| **rel == f.rel)).collect())
 }

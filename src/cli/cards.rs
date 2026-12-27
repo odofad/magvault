@@ -62,20 +62,21 @@ pub(super) fn run(cli: &mut Cli) -> Result<()> {
 
 /// A card's summary, as Ingest's card pane shows it (the card is probed, nothing copied).
 fn detail_lines(mount: &std::path::Path) -> Vec<String> {
-    let ffprobe = probe::ffprobe_available();
-    let p = match probe::probe(mount, ffprobe) {
+    let p = match probe::probe(mount, true) {
         Ok(p) => p,
         Err(e) => return vec![format!("cannot read the card: {}", util::esc(e.msg()))],
     };
     let sm = cardinfo::summarize(&p);
     let mut l = vec![
         format!("shoot date  {}", sm.shoot_range().unwrap_or_else(|| "unknown".into())),
-        format!("clips       {}", sm.clips),
+        format!("media       {}", sm.media()),
         format!("total size  {}", util::human(sm.bytes)),
-        format!("frame rate  {}", sm.fps_label()),
-        format!("resolution  {}", sm.res_label()),
-        format!("GOP         {}", sm.gop_label()),
     ];
+    if !sm.only_photos() {
+        l.push(format!("frame rate  {}", sm.fps_label()));
+        l.push(format!("resolution  {}", sm.res_label()));
+        l.push(format!("GOP         {}", sm.gop_label()));
+    }
     let hints = camera_meta::read(&p);
     if hints.len() > 1 {
         let models: Vec<String> = hints.iter().map(|h| h.model.clone()).collect();
@@ -84,9 +85,7 @@ fn detail_lines(mount: &std::path::Path) -> Vec<String> {
             models.join(", ")
         ));
     }
-    if !ffprobe {
-        l.push("WARNING: ffprobe not found: frame rate, resolution, GOP and clip times are not read".into());
-    }
+    l.extend(probe::missing_tools(Some(&p)).iter().map(|missing| format!("WARNING: {missing}")));
     l
 }
 
@@ -103,7 +102,7 @@ mod tests {
         std::fs::write(clips.join("C0002.MP4"), vec![0u8; 500]).unwrap();
         let l = detail_lines(&dir.join("CARD"));
         assert!(l[0].starts_with("shoot date  "), "{l:?}");
-        assert_eq!(l[1..3], ["clips       2".to_string(), format!("total size  {}", util::human(1500))]);
+        assert_eq!(l[1..3], ["media       2 clips".to_string(), format!("total size  {}", util::human(1500))]);
         for (i, label) in [(3, "frame rate  "), (4, "resolution  "), (5, "GOP         ")] {
             assert!(l[i].starts_with(label), "{l:?}");
         }

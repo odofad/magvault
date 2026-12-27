@@ -71,7 +71,11 @@ CREATE TABLE clips (
   location        TEXT NOT NULL,
   notes           TEXT NOT NULL,
   slow_motion_set TEXT NOT NULL,
-  recorded_fps    TEXT NOT NULL
+  recorded_fps    TEXT NOT NULL,
+  files           TEXT NOT NULL,
+  taken_at        TEXT NOT NULL,
+  burst           INTEGER,
+  camera_settings TEXT NOT NULL
 ) WITHOUT ROWID;
 CREATE TABLE clip_movements (
   clip_uuid TEXT NOT NULL,

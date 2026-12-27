@@ -147,6 +147,18 @@ pub fn local(secs: i64) -> (i64, u32, u32, u32, u32, u32) {
     })
 }
 
+/// The epoch second of a local date and time, given as if it were UTC (a camera's own clock
+/// says no time zone: it is taken as this machine's).
+pub fn from_local(as_utc: i64) -> i64 {
+    let ahead = |secs: i64| {
+        let (y, mo, d, h, mi, s) = local(secs);
+        parse_iso(&format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")).map_or(0, |shown| shown - secs)
+    };
+    // Twice: near a change of the clocks the first guess can be on its wrong side.
+    let near = as_utc - ahead(as_utc);
+    as_utc - ahead(near)
+}
+
 /// Local calendar date of an epoch second, using the machine's time zone.
 pub fn local_date(secs: i64) -> (i64, u32, u32) {
     let (y, m, d, ..) = local(secs);
@@ -176,6 +188,12 @@ pub fn when(secs: i64) -> String {
 /// A stored time (ISO, UTC) as [`when`] shows it (unchanged when it does not parse).
 pub fn stored_when(iso: &str) -> String {
     parse_iso(iso).map_or_else(|| iso.to_string(), when)
+}
+
+/// A camera's own date and time, as its photo has it (`2026-11-27T06:41:12`, no time zone):
+/// `27 Nov 2026 06:41:12`.
+pub fn camera_when(stored: &str) -> String {
+    stored.split_once('T').map_or_else(|| stored.to_string(), |(day, clock)| format!("{} {clock}", day_text(day)))
 }
 
 /// Local date and time of an epoch second, with its seconds: `28 Nov 2026  01:12:07`.
@@ -208,6 +226,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_local_time_goes_there_and_back() {
+        for secs in [0, 1_795_760_472, 1_774_000_000] {
+            let (y, mo, d, h, mi, s) = local(from_local(secs));
+            let t = utc(secs);
+            assert_eq!((y, mo, d, h, mi, s), (t.y, t.mo, t.d, t.h, t.mi, t.s));
+        }
+    }
+
+    #[test]
     fn roundtrip_days() {
         for days in [-1000i64, -1, 0, 1, 10_957, 20_000, 30_000] {
             let (y, m, d) = civil_from_days(days);
@@ -237,6 +264,7 @@ mod tests {
         assert_eq!(date_text(2026, 11, 28), "28 Nov 2026");
         assert_eq!(day_text("2026-01-05"), "5 Jan 2026");
         assert_eq!(day_text("?"), "?");
+        assert_eq!(camera_when("2026-11-27T06:41:12"), "27 Nov 2026 06:41:12");
         assert_eq!(stored_when("not a time"), "not a time");
         let at = parse_iso("2026-11-27T10:00:00Z").unwrap();
         assert!(stored_when("2026-11-27T10:00:00Z").starts_with("27 Nov 2026 ") && when(at).ends_with(":00"));

@@ -103,6 +103,34 @@ fn read(path: &Path) -> Result<String> {
     Ok(text)
 }
 
+/// A mag's clips and photos by the files that name them.
+struct Named {
+    by_path: BTreeMap<String, String>,
+    /// The photos made of a RAW and a JPEG, without their extension: a tool may have looked at
+    /// either file.
+    pairs: BTreeMap<String, String>,
+}
+
+impl Named {
+    fn of(clips: Vec<mags::Clip>) -> Named {
+        let pairs = clips.iter().filter(|c| c.photo.as_ref().is_some_and(|p| p.files.contains(" + ")));
+        Named {
+            pairs: pairs.map(|c| (stem(&c.relative_path), c.id.clone())).collect(),
+            by_path: clips.into_iter().map(|c| (c.relative_path, c.id)).collect(),
+        }
+    }
+
+    fn id(&self, path: &str) -> Option<&String> {
+        let photo = || self.pairs.get(&stem(path)).filter(|_| crate::probe::is_photo_path(path));
+        self.by_path.get(path).or_else(photo)
+    }
+}
+
+/// The path without its extension, in lower case.
+fn stem(path: &str) -> String {
+    Path::new(path).with_extension("").to_string_lossy().to_lowercase()
+}
+
 /// A file that was read and checked.
 struct Checked {
     mag: mags::Mag,
@@ -122,12 +150,11 @@ fn check(db: &Db, lists: &Lists, dir: &Path, name: &str) -> Result<Checked> {
     let mag = mags::by_id_or_folder(db, &f.mag)?
         .filter(|m| m.folder == f.mag)
         .ok_or_else(|| Error::new(format!("no mag {}", f.mag)))?;
-    let clips: BTreeMap<String, String> =
-        mags::clips_of(db, &mag.id)?.into_iter().map(|c| (c.relative_path, c.id)).collect();
+    let clips = Named::of(mags::clips_of(db, &mag.id)?);
     let mut offers: Vec<Offer> = Vec::new();
     let (mut names, mut passed) = (Vec::new(), 0);
     for l in f.lines {
-        let clip = clips.get(&l.path).ok_or_else(|| Error::new(format!("{} is no clip of the mag", l.path)))?;
+        let clip = clips.id(&l.path).ok_or_else(|| Error::new(format!("{} is no clip of the mag", l.path)))?;
         let Some(s) = species::find(&lists.species, &l.animal).filter(|s| s.is_picked()) else {
             passed += 1;
             if !names.contains(&l.animal) {
@@ -304,6 +331,26 @@ mod tests {
         w.look(&s.cfg, &s.db, &s.log);
         assert!(store::of_mag(&s.db, M).unwrap().is_empty());
         let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_photo_is_known_by_either_file_of_its_pair() {
+        let clip = |rel: &str, files: &str| mags::Clip {
+            id: rel.into(),
+            relative_path: rel.into(),
+            number: 1,
+            duration_ms: None,
+            recorded_fps: None,
+            fps: None,
+            width: None,
+            height: None,
+            proxy_status: mags::ProxyStatus::None,
+            photo: Some(mags::Photo { files: files.into(), ..Default::default() }),
+        };
+        let n = Named::of(vec![clip("DCIM/A1.ARW", "RAW + JPEG"), clip("DCIM/A2.ARW", "RAW")]);
+        assert_eq!(n.id("DCIM/A1.JPG").map(String::as_str), Some("DCIM/A1.ARW"));
+        assert_eq!(n.id("DCIM/A1.ARW").map(String::as_str), Some("DCIM/A1.ARW"));
+        assert_eq!((n.id("DCIM/A2.JPG"), n.id("DCIM/A1.WAV"), n.id("DCIM/B/A1.JPG")), (None, None, None));
     }
 
     #[test]

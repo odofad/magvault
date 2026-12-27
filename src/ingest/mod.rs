@@ -35,6 +35,7 @@ mod commit;
 mod copy;
 mod facts;
 mod guard;
+pub mod late_photos;
 mod naming;
 pub mod picture;
 mod project;
@@ -226,7 +227,8 @@ pub struct Outcome {
     pub folder: String,
     pub mag_dir: PathBuf,
     pub files: usize,
-    pub clips: usize,
+    /// `38 clips · 212 photos`.
+    pub media: String,
     pub bytes: u64,
     /// A 320p job was queued (a mag with clips).
     pub proxy_queued: bool,
@@ -282,8 +284,8 @@ fn prepare(cfg: &Config, db: &Db, log: &Log, a: &Args, ui: &dyn Ui) -> Result<Pl
     let proxy_profile = resolve_320p_profile(cfg, &encs.profiles)?;
 
     let probe = probe_source(&src, ui)?;
-    if !probe::ffprobe_available() {
-        log.warn("ingest", probe::FFPROBE_MISSING);
+    for missing in probe::missing_tools(Some(&probe)) {
+        log.warn("ingest", missing);
     }
     let mut d = choose_details(a, &probe, &cams, &src)?;
     let lists = PickLists::server(cfg)?;
@@ -391,16 +393,15 @@ fn finish(
     if let Ok((folder, _)) = &result {
         notes(db, log, plan, folder, ui);
     }
-    let media_count = probe.clips.len();
     match result {
         // `proxy_queued`: a 320p job row was inserted in the commit (a mag with clips);
         // the encoder log line and the output say so only then.
         Ok((folder, proxy_queued)) => {
+            let media = cardinfo::summarize(probe).media();
             let msg = format!(
-                "Mag {folder} ingested ({}) · {} files, {} clips · project {}",
+                "Mag {folder} ingested ({}) · {}, {media} · project {}",
                 human(probe.total_bytes),
-                probe.files.len(),
-                media_count,
+                util::count(probe.files.len(), "file"),
                 project.name()
             );
             log.write(Level::Info, "ingest", &msg, &[]);
@@ -408,8 +409,7 @@ fn finish(
                 log.info(
                     "encoder",
                     &format!(
-                        "320p proxy job queued for {folder} ({} clips, profile {})",
-                        media_count,
+                        "320p proxy job queued for {folder} ({media}, profile {})",
                         proxy_profiles(cfg, &plan.proxy_profile)
                     ),
                 );
@@ -418,14 +418,7 @@ fn finish(
                 ui.say("note: a stop signal arrived while the mag was being committed; the ingest completed");
             }
             let mag_dir = cfg.paths.mags.join(&folder);
-            Ok(Outcome {
-                folder,
-                mag_dir,
-                files: probe.files.len(),
-                clips: media_count,
-                bytes: probe.total_bytes,
-                proxy_queued,
-            })
+            Ok(Outcome { folder, mag_dir, files: probe.files.len(), media, bytes: probe.total_bytes, proxy_queued })
         }
         Err(e) => {
             log_failure(log, &plan.src, &e);

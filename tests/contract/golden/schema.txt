@@ -48,6 +48,13 @@ CREATE TABLE clips (
   hq_status         TEXT NOT NULL DEFAULT 'none' CHECK (hq_status IN ('none','pending','ready','failed')),
   -- Its place in the mag's manifest, from 1: never changed, never given again (D9).
   clip_number       INTEGER NOT NULL,
+  -- A photo (schema 19, D30, D40): the kinds of its files (`RAW + JPEG`), when it was taken by
+  -- the camera's own clock, the number of its burst's first photo, and the camera's settings.
+  kind              TEXT NOT NULL DEFAULT 'video' CHECK (kind IN ('video','photo')),
+  photo_files       TEXT NOT NULL DEFAULT '',
+  taken_at          TEXT NOT NULL DEFAULT '',
+  burst             INTEGER,
+  camera_settings   TEXT NOT NULL DEFAULT '',
   -- Logging (schema 15, D39); words of `cliplog::values`, empty when not set. `location`
   -- empty: the mag's.
   clip_type         TEXT NOT NULL DEFAULT '',
@@ -322,4 +329,4 @@ encoder_settings
 schema_version
 
 -- schema_version
-18
+19

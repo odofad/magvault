@@ -1,7 +1,7 @@
 //! Every mag's 320p proxies encoded again (PLAN.md D53): after a change to how proxies are
 //! made.
 
-use super::{job_clips, s, Is, JobClipStatus, JobStatus, JobType};
+use super::{job_clips, s, Is, JobClipStatus, JobStatus, JobType, PHOTOS};
 use crate::db::{Db, FromRow, NamedRow};
 use crate::error::Result;
 use crate::mag::store::MagStatus;
@@ -11,7 +11,9 @@ use crate::mag::store::MagStatus;
 pub struct Every320p {
     /// The jobs to queue again: the latest of each mag on the server.
     pub jobs: Vec<String>,
+    /// Their clips and photos, and how many are photos.
     pub clips: i64,
+    pub photos: i64,
     /// Mags that are not on the server: their proxies stay as they are.
     pub away: usize,
     /// Jobs that run now: left to end.
@@ -19,15 +21,6 @@ pub struct Every320p {
 }
 
 impl Every320p {
-    /// `12 320p jobs, 340 clips`.
-    pub fn count(&self) -> String {
-        format!(
-            "{jobs}, {clips}",
-            jobs = crate::util::count(self.jobs.len(), "320p job"),
-            clips = crate::util::count(self.clips, "clip")
-        )
-    }
-
     /// What stays as it is, and why; empty when nothing does.
     pub fn left(&self) -> Vec<String> {
         let mut out = Vec::new();
@@ -52,11 +45,18 @@ struct Latest {
     status: JobStatus,
     mag: MagStatus,
     clips: i64,
+    photos: i64,
 }
 
 impl FromRow for Latest {
     fn from_row(r: &NamedRow) -> Result<Self> {
-        Ok(Latest { id: r.text("id")?, status: r.parse("status")?, mag: r.parse("mag")?, clips: r.int("clips_total")? })
+        Ok(Latest {
+            id: r.text("id")?,
+            status: r.parse("status")?,
+            mag: r.parse("mag")?,
+            clips: r.int("clips_total")?,
+            photos: r.int("photos")?,
+        })
     }
 }
 
@@ -66,10 +66,13 @@ impl FromRow for Latest {
 /// A database error.
 pub fn every_320p(db: &Db) -> Result<Every320p> {
     let rows: Vec<Latest> = db.query_as(
-        "SELECT j.id, j.status, m.status AS mag, j.clips_total FROM encoder_jobs j JOIN mags m ON m.id = j.mag_id
+        &format!(
+            "SELECT j.id, j.status, m.status AS mag, j.clips_total, {PHOTOS}
+               FROM encoder_jobs j JOIN mags m ON m.id = j.mag_id
          WHERE j.type = ?1 AND j.rowid = (SELECT x.rowid FROM encoder_jobs x WHERE x.mag_id = j.mag_id AND x.type = ?1
                                           ORDER BY x.created_at DESC, x.rowid DESC LIMIT 1)
-         ORDER BY j.created_at, j.id",
+         ORDER BY j.created_at, j.id"
+        ),
         &[s(JobType::P320)],
     )?;
     let mut e = Every320p::default();
@@ -80,6 +83,7 @@ pub fn every_320p(db: &Db) -> Result<Every320p> {
             e.away += 1;
         } else {
             e.clips += r.clips;
+            e.photos += r.photos;
             e.jobs.push(r.id);
         }
     }

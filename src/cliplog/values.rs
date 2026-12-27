@@ -8,7 +8,7 @@
 use super::check_text;
 
 crate::text_enum! {
-    /// What kind of clip it is.
+    /// What kind of clip or photo it is; which ones each can be is [`super::Kind::types`].
     pub enum ClipType {
         Interview = "interview",
         Presenter = "presenter",
@@ -17,6 +17,9 @@ crate::text_enum! {
         Establishing = "establishing",
         VoiceOver = "voice-over",
         Bts = "bts",
+        Portrait = "portrait",
+        Landscape = "landscape",
+        Detail = "detail",
     }
 }
 
@@ -92,6 +95,9 @@ impl ClipType {
             ClipType::Establishing => "Establishing",
             ClipType::VoiceOver => "Voice-over",
             ClipType::Bts => "BTS",
+            ClipType::Portrait => "Portrait",
+            ClipType::Landscape => "Landscape",
+            ClipType::Detail => "Detail",
         }
     }
 
@@ -103,13 +109,14 @@ impl ClipType {
         }
     }
 
-    /// The Logging screen's key for it.
+    /// The Logging screen's key for it: its own among the types of a kind.
     pub fn key(self) -> char {
         match self {
             ClipType::Interview => 'i',
-            ClipType::Presenter => 'p',
+            ClipType::Presenter | ClipType::Portrait => 'p',
             ClipType::Wildlife => 'w',
-            ClipType::BRoll => 'b',
+            ClipType::BRoll | ClipType::Detail => 'b',
+            ClipType::Landscape => 'l',
             ClipType::Establishing => 'e',
             ClipType::VoiceOver => 'o',
             ClipType::Bts => 't',
@@ -118,11 +125,11 @@ impl ClipType {
 
     pub fn subject(self) -> Subject {
         match self {
-            ClipType::Interview | ClipType::Presenter => Subject::Person,
+            ClipType::Interview | ClipType::Presenter | ClipType::Portrait => Subject::Person,
             ClipType::Wildlife => Subject::Animal,
-            ClipType::Establishing => Subject::Place,
+            ClipType::Establishing | ClipType::Landscape => Subject::Place,
             ClipType::BRoll | ClipType::VoiceOver => Subject::PersonOrAnimal,
-            ClipType::Bts => Subject::None,
+            ClipType::Bts | ClipType::Detail => Subject::None,
         }
     }
 }
@@ -436,8 +443,9 @@ mod tests {
     fn a_word_that_is_no_value_is_refused_with_the_ones_that_are() {
         let bad =
             |f, w: &[&str]| Value::from_words(f, &w.iter().map(|w| w.to_string()).collect::<Vec<_>>()).unwrap_err();
-        assert!(bad(Field::Type, &["tag"])
-            .ends_with("interview, presenter, wildlife, b-roll, establishing, voice-over, bts"));
+        assert!(bad(Field::Type, &["tag"]).ends_with(
+            "interview, presenter, wildlife, b-roll, establishing, voice-over, bts, portrait, landscape, detail"
+        ));
         assert!(bad(Field::Size, &["close"]).contains("extreme-close"));
         assert!(bad(Field::Size, &["wide", "tight"]).contains("one value"));
         assert!(bad(Field::Movements, &["dolly"]).contains("tracking"));
@@ -475,9 +483,7 @@ mod tests {
     }
 
     #[test]
-    fn the_keys_are_one_per_type_and_the_digits_the_sizes() {
-        let keys: std::collections::BTreeSet<char> = ClipType::ALL.iter().map(|t| t.key()).collect();
-        assert_eq!(keys.len(), ClipType::ALL.len());
+    fn the_digits_are_the_sizes() {
         assert_eq!((Size::of_digit('1'), Size::of_digit('5')), (Some(Size::ExtremeWide), Some(Size::ExtremeClose)));
         assert_eq!((Size::of_digit('0'), Size::of_digit('6')), (None, None));
         assert_eq!(full().shot_label(), "Tight + Zoom + Pan");

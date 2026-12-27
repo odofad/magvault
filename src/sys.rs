@@ -9,6 +9,7 @@
 
 use std::ffi::{c_char, c_int, c_long};
 
+pub const SIGHUP: c_int = 1;
 pub const SIGINT: c_int = 2;
 pub const SIGKILL: c_int = 9;
 pub const SIGPIPE: c_int = 13;
@@ -23,6 +24,9 @@ extern "C" {
     fn umask(mask: u32) -> u32;
     fn kill(pid: c_int, sig: c_int) -> c_int;
     fn signal(signum: c_int, handler: usize) -> usize;
+    fn poll(fds: *mut PollFd, n: std::ffi::c_ulong, timeout_ms: c_int) -> c_int;
+    fn eventfd(start: std::ffi::c_uint, flags: c_int) -> c_int;
+    fn dup2(from: c_int, to: c_int) -> c_int;
     fn sigemptyset(set: *mut SigSet) -> c_int;
     fn sigaddset(set: *mut SigSet, signum: c_int) -> c_int;
     fn pthread_sigmask(how: c_int, set: *const SigSet, old: *mut SigSet) -> c_int;
@@ -180,12 +184,59 @@ pub fn signal_group(pgid: u32, sig: c_int) -> bool {
 }
 
 /// Route `signals` to `handler`. The handler must be async-signal-safe (an atomic store).
+/// SIGHUP stays ignored where it was (`nohup`); the others are caught there too, as a shell
+/// starts what runs in the background with Ctrl+C ignored.
 pub fn catch_signals(signals: &[c_int], handler: extern "C" fn(c_int)) {
     for &s in signals {
         // SAFETY: installs a handler that the caller guarantees is async-signal-safe.
-        unsafe {
-            signal(s, handler as usize);
+        if unsafe { signal(s, handler as usize) } == SIG_IGN && s == SIGHUP {
+            set_signal_ignore(s);
         }
+    }
+}
+
+/// One `struct pollfd` of `poll(2)`.
+#[repr(C)]
+struct PollFd {
+    fd: c_int,
+    events: i16,
+    revents: i16,
+}
+
+/// `POLLIN` and `POLLHUP` for [`stdin_within`].
+const POLLIN: i16 = 1;
+const POLLHUP: i16 = 0x10;
+
+/// What the terminal on stdin has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stdin {
+    Quiet,
+    Waits,
+    /// The terminal has gone: every read says "the end" at once.
+    Gone,
+}
+
+/// Wait up to `ms` for something on stdin; a signal ends the wait too.
+pub fn stdin_within(ms: c_int) -> Stdin {
+    let mut p = PollFd { fd: 0, events: POLLIN, revents: 0 };
+    // SAFETY: `p` is one valid pollfd that lives through the call.
+    let n = unsafe { poll(&mut p, 1, ms) };
+    match (n, p.revents) {
+        (1, r) if r & POLLHUP != 0 => Stdin::Gone,
+        (1, r) if r & POLLIN != 0 => Stdin::Waits,
+        _ => Stdin::Quiet,
+    }
+}
+
+/// `EFD_NONBLOCK` for [`quiet_stdin`].
+const EFD_NONBLOCK: c_int = 0o4000;
+
+/// Put a file in stdin's place of which every read says "nothing yet". For a signal handler:
+/// it makes two system calls and nothing else.
+pub fn quiet_stdin() {
+    // SAFETY: neither call takes a pointer; without a new file stdin stays as it was.
+    unsafe {
+        dup2(eventfd(0, EFD_NONBLOCK), 0);
     }
 }
 

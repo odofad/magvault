@@ -34,12 +34,12 @@ SELECT f.mag_id, f.relative_path, f.size, f.sha256, f.role, COALESCE(f.clip_id, 
 FROM live.files f JOIN mags m ON m.uuid = f.mag_id ORDER BY f.mag_id, f.relative_path;
 
 INSERT INTO clips
-SELECT c.id, c.mag_id, c.relative_path, 'video', c.duration_ms, COALESCE(c.fps, ''), c.width, c.height,
+SELECT c.id, c.mag_id, c.relative_path, c.kind, c.duration_ms, COALESCE(c.fps, ''), c.width, c.height,
        COALESCE(c.audio_channels, ''), COALESCE(c.description, ''), c.rating, c.slow_motion,
        c.clip_number, COALESCE(n.name, ''), c.clip_type, c.shot_size, c.location,
        COALESCE((SELECT GROUP_CONCAT(text, char(10)) FROM
                   (SELECT text FROM live.notes x WHERE x.clip_id = c.id ORDER BY x.id)), ''),
-       c.slow_motion_set, COALESCE(c.recorded_fps, '')
+       c.slow_motion_set, COALESCE(c.recorded_fps, ''), c.photo_files, c.taken_at, c.burst, c.camera_settings
 FROM live.clips c JOIN mags m ON m.uuid = c.mag_id LEFT JOIN temp.clip_names n ON n.clip = c.id ORDER BY c.id;
 
 INSERT INTO clip_movements SELECT x.clip_id, x.position, x.movement
@@ -53,7 +53,7 @@ FROM clip_animals a JOIN clips c ON c.uuid = a.clip_uuid JOIN mag_projects l ON 
 GROUP BY l.project_uuid, a.species_id ORDER BY l.project_uuid, a.species_id;
 
 INSERT INTO proxies
-SELECT c.id, '320p', COALESCE(x.path, ''),
+SELECT c.id, CASE c.kind WHEN 'photo' THEN 'preview' ELSE '320p' END, COALESCE(x.path, ''),
        CASE c.proxy_status WHEN 'ready' THEN CASE WHEN x.path IS NULL THEN 'missing' ELSE 'done' END
                            WHEN 'pending' THEN 'queued' WHEN 'failed' THEN 'failed' ELSE 'missing' END
 FROM live.clips c JOIN mags m ON m.uuid = c.mag_id

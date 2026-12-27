@@ -481,7 +481,7 @@ mod tests {
         assert!(s.contains("· selected"), "{s}");
         for want in [
             "Shoot date   30 Apr 2011  11:30 – 15:43",
-            "Clips        2",
+            "Holds        2 clips",
             "Total size   50.0 MB",
             "Frame rate   25 fps",
             "Resolution   4K",

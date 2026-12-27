@@ -166,7 +166,7 @@ pub(super) fn picker_panel(field: Field, items: &[String], s: usize, lists_from:
         Field::Gamma => "Gamma",
         Field::Gamut => "Gamut",
         Field::Location => "Location",
-        Field::Operator => "Camera operator",
+        Field::Operator => "Who shot the card",
         _ => "",
     };
     let mut l = vec![Line::raw("")];

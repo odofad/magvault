@@ -9,7 +9,7 @@
 //! - Panasonic P2 sidecar `CONTENTS/CLIP/<stem>.XML` and XML embedded in MOV / MXF clips
 //!   (`<ModelName>`), Sony XML embedded in MP4 / MXF clips (`modelName="…"`)
 //! - Sony MPEG `MVI_DATA` in `.MPG` clips (`SONY` … `NEX-VG20E`)
-//! - EXIF Make / Model of a clip's thumbnail or a DCIM still
+//! - EXIF Make / Model of the photos, a clip's thumbnail or a DCIM still
 //!
 //! The result is a hint for the operator, not a decision: it is shown with its source,
 //! stored on the mag card (`camera_model_hint`) and, when it names a profile's `model:`,
@@ -43,10 +43,11 @@ pub fn read(p: &Probe) -> Vec<Hint> {
             }
         }
     };
-    let n = p.clips.len();
+    let clips: Vec<usize> = (0..p.clips.len()).filter(|&i| p.clips[i].photo.is_none()).collect();
+    let n = clips.len();
     let picks: Vec<usize> =
         if n <= MAX_CLIPS { (0..n).collect() } else { (0..MAX_CLIPS).map(|i| i * n / MAX_CLIPS).collect() };
-    for &ci in &picks {
+    for ci in picks.into_iter().map(|i| clips[i]) {
         let clip_file = &p.files[p.clips[ci].file];
         let mut found = false;
         // Paired sidecars (Sony M01.XML, same-stem XML).
@@ -92,12 +93,17 @@ pub fn read(p: &Probe) -> Vec<Hint> {
             add(attr(&read_head(&f.abs, XML_MAX), "systemKind"), "MEDIAPRO.XML next to the clips");
         }
     }
-    // EXIF: thumbnails of live clips (same stem prefix), DCIM stills.
-    let stems: Vec<String> = p
-        .clips
+    // EXIF: photos, thumbnails of live clips (same stem prefix), DCIM stills.
+    for model in p.clips.iter().filter_map(|c| c.photo.as_ref()).map(|photo| &photo.model) {
+        add(Some(model.clone()), "photo EXIF");
+    }
+    let stems: Vec<String> = clips
         .iter()
-        .map(|c| {
-            Path::new(&p.files[c.file].rel).file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default()
+        .map(|&i| {
+            Path::new(&p.files[p.clips[i].file].rel)
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_lowercase())
+                .unwrap_or_default()
         })
         .collect();
     let mut jpgs = 0;

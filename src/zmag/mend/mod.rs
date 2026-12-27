@@ -266,7 +266,7 @@ fn put_back(cfg: &Config, db: &Db, log: &Log, m: &MagSize, d: &Damage, sources: 
     let ended = put_from(cfg, db, log, m, d, sources);
     match ended {
         Err(e) if !crate::interrupt::requested() => {
-            log.error("zmag", &format!("{}: the good files are not put back: {}", m.folder, e.msg()), &[]);
+            log.error("zmag", &format!("{}: not mended: {}", m.folder, e.msg()), &[]);
             // What is known of the files stands; the damaged ones are looked at again.
             store::looked(db, &m.id, &store::files(db, &m.id)?, &store::copies(db, &m.id)?, e.msg(), &now())
         }
@@ -278,7 +278,6 @@ fn put_from(cfg: &Config, db: &Db, log: &Log, m: &MagSize, d: &Damage, sources: 
     let Some(from) = sources.iter().find(|s| s.name == d.source) else {
         return Err(Error::with(ErrorKind::NotFound, format!("{} is not here any more", d.source)));
     };
-    log.info("zmag", &format!("{}: the good files are put back from {} (by {})", m.folder, from.name, d.asked_by));
     let (lists, files) = if put::aside(&cfg.paths.mags, &m.folder).exists() {
         // Read again: one that a put cut off before had brought is in its place.
         read_server(cfg, db, m, sources)?
@@ -287,6 +286,7 @@ fn put_from(cfg: &Config, db: &Db, log: &Log, m: &MagSize, d: &Damage, sources: 
         (lists, store::files(db, &m.id)?)
     };
     if any_damaged(&files) {
+        log.info("zmag", &format!("{}: the good files are put back from {} (by {})", m.folder, from.name, d.asked_by));
         let damaged: Vec<FileDamage> = files.iter().filter(|f| f.what.damaged()).cloned().collect();
         let n = put::put(cfg, &m.folder, from, &damaged, &lists, &mut Meter::new(db, &m.id, m.size))?;
         store::add_put_back(db, &m.id, n as i64)?;

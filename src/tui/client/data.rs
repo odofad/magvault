@@ -155,7 +155,7 @@ pub struct Preview {
     /// Models named by live media when the card holds more than one camera.
     pub mixed: Vec<String>,
     /// ffprobe was found (frame rate, resolution, GOP and clip times come from it).
-    pub ffprobe: bool,
+    pub missing: Vec<&'static str>,
     /// What the card holds (D40): `video`, `photo` or `mixed`.
     pub kind: String,
     /// Its format, gamma and gamut, as far as it says.
@@ -384,8 +384,7 @@ pub fn with_dump(mut p: Preview, path: &Path, cc: &ClientConfig, roots: &[PathBu
 
 /// Probe a card for the preview (same probe and guesses as `ingest`, nothing printed).
 pub fn preview(path: &Path, cameras: &[CameraProfile]) -> Result<Preview, String> {
-    let ffprobe = probe::ffprobe_available();
-    let p = probe::probe(path, ffprobe).map_err(|e| e.into_msg())?;
+    let p = probe::probe(path, true).map_err(|e| e.into_msg())?;
     if p.files.is_empty() {
         return Err(format!("{} contains no files", path.display()));
     }
@@ -401,7 +400,7 @@ pub fn preview(path: &Path, cameras: &[CameraProfile]) -> Result<Preview, String
         shoot,
         model_hint,
         mixed,
-        ffprobe,
+        missing: probe::missing_tools(Some(&p)),
         kind: crate::ingest::card_facts(&p).kind,
         says: crate::ingest::picture::read(&p),
         dump: None,

@@ -11,22 +11,22 @@ use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+mod classify;
+pub mod photos;
+pub mod picture;
 pub mod recorded;
+pub use classify::classify;
 pub use recorded::slowed;
 
 // No junk filter (PLAN.md "Mag rules"): every file on the card is copied, including
 // SALVAGE.TMP, AppleDouble `._*` and `.DS_Store`. Only Magvault's own additions
 // (magcard.txt, ascmhl/, .magvault/) are told apart, and only inside a mag folder.
 
-/// Extensions treated as media (one media file = one clip in v1). Everything else is a
-/// sidecar (same folder, same stem as a media file) or "other". `mpg`: Sony MPEG-2 PS
+/// Extensions of clips. What is neither a clip nor a photo is a sidecar (same folder, same
+/// stem as a media file) or "other". `mpg`: Sony MPEG-2 PS
 /// (NEX-VG20 `MP_ROOT/…/M2U00001.MPG`).
 const MEDIA_EXT: &[&str] =
     &["mov", "mp4", "m4v", "mxf", "avi", "mts", "m2ts", "mkv", "r3d", "braw", "crm", "ari", "insv", "360", "mpg"];
-
-/// Sony clip sidecars: `<clip stem>M01.XML` (NonRealTimeMeta) and `<clip stem>R01.BIM`
-/// sit next to the clip but do not share its stem.
-const SONY_SIDECAR_SUFFIXES: &[&str] = &["m01", "r01"];
 
 pub fn is_media_name(name: &str) -> bool {
     MEDIA_EXT.contains(&ext_lower(name).as_str())
@@ -91,20 +91,12 @@ pub fn holds_media(dir: &Path) -> bool {
     go(dir, 0, &mut 20_000)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Role {
-    Media,
-    Sidecar,
-    Other,
-}
-
-impl Role {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Role::Media => "media",
-            Role::Sidecar => "sidecar",
-            Role::Other => "other",
-        }
+crate::text_enum! {
+    /// What a file of a mag is.
+    pub enum Role {
+        Media = "media",
+        Sidecar = "sidecar",
+        Other = "other",
     }
 }
 
@@ -157,8 +149,11 @@ pub struct Look {
 
 #[derive(Debug, Clone)]
 pub struct Clip {
+    /// Its file; of a photo's several, the RAW.
     pub file: usize,
     pub info: MediaInfo,
+    /// What a photo has and a clip has not; `None` for a clip.
+    pub photo: Option<photos::Photo>,
 }
 
 #[derive(Debug)]
@@ -236,38 +231,6 @@ pub fn file_name(rel: &str) -> String {
     Path::new(rel).file_name().expect("a card file's path ends in its name").to_string_lossy().into_owned()
 }
 
-/// Classify files: media by extension; sidecars share folder and stem with a media file,
-/// or are Sony `<stem>M01.XML` / `<stem>R01.BIM` next to the clip.
-pub fn classify(files: &mut [ProbedFile]) -> Vec<Clip> {
-    let mut clips = Vec::new();
-    let mut by_key: HashMap<(String, String), usize> = HashMap::new();
-    for (i, f) in files.iter_mut().enumerate() {
-        let name = file_name(&f.rel);
-        // AppleDouble `._X.mov` is copied (no junk filter) but is not a clip.
-        if MEDIA_EXT.contains(&ext_lower(&name).as_str()) && !name.starts_with("._") {
-            f.role = Role::Media;
-            f.clip = Some(clips.len());
-            let parent = Path::new(&f.rel).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-            by_key.entry((parent, stem_lower(&name))).or_insert(clips.len());
-            clips.push(Clip { file: i, info: MediaInfo::default() });
-        }
-    }
-    for f in files.iter_mut().filter(|f| f.role != Role::Media) {
-        let name = file_name(&f.rel);
-        let parent = Path::new(&f.rel).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-        let stem = stem_lower(&name);
-        let sony = SONY_SIDECAR_SUFFIXES
-            .iter()
-            .find_map(|suf| stem.strip_suffix(suf).filter(|s| !s.is_empty()).map(str::to_string));
-        let hit = by_key.get(&(parent.clone(), stem)).or_else(|| sony.and_then(|s| by_key.get(&(parent, s))));
-        if let Some(&c) = hit {
-            f.role = Role::Sidecar;
-            f.clip = Some(c);
-        }
-    }
-    clips
-}
-
 static FFPROBE_CONF: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 static FFPROBE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
@@ -338,6 +301,21 @@ pub fn ffprobe_available() -> bool {
 
 /// Shown on screen and logged when ffprobe cannot be found.
 pub const FFPROBE_MISSING: &str = "ffprobe not found (not on PATH, no `ffprobe:` in magvault.conf, not in /usr/bin, /usr/local/bin, /snap/bin): frame rate, resolution, GOP and clip times are not read; project requirements cannot be checked. Install the ffmpeg package (sudo apt install ffmpeg) or set `ffprobe: <path>` in magvault.conf";
+
+/// What cannot be read for want of a tool, and how to get it: of a card, or of any (`None`).
+/// A card is not short of the tool for photos when it has none.
+pub fn missing_tools(of: Option<&Probe>) -> Vec<&'static str> {
+    let (photos, clips) = match of {
+        Some(p) => {
+            let photos = p.clips.iter().filter(|c| c.photo.is_some()).count();
+            (photos > 0, photos == 0 || p.clips.len() > photos)
+        }
+        None => (true, true),
+    };
+    let ffprobe = (clips && !ffprobe_available()).then_some(FFPROBE_MISSING);
+    let exiftool = (photos && !photos::exiftool_available()).then_some(photos::EXIFTOOL_MISSING);
+    ffprobe.into_iter().chain(exiftool).collect()
+}
 
 /// Fingerprint of a card's content: every file's relative path, size and mtime (seconds).
 /// The same card read again gives the same fingerprint; a card with new clips does not.
@@ -457,31 +435,35 @@ fn look(kv: &HashMap<String, String>, p: &str, look: &mut Look) {
 
 /// Probe a mag folder (Magvault's own `magcard.txt`, `ascmhl/`, `.magvault/` left out).
 pub fn probe_mag(root: &Path) -> Result<Probe> {
-    let files = walk(root)?;
-    let mut files: Vec<ProbedFile> = files
-        .into_iter()
-        .filter(|f| f.rel != "magcard.txt" && !f.rel.starts_with("ascmhl/") && !f.rel.starts_with(".magvault/"))
-        .collect();
-    let mut clips = classify(&mut files);
-    if ffprobe_available() {
-        for c in clips.iter_mut() {
-            c.info = ffprobe(&files[c.file].abs);
-        }
-    }
-    let total_bytes = files.iter().map(|f| f.size).sum();
-    Ok(Probe { root: root.to_path_buf(), files, clips, total_bytes })
+    let mut files = walk(root)?;
+    files.retain(|f| f.rel != "magcard.txt" && !f.rel.starts_with("ascmhl/") && !f.rel.starts_with(".magvault/"));
+    let clips = read_media(&mut files);
+    Ok(probed(root, files, clips))
 }
 
-pub fn probe(root: &Path, run_ffprobe: bool) -> Result<Probe> {
+/// Probe a card. `read`: what each clip and photo says of itself too, not their names alone.
+pub fn probe(root: &Path, read: bool) -> Result<Probe> {
     let mut files = walk(root)?;
-    let mut clips = classify(&mut files);
-    if run_ffprobe {
-        for c in clips.iter_mut() {
+    let clips = if read { read_media(&mut files) } else { classify(&mut files, &HashMap::new()) };
+    Ok(probed(root, files, clips))
+}
+
+fn probed(root: &Path, files: Vec<ProbedFile>, clips: Vec<Clip>) -> Probe {
+    let total_bytes = files.iter().map(|f| f.size).sum();
+    Probe { root: root.to_path_buf(), files, clips, total_bytes }
+}
+
+/// The clips and photos among `files`, each read for what it says of itself: photos with
+/// exiftool, clips with ffprobe. A file that is not there (a mag's, restored from its card
+/// alone) is not read.
+pub fn read_media(files: &mut [ProbedFile]) -> Vec<Clip> {
+    let mut clips = classify(files, &photos::read(files));
+    if ffprobe_available() {
+        for c in clips.iter_mut().filter(|c| c.photo.is_none() && files[c.file].abs.is_file()) {
             c.info = ffprobe(&files[c.file].abs);
         }
     }
-    let total_bytes = files.iter().map(|f| f.size).sum();
-    Ok(Probe { root: root.to_path_buf(), files, clips, total_bytes })
+    clips
 }
 
 /// Guess the camera profile: every `card_layout` folder present at the card root, and/or
@@ -676,27 +658,6 @@ format.duration=\"1.001000\"\nformat.tags.creation_time=\"2025-05-20T14:02:11.00
         assert_eq!(i.audio_channels.as_deref(), Some("2,1"));
         assert_eq!(i.duration_ms, Some(1001));
         assert!(i.creation_time.is_some());
-    }
-
-    fn pf(rel: &str) -> ProbedFile {
-        ProbedFile { rel: rel.into(), abs: PathBuf::from(rel), size: 1, mtime: 0, role: Role::Other, clip: None }
-    }
-
-    #[test]
-    fn sidecars_by_stem() {
-        let mut files = vec![
-            pf("DCIM/100GOPRO/GX010412.MP4"),
-            pf("DCIM/100GOPRO/GX010412.THM"),
-            pf("DCIM/100GOPRO/GX010412.LRV"),
-            pf("DCIM/101GOPRO/GX010412.THM"),
-            pf("INFO.TXT"),
-        ];
-        let clips = classify(&mut files);
-        assert_eq!(clips.len(), 1);
-        assert_eq!(files[1].role, Role::Sidecar);
-        assert_eq!(files[2].role, Role::Sidecar);
-        assert_eq!(files[3].role, Role::Other); // different folder
-        assert_eq!(files[4].role, Role::Other);
     }
 
     #[test]

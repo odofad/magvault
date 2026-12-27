@@ -18,6 +18,7 @@ SCRIPT lines (blank lines and # comments ignored):
     waitwith A | B  wait until one screen line contains A and also B as a whole token
                     (e.g. the Prepare confirmation names the drive that was picked)
     sleep SECONDS
+    close           close the terminal's window, as a person does (only `exit` may follow)
     exit CODE       wait for the program to end with CODE
 
 The terminal is 150x42; a small VT100 emulator keeps the screen, and `wait` searches the
@@ -35,7 +36,7 @@ import termios
 import time
 
 W, H = 150, 42
-CSI = re.compile(r"\x1b\[([0-?]*)[ -/]*([@-~])|\x1b\][^\x07]*\x07|\x1b[()][0-9A-Za-z]|\x1b[=>78]")
+CSI = re.compile(r"\x1b\[([0-?]*)[ -/]*([@-~])|\x1b\][^\x07]*\x07|\x1b[P_][^\x1b]*\x1b\\|\x1b[()][0-9A-Za-z]|\x1b[=>78]")
 
 
 class Screen:
@@ -136,6 +137,8 @@ def main():
     pid, fd = pty.fork()
     if pid == 0:
         os.environ["TERM"] = "xterm-256color"
+        for outer in ("TMUX", "TERM_PROGRAM"):  # of the terminal the test itself runs in
+            os.environ.pop(outer, None)
         # Without colour the pane in use shows in the characters: its border is double.
         os.environ["NO_COLOR"] = "1"
         # The splash is off, so a script is not held up; one that tests it sets the variable empty.
@@ -145,18 +148,21 @@ def main():
     os.kill(pid, signal.SIGWINCH)
     scr = Screen()
     status = None
+    closed = False
 
     def pump(timeout):
         """Read what arrives within `timeout`; True when something was read."""
         nonlocal status
         got = False
-        r, _, _ = select.select([fd], [], [], timeout)
+        r, _, _ = select.select([] if closed else [fd], [], [], timeout)
         if r:
             try:
                 data = os.read(fd, 65536)
             except OSError:
                 data = b""
             scr.feed(data.decode("utf-8", "replace"))
+            if b"\x1b[5n" in data:  # "are you well?": every terminal answers, this one draws no pictures
+                os.write(fd, b"\x1b[0n")
             got = bool(data)
         if status is None:
             p, st = os.waitpid(pid, os.WNOHANG)
@@ -260,6 +266,9 @@ def main():
             end = time.time() + float(arg)
             while time.time() < end:
                 pump(0.1)
+        elif word == "close":
+            os.close(fd)  # the program gets SIGHUP, and its terminal is gone
+            closed = True
         elif word == "exit":
             end = time.time() + 30
             while status is None:

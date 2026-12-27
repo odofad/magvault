@@ -25,6 +25,7 @@ pub mod gate;
 pub mod hash;
 pub mod hash_consts;
 pub mod health;
+pub mod heartbeat;
 pub mod imports;
 pub mod ingest;
 pub mod init;

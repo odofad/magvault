@@ -27,7 +27,7 @@ use crate::library::gate::{self as lib, LibraryVerb};
 use crate::log::Level;
 use crate::published::{parse_cameras, parse_projects, parse_requirements, ProjectRow, ServerCamera};
 use crate::ui::Ui;
-use crate::util::esc;
+use crate::util::{esc, human};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -48,6 +48,17 @@ pub enum ServerStatus {
     Ready,
     /// Gate up, committer down (the reason from the heartbeat).
     CommitterDown(String),
+}
+
+/// How a commit stands on the server: [`Transport::status`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Commit {
+    /// A [`crate::gate::CommitAnswer`], or `error: <reason>`.
+    pub state: String,
+    pub serve: ServerStatus,
+    /// While serve checks the upload: the bytes it has read, and all of them. None from an
+    /// older server.
+    pub read: Option<(u64, u64)>,
 }
 
 /// What the server says of itself: [`Transport::hello`].
@@ -398,12 +409,13 @@ impl Transport {
         Ok(())
     }
 
-    /// The commit state of `folder` and the committer state.
-    pub fn status(&self, folder: &str) -> Result<(String, ServerStatus)> {
+    /// How the commit of `folder` stands.
+    pub fn status(&self, folder: &str) -> Result<Commit> {
         let out = self.call(&format!("status {folder}"))?;
         let mut lines = out.lines();
         let st = lines.next().unwrap_or("").trim().to_string();
-        Ok((st, parse_serve(lines.next().unwrap_or(""))))
+        let serve = parse_serve(lines.next().unwrap_or(""));
+        Ok(Commit { state: st, serve, read: lines.next().and_then(parse_read) })
     }
 
     /// Wait until the server has verified and committed `folder`. Ctrl+C stops waiting (the
@@ -415,7 +427,7 @@ impl Transport {
         let mut down_since: Option<Instant> = None;
         loop {
             interrupt::check()?;
-            let (st, serve) = self.status(folder)?;
+            let Commit { state: st, serve, read } = self.status(folder)?;
             use crate::gate::CommitAnswer;
             match st.parse::<CommitAnswer>() {
                 Ok(CommitAnswer::Committed) => return Ok(()),
@@ -453,10 +465,12 @@ impl Transport {
                 crate::bail!("no answer from the server for {folder} after 6 hours; it stays pending");
             }
             if last_note.elapsed() > Duration::from_secs(30) {
-                ui.say(&format!("waiting for the server to verify {folder} ({st}) …"));
+                let how_far = read.map_or(st.clone(), |(done, all)| format!("{} of {}", human(done), human(all)));
+                ui.say(&format!("waiting for the server to verify {folder} ({how_far}) …"));
                 last_note = Instant::now();
             }
-            crate::out::send(crate::out::Msg::Progress { label: format!("server {st}"), done: 0, total: 0 });
+            let (done, total) = read.unwrap_or_default();
+            crate::out::send(crate::out::Msg::Progress { label: format!("server {st}"), done, total });
             sleep_checked(Duration::from_secs(2))?;
         }
     }
@@ -578,6 +592,12 @@ pub fn parse_serve(line: &str) -> ServerStatus {
     }
 }
 
+/// `<bytes read> <bytes in all>`, the third line of the gate's `status`.
+fn parse_read(line: &str) -> Option<(u64, u64)> {
+    let (done, all) = line.trim().split_once(' ')?;
+    Some((done.parse().ok()?, all.parse().ok()?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -623,6 +643,7 @@ mod tests {
     #[test]
     fn committer_line_decides_ready() {
         assert_eq!(parse_serve("serve alive"), ServerStatus::Ready);
+        assert_eq!((parse_read("5 20"), parse_read(""), parse_read("5")), (Some((5, 20)), None, None));
         assert_eq!(
             parse_serve("serve down: no heartbeat for 40 s"),
             ServerStatus::CommitterDown("no heartbeat for 40 s".into())

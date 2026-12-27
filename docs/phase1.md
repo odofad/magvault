@@ -17,7 +17,7 @@ same order.
 ## Build
 
 ```sh
-sudo apt install build-essential libsqlite3-dev rsync ffmpeg openssh-client   # client and server
+sudo apt install build-essential libsqlite3-dev rsync ffmpeg libimage-exiftool-perl openssh-client   # client and server
 sudo apt install openssh-server                                                # server (rrsync ships with rsync ≥ 3.2.4)
 # cargo needs crates.io access once to fetch ratatui (the only dependency); Cargo.lock pins it.
 # Update the server before the clients (a new client needs the gate's committer line).
@@ -130,7 +130,8 @@ PLAN.md "Client ↔ server status". `magvault serve` writes a heartbeat
 (`mags/.incoming/.results/serve.alive`: `alive <time> <pid> <state>` every 2 s, `stopped
 <time>` when it stops). The gate's `ping` (and `status`) add a second line, `serve
 alive` or `serve down: <why>` (heartbeat older than 10 s, stopped, never started). The
-client calls the server **ready** only on `serve alive`; gate up with serve down is
+client calls the server **ready** only on `serve alive`; while serve reads an upload for its
+check, `status` adds a third line, `<bytes read> <bytes in all>`, which the screens show. Gate up with serve down is
 **server up, committer down**, never "reachable"; no answer is **offline**. The
 dashboard, Ingest and `magvault projects` use the same check.
 
@@ -353,7 +354,8 @@ queued 320p job with its clips listed in `encoder_job_clips`, rename into `mags/
 which the client can read but not write, so a client cannot forge "committed". A failed
 upload is deleted from the spool and reported; the client copy stays pending.
 
-`magvault sync` re-verifies the local copy against the stored SHA-256 before sending, and
+`magvault sync` re-verifies the local copy against the stored SHA-256 before sending
+(`ingest` does not: it has just read its copy for the check), and
 marks a mag synced (set) or removes it (staging) only after the server answered
 `committed`.
 

@@ -72,7 +72,7 @@ pub fn read(p: &Probe) -> CardSays {
         out.gamma.extend(item(&xml, "CaptureGammaEquation").map(gamma_name));
         out.gamut.extend(item(&xml, "CaptureColorPrimaries").map(gamut_name));
     }
-    out.clips = p.clips.iter().map(|c| Kind::of(&p.files[c.file].rel, &c.info)).collect();
+    out.clips = p.clips.iter().filter(|c| c.photo.is_none()).map(|c| Kind::of(&p.files[c.file].rel, &c.info)).collect();
     out
 }
 

@@ -64,7 +64,7 @@ fn the_search_lists_the_mags_found_with_their_project_and_matching_clips() {
         name: "2025_05_17_Bamba_Cutaways_FX6_Mag01".into(),
         project_id: fixtures::P.into(),
         matched: 2,
-        clips: 3,
+        held: crate::cliplog::Held::of(3, 0),
     }];
     for (w, h) in [(120, 36), (150, 42)] {
         let s = screen(&a, w, h);

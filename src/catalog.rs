@@ -215,7 +215,7 @@ fn load_logging(db: &Db, lists: &Lists, mag_id: &str, mag_location: &str) -> Res
     let clips = crate::mag::store::mag_logs(db, mag_id)?;
     let row = |(c, log): &(crate::mag::store::Clip, crate::cliplog::ClipLog)| {
         let slow = log.slow_motion.is_slow(crate::probe::slowed(c.recorded_fps.as_deref(), c.fps.as_deref()));
-        let name = clip_name(log, c.number, mag_location, lists);
+        let name = clip_name(log, c.kind(), c.number, mag_location, lists);
         lists.card_row(&c.relative_path, name, log, if slow { SlowOnCard::Yes } else { SlowOnCard::No })
     };
     let logging = clips.iter().filter(|(_, log)| !log.is_blank()).map(row).collect();

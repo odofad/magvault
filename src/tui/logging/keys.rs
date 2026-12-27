@@ -4,7 +4,7 @@
 
 use super::player::Press;
 use super::{Ask, Do, Logbook, Pane, Pick, Place, SaveState, Typing};
-use crate::cliplog::{ClipType, Field, Size, Value};
+use crate::cliplog::{Field, Kind, Size, Value};
 use crate::projects::{Request, RequestAction};
 use crate::tui::input::cycle_in;
 use crate::tui::nav;
@@ -13,6 +13,20 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 const NO_PLAYER: &str = "No player on the server: loggers play the proxies on a client";
 const PANES: [Pane; 4] = [Pane::Mags, Pane::Clips, Pane::Mag, Pane::Form];
+
+/// The playing keys of a clip.
+fn playing(c: char) -> Option<Press> {
+    Some(match c {
+        ' ' => Press::Toggle,
+        'j' => Press::Back,
+        'k' => Press::Stop,
+        'l' => Press::Forward,
+        '[' => Press::Jump(-5),
+        ']' => Press::Jump(5),
+        '.' => Press::Sound,
+        _ => return None,
+    })
+}
 
 /// Send these and go on; nothing to do when there are none.
 fn send(reqs: Vec<Request>) -> Option<Do> {
@@ -56,13 +70,14 @@ impl Logbook {
         }
         match k.code {
             KeyCode::Esc => self.esc(),
+            KeyCode::Tab | KeyCode::BackTab if self.closer => None,
             KeyCode::Tab => self.pane(1),
             KeyCode::BackTab => self.pane(-1),
             KeyCode::Up | KeyCode::Down if k.modifiers.contains(KeyModifiers::SHIFT) => send(self.mark_run(k.code)),
             c if nav::moves(c) => self.go(nav::by(c)),
             KeyCode::Enter => self.enter(),
-            KeyCode::Left => self.play(Press::Step(-1)),
-            KeyCode::Right => self.play(Press::Step(1)),
+            KeyCode::Left => self.side(-1),
+            KeyCode::Right => self.side(1),
             KeyCode::Char(c) => self.letter(c),
             _ => None,
         }
@@ -72,6 +87,14 @@ impl Logbook {
         match self.place {
             Place::Server => self.say(NO_PLAYER),
             Place::Client => Some(Do::Play(p)),
+        }
+    }
+
+    /// `←` `→`: a frame of a clip; a burst's photos, or the photo beside the large one.
+    fn side(&mut self, d: i32) -> Option<Do> {
+        match self.kind() {
+            Kind::Video => self.play(Press::Step(d.into())),
+            Kind::Photo => send(self.sideways(d)),
         }
     }
 
@@ -104,6 +127,12 @@ impl Logbook {
     }
 
     fn letter(&mut self, c: char) -> Option<Do> {
+        match (self.kind(), playing(c)) {
+            (Kind::Video, Some(p)) => return self.play(p),
+            (Kind::Photo, Some(Press::Toggle)) => return self.look(),
+            // There is nothing to play: `l` is a type there, the others are no keys.
+            _ => {}
+        }
         match c {
             'n' => self.next(),
             'c' => self.complete(),
@@ -113,13 +142,6 @@ impl Logbook {
                 self.open_edit(if mag { Typing::MagNote } else { Typing::ClipNote });
                 None
             }
-            ' ' => self.play(Press::Toggle),
-            'j' => self.play(Press::Back),
-            'k' => self.play(Press::Stop),
-            'l' => self.play(Press::Forward),
-            '[' => self.play(Press::Jump(-5)),
-            ']' => self.play(Press::Jump(5)),
-            '.' => self.play(Press::Sound),
             'u' => self.release(),
             'y' => send(self.take_offered()),
             'i' if self.pane == Pane::Mags => self.open_preview(),
@@ -131,15 +153,16 @@ impl Logbook {
     /// The keys that set a clip's values: in the clips and in the clip's pane.
     fn value_key(&mut self, c: char) -> Vec<Request> {
         let l = self;
-        if let Some(t) = ClipType::ALL.iter().find(|t| t.key() == c) {
-            return l.set_all(vec![Value::Type(Some(*t))]);
+        if let Some(t) = l.kind().type_on(c) {
+            return l.set_all(vec![Value::Type(Some(t))]);
         }
         if let Some(s) = Size::of_digit(c) {
             return l.set_all(vec![Value::Size(Some(s))]);
         }
+        let video = l.kind() == Kind::Video;
         match c {
-            's' => l.open_picker(Pick::Movements),
-            'z' if l.clip().is_some() => return l.turn_slow_motion(),
+            's' if video => l.open_picker(Pick::Movements),
+            'z' if video && l.clip().is_some() => return l.turn_slow_motion(),
             'h' => l.open_picker(Pick::People),
             'a' => l.open_picker(Pick::Animals),
             'g' => l.open_picker(Pick::Location),
@@ -148,28 +171,21 @@ impl Logbook {
                 l.ask = Ask::Rating;
                 l.note = Some("Rating: 1 to 5, 0 clears".into());
             }
-            'm' => {
-                if let Some(id) = l.clip().map(|c| c.id.clone()) {
-                    if !l.marked.remove(&id) {
-                        l.marked.insert(id);
-                    }
-                }
-            }
+            'm' => l.turn_mark(),
             _ => {}
         }
         Vec::new()
     }
 
-    /// `Shift+↑↓`: mark this clip and the next one.
+    /// `Shift+↑↓`: mark this row and the next one.
     fn mark_run(&mut self, to: KeyCode) -> Vec<Request> {
         let l = self;
         if l.pane != Pane::Clips {
             return Vec::new();
         }
-        l.marked.extend(l.clip().map(|c| c.id.clone()));
-        let i = if to == KeyCode::Up { l.csel.saturating_sub(1) } else { l.csel + 1 };
-        let out = l.select_clip(i);
-        l.marked.extend(l.clip().map(|c| c.id.clone()));
+        l.marked.extend(l.ids_under_cursor());
+        let out = l.move_by(nav::by(to));
+        l.marked.extend(l.ids_under_cursor());
         out
     }
 
@@ -186,11 +202,12 @@ impl Logbook {
                 let (reqs, load) = l.select_mag(step(l.msel, l.data.mags.len()));
                 (!reqs.is_empty() || load.is_some()).then_some(Do::Send(reqs, load))
             }
-            Pane::Clips => send(l.select_clip(step(l.csel, l.open.clips.len()))),
+            Pane::Clips => send(l.move_by(d)),
             Pane::Mag => None,
             Pane::Form => {
-                let at = Field::ALL.iter().position(|f| *f == l.field).unwrap_or(0);
-                l.field = Field::ALL[step(at, Field::ALL.len())];
+                let fields = l.fields();
+                let at = fields.iter().position(|f| *f == l.field).unwrap_or(0);
+                l.field = fields[step(at, fields.len())];
                 None
             }
         }
@@ -203,7 +220,10 @@ impl Logbook {
             Pane::Clips => return send(l.accept()),
             Pane::Mag => l.open_picker(Pick::Operator),
             Pane::Form => match l.field {
-                Field::Type => return l.say("The type has its own keys: i p w b e o t"),
+                Field::Type => {
+                    let keys: Vec<String> = l.kind().types().iter().map(|t| t.key().to_string()).collect();
+                    return l.say(&format!("The type has its own keys: {}", keys.join(" ")));
+                }
                 Field::Size => return l.say("The size is on 1 to 5"),
                 Field::Movements => l.open_picker(Pick::Movements),
                 Field::People => l.open_picker(Pick::People),
@@ -228,10 +248,10 @@ impl Logbook {
             // Its clips are being read.
             return None;
         }
-        let Some(i) = l.next_unlogged_mag() else { return l.say("Every clip of every mag is logged") };
+        let Some(i) = l.next_unlogged_mag() else { return l.say("Every mag here is logged") };
         let (reqs, load) = l.select_mag(i);
         (l.pane, l.to_unlogged) = (Pane::Clips, true);
-        l.note = Some("The mag before is all logged: this is the next one with clips to log".into());
+        l.note = Some("The mag before is all logged: this is the next one to log".into());
         Some(Do::Send(reqs, load))
     }
 
@@ -244,10 +264,7 @@ impl Logbook {
             return self.say("The mag is complete already: v opens it again");
         }
         if open > 0 {
-            return self.say(&format!(
-                "{clips} still to log: n goes to the next one",
-                clips = crate::util::count(open, "clip")
-            ));
+            return self.say(&format!("{} still to log: n goes to the next one", self.held().some(open)));
         }
         let mut reqs = self.leave_clip();
         reqs.extend(self.mag_request(RequestAction::LogComplete));
@@ -269,9 +286,12 @@ impl Logbook {
         Some(Do::Confirm(Question { text, yes: "open it again", reqs }))
     }
 
-    /// `Esc`: the marks go; without any, back to the mag list, and from there to the
+    /// `Esc`: back from the large picture; the marks go; without any, back to the mag list, and from there to the
     /// dashboard. The mag card is written on the way.
     fn esc(&mut self) -> Option<Do> {
+        if self.closer {
+            return self.look();
+        }
         if !self.marked.is_empty() {
             self.marked.clear();
             return None;
@@ -441,7 +461,7 @@ mod tests {
         press(&mut a, &[ch('b'), ch('2'), key(KeyCode::Esc)]);
         a.log.data.mags[1].mag.clips = 2;
         assert!(press(&mut a, &[ch('n')]).is_empty());
-        assert!(both(&a)[0].contains("Every clip of every mag is logged"), "{}", both(&a)[0]);
+        assert!(both(&a)[0].contains("Every mag here is logged"), "{}", both(&a)[0]);
     }
 
     #[test]

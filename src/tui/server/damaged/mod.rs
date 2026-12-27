@@ -91,7 +91,7 @@ impl App {
         let why = match step {
             _ if self.producer => "the admin (magvault) puts files back",
             Step::Look => "Magvault is comparing its files; wait for it",
-            Step::Put => "the good files are being put back; wait for it",
+            Step::Put => "it is being mended; wait for it",
             Step::Mended => "it is mended; there is nothing to do",
             Step::Looked => return self.damaged_mag(),
         };

@@ -169,9 +169,9 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
     // The server's short names: a card named here says what the server's screens say (D2).
     client::with_server_short_names(cc, &mut cams);
     let probe = ingest::probe_source(&src, ui)?;
-    if !crate::probe::ffprobe_available() {
-        log.warn("ingest", crate::probe::FFPROBE_MISSING);
-        crate::client::queue_issue(cc, Level::Warn, crate::probe::FFPROBE_MISSING);
+    for missing in crate::probe::missing_tools(Some(&probe)) {
+        log.warn("ingest", missing);
+        crate::client::queue_issue(cc, Level::Warn, missing);
     }
     let mut d = ingest::choose_details(&a.base, &probe, &cams, &src)?;
     let t_online = if online { transport.as_ref() } else { None };
@@ -436,7 +436,7 @@ impl Ingest<'_> {
             let sent = match local {
                 // Sent by the other one between the copy and our turn.
                 Some(_) if crate::client::staging::synced(&cc.staging).contains(folder) => Ok(()),
-                Some(dir) => sync::send(t, cc, dir, folder, ui),
+                Some(dir) => sync::send_fresh(t, cc, dir, folder, ui),
                 None => send_direct(t, cc, self.probe, m, &self.d.cam, self.extras, ui),
             };
             match sent {
@@ -506,10 +506,10 @@ impl Ingest<'_> {
                     Level::Info,
                     "ingest",
                     &format!(
-                        "Mag {folder} ingested on client ({}) · {} files, {} clips · project {}",
+                        "Mag {folder} ingested on client ({}) · {}, {} · project {}",
                         human(probe.total_bytes),
-                        probe.files.len(),
-                        probe.clips.len(),
+                        crate::util::count(probe.files.len(), "file"),
+                        crate::cardinfo::summarize(probe).media(),
                         self.project.name()
                     ),
                     &[],

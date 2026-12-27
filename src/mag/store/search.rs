@@ -1,6 +1,7 @@
 //! What the Library's basic search reads (PLAN.md D35): every mag with the words it is
 //! known by, and every clip with what Logging holds. The matching is `library::search`.
 
+use crate::cliplog::Kind;
 use crate::db::{Db, FromRow, NamedRow};
 use crate::error::Result;
 
@@ -36,6 +37,7 @@ impl FromRow for SearchMag {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchClip {
     pub mag_id: String,
+    pub kind: Kind,
     /// Type, size, movements, location, description and notes, newline-separated.
     pub text: String,
     pub people: Vec<String>,
@@ -52,7 +54,13 @@ impl FromRow for SearchClip {
         let ids = |c: &str| -> Result<Vec<String>> {
             Ok(r.opt_text(c)?.unwrap_or_default().lines().map(str::to_string).collect())
         };
-        Ok(SearchClip { mag_id: r.text("mag_id")?, text, people: ids("people")?, animals: ids("animals")? })
+        Ok(SearchClip {
+            mag_id: r.text("mag_id")?,
+            kind: r.parse("kind")?,
+            text,
+            people: ids("people")?,
+            animals: ids("animals")?,
+        })
     }
 }
 
@@ -76,7 +84,7 @@ pub fn search_mags(db: &Db) -> Result<Vec<SearchMag>> {
 /// A database error.
 pub fn search_clips(db: &Db) -> Result<Vec<SearchClip>> {
     db.query_as(
-        "SELECT c.mag_id, c.clip_type, c.shot_size, c.location, c.description,
+        "SELECT c.mag_id, c.kind, c.clip_type, c.shot_size, c.location, c.description,
                 (SELECT GROUP_CONCAT(m.movement, char(10)) FROM clip_movements m WHERE m.clip_id = c.id) AS movements,
                 (SELECT GROUP_CONCAT(n.text, char(10)) FROM notes n WHERE n.clip_id = c.id) AS notes,
                 (SELECT GROUP_CONCAT(p.person, char(10)) FROM clip_people p WHERE p.clip_id = c.id) AS people,

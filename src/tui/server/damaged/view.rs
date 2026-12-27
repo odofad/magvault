@@ -112,7 +112,11 @@ fn copy_lines(app: &App, m: &Damaged, w: usize) -> Vec<Line<'static>> {
         Step::Put => {
             let from =
                 m.copies.iter().find(|c| c.source == m.damage.source).map_or(m.damage.source.clone(), copy_in_text);
-            l.extend(marked(NOW, good(), &format!("The good files are being put back from {from}."), w));
+            let what = match m.damaged() {
+                0 => "The server's record is being put right. No file is touched.".to_string(),
+                _ => format!("The good files are being put back from {from}."),
+            };
+            l.extend(marked(NOW, good(), &what, w));
             l.push(Line::raw(""));
             l.push(progress(m.damage.percent, 30, ""));
             l.push(Line::raw(""));

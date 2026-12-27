@@ -4,7 +4,7 @@ The design, the decisions and the roadmap. Builds on the README and NOTES.md; `d
 
 ## Decisions at a glance
 
-Every decision (D1–D66, in "Decisions 2026-12-12" below) and where it stands on 26 December 2026. **Built** means in the code; a phase means decided and waiting for it; **moved out** means a sister project's (`docs/project-scope-features.md` in `odofad/MagStudio`).
+Every decision (D1–D67, in "Decisions 2026-12-12" below) and where it stands on 26 December 2026. **Built** means in the code; a phase means decided and waiting for it; **moved out** means a sister project's (`docs/project-scope-features.md` in `odofad/MagStudio`).
 
 | D | What | Stands |
 |---|---|---|
@@ -48,7 +48,7 @@ Every decision (D1–D66, in "Decisions 2026-12-12" below) and where it stands o
 | D37 | Location, camera (and kind) in the mag folder name | Phase 7, closed 22 December |
 | D38 | Samba: only the export drop folder | built (Phase 8a); tested on hardware 25 December |
 | D39 | Logging: the absolutes | built (Phase 8); its last step waits for a hardware test |
-| D40 | Photos | Phase 8b |
+| D40 | Photos | built (Phase 8b) |
 | D41 | The client dumps and logs | built (Phase 8); the real MagPlay not tried yet |
 | D42 | Inboxes in the event folder, request v2, lists for clients | built (Phase 8a; the lists for clients with Phase 8) |
 | D43 | Test stages | in effect |
@@ -75,6 +75,7 @@ Every decision (D1–D66, in "Decisions 2026-12-12" below) and where it stands o
 | D64 | The user workflows: what the owner settled | decided 26 December; "Ready for the field" built the same day; the rest with 8b, Phase 9 and Phase 10 |
 | D65 | The look of the screens | decided 26 December, reviewed 27 December; built |
 | D66 | A cold mag back with one key, and the damaged mag screen | decided 27 December, in alpha; drawn and reviewed on Forgejo issue 53 |
+| D67 | The one window on a desktop: it fills the screen, and closing it ends everything safely | decided 27 December. Closing is built; the window itself comes with the package (Phase 9) |
 
 ## Goal
 
@@ -2763,6 +2764,14 @@ From the workflow planner's proposals (Forgejo issues 33 to 36). Each is built w
 - Every photo is logged before its mag is Complete, as with video.
 - On a closed burst a rating goes to all its photos; picks are rated inside the opened burst.
 - A photo mag says "Photographer" where a video mag says "Camera operator".
+- From the designer's review (27 December 2026; the drawings are `docs/mockups/logging-photos.md`):
+  - One layout, with the large picture; Space shows it on the whole screen, and every logging key works there.
+  - The types keep the letter of their word on a photo (`l` Landscape, `b` Detail). A value goes only to the kind under the cursor, also when clips and photos are marked together, and the screen says what was left.
+  - Every count is in photos; a burst adds all its photos.
+  - No filter for clips or photos.
+  - The terminal itself is asked what it can draw, through SSH too. Without pictures there are half blocks, and no warning.
+- Settled by the builder: a burst is open while the cursor is in it, and closes behind it. Photos are read with exiftool, which the package depends on; without it they are still copied, checked and logged, by their names and without bursts. A picture is made only where the cursor rests, so a long list can be run through.
+- Photos that were kept as "other" files before this become photos of their mag by themselves, when serve starts and the mag is on the server. They are numbered after its last clip, so no number changes, and a mag that was Complete stays so.
 
 **Projects (issue 35)**
 - A project keeps one frame rate. A card at a double of it meets the project without a warning (25: 50 and 100; 30: 60 and 120). Any other rate is still ingested, with the warning.
@@ -2823,8 +2832,16 @@ Two screens take the last typed commands for footage away from the admin. The dr
   | is on neither list | not from the card | nothing; it is named and left where it is |
 
   **A copy of a file is good only when it matches both lists**, never because it equals another copy. A copy that matches one of them shows that the lists disagree: nothing is offered. When the mag's own MHL is gone or does not match its chain file, the MHL beside the copy takes its place.
-- **A wrong record** (added after the test of 27 December, where the only way out was to put an old database back). The file is good and the catalogue is what is wrong, by the card's own list. Enter puts the size and SHA-256 of that file in the catalogue right, after one question, when a docked zmag holds a copy that matches the card's list too. A snapshot does not count: it holds the server's own file, not a second one. Without such a zmag nothing is offered. It never happens by itself, not when a zmag is docked either. No file is touched; the log names each file with its new SHA-256.
+- **A wrong record** (added after the test of 27 December, where the only way out was to put an old database back). The file is good and the catalogue is what is wrong, by the card's own list. Enter puts the size and SHA-256 of that file in the catalogue right, after one question, when a docked zmag holds a copy that matches the card's list too. A snapshot does not count: it holds the server's own file, not a second one. Without such a zmag nothing is offered. It never happens by itself, not when a zmag is docked either. No file is touched; the log names each file with its new SHA-256. The owner agreed to this rule on 27 December 2026.
 - **How it is put back.** By serve, after one question and without a password. The good file is copied beside the damaged one under another name, written out to the drive, read back and hashed; only then is the damaged file moved aside and the new one given its name. From a snapshot it is a copy of that one file, never a rollback. The damaged files wait outside the mag's folder, on the same dataset, until the whole mag has checked out.
 - **While a mag is damaged** it is not exported, not copied to a zmag, and not deleted from the server or a zmag. It can still be logged. The snapshots of the mags stay too, those the nightly run would remove among them: the good files may be only there. A pool with errors is said first, above the copies. There is an event when damage is found and one when the mag is mended, and a command does what the screen does.
 - **The card's own list is checked with the mag** (added after the test of 27 December): a list that is missing, or not the one its chain file names, is an integrity problem like a damaged file, and is put back like one.
 - **Making room when the server fills** stays after alpha.
+
+### D67. The one window on a desktop (decided 2026-12-27)
+
+Tried on an ordinary Ubuntu desktop, 27 December 2026: Magvault on the left and MagPlay on the right, in one window, draws well there. The owner on how it opens: "full screen or the terminal x click".
+
+- **It fills the screen**, on a person's own computer as on one that only dumps and logs. The way out is Magvault's own `q`. On a person's own computer `q` leaves at once; "Log out / Shut down" is asked only where nothing is behind Magvault.
+- **Closing the window any other way** (a × click, Alt+F4, the dock, logging out, a dropped SSH session) is as safe as `q`. The step that runs is stopped as an abort stops it, and waited for: nothing half copied is counted as a mag or left behind, and the log says what was stopped. The player ends with Magvault. What was entered in Logging was saved as it was entered; only text still being typed is lost.
+- **The package** brings the layout, which ends itself when its window goes, the name "Magvault" and the rhino for the dock, and a font with which 120 columns fit beside the player on 1920 x 1080. Nobody sets any of it (Phase 9).

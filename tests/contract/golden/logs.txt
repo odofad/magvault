@@ -1,9 +1,9 @@
 cli: INFO   fieldset  Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> copied to field set FIELD-B master and slave (pending)
 cli: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> copied to local staging (380.0 KB)
-cli: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · project Field
+cli: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · 1 photo · project Field
 cli: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> copied to local staging (380.0 KB)
-cli: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · project Dusk
-cli: INFO   ingest    Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · project Field
+cli: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · 1 photo · project Dusk
+cli: INFO   ingest    Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · 1 photo · project Field
 cli: INFO   project   Job card of Field: Field now requires 25 fps · HD · long-GOP
 cli: INFO   project   temp project Dawn created (requires 50 fps · HD)
 cli: INFO   project   temp project Dawn edited: name Dawn2, requires 25 fps · HD
@@ -30,7 +30,7 @@ cli: WARN   settings  not saved: "server_user" is not a client setting
 srv:   size differs from manifest: INFO.TXT (8 vs 10 bytes)
 srv: ERROR  system    Integrity problem in mag 20250520_E2E-Field_A7SIII_mixed_<UUID>
 srv: INFO   database  copied to <W>/srv/db/backups/magvault-<TODAYC>-<HHMMSS>-day.sqlite
-srv: INFO   encoder   320p proxy job queued for 20250520_E2E-Field_A7SIII_mixed_<UUID> (2 clips, profile default-320p)
+srv: INFO   encoder   320p proxy job queued for 20250520_E2E-Field_A7SIII_mixed_<UUID> (2 clips · 1 photo, profile default-320p)
 srv: INFO   encoder   encoder-pause by <USER>: encoder queue paused (a running job finishes; no new job starts)
 srv: INFO   encoder   encoder: CPU · default-320p (encoder: cpu in magvault.conf)
 srv: INFO   encoder   job-cancel by <USER>: custom job <ID8> for 20250520_E2E-Field_A7SIII_mixed_<UUID> cancelled
@@ -76,10 +76,10 @@ srv: INFO   export    full check of 20250522_E2E-Field_A7SIII_mixed_<UUID> in Cu
 srv: INFO   export    full check of 20250523_E2E-Field_A7SIII_mixed_<UUID> in Cuts: every file's hash
 srv: INFO   export    full check of 20250523_E2E-Field_A7SIII_mixed_<UUID> in Cuts: every hash is right (6 files)
 srv: INFO   health    20250520_E2E-Field_A7SIII_mixed_<UUID> checks out again: every hash is right
-srv: INFO   ingest    Mag 20250520_E2E-Field_A7SIII_mixed_<UUID> ingested (380.0 KB) · 6 files, 2 clips · project Field
-srv: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
-srv: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Dusk
-srv: INFO   ingest    Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · project Field
+srv: INFO   ingest    Mag 20250520_E2E-Field_A7SIII_mixed_<UUID> ingested (380.0 KB) · 6 files, 2 clips · 1 photo · project Field
+srv: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · 1 photo · project Field
+srv: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · 1 photo · project Dusk
+srv: INFO   ingest    Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · 1 photo · project Field
 srv: INFO   keys      key-add by <USER>: client key cart-a added (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A)
 srv: INFO   keys      key-revoke by <USER>: client key cart-a revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
 srv: INFO   keys      key-revoke by <USER>: reader key cuda revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in

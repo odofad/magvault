@@ -149,7 +149,7 @@ wait_job "$J320" done
 # Every mag's 320p job again (PLAN.md D53): asked first, then all of them, a proxy at a time.
 expect_fail "requeue --all-320p without a yes" "add --yes to go ahead" ms encoder requeue --all-320p
 expect_fail "requeue: a job and --all-320p" "not both" ms encoder requeue "${J320:0:8}" --all-320p --yes
-grep -qE "^[0-9]+ 320p jobs?, [0-9]+ clips? queued again, after every other job" <<<"$(ms encoder requeue --all-320p --yes)" || fail "requeue --all-320p"
+grep -qE "^[0-9]+ 320p jobs?, .+ queued again, after every other job" <<<"$(ms encoder requeue --all-320p --yes)" || fail "requeue --all-320p"
 wait_idle
 [ "$(job_status "$J320")" = done ] && [ "$(sql "select attempts from encoder_jobs where id='$J320'")" = 3 ] || fail "requeue --all-320p: $J320 encoded again"
 [ -f "$P/C0001.MP4.mp4" ] || fail "requeue --all-320p: the proxy is there"
@@ -172,6 +172,9 @@ echo "magplay: $REPO/tests/fake-bin/magplay" >> "$CCFG/magvault.conf"
 cat > "$W/play.script" <<'TUI'
 wait g  Logging
 send g
+wait ▀
+send \r
+down
 wait proxy ready · paused · 0:00 / 0:40 · CH1 CH2 · 8 channels
 send ]
 wait paused · 0:05 / 0:40
@@ -181,6 +184,8 @@ send k
 wait paused · 0:05
 send .
 wait · CH1 · 8 channels
+send \e
+wait Enter opens the mag
 send \e
 wait g  Logging
 send q

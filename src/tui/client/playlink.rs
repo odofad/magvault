@@ -6,12 +6,14 @@
 use super::app::{App, Screen};
 use super::fetchlink::{self, Heard};
 use crate::client::proxies::{Cache, Step, Want};
+use crate::cliplog::Kind;
 use crate::config::{ClientConfig, Playing};
 use crate::log::Log;
 use crate::player::{Command, Event, Fault, Key, Keys, News, Player, PROTOCOL};
 use crate::projects::Request;
 use crate::tui::logging::player::{Deck, Press, Proxy, Running};
 use crate::tui::logging::Pane;
+use crate::tui::picture::Over;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::collections::BTreeMap;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -200,7 +202,11 @@ impl PlayLink {
         let clip = l.clip().map(|c| c.id.clone()).unwrap_or_default();
         let rel = l.open.proxies.get(&clip).cloned();
         let title = l.mag().zip(l.clip()).map(|(m, c)| c.name(&m.mag, &l.data.lists)).unwrap_or_default();
-        let keys = if l.at_rest() && !popup { Keys::Playing } else { Keys::None };
+        let photo = l.kind() == Kind::Photo;
+        // A photo is not played: the window is empty, and its keys all come here.
+        let keys = if l.at_rest() && !popup && !photo { Keys::Playing } else { Keys::None };
+        let picture = rel.as_ref().filter(|r| photo && self.cache.has(r)).map(|r| self.cache.file(r));
+        l.show_picture(picture, if popup { Over::Something } else { Over::Nothing });
         if clip != self.clip {
             (self.clip, self.since, self.played) = (clip, Instant::now(), false);
             l.deck.note = None;
@@ -226,7 +232,7 @@ impl PlayLink {
             self.keys = keys;
             self.ask(d, &Command::Keys(keys));
         }
-        self.show(d, rel, title);
+        self.show(d, rel.filter(|_| !photo), title);
         self.autoplay(d);
     }
 

@@ -1,8 +1,8 @@
 //! The Logging screen's clip pane: the selected clip's fields, or what the marked clips have
 //! in common, with an earlier clip's values in grey where they are suggested.
 
-use super::{Edit, Logbook, Pane, SaveState, Typing};
-use crate::cliplog::{clip_name, ClipLog, ClipType, Field, Movement, Note, Size, SlowMotion, Value};
+use super::{ClipRow, Edit, Logbook, Pane, SaveState, Typing};
+use crate::cliplog::{clip_name, ClipLog, Field, Kind, Movement, Note, Size, SlowMotion, Value};
 use crate::tui::input::{text_box, Focus};
 use crate::tui::look;
 use crate::tui::widgets::{bold, chosen, dim, good, needs_look, needs_look_rows, pane, wrap};
@@ -46,7 +46,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, l: &Logbook) {
         lines.push(Line::styled("Pick a mag, then a clip.", dim()));
     } else {
         let c = Clip::of(l);
-        heading(&mut lines, l, &c, w);
+        heading(&mut lines, l, &c, w, LABEL);
         shot(&mut lines, l, &c, shape);
         gap(&mut lines, shape);
         subjects(&mut lines, l, &c, shape);
@@ -67,7 +67,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, l: &Logbook) {
 }
 
 /// The save state at the pane's foot: one line, or the whole reason of a failure.
-fn save_state(l: &Logbook, w: usize) -> Vec<Line<'static>> {
+pub(super) fn save_state(l: &Logbook, w: usize) -> Vec<Line<'static>> {
     let (text, style) = match &l.save {
         SaveState::Saved => ("saved ✓ as you go · Ctrl+Z undoes the last change", good()),
         SaveState::Saving if l.leaving => ("saving … then back to the dashboard", dim()),
@@ -79,13 +79,13 @@ fn save_state(l: &Logbook, w: usize) -> Vec<Line<'static>> {
 }
 
 /// What the pane shows: the logging, and what an earlier clip suggests for it.
-struct Clip {
-    log: ClipLog,
-    suggested: Vec<Value>,
+pub(super) struct Clip {
+    pub(super) log: ClipLog,
+    pub(super) suggested: Vec<Value>,
 }
 
 impl Clip {
-    fn of(l: &Logbook) -> Clip {
+    pub(super) fn of(l: &Logbook) -> Clip {
         Clip { log: l.shown(), suggested: l.suggested().map(|(_, v)| v).unwrap_or_default() }
     }
 
@@ -97,7 +97,7 @@ impl Clip {
     }
 
     /// A field's value to show, and whether it is only suggested.
-    fn value(&self, f: Field) -> (Value, Style) {
+    pub(super) fn value(&self, f: Field) -> (Value, Style) {
         match self.suggested.iter().find(|v| v.field() == f) {
             Some(v) => (v.clone(), dim().add_modifier(Modifier::ITALIC)),
             None => (self.log.value(f), bold()),
@@ -119,7 +119,7 @@ fn label(l: &Logbook, f: Field, text: &str) -> Span<'static> {
 }
 
 /// The value's text. One that is only suggested is in brackets: `(Wide?)` is not saved.
-fn shown(c: &Clip, f: Field, text: String) -> String {
+pub(super) fn shown(c: &Clip, f: Field, text: String) -> String {
     match c.suggested.iter().any(|v| v.field() == f) {
         _ if text.is_empty() => "—".to_string(),
         true => format!("({text}?)"),
@@ -135,54 +135,68 @@ fn row(l: &Logbook, f: Field, text: &str, (value, style): (String, Style), hint:
 }
 
 /// A key hint, or nothing while another logger has the mag: a change would be refused.
-fn hint_for(l: &Logbook, hint: String) -> String {
+pub(super) fn hint_for(l: &Logbook, hint: String) -> String {
     if l.taken().is_some() {
         return String::new();
     }
     hint
 }
 
-/// The clip and its name, or the marked clips and theirs.
-fn heading(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, w: usize) {
+/// What is shown and its name, or what is marked and their names.
+pub(super) fn heading(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, w: usize, label: usize) {
     let of = l.targets();
-    let (Some(first), Some(last)) = (of.first(), of.last()) else { return };
-    let mag = l.mag().map(|m| m.mag.clone()).unwrap_or_default();
-    let (left, right, style) = if !l.marked.is_empty() {
-        (
-            format!(
-                "{clips} marked · {:03} to {:03}",
-                first.number,
-                last.number,
-                clips = crate::util::count(of.len(), "clip")
-            ),
-            "◆ marked",
-            good(),
-        )
-    } else {
-        let file = first.rel.rsplit('/').next().unwrap_or(&first.rel);
-        let left = format!("Clip {:03} · {file} · {}", first.number, first.info);
-        if first.saved.is_logged() {
-            (left, "✓ logged", good())
-        } else {
-            (left, "○ not logged", dim())
+    let logged = |c: &ClipRow| c.saved.is_logged();
+    let (left, right, style) = match (of.first(), of.last(), l.clip()) {
+        (Some(a), Some(b), _) if !l.marked.is_empty() => {
+            let marked = crate::util::count(of.len(), l.kind().word());
+            let which = match a.number == b.number {
+                true => format!("{:03}", a.number),
+                false => format!("{:03} to {:03}", a.number, b.number),
+            };
+            (format!("{marked} marked · {which}"), "◆ marked", good())
         }
+        (.., Some(now)) => {
+            let left = match now.kind() {
+                Kind::Photo => l.photo_heading(),
+                Kind::Video => {
+                    let file = now.rel.rsplit('/').next().unwrap_or(&now.rel);
+                    format!("Clip {:03} · {file} · {}", now.number, now.info)
+                }
+            };
+            // Of a closed burst: all of it.
+            match if of.is_empty() { logged(now) } else { of.iter().all(|c| logged(c)) } {
+                true => (left, "✓ logged", good()),
+                false => (left, "○ not logged", dim()),
+            }
+        }
+        _ => return,
     };
     let room = w.saturating_sub(right.chars().count() + 1);
     let left = cut(&left, room);
     lines.push(Line::from(vec![Span::raw(format!("{left:<room$} ")), Span::styled(right, style)]));
+    lines.push(Line::raw(cut(&format!("{:<label$}{}", "Name", name_text(l, c)), w)));
+}
+
+/// The name now, and the one it gets: `Clip_014  → Wildlife_Lion_Wide_014 when accepted`.
+pub(super) fn name_text(l: &Logbook, c: &Clip) -> String {
+    let of = l.targets();
+    let (Some(first), Some(last)) = (of.first().copied().or(l.clip()), of.last().copied().or(l.clip())) else {
+        return String::new();
+    };
+    let mag = l.mag().map(|m| m.mag.clone()).unwrap_or_default();
     let lists = &l.data.lists;
     let now = first.name(&mag, lists);
-    let name = if !l.marked.is_empty() && of.len() > 1 {
-        format!("{now} … {}", last.name(&mag, lists))
-    } else {
-        let then = c.accepted();
-        match then.missing() {
-            Some(what) => format!("{now} · needs {what}"),
-            None if c.log.is_logged() => now,
-            None => format!("{now}  → {} when accepted", clip_name(&then, first.number, &mag.location, lists)),
+    if of.len() > 1 && (c.suggested.is_empty() || !l.marked.is_empty()) {
+        return format!("{now} … {}", last.name(&mag, lists));
+    }
+    let then = c.accepted();
+    match then.missing() {
+        Some(what) => format!("{now} · needs {what}"),
+        None if c.log.is_logged() => now,
+        None => {
+            format!("{now}  → {} when accepted", clip_name(&then, first.kind(), first.number, &mag.location, lists))
         }
-    };
-    lines.push(Line::raw(cut(&format!("{:<LABEL$}{name}", "Name"), w)));
+    }
 }
 
 /// The type and the shot, with their keys.
@@ -193,7 +207,7 @@ fn shot(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, shape: Shape) {
         (shown(c, f, l.data.lists.shown(&v).join(" + ")), style)
     };
     lines.push(row(l, Field::Type, "Type *", one(Field::Type), String::new()));
-    let keys: Vec<String> = ClipType::ALL.iter().map(|t| format!("{} {}", t.key(), t.label())).collect();
+    let keys: Vec<String> = l.kind().types().iter().map(|t| format!("{} {}", t.key(), t.label())).collect();
     let rows = if shape == Shape::Wide { vec![&keys[..]] } else { vec![&keys[..4], &keys[4..]] };
     lines.extend(rows.into_iter().map(|r| Line::styled(hint_for(l, r.join(" · ")), dim())));
     // The size and the movements are one field to the eye, `Tight + Zoom`, and two to set.
@@ -297,7 +311,7 @@ pub(super) fn note_text(n: &Note) -> String {
 }
 
 /// The line above the save state: what the last key said, the marks, or the suggestion.
-fn message(l: &Logbook) -> Line<'static> {
+pub(super) fn message(l: &Logbook) -> Line<'static> {
     if let Some(n) = &l.note {
         return needs_look(n.clone());
     }
@@ -305,19 +319,30 @@ fn message(l: &Logbook) -> Line<'static> {
         return Line::styled("Enter saves it · Esc stops", good());
     }
     if !l.marked.is_empty() {
-        return Line::styled(
-            format!("The next value goes to all {} marked clips · Esc unmarks", l.marked.len()),
-            good(),
-        );
+        return Line::styled(marks(l), good());
     }
     match l.suggested() {
         _ if l.taken().is_some() => Line::styled("You can read the logging and add a note (x)", dim()),
-        Some((n, _)) => Line::styled(format!("In brackets: from clip {n:03}, not saved · Enter keeps them"), dim()),
+        Some((n, _)) => {
+            Line::styled(format!("In brackets: from {} {n:03}, not saved · Enter keeps them", l.kind().word()), dim())
+        }
         None if l.clip().is_some_and(|c| c.saved.is_logged()) && l.logged() < l.open.clips.len() => {
             let keys = if l.pane == Pane::Clips { "Enter or n" } else { "n" };
-            Line::styled(format!("Logged · {keys} goes to the next unlogged clip"), dim())
+            Line::styled(format!("Logged · {keys} goes to the next unlogged {}", l.kind().word()), dim())
         }
         None => Line::raw(""),
+    }
+}
+
+/// What the next value goes to while something is marked: only the kind under the cursor.
+fn marks(l: &Logbook) -> String {
+    let marked = |k: Kind| l.open.clips.iter().filter(|c| c.kind() == k && l.marked.contains(&c.id)).count();
+    let other = if l.kind() == Kind::Photo { Kind::Video } else { Kind::Photo };
+    let say = |k: Kind| crate::util::count(marked(k), k.word());
+    match (marked(l.kind()), marked(other)) {
+        (n, 0) => format!("The next value goes to all {n} marked {}s · Esc unmarks", l.kind().word()),
+        (0, _) => format!("{} marked: go to one of them to set a value · Esc unmarks", say(other)),
+        _ => format!("{} marked; {} left as they are · Esc unmarks", say(l.kind()), say(other)),
     }
 }
 

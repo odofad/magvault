@@ -5,7 +5,7 @@
 
 use super::{s, text, Clip, MagStatus};
 use crate::cliplog::values::Subject;
-use crate::cliplog::{ClipLog, ClipType, Field, MagLogging, SlowMotion, Value as Logged};
+use crate::cliplog::{ClipLog, ClipType, Field, Held, Kind, MagLogging, SlowMotion, Value as Logged};
 use crate::db::{Db, FromRow, NamedRow, Value};
 use crate::error::{Error, Result};
 use std::collections::BTreeMap;
@@ -133,6 +133,7 @@ pub struct ClipPlace {
     pub mag: String,
     pub rel: String,
     pub number: i64,
+    pub kind: Kind,
     pub fps: Option<String>,
     pub recorded_fps: Option<String>,
 }
@@ -143,6 +144,7 @@ impl FromRow for ClipPlace {
             mag: r.text("mag_id")?,
             rel: r.text("relative_path")?,
             number: r.int("clip_number")?,
+            kind: r.parse("kind")?,
             fps: r.opt_text("fps")?,
             recorded_fps: r.opt_text("recorded_fps")?,
         })
@@ -155,7 +157,7 @@ impl FromRow for ClipPlace {
 /// A database error.
 pub fn clip_place(db: &Db, clip: &str) -> Result<Option<ClipPlace>> {
     db.query_one_as(
-        "SELECT mag_id, relative_path, clip_number, fps, recorded_fps FROM clips WHERE id = ?1",
+        "SELECT mag_id, relative_path, clip_number, kind, fps, recorded_fps FROM clips WHERE id = ?1",
         &[clip.into()],
     )
 }
@@ -277,10 +279,18 @@ pub struct LogMag {
     /// Clips that are logged, and all clips.
     pub logged: i64,
     pub clips: i64,
+    /// How many of them are photos.
+    pub photos: i64,
     /// Marked "logging complete".
     pub complete: bool,
     /// Changed since it was marked complete.
     pub edited: bool,
+}
+
+impl LogMag {
+    pub fn held(&self) -> Held {
+        Held::of(self.clips, self.photos)
+    }
 }
 
 impl FromRow for LogMag {
@@ -298,11 +308,15 @@ impl FromRow for LogMag {
             notes: text(r, "notes")?,
             logged: r.int("logged")?,
             clips: r.int("clips")?,
+            photos: r.int("photos")?,
             complete: r.int("logging_complete")? == 1,
             edited: r.int("logging_edited")? == 1,
         })
     }
 }
+
+/// How many of the clips `c` are photos.
+const PHOTOS: &str = "COUNT(CASE WHEN c.kind = 'photo' THEN 1 END) AS photos";
 
 /// [`ClipLog::is_logged`] for a clip `c`, in SQL, made from the same types and subjects.
 fn logged_rule() -> String {
@@ -336,6 +350,14 @@ pub struct ProjectMag {
     /// Clips that are logged, and all clips.
     pub logged: i64,
     pub clips: i64,
+    /// How many of them are photos.
+    pub photos: i64,
+}
+
+impl ProjectMag {
+    pub fn held(&self) -> Held {
+        Held::of(self.clips, self.photos)
+    }
 }
 
 impl FromRow for ProjectMag {
@@ -354,6 +376,7 @@ impl FromRow for ProjectMag {
             fps,
             logged: r.int("logged")?,
             clips: r.int("clips")?,
+            photos: r.int("photos")?,
         })
     }
 }
@@ -366,7 +389,7 @@ pub fn project_mags(db: &Db, project: &str) -> Result<Vec<ProjectMag>> {
     db.query_as(
         &format!(
             "SELECT m.id, m.folder, l.mag_number, m.shoot_date, m.camera_profile_id, m.mixed_cameras, m.status,
-                    COUNT(c.id) AS clips, COALESCE(SUM(CASE WHEN {} THEN 1 ELSE 0 END), 0) AS logged,
+                    COUNT(c.id) AS clips, {PHOTOS}, COALESCE(SUM(CASE WHEN {} THEN 1 ELSE 0 END), 0) AS logged,
                     GROUP_CONCAT(DISTINCT c.fps) AS fps
                FROM mag_projects l JOIN mags m ON m.id = l.mag_id LEFT JOIN clips c ON c.mag_id = m.id
               WHERE l.project_id = ?1 AND l.removed_at IS NULL
@@ -386,7 +409,7 @@ pub fn log_mags(db: &Db) -> Result<Vec<LogMag>> {
         &format!(
             "SELECT m.id, m.folder, {}, m.shoot_date, m.location, m.camera_profile_id, m.mixed_cameras,
                 m.camera_operator, m.primary_project_id, m.notes, m.logging_complete, m.logging_edited,
-                COUNT(c.id) AS clips,
+                COUNT(c.id) AS clips, {PHOTOS},
                 SUM(CASE WHEN {} THEN 1 ELSE 0 END) AS logged
            FROM mags m JOIN clips c ON c.mag_id = m.id
           WHERE m.status = ?1

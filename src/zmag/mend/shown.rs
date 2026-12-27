@@ -141,6 +141,7 @@ impl Damaged {
         match d.step {
             Step::Look if d.percent > 0 => format!("may be damaged; it is being compared, {}%", d.percent),
             Step::Look => "may be damaged; it is compared next".into(),
+            Step::Put if n == 0 => "matches its card; the server's record is being put right".into(),
             Step::Put => format!("has {}; the good files are being put back", files(n)),
             Step::Mended if self.to_check.is_empty() => "is mended".into(),
             Step::Mended => {

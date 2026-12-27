@@ -126,6 +126,9 @@ fn save(cx: &ApplyCtx, b: &LogBody, lists: &Lists) -> Result<(String, String)> {
         if at.mag != m.id {
             crate::bail!("the clips are not all of one mag");
         }
+        if let Some(why) = values.iter().find_map(|v| at.kind.takes(v).err()) {
+            crate::bail!("{}: {why}", at.rel);
+        }
         changed.extend(store::save_values(db, clip, &values, by, now)?.into_iter().map(Field::as_str));
         let log = store::clip_log(db, clip)?.unwrap_or_default();
         if let (true, Some(missing)) = (signed_off, log.missing()) {

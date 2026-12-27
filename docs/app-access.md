@@ -104,7 +104,7 @@ Paths are relative to the root they belong to. UUIDs are the keys and never chan
 | `mags` | `uuid`, `folder`, `display_name` (in its primary project), `shoot_day`, `location`, `camera` (the profile's id), `kind` (video / photo / mixed), `file_format`, `gamma`, `gamut`, `state` (online / hot_and_cold / cold / pulling), `size_bytes`, `file_count`, `logging_complete` (0/1), `ingested_at`, `primary_project_uuid`, `camera_operator` (a person's id; fuller copy only, empty in the general one), `logging_edited` (0/1: changed after it was marked complete), `mixed_cameras` (0/1), `notes` (made at ingest). A mag still arriving, or failed, is left out |
 | `mag_projects` | `mag_uuid`, `project_uuid`, `number` (MagNN), `display_name` (the mag's name in that project), `position` (the order it joined them) |
 | `files` | `mag_uuid`, `path` (relative to the mag folder), `size`, `sha256`, `role` (media / sidecar / other), `clip_uuid` (empty if the file is not a clip) |
-| `clips` | `uuid`, `mag_uuid`, `path`, `kind` (video), `duration_ms`, `fps` (a number or a fraction; `i` at the end: interlaced), `width`, `height`, `audio_channels`, `description`, `rating` (1–5), `slow_motion` (0/1), `number` (fixed in its mag), `name` (the readable name: `Wildlife_Lion_Wide_014`, or `Clip_014` when it is not logged; the general copy leaves a person out of it), `type`, `size`, `location` (empty: the mag's), `notes` (one per line), `slow_motion_set` (auto / yes / no), `recorded_fps` |
+| `clips` | `uuid`, `mag_uuid`, `path`, `kind` (video / photo), `duration_ms`, `fps` (a number or a fraction; `i` at the end: interlaced), `width`, `height`, `audio_channels`, `description`, `rating` (1–5), `slow_motion` (0/1), `number` (fixed in its mag), `name` (the readable name: `Wildlife_Lion_Wide_014`, or `Clip_014` when it is not logged; the general copy leaves a person out of it), `type`, `size`, `location` (empty: the mag's), `notes` (one per line), `slow_motion_set` (auto / yes / no), `recorded_fps`; for a photo `files` (`RAW + JPEG`), `taken_at` (the camera's own clock, `2026-11-27T06:41:12`), `burst` (the number of its burst's first photo; NULL: none) and `camera_settings`. A photo has no duration, frame rate or audio; its `width` and `height` are as it is shown, upright |
 | `clip_movements`, `clip_animals` | `clip_uuid`, `position` (the order picked), and `movement` or `species_id` |
 | `clip_people` (fuller copy only) | `clip_uuid`, `position`, `person_id` |
 | `notes` (fuller copy only) | `mag_uuid`, `clip_uuid` (empty: on the mag), `position`, `at`, `by`, `text` |
@@ -113,8 +113,8 @@ Paths are relative to the root they belong to. UUIDs are the keys and never chan
 | `import_values` (fuller copy only) | `mag_uuid`, `source`, `clip_uuid`, `species_id`, `confidence` (0–100; NULL when the tool does not say) |
 | `species` | `id`, `name`, `scientific`, `other_names` and `other_ids` (between `; `), `retired` (0/1: no longer picked, kept for old clips) |
 | `project_species` | `project_uuid`, `species_id`, `clips` (how many have it) |
-| `logging_values` | `field` (type / size / movements), `value`, `label`, `key`, `position`: the fixed values |
-| `proxies` | `clip_uuid`, `kind` (320p), `path` (relative to the proxies root), `status` (done / queued / failed / missing) |
+| `logging_values` | `field` (type / size / movements, and `photo_type`: the types of a photo), `value`, `label`, `key`, `position`: the fixed values |
+| `proxies` | `clip_uuid`, `kind` (320p, or `preview`: a photo's JPEG, 1024 px on the long side), `path` (relative to the proxies root), `status` (done / queued / failed / missing) |
 | `copies` | `mag_uuid`, `zmag`, `role` (primary / backup), `status` (complete / suspect / copying / failed), `verified_at` |
 | `exports` | `name` (the folder in `bins`), `mag_uuid`, `state` (queued / pulling / checking / copying / done / failed) |
 | `locations` | `name`, `retired` (0/1). A location has no id: its name never changes |
@@ -124,7 +124,6 @@ Paths are relative to the root they belong to. UUIDs are the keys and never chan
 
 | With | What |
 |---|---|
-| Photos | `clips.kind` photo, `orientation`, `burst`; `proxies.kind` preview |
 | HQ proxies | `proxies.kind` hq |
 
 **Two copies:** the **general** copy (`event_folder/readers/`, for outside tools such as SpeciesNet) leaves out the names of people: no `people`, `clip_people`, `notes`, `claims` or imports, and no person in a clip's `name`. The **fuller** copy (`event_folder/library/`, for the Library and for clients, which need the people list to log) has them. Both have the same schema otherwise.

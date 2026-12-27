@@ -171,7 +171,7 @@ pub(super) fn summary() -> crate::cardinfo::Summary {
             f("PRIVATE/M4ROOT/CLIP/C0001.MP4", local(11, 30), 0),
             f("PRIVATE/M4ROOT/CLIP/C0002.MP4", local(15, 43), 1),
         ],
-        clips: vec![Clip { file: 0, info: info() }, Clip { file: 1, info: info() }],
+        clips: vec![Clip { file: 0, info: info(), photo: None }, Clip { file: 1, info: info(), photo: None }],
         total_bytes: 50_002_000,
     };
     crate::cardinfo::summarize(&p)
@@ -186,7 +186,7 @@ pub(super) fn preview(path: &Path) -> Preview {
         shoot: Some(("2011-04-30".into(), "earliest file modification time".into())),
         model_hint: Some("ILCE-7M3 (clip sidecar XML)".into()),
         mixed: Vec::new(),
-        ffprobe: true,
+        missing: Vec::new(),
         kind: "video".into(),
         says: Default::default(),
         dump: None,

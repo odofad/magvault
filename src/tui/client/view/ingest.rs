@@ -183,8 +183,12 @@ fn summary_lines(app: &App, s: &Path, p: &Preview) -> Vec<Line<'static>> {
     l.push(Line::raw(""));
     let shoot = sm.shoot_range().unwrap_or_else(|| "unknown".into());
     l.push(Line::raw(format!(" Shoot date   {shoot}")));
-    l.push(Line::raw(format!(" Clips        {}", sm.clips)));
+    l.push(Line::raw(format!(" Holds        {}", sm.media())));
     l.push(Line::raw(format!(" Total size   {}", human(sm.bytes))));
+    if sm.only_photos() {
+        l.push(Line::raw(""));
+        return l;
+    }
     let against = |want: Option<String>, bad: bool| match (want, bad) {
         (Some(w), true) => format!("  (project requires {w})"),
         _ => String::new(),
@@ -238,19 +242,21 @@ fn dump_lines(app: &App, s: &Path, card_in: usize) -> Vec<Line<'static>> {
     l
 }
 
-/// What the card's reading could not do (no ffprobe), more than one camera, and the rule.
+/// What the card's reading could not do (a tool is missing), more than one camera, and the rule.
 fn notes_lines(p: &Preview, card_in: usize) -> Vec<Line<'static>> {
     let mut l = Vec::new();
-    if !p.ffprobe {
+    for missing in &p.missing {
         l.push(Line::raw(""));
-        let why = " ffprobe not found: frame rate, resolution, GOP and clip times are not read. Install ffmpeg or set ffprobe: in magvault.conf.";
-        l.extend(needs_look_rows(why, card_in));
+        l.extend(needs_look_rows(format!(" {missing}"), card_in));
     }
     if !p.mixed.is_empty() {
         l.push(Line::raw(""));
         let cameras = p.mixed.join(", ");
         let why = format!(" More than one camera on this card: {cameras}. One mag is one camera; Pull asks first.");
         l.extend(needs_look_rows(why, card_in));
+    }
+    if p.summary.only_photos() {
+        return l;
     }
     l.push(Line::raw(""));
     for w in wrap_indent(
@@ -341,13 +347,14 @@ fn detail_rows(app: &App, width: usize) -> Vec<Line<'static>> {
             F::Notes => ("Notes", &notes),
             F::Model => ("Model", &model),
             F::Location => ("Location", &location),
-            F::Operator => ("Operator", &operator),
+            F::Operator => (if d.photos { "Photographer" } else { "Operator" }, &operator),
         };
         // A picker opens on these; the others are typed.
         let picked = !matches!(f, F::ShootDate | F::Notes | F::Model);
         let cursor = sel(app.pane == Pane::Details && i == app.detail_sel.min(fields.len() - 1));
         let v = if v.is_empty() { "-" } else { v };
-        let mut line = Line::raw(format!("{cursor}{name:<10} {v}{}", if picked { "  ▾" } else { "" }));
+        let wide = if d.photos { 12 } else { 10 };
+        let mut line = Line::raw(format!("{cursor}{name:<wide$} {v}{}", if picked { "  ▾" } else { "" }));
         if d.is_guess(*f) {
             line.spans.push(Span::styled(format!("  {}", look::LOOK), look_mark()));
             line.spans.push(Span::styled(" a guess", dim()));
@@ -636,13 +643,10 @@ mod tests {
         let mut app = in_ingest_with_card();
         let path = PathBuf::from("/media/op/A7SIII_128");
         let mut p = preview(&path);
-        p.ffprobe = false;
+        p.missing = vec![crate::probe::FFPROBE_MISSING];
         app.set_preview(path, Ok(p));
         let s = screen(&app, 150, 42, "no-ffprobe");
-        assert!(
-            s.contains("! ffprobe not found: frame rate, resolution, GOP and") && s.contains("set ffprobe: in"),
-            "{s}"
-        );
+        assert!(s.contains("! ffprobe not found") && s.contains("sudo apt install ffmpeg"), "{s}");
         assert!(app.log.iter().any(|l| l.contains("ffprobe not found")));
     }
 }

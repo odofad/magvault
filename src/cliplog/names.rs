@@ -2,6 +2,7 @@
 //! name (PLAN.md D39: `Wildlife_Lion_Wide_014`) and its line on the mag card. A clip keeps
 //! ids, so both are worked out each time and follow a corrected name.
 
+use super::kind::Kind;
 use super::values::{ClipLog, Field, Subject, Value};
 use crate::config::Config;
 use crate::error::{Error, Result};
@@ -204,15 +205,19 @@ fn split(text: &str) -> impl Iterator<Item = &str> {
     text.split(';').map(str::trim).filter(|w| !w.is_empty())
 }
 
-/// A clip that is not logged: `Clip_005`.
-pub fn unlogged_name(number: i64) -> String {
-    format!("Clip_{number:03}")
+/// One that is not logged: `Clip_005`, `Photo_014`.
+pub fn unlogged_name(is: Kind, number: i64) -> String {
+    let word = match is {
+        Kind::Video => "Clip",
+        Kind::Photo => "Photo",
+    };
+    format!("{word}_{number:03}")
 }
 
-/// A clip's name (D39): `<Type>_<Subject>_<Size>_<NNN>` once it is logged, `Clip_005`
-/// before. `mag_location` is the location of a clip that has none of its own.
-pub fn clip_name(log: &ClipLog, number: i64, mag_location: &str, lists: &Lists) -> String {
-    let (Some(kind), Some(size), None) = (log.kind, log.size, log.missing()) else { return unlogged_name(number) };
+/// The name of a clip or a photo (D39, D40): `<Type>_<Subject>_<Size>_<NNN>` once it is
+/// logged, `Clip_005` or `Photo_005` before. `mag_location` is the location of a clip that has none of its own.
+pub fn clip_name(log: &ClipLog, is: Kind, number: i64, mag_location: &str, lists: &Lists) -> String {
+    let (Some(kind), Some(size), None) = (log.kind, log.size, log.missing()) else { return unlogged_name(is, number) };
     let person = || log.people.first().and_then(|id| lists.person(id));
     let place = if log.location.is_empty() { mag_location } else { &log.location };
     // `_` goes between the parts only.
@@ -263,7 +268,7 @@ mod tests {
     #[test]
     fn a_logged_clip_is_named_by_its_type_subject_size_and_number() {
         let l = lists();
-        let name = |log: &ClipLog| clip_name(log, 14, "Maasai-Mara", &l);
+        let name = |log: &ClipLog| clip_name(log, Kind::Video, 14, "Maasai-Mara", &l);
         assert_eq!(name(&ClipLog::default()), "Clip_014");
         let mut w = log(ClipType::Wildlife, Size::Wide);
         assert_eq!(name(&w), "Clip_014", "no animal yet");
@@ -279,13 +284,13 @@ mod tests {
         e.location = "Mana-Pools".into();
         assert_eq!(name(&e), "Establishing_Mana-Pools_Wide_014");
         e.location.clear();
-        assert_eq!(clip_name(&e, 14, "", &l), "Establishing_Wide_014", "a mag from before locations");
+        assert_eq!(clip_name(&e, Kind::Video, 14, "", &l), "Establishing_Wide_014", "a mag from before locations");
         let mut b = log(ClipType::BRoll, Size::Wide);
         assert_eq!(name(&b), "Broll_Wide_014");
         b.animals = vec![animal(&l, "Lion")];
         assert_eq!(name(&b), "Broll_Lion_Wide_014");
         assert_eq!(name(&ClipLog { people: vec![JOHN.into()], ..log(ClipType::Bts, Size::Medium) }), "BTS_Medium_014");
-        assert_eq!(clip_name(&b, 1234, "", &l), "Broll_Lion_Wide_1234");
+        assert_eq!(clip_name(&b, Kind::Video, 1234, "", &l), "Broll_Lion_Wide_1234");
     }
 
     #[test]

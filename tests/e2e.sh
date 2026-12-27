@@ -55,9 +55,9 @@ INC="$DATA/mags/.incoming"
 mags_entries() { ls -A "$1" | grep -vx '.incoming' || true; }   # .incoming lives in mags/ and is not a mag
 pass "config dir, roots (incoming = mags/.incoming), starter profiles, database"
 "$MV" --config "$CFG" init >/dev/null && pass "init is idempotent"
-[ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select value from meta where key='schema_version'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 18 ] || fail "schema version"
+[ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select value from meta where key='schema_version'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 19 ] || fail "schema version"
 mkreal "$CFG" "$DATA" ACME_Campaign_2025 24
-pass "schema 18; real project ACME_Campaign_2025 created through serve (Project manager request)"
+pass "schema 19; real project ACME_Campaign_2025 created through serve (Project manager request)"
 
 echo "== unknown config keys (E3)"
 printf 'vaapi_devcie: /dev/dri/renderD129\n' >> "$CFG/magvault.conf"
@@ -90,8 +90,8 @@ echo 'card info' > "$CARD/INFO.TXT"
 echo 'spaces in name' > "$CARD/MISC/ note with spaces .txt"
 echo 'mac' > "$CARD/.DS_Store"            # no junk filter: copied like everything else
 echo 'mac' > "$CARD/MISC/._A001_C001.mov"
-head -c 3000000 /dev/urandom > "$CARD/DCIM/100MSDCF/DSC00001.JPG"
-pass "card with 2 clips, 1 sidecar, 5 other files (incl. .DS_Store and an AppleDouble file)"
+mkphoto "$CARD/DCIM/100MSDCF/DSC00001.JPG"
+pass "card with 2 clips, 1 photo, 1 sidecar, 4 other files (incl. .DS_Store and an AppleDouble file)"
 
 echo "== refusals before anything is written"
 expect_fail "no confirmation without a terminal" "re-run with --yes" mv_ ingest --location E2E-Field "$CARD" --project ACME_Campaign_2025 </dev/null
@@ -136,7 +136,7 @@ import sqlite3, sys
 db = sqlite3.connect(sys.argv[1] + "/db/magvault.sqlite")
 db.execute("update mags set notes='Corrected in database', gamma='S-Log2' where folder=?", (sys.argv[2],))
 db.execute("update projects set name='ACME Campaign 2025'")
-cid = db.execute("select c.id from clips c join mags m on m.id=c.mag_id where m.folder=? order by relative_path limit 1", (sys.argv[2],)).fetchone()[0]
+cid = db.execute("select c.id from clips c join mags m on m.id=c.mag_id where m.folder=? and c.kind='video' order by relative_path limit 1", (sys.argv[2],)).fetchone()[0]
 db.execute("update clips set description='Sun setting behind the stage', rating=4 where id=?", (cid,))
 db.execute("update clips set clip_type='b-roll', shot_size='wide' where id=?", (cid,))
 db.execute("insert into clip_movements(clip_id, position, movement) values (?, 1, 'pan')", (cid,))
@@ -147,7 +147,7 @@ out=$(mv_ reconcile "$FOLDER"); echo "$out"
 grep -q "rewritten $FOLDER" <<<"$out" || fail "card not rewritten"
 CARDF="$DATA/mags/$FOLDER/magcard.txt"
 grep -q '^notes: Corrected in database$' "$CARDF" && grep -q '^gamma: S-Log2$' "$CARDF" && [ "$(card_pname "$CARDF")" = "ACME Campaign 2025" ] || fail "card not from DB"
-grep -q '^PRIVATE/M4ROOT/CLIP/A001_C001.mov | Broll_Wide_001 | b-roll | wide | pan |  |  |  | 4 | no | Sun setting behind the stage$' "$CARDF" || { sed -n '/# logging/,$p' "$CARDF"; fail "logging section"; }
+grep -q '^PRIVATE/M4ROOT/CLIP/A001_C001.mov | Broll_Wide_002 | b-roll | wide | pan |  |  |  | 4 | no | Sun setting behind the stage$' "$CARDF" || { sed -n '/# logging/,$p' "$CARDF"; fail "logging section"; }
 BK=( "$DATA/mags/$FOLDER/.magvault/"magcard.*.backup )
 [ "${#BK[@]}" = 1 ] && cmp -s "${BK[0]}" "$W/card-before.txt" || fail "backup"
 pass "metadata and logging rewritten from DB; old card backed up as ${BK[0]##*/}"

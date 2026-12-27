@@ -274,12 +274,12 @@ run "keys set" ms keys set cuda --folders exports,mags
 run "keys revoke: a reader key" ms keys revoke cuda --yes
 run "keys generate: --out not a full path" ms keys generate cart-c --out cart-c.key
 LM=$(ms logging show "$(ms logging | awk 'NR==2 {print $1}')" | sed -n 's/^folder   //p')   # the list names it (D2)
-LC=$(ms logging show "$LM" | awk '!n && NR>4 && /^[^ ]/ && /  \(/ {print $1; n=1}')   # reads to the end: no broken pipe
+LC=$(ms logging show "$LM" | awk '!n && /^PRIVATE.*  \(/ {print $1; n=1}')   # the first clip; reads to the end: no broken pipe
 [ -n "$LM" ] && [ -n "$LC" ] || die "no mag or clip to log"
 run "logging (list)" ms logging
 run "logging set" ms logging set "$LM" "$LC" type=wildlife size=wide "movements=pan; zoom" "animals=lion; painted dog" "description=dusk at the river" rating=4 slow_motion=yes
 run "logging set: an animal not in the catalogue" ms logging set "$LM" "$LC" "animals=Unicorn"
-run "logging set: cleared, by the clip's number" ms logging set "$LM" 1 rating=
+run "logging set: cleared, by the clip's number" ms logging set "$LM" 2 rating=
 run "logging species" ms logging species painted
 run "logging note: the clip" ms logging note "$LM" "$LC" "who is this ranger?"
 run "logging note: the mag" ms logging note "$LM" "wind all day"

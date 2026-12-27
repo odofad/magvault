@@ -25,8 +25,24 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// Verify a local mag copy, upload it, commit, and wait for the server's confirmation.
-pub fn send(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str, ui: &dyn Ui) -> Result<()> {
+fn send(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str, ui: &dyn Ui) -> Result<()> {
     t.wait_ready(cc.committer_wait, "sync", ui)?;
+    let rec = record(mag_dir, folder)?;
+    let expected: Vec<(&str, u64, &str)> =
+        rec.manifest.iter().map(|m| (m.rel.as_str(), m.size, m.sha256.as_str())).collect();
+    ingest::verify_tree(mag_dir, &expected, "verifying local copy", ui)?;
+    upload(t, cc, mag_dir, &rec, ui)
+}
+
+/// [`send`] for a copy whose hashes were read just now, after it was made: they are not read
+/// again. The server reads what it got.
+pub fn send_fresh(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str, ui: &dyn Ui) -> Result<()> {
+    t.wait_ready(cc.committer_wait, "sync", ui)?;
+    upload(t, cc, mag_dir, &record(mag_dir, folder)?, ui)
+}
+
+/// What the card in `mag_dir` says of the mag, which must be `folder`.
+fn record(mag_dir: &Path, folder: &str) -> Result<catalog::MagRecord> {
     let text = std::fs::read_to_string(mag_dir.join(magcard::FILE_NAME))
         .ctx(format!("{folder} has no readable magcard.txt"))?;
     let card = MagCard::parse(&text).map_err(|e| Error::new(format!("{folder}: magcard.txt: {e}")))?;
@@ -34,9 +50,12 @@ pub fn send(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str, ui: 
     if rec.folder != folder {
         crate::bail!("{folder}: magcard belongs to {}", rec.folder);
     }
-    let expected: Vec<(&str, u64, &str)> =
-        rec.manifest.iter().map(|m| (m.rel.as_str(), m.size, m.sha256.as_str())).collect();
-    ingest::verify_tree(mag_dir, &expected, "verifying local copy", ui)?;
+    Ok(rec)
+}
+
+/// Upload the mag, ask for its commit and wait for the answer.
+fn upload(t: &Transport, cc: &ClientConfig, mag_dir: &Path, rec: &catalog::MagRecord, ui: &dyn Ui) -> Result<()> {
+    let folder = rec.folder.as_str();
     let mut rels: Vec<String> = rec.manifest.iter().map(|m| m.rel.clone()).collect();
     rels.extend(crate::client::client_ingest::internal_files(mag_dir)?);
     let refs: Vec<&str> = rels.iter().map(String::as_str).collect();

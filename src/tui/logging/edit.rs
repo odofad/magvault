@@ -2,7 +2,7 @@
 //! an earlier clip suggests; and the texts that are typed.
 
 use super::{Ask, ClipRow, Edit, Logbook, Typing};
-use crate::cliplog::{check_text, ClipLog, Field, SlowMotion, Value, TEXT_MAX};
+use crate::cliplog::{check_text, ClipLog, Field, Held, Kind, SlowMotion, Value, TEXT_MAX};
 use crate::projects::Request;
 use crate::tui::input::TextInput;
 
@@ -97,63 +97,52 @@ impl Logbook {
                 reqs.extend(self.select_clip(i));
             }
         }
-        let numbers: Vec<String> =
-            self.open.clips.iter().filter(|c| changed(c)).map(|c| format!("{:03}", c.number)).collect();
-        let on = match numbers.as_slice() {
-            [one] => format!("clip {one}"),
-            all => format!("{} clips", all.len()),
+        let of: Vec<&ClipRow> = self.open.clips.iter().filter(|c| changed(c)).collect();
+        let photos = of.iter().filter(|c| c.kind() == Kind::Photo).count();
+        let on = match of.as_slice() {
+            [one] => format!("{} {:03}", one.kind().word(), one.number),
+            all => Held::of(all.len() as i64, photos as i64).some(all.len()),
         };
         self.note = Some(format!("Undone on {on}: {}", fields.join(", ")));
         reqs
     }
 
-    /// What the nearest earlier logged clip suggests for the selected clip, and that clip's
-    /// number: only fields the clip has not set. The movements go with the size, the people
-    /// and animals with the type. Nothing while clips are marked.
+    /// The nearest earlier logged item of the kind under the cursor.
+    fn earlier(&self) -> Option<&ClipRow> {
+        self.open.clips[..self.csel].iter().rev().find(|c| c.kind() == self.kind() && c.saved.is_logged())
+    }
+
+    /// What the nearest earlier logged item suggests for the selected one, and that item's
+    /// number. Of a burst, for its photo with the least set. Nothing while something is marked.
     pub fn suggested(&self) -> Option<(i64, Vec<Value>)> {
-        let now = &self.clip()?.saved;
-        if !self.marked.is_empty() || now.is_logged() {
+        if !self.marked.is_empty() {
             return None;
         }
-        let from = self.open.clips[..self.csel].iter().rev().find(|c| c.saved.is_logged())?;
-        let mut out = Vec::new();
-        if now.kind.is_none() {
-            out.push(Value::Type(from.saved.kind));
-        }
-        if now.size.is_none() {
-            out.push(Value::Size(from.saved.size));
-            if now.movements.is_empty() && !from.saved.movements.is_empty() {
-                out.push(Value::Movements(from.saved.movements.clone()));
-            }
-        }
-        if now.kind.is_none() || now.kind == from.saved.kind {
-            if now.people.is_empty() && !from.saved.people.is_empty() {
-                out.push(Value::People(from.saved.people.clone()));
-            }
-            if now.animals.is_empty() && !from.saved.animals.is_empty() {
-                out.push(Value::Animals(from.saved.animals.clone()));
-            }
-        }
+        let from = self.earlier()?;
+        let open = self.targets().into_iter().map(|c| &c.saved).filter(|s| !s.is_logged());
+        let now = open.min_by_key(|s| (s.kind.is_some(), s.size.is_some()))?;
+        let out = carried(now, &from.saved);
         (!out.is_empty()).then_some((from.number, out))
     }
 
-    /// `Enter`: take what is suggested, then go to the next clip that is not logged.
+    /// `Enter`: take what is suggested, then go to the next one that is not logged. A photo of
+    /// a burst keeps what it has.
     pub(super) fn accept(&mut self) -> Vec<Request> {
         if !self.marked.is_empty() {
-            self.note = Some("Enter works on one clip: Esc takes the marks away".into());
+            self.note = Some(format!("Enter works on one {}: Esc takes the marks away", self.kind().word()));
             return Vec::new();
         }
-        let mut out = match self.suggested() {
-            Some((_, values)) => self.set_all(values),
+        let mut out = match self.earlier().map(|c| c.saved.clone()) {
+            Some(from) => self.change(|log| carried(log, &from)),
             None => Vec::new(),
         };
-        if let Some(missing) = self.clip().and_then(|c| c.saved.missing()) {
-            self.note = Some(format!("The clip still needs {missing}"));
+        if let Some(missing) = self.targets().iter().find_map(|c| c.saved.missing()) {
+            self.note = Some(format!("The {} still needs {missing}", self.kind().word()));
             return out;
         }
         match self.next_unlogged() {
             Some(i) => out.extend(self.select_clip(i)),
-            None => self.note = Some("Every clip of this mag is logged".into()),
+            None => self.note = Some("All of this mag is logged".into()),
         }
         out
     }
@@ -174,7 +163,7 @@ impl Logbook {
     pub(super) fn open_edit(&mut self, what: Typing) {
         let none = match what {
             Typing::MagNote => self.mag().is_none(),
-            Typing::Description | Typing::ClipNote => self.clip().is_none(),
+            Typing::Description | Typing::ClipNote => self.targets().is_empty(),
         };
         if none {
             return;
@@ -214,6 +203,33 @@ impl Logbook {
             }
         }
     }
+}
+
+/// What `from` has that `now` has not set. The movements go with the size, the people and
+/// animals with the type. Nothing for one that is logged.
+fn carried(now: &ClipLog, from: &ClipLog) -> Vec<Value> {
+    let mut out = Vec::new();
+    if now.is_logged() {
+        return out;
+    }
+    if now.kind.is_none() {
+        out.push(Value::Type(from.kind));
+    }
+    if now.size.is_none() {
+        out.push(Value::Size(from.size));
+        if now.movements.is_empty() && !from.movements.is_empty() {
+            out.push(Value::Movements(from.movements.clone()));
+        }
+    }
+    if now.kind.is_none() || now.kind == from.kind {
+        if now.people.is_empty() && !from.people.is_empty() {
+            out.push(Value::People(from.people.clone()));
+        }
+        if now.animals.is_empty() && !from.animals.is_empty() {
+            out.push(Value::Animals(from.animals.clone()));
+        }
+    }
+    out
 }
 
 #[cfg(test)]
