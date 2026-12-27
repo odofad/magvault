@@ -50,6 +50,7 @@ mod held;
 pub mod jobcard;
 pub mod pullback;
 mod request;
+pub mod sender;
 pub mod spool;
 pub mod store;
 

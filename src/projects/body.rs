@@ -119,7 +119,7 @@ impl KeyBody {
 /// The Zmag manager (admin only).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ZmagBody {
-    /// `zmag-copy`, `mag-evict`, `mag-unevict`, `mag-purge`: the mag's id; `mag-pull`: its
+    /// `zmag-copy`, `mag-evict`, `mag-unevict`, `mag-purge`, `mag-look`, `mag-mend`: the mag's id; `mag-pull`: its
     /// folder or its id.
     pub mag: String,
     /// `zmag-copy`: the other mags copied with it, all queued or none (file: a `mag:` line
@@ -129,7 +129,8 @@ pub struct ZmagBody {
     pub reason: String,
     /// `pull-cancel`: the waiting pull's id.
     pub pull: String,
-    /// `zmag-copy`, `zmag-forget`: the zmag (file: `name:`).
+    /// `zmag-copy`, `zmag-forget`: the zmag (file: `name:`). `mag-mend`: the copy the good files
+    /// come from, a zmag or a snapshot.
     pub zmag: String,
     /// `drive-failing`: the drive's serial (file: `name:`) and what the helper said
     /// (file: `notes:`).

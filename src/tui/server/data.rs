@@ -4,9 +4,11 @@ use super::Data;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::Result;
+use crate::library::store::PullStatus;
 use crate::projects;
 use crate::projects::store::Project;
 use crate::projects::Counts;
+use std::collections::BTreeSet;
 
 /// Read everything the screens show (read-only database).
 /// The lists pickers offer (D37, D39); one that cannot be read is the screen's error.
@@ -17,12 +19,23 @@ fn read_lists(cfg: &Config, d: &mut Data) {
     }
 }
 
-/// The mags asked back from a zmag, for the Dashboard: which, who asked, what to dock.
-fn pulls(db: &Db, names: &crate::mag::names::Names) -> Result<Vec<String>> {
-    let line = |p: &crate::library::store::OpenPull| {
-        format!("{} {}: {}", names.or_folder(&p.mag_id, &p.folder, None), p.asked(), p.waits_for())
+/// The mags on their way back from a zmag, for the Dashboard: one line for each thing they
+/// wait for (`2 mags wait to come back · dock zmag-03 or zmag-07`), the oldest first.
+fn pulls(db: &Db) -> Result<Vec<String>> {
+    let mut waits: Vec<(bool, String, BTreeSet<String>)> = Vec::new();
+    for p in crate::library::store::open_pulls(db)? {
+        let (now, what) = (p.status == PullStatus::Pulling, p.waits_for());
+        match waits.iter_mut().find(|w| w.1 == what) {
+            Some(w) => drop(w.2.insert(p.mag_id)),
+            None => waits.push((now, what, [p.mag_id].into())),
+        }
+    }
+    let line = |(now, what, mags): (bool, String, BTreeSet<String>)| match (mags.len(), now) {
+        (_, true) => format!("1 mag is coming {what}"),
+        (1, _) => format!("1 mag waits to come back · {what}"),
+        (n, _) => format!("{n} mags wait to come back · {what}"),
     };
-    Ok(crate::library::store::open_pulls(db)?.iter().map(line).collect())
+    Ok(waits.into_iter().map(line).collect())
 }
 
 pub fn gather(cfg: &Config) -> Data {
@@ -35,6 +48,7 @@ pub fn gather(cfg: &Config) -> Data {
     let r = (|| -> Result<()> {
         let db = Db::open_readonly(&cfg.paths.db_file())?;
         d.projects = projects::store::list(&db)?;
+        d.projects.sort_by_key(|p| crate::tui::projects::place(p.kind, p.status(), p.mags));
         for p in &d.projects {
             d.logs.insert(p.id.clone(), projects::store::log_lines(&db, &p.id, 8)?);
             d.log_totals.insert(p.id.clone(), projects::store::log_count(&db, &p.id)?);
@@ -43,7 +57,8 @@ pub fn gather(cfg: &Config) -> Data {
         crate::encoder::name_jobs(cfg, &db, &mut d.jobs)?;
         let cams = crate::profiles::load_cameras(&cfg.paths.cameras).profiles;
         let names = crate::mag::names::Names::load(&db, &cams)?;
-        d.pulls = pulls(&db, &names)?;
+        d.pulls = pulls(&db)?;
+        d.damaged = crate::zmag::mend::shown::read(cfg, &db, &names)?;
         d.paused = crate::encoder::paused(&db)?;
         d.project_mags = project_mags(&db, &d.projects, &names)?;
         d.counts = Counts::of(&d.projects, crate::encoder::queue::count_queued(&db)?);

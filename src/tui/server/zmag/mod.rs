@@ -153,6 +153,8 @@ pub struct Zmags {
     /// A clear was sent: once serve has moved the folders aside, ask the password that
     /// lets the helper delete them.
     pub clear_after: bool,
+    /// An eject waits for serve to stop the checks of this zmag; then the password is asked.
+    pub eject_after: Option<String>,
     /// A zmag to select as soon as it is listed (one just created).
     pub select: Option<String>,
     /// The copy sent from here: serve's answer on the status line gives way to its result.
@@ -383,8 +385,13 @@ impl App {
             self.status = Some(Note::warn(why));
             return None;
         }
-        let op = Op::Export(t.id.clone());
-        self.zmag.sudo_step(op)
+        let zmag = t.id.clone();
+        if z.data.checks_of(&zmag) == 0 {
+            return self.zmag.sudo_step(Op::Export(zmag));
+        }
+        let stop = Request::zmag_check_stop(&zmag).ok()?;
+        self.zmag.eject_after = Some(zmag);
+        self.zmag_submit(stop)
     }
 
     /// Typing the zmag's name that forgets it.
@@ -525,6 +532,17 @@ pub fn load(cfg: &Config, z: &mut Zmags) {
         Sub::Bin(b) => b.fit(&z.data.bin),
     }
     ask_to_delete(z);
+    ask_to_eject(z);
+}
+
+/// serve has stopped the checks of a zmag to be ejected: the password for that.
+fn ask_to_eject(z: &mut Zmags) {
+    if z.ask.is_some() || z.eject_after.as_ref().is_none_or(|id| z.data.checks_of(id) > 0) {
+        return;
+    }
+    if let Some(id) = z.eject_after.take() {
+        z.ask = Some(Ask::Password { op: Op::Export(id), text: Pw(String::new()) });
+    }
 }
 
 /// serve has moved cleared folders aside: the helper deletes them, after the password.
@@ -669,7 +687,7 @@ mod tests {
         for (w, h) in [(150, 42), (120, 36)] {
             let sc = screen(&n, w, h);
             assert!(
-                sc.contains("│  used") || sc.contains("it is not used  "),
+                ["it is", "not used"].iter().all(|w| sc.contains(w)) && !sc.contains("not used│"),
                 "whole, inside the margin: {w}x{h}\n{sc}"
             );
         }

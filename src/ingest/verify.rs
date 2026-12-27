@@ -105,9 +105,12 @@ fn verify_tree_inner(dir: &Path, expected: &[(&str, u64, &str)], label: &str, ui
         }
         let h = hash::hash_file(&f.abs, false, &mut |n| {
             prog.add(n);
-            !interrupt::requested()
+            !interrupt::requested() && !ui.stopped()
         });
         interrupt::check()?;
+        if ui.stopped() {
+            crate::bail!("stopped: the rest is not read");
+        }
         let h = h.ctx(format!("cannot read copied {}", esc(&f.rel)))?;
         if h.sha256 != sha {
             problems.push(format!("SHA-256 mismatch: {} (expected {}, copy {})", esc(&f.rel), sha, h.sha256));

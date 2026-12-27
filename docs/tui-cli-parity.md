@@ -103,8 +103,18 @@ What the client may change in its own `path.conf` and `magvault.conf` (PLAN.md "
 | `f` | Snapshots of mags and proxies (admin): each, and what each choice would free | `magvault snapshots` | same |
 | `f`, Enter | free the selected choice's space (asks, sudo password) | `magvault snapshots clear --older-than <days>` or `--all` `[--yes]` | the CLI takes any number of days |
 | `f`, `s` | set up the nightly timer (sudo password) | `magvault snapshots setup` | same |
+| `h` | open the damaged mag (D66): the dashboard has a line for each | `magvault damaged` | see Damaged mag screen |
 | `r`, `d`, F1, `q` | refresh, details, help, quit | — | n/a |
 | F2 in any help | the About page: version and commit, licence, third-party software (D44) | `magvault about`, `magvault --version` | same |
+
+### Damaged mag screen (D66)
+
+| Key | Action | CLI | Status |
+|---|---|---|---|
+| — | the damaged files, and each copy with how many of them are good there | `magvault damaged show <mag>` | same |
+| `↑↓`, Enter | put the good files back from the copy under the cursor, after a question (admin; `mag-mend`). The cursor starts on the best copy | `magvault damaged mend <mag> [--from <copy>]` | the CLI asks nothing |
+| `v` | compare the mag and its copies again (admin; `mag-look`) | `magvault damaged look <mag>` | same |
+| Tab | the next damaged mag | `magvault damaged` lists them | same |
 
 ### Project manager screen
 
@@ -161,6 +171,8 @@ The server TUI (PLAN.md "Library module"); the client's is above. `magvault mags
 | `Space`, `Shift+↑↓` | mark mags: `e`, `m`, `c` and `x` act on the marked ones; each as one request, all or none (D7) | several mags in one command (`mags move`, `copy`, `remove`, `exports add`) | done |
 | `m` | move the selected mag to another project (a popup of open real projects and Unassigned, filtered as typed; asks first): `mag-move` | `magvault mags move <mag>… --project <from> --into <project>` | done |
 | `c` | copy it to another project (it stays where it is): `mag-copy` | `magvault mags copy <mag>… --into <project>` | done |
+| `u` | bring a cold mag back, or the cold ones of the marked mags (D66): a question that says whether there is room and which zmag to dock, then `mag-pull` for each; one still in the recycle bin comes back at once. Not only the admin | `magvault zmags back <mag>…` | done |
+| `x` on a mag a person asked back | leave it on its zmags: cancel the request (`pull-cancel`; asks) | `magvault zmags cancel <mag>` | done |
 | `x` | remove it from the project browsed, asking first (how many of the project's exports it is on); its last project gone, it is in Unassigned: `mag-remove` | `magvault mags remove <mag>… --project <project>` | done |
 | — | send a project to a zmag (backup is always on, so no key since D63) | `magvault zmags project <project> <zmag>` | command only |
 | `e` in the projects pane | export every mag of the project (the prompt offers the project's name) | `magvault exports new <name> --project <p>`, `exports add <export> --all` | done |
@@ -223,7 +235,7 @@ through sudo (the password asked every time) and are logged as the screen logs t
 | `i`, `x` | import the zmags on attached drives; eject the selected zmag | `magvault zmags import`, `zmags eject <zmag>` | done |
 | `x` on a zmag not plugged in | forget it (`zmag-forget`): its copies stop counting | `magvault zmags forget <zmag> --yes` | done |
 | `b`: `x`, when cleared mags still wait | delete their files, waiting in the mags folder | `magvault zmags clear` | done |
-| `u` | the mags asked back from a zmag: by which export or program (D36), and the zmag to dock; serve does the pull when it is docked | `magvault zmags pulls` | same |
+| `u` | the mags asked back from a zmag: by which person (D66), export or program (D36), and the zmag to dock; serve does the pull when it is docked | `magvault zmags pulls` | same |
 | `u`: `x` | cancel a request (`pull-cancel`; asks) | `magvault zmags cancel <mag>` (every request for the mag) | same |
 | `s`: `h`, `x` | snapshots of a zmag or a mag; hold / release; destroy after a confirm | `magvault zmags snapshots <zmag>`, `zmags hold\|release\|destroy <snapshot>` | done |
 | `p`: `b`, `n`, `t`, `m` | pool state, drives, SMART; scrub, replace a drive, self-test, read SMART | `magvault zmags status <zmag>`, `zmags scrub\|replace\|selftest\|smart …` | done |

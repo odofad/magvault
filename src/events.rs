@@ -28,6 +28,8 @@ pub enum Event {
     ClaimCleared,
     ZmagCopyDone,
     MagPulled,
+    /// The damaged files of a mag are put back and the whole mag checks out (D66).
+    MagMended,
     ExportStarted,
     ExportDone,
     ExportRemoved,
@@ -46,6 +48,7 @@ impl Event {
             Event::ClaimCleared => "claim-cleared",
             Event::ZmagCopyDone => "zmag-copy-done",
             Event::MagPulled => "mag-pulled",
+            Event::MagMended => "mag-mended",
             Event::ExportStarted => "export-started",
             Event::ExportDone => "export-done",
             Event::ExportRemoved => "export-removed",

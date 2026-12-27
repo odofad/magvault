@@ -162,8 +162,19 @@ pub fn mag(db: &Db, id: &str, project: &str, files: &[(&str, &[u8])]) {
     }
 }
 
-/// [`mag`], plus its folder in `mags/`: the files and a `magcard.txt` rendered from the
-/// database record. Returns the folder's path.
+/// The card's own list of `files` in the mag folder `dir`, as ingest makes it.
+pub fn write_list(dir: &Path, files: &[(&str, &[u8])]) {
+    let c4: Vec<String> = files.iter().map(|(_, b)| crate::hash::c4_of_bytes(b)).collect();
+    let entries: Vec<crate::mhl::Entry> = files
+        .iter()
+        .zip(&c4)
+        .map(|((rel, b), c4)| crate::mhl::Entry { rel, size: b.len() as u64, mtime: 0, c4 })
+        .collect();
+    crate::mhl::write_initial(dir, "f", &entries, 0, 0, "h").unwrap();
+}
+
+/// [`mag`], plus its folder in `mags/`: the files, the card's own list and a `magcard.txt`
+/// rendered from the database record. Returns the folder's path.
 pub fn mag_on_disk(s: &Server, id: &str, project: &str, files: &[(&str, &[u8])]) -> PathBuf {
     mag(&s.db, id, project, files);
     let dir = s.cfg.paths.mags.join(folder(id));
@@ -176,6 +187,8 @@ pub fn mag_on_disk(s: &Server, id: &str, project: &str, files: &[(&str, &[u8])])
         let date = std::time::UNIX_EPOCH + std::time::Duration::from_secs(at);
         std::fs::File::options().write(true).open(&p).unwrap().set_modified(date).unwrap();
     }
+    std::fs::create_dir_all(&dir).unwrap();
+    write_list(&dir, files);
     let rec = crate::catalog::load_record(&s.db, &crate::cliplog::Lists::load(&s.cfg).unwrap(), id).unwrap().unwrap();
     let card = crate::catalog::card_from_record(&rec, None).render().unwrap();
     std::fs::write(dir.join(crate::magcard::FILE_NAME), card).unwrap();

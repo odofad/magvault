@@ -89,7 +89,7 @@ wait 1 synced
 send \\t\\t\\t\\t
 down
 down
-wait [ c Clean ]
+wait c Clean
 send c
 wait All mags on FIELD-L are on the server. Wipe master and slave?
 send \\r

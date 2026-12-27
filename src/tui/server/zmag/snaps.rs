@@ -5,7 +5,7 @@
 
 use super::{Action, App, Ask, Sub, Tab, ZAct, ZData};
 use crate::tui::nav;
-use crate::tui::widgets::{cut, dim, next_keys, pane, warn};
+use crate::tui::widgets::{cut, dim, needs_look, next_keys, pane};
 use crate::tui::widgets::{sel, Note};
 use crate::util::human;
 use crate::zmag::helper::Op;
@@ -215,7 +215,7 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Snaps, d: &ZData) {
     l.push(Line::raw(""));
     l.push(Line::raw(" m mag snapshots"));
     l.push(Line::raw(" z zmag snapshots"));
-    f.render_widget(Paragraph::new(l).block(pane("1 Scope", s.pane == Pane::Scope)), left);
+    f.render_widget(Paragraph::new(l).block(pane("Scope", s.pane == Pane::Scope)), left);
     list(f, right, s);
 }
 
@@ -238,7 +238,7 @@ fn list(f: &mut Frame, area: Rect, s: &Snaps) {
         )));
     }
     match (&s.error, s.list.is_empty()) {
-        (Some(e), _) => l.push(Line::styled(cut(&format!("   {e}"), w), warn())),
+        (Some(e), _) => l.push(needs_look(cut(&format!("   {e}"), w.saturating_sub(2)))),
         (None, true) => l.push(Line::styled("   no snapshots", dim())),
         _ => {}
     }
@@ -251,7 +251,7 @@ fn list(f: &mut Frame, area: Rect, s: &Snaps) {
     }
     l.push(Line::styled(" Held snapshots cannot be destroyed until released.", dim()));
     l.push(Line::raw(""));
-    f.render_widget(Paragraph::new(l).block(pane(&format!("2 Snapshots · {}", s.title()), s.pane == Pane::List)), area);
+    f.render_widget(Paragraph::new(l).block(pane(&format!("Snapshots · {}", s.title()), s.pane == Pane::List)), area);
 }
 
 #[cfg(test)]
@@ -280,8 +280,8 @@ mod tests {
             let sc = screen(&a, w, h);
             for want in [
                 "Zmag manager  ·  snapshots",
-                "1 Scope",
-                "2 Snapshots · zmag-02",
+                "Scope",
+                "Snapshots · zmag-02",
                 "zmag-02@auto-20251122-0200",
                 "22 Nov 2025 0",
                 "1.2 GB",

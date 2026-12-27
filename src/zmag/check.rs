@@ -3,6 +3,10 @@
 //! when the copy was made. One mag a pass, after the copies and pulls. A copy that is wrong or
 //! cannot be read is marked suspect: it no longer counts, and copying the mag there again
 //! puts it right.
+//!
+//! Two checks nobody has to ask for: of the copies on a zmag that is docked and were last
+//! found right half a year ago or longer ([`Docked`]), and of every copy after a drive of
+//! the zmag was replaced (`helper::run_logged` asks). They wait while the pool rebuilds.
 
 use super::store::{self, PlacementStatus};
 use super::zfs::Pool;
@@ -12,6 +16,8 @@ use crate::error::{Error, ErrorKind, Result};
 use crate::log::Log;
 use crate::mag::store::MagSize;
 use crate::time;
+use crate::ui::Ui;
+use std::collections::BTreeSet;
 
 /// `zmag-check`: ask for a check of these mags' copies on `zmag`, or of all of them. A zmag
 /// not plugged in is checked when it is.
@@ -51,6 +57,59 @@ pub fn stop(db: &Db, zmag: &str) -> Result<String> {
     }
 }
 
+/// A copy last found right longer ago than this is checked when its zmag is docked.
+const OLD_SECS: i64 = 183 * 86_400;
+
+/// The zmags mounted at the last look, so a zmag that comes is told from one that stays: a
+/// check that was stopped is not asked for again while the zmag stays.
+#[derive(Default)]
+pub struct Docked(BTreeSet<String>);
+
+impl Docked {
+    /// Ask for the check of the old copies on each zmag that was docked since the last look
+    /// (at serve's start: on every zmag here).
+    pub fn ask_for_the_old(&mut self, db: &Db, log: &Log, pools: &[Pool]) {
+        let here = pools.iter().filter(|p| p.mountpoint.is_some()).map(|p| p.name.clone()).collect::<BTreeSet<_>>();
+        for zmag in here.difference(&self.0) {
+            match ask_old(db, zmag, time::now_secs()) {
+                Ok(0) => {}
+                Ok(n) => {
+                    log.info("zmag", &format!("{zmag}: {n} of its copies not checked for half a year; checked now"))
+                }
+                Err(e) => log.error("zmag", &format!("{zmag}: its old copies not found: {}", e.msg()), &[]),
+            }
+        }
+        self.0 = here;
+    }
+}
+
+/// Ask for a check of the copies on `zmag` that are old at `now`; how many.
+fn ask_old(db: &Db, zmag: &str, now: i64) -> Result<usize> {
+    let since = time::iso_utc(now - OLD_SECS);
+    let old: Vec<String> = store::placements(db)?
+        .into_iter()
+        .filter(|p| p.zmag_id == zmag && p.status == PlacementStatus::Complete && !p.check_asked)
+        .filter(|p| p.verified_at < since)
+        .map(|p| p.mag_id)
+        .collect();
+    // None named would be all of them.
+    if old.is_empty() {
+        return Ok(0);
+    }
+    store::ask_check(db, zmag, &old)
+}
+
+/// Whether the pool rebuilds a drive now: its copies are read once that is over.
+fn rebuilds(pool: &Pool) -> bool {
+    match super::zfs::status(&pool.name) {
+        Ok(s) => s.rebuilds(),
+        Err(e) => {
+            crate::log::dbg("zmag", &format!("{}: its state is not read: {}", pool.name, e.msg()));
+            false
+        }
+    }
+}
+
 /// Check the next copy asked for on a zmag mounted here.
 pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) {
     if let Err(e) = next(cfg, db, log, pools) {
@@ -59,16 +118,25 @@ pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) {
 }
 
 fn next(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) -> Result<()> {
-    let asked = store::placements(db)?.into_iter().filter(|p| p.check_asked && p.status == PlacementStatus::Complete);
-    let found = asked.into_iter().find_map(|p| super::copy::mounted(pools, &p.zmag_id).map(|pool| (p.mag_id, pool)));
-    let Some((mag, pool)) = found else { return Ok(()) };
+    let mut asked = store::placements(db)?;
+    asked.retain(|p| p.check_asked && p.status == PlacementStatus::Complete);
+    let mut here = pools.iter().filter(|p| p.mountpoint.is_some()).filter_map(|pool| {
+        let first = asked.iter().find(|p| p.zmag_id == pool.name)?;
+        Some((first.mag_id.clone(), pool))
+    });
+    let Some((mag, pool)) = here.find(|(_, pool)| !rebuilds(pool)) else { return Ok(()) };
     let Some(m) = crate::mag::store::sizes(db)?.into_iter().find(|m| m.id == mag) else { return Ok(()) };
     log.info("zmag", &format!("{}: checking its copy of {}: every file's hash", pool.name, m.folder));
-    let Err(e) = reread(cfg, db, &m, pool) else {
+    let ui = super::copy::Progress::of_check(&cfg.paths.db_file(), &m.id, &pool.name);
+    let Err(e) = reread(db, &m, pool, &ui) else {
         store::set_checked(db, &m.id, &pool.name, &time::iso_utc(time::now_secs()))?;
         log.info("zmag", &format!("{}: its copy of {} is checked: every hash is right", pool.name, m.folder));
         return Ok(());
     };
+    if ui.stopped() {
+        log.info("zmag", &format!("{}: the check of {} was stopped", pool.name, m.folder));
+        return Ok(());
+    }
     let Some(why) = fault(pool, &m, &e) else {
         log.info("zmag", &format!("{}: the check of {} was cut short; it starts over", pool.name, m.folder));
         return Ok(());
@@ -96,13 +164,12 @@ pub(super) fn fault(pool: &Pool, m: &MagSize, e: &Error) -> Option<&'static str>
 /// # Errors
 /// [`ErrorKind::Integrity`]: a file is missing, more than there should be, or different; any
 /// other: it could not be read.
-pub(super) fn reread(cfg: &Config, db: &Db, m: &MagSize, pool: &Pool) -> Result<()> {
+pub(super) fn reread(db: &Db, m: &MagSize, pool: &Pool, ui: &dyn Ui) -> Result<()> {
     let Some(mount) = &pool.mountpoint else { crate::bail!("{} is not mounted", pool.name) };
     let src = super::onzmag::folder(mount, Some(&m.folder))?;
     let stored = crate::mag::store::files_of(db, &m.id)?;
     let want: Vec<(&str, u64, &str)> = stored.iter().map(|f| (f.rel.as_str(), f.size, f.sha256.as_str())).collect();
-    let ui = super::copy::Progress::new(&cfg.paths.db_file(), None);
-    crate::ingest::verify_tree(&src, &want, "verifying", &ui)
+    crate::ingest::verify_tree(&src, &want, "verifying", ui)
 }
 
 #[cfg(test)]
@@ -171,6 +238,44 @@ mod tests {
         let text = testkit::log_text(&s.cfg.paths.logs);
         assert!(text.contains("SHA-256 mismatch: A/C1.MP4"), "the file is named: {text}");
         assert!(text.contains("is checked: every hash is right"), "{text}");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn old_copies_are_checked_once_when_their_zmag_is_docked() {
+        let (s, pool) = install("zmag-check-old");
+        let log = Log::new(&s.cfg.paths.logs);
+        store::set_checked(&s.db, M, "zmag-01", "2026-01-01T00:00:00Z").unwrap();
+        store::set_checked(&s.db, N, "zmag-01", &time::iso_utc(time::now_secs())).unwrap();
+        let mut docked = Docked::default();
+        let mut look = |pools: &[Pool]| {
+            docked.ask_for_the_old(&s.db, &log, pools);
+            (on(&s, M).check_asked, on(&s, N).check_asked)
+        };
+        let here = std::slice::from_ref(&pool);
+        assert_eq!(look(here), (true, false), "only the old one");
+        stop(&s.db, "zmag-01").unwrap();
+        assert_eq!(look(here), (false, false), "stopped, and not asked for again while it stays");
+        look(&[]);
+        assert_eq!(look(here), (true, false), "docked again");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_check_that_is_stopped_ends_and_the_copy_still_counts() {
+        let (s, pool) = install("zmag-check-stopped");
+        ask(&s.db, "zmag-01", &[M.into()]).unwrap();
+        let size = crate::mag::store::sizes(&s.db).unwrap().into_iter().find(|m| m.id == M).unwrap();
+        let ui = super::super::copy::Progress::of_check(&s.cfg.paths.db_file(), M, "zmag-01");
+        ui.progress("verifying", 0, 1);
+        assert!(!ui.stopped());
+        stop(&s.db, "zmag-01").unwrap();
+        let ui = super::super::copy::Progress::of_check(&s.cfg.paths.db_file(), M, "zmag-01");
+        ui.progress("verifying", 0, 1);
+        assert!(ui.stopped());
+        let e = reread(&s.db, &size, &pool, &ui).unwrap_err();
+        assert!(e.msg().contains("stopped"), "{}", e.msg());
+        assert_eq!(on(&s, M).status, PlacementStatus::Complete);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

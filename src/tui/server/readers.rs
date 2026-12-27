@@ -11,7 +11,7 @@ use super::*;
 use crate::config::Config;
 use crate::readers::Access;
 use crate::tui::nav;
-use crate::tui::widgets::{good, sel, wrap_line, Note};
+use crate::tui::widgets::{bold, dim, good, needs_look_rows, sel, wrap_line, Note};
 use crate::zmag::helper::{Give, May, Op};
 
 /// What the popup is doing.
@@ -278,7 +278,11 @@ pub(in crate::tui::server) fn panel(r: &Readers) -> super::view::Panel {
         l.push(Line::styled("  none yet: a adds one", dim()));
     }
     l.push(Line::raw(""));
-    l.extend(crate::readers::problems(&r.access, "press s to mend it").iter().flat_map(|p| wrapped(p, warn())));
+    l.extend(
+        crate::readers::problems(&r.access, "press s to mend it")
+            .iter()
+            .flat_map(|p| needs_look_rows(format!("  {p}"), usize::from(WIDTH) - 4)),
+    );
     let file = match r.access.readers.get(r.sel) {
         Some(x) if x.account == crate::readers::READER_USER => {
             l.push(Line::styled("  Its programs copy catalogue/share.txt with their reader keys (Key module)", dim()));
@@ -292,10 +296,8 @@ pub(in crate::tui::server) fn panel(r: &Readers) -> super::view::Panel {
     }
     l.push(Line::raw(""));
     // The helper's sentences, one a row; a long one goes on in the next, clear of the border.
-    let said = r.done.iter().flat_map(|d| d.split("; ")).map(|d| (d, good()));
-    for (text, style) in said.chain(r.error.iter().map(|e| (e.as_str(), warn()))) {
-        l.extend(wrapped(text, style));
-    }
+    l.extend(r.done.iter().flat_map(|d| d.split("; ")).flat_map(|d| wrapped(d, good())));
+    l.extend(r.error.iter().flat_map(|e| needs_look_rows(format!("  {e}"), usize::from(WIDTH) - 4)));
     if r.done.is_some() || r.error.is_some() {
         l.push(Line::raw(""));
     }
@@ -335,8 +337,8 @@ fn step_lines(r: &Readers) -> Vec<Line<'static>> {
             keys("  y with the names · n without them · Esc cancel"),
         ],
         Step::Remove(account) => vec![
-            Line::styled(format!("  Take read access from {account}?"), warn()),
-            Line::styled(format!("  {}", crate::readers::also_ends(&r.access, account).unwrap_or_default()), warn()),
+            Line::styled(format!("  Take read access from {account}?"), bold()),
+            Line::raw(format!("  {}", crate::readers::also_ends(&r.access, account).unwrap_or_default())),
             keys("  y take it · n / Esc keep it"),
         ],
         Step::Password(op, text) => super::zmag::password_lines(op, text),

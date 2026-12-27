@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::client::client_ingest::ClientArgs;
-use crate::tui::widgets::{key_words, warn};
+use crate::tui::widgets::{key_words, needs_look, needs_look_rows};
 
 impl App {
     pub(super) fn redump_key(&mut self, args: Box<ClientArgs>, text: String, k: KeyEvent) -> Option<Action> {
@@ -86,13 +86,11 @@ impl App {
 
 pub(super) fn redump_panel(text: &str) -> Panel {
     let mut l = vec![Line::raw("")];
-    for w in wrap_indent(text, 78, "  ") {
-        l.push(Line::styled(w, warn()));
-    }
+    l.extend(needs_look_rows(format!("  {text}"), 80));
     l.push(Line::raw(""));
     l.push(Line::raw("  Pulling again makes a second mag of the same files."));
     l.push(Line::raw(""));
-    l.push(Line::raw("  [ Enter  Pull again as a new mag ]"));
+    l.push(key_words("  Enter  Pull again as a new mag"));
     l.push(key_words("  Esc  Cancel · nothing is copied"));
     ("Already dumped".into(), l, 84)
 }
@@ -101,12 +99,12 @@ pub(super) fn mixed_panel(models: &[String], args: &ClientArgs) -> Panel {
     let cam = args.base.camera.clone().unwrap_or_default();
     let l = vec![
         Line::raw(""),
-        Line::styled(format!("  This card holds clips from more than one camera: {}.", models.join(", ")), warn()),
+        needs_look(format!("  This card holds clips from more than one camera: {}.", models.join(", "))),
         Line::raw(""),
         Line::raw("  One mag is one camera. Pulling makes the whole card one mag"),
         Line::raw(format!("  labelled {cam}. The mag card records both models.")),
         Line::raw(""),
-        Line::raw("  [ Enter  Pull as one mag anyway ]"),
+        key_words("  Enter  Pull as one mag anyway"),
         key_words("  Esc  Cancel · nothing is copied"),
     ];
     ("Mixed cameras".into(), l, 84)
@@ -116,7 +114,7 @@ pub(super) fn reopen_panel(text: &[String]) -> Panel {
     let mut l = vec![Line::raw("")];
     l.extend(text.iter().map(|t| Line::raw(format!("  {t}"))));
     l.push(Line::raw(""));
-    l.push(Line::raw("  [ Enter  Open it again ]"));
+    l.push(key_words("  Enter  Open it again"));
     l.push(key_words("  Esc  Cancel · it stays complete"));
     ("Open again".into(), l, 84)
 }
@@ -124,11 +122,11 @@ pub(super) fn reopen_panel(text: &[String]) -> Panel {
 pub(super) fn empty_panel() -> Panel {
     let l = vec![
         Line::raw(""),
-        Line::styled("  No clips on this card.", warn()),
+        needs_look("  No clips on this card."),
         Line::raw(""),
         Line::raw("  Pulling keeps its files as a mag: no 320p proxies, nothing to log."),
         Line::raw(""),
-        Line::raw("  [ Enter  Pull its files anyway ]"),
+        key_words("  Enter  Pull its files anyway"),
         key_words("  Esc  Cancel · nothing is copied"),
     ];
     ("No clips".into(), l, 84)
@@ -213,7 +211,7 @@ mod tests {
             .map(|p| buf.cell(p).unwrap())
             .find(|c| c.symbol() == "!")
             .unwrap();
-        assert_eq!(dot.fg, warn().fg.unwrap(), "never green on a match from another volume");
+        assert_eq!(dot.fg, crate::tui::widgets::look_mark().fg.unwrap(), "never green on a match from another volume");
         // A typed path is checked as a detected card is: its preview carries the status.
         app.popup = None;
         app.snap.cards.clear();

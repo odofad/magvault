@@ -5,7 +5,7 @@ use super::{Edit, Logbook, Pane, SaveState, Typing};
 use crate::cliplog::{clip_name, ClipLog, ClipType, Field, Movement, Note, Size, SlowMotion, Value};
 use crate::tui::input::{text_box, Focus};
 use crate::tui::look;
-use crate::tui::widgets::{bold, chosen, dim, good, pane, warn, wrap};
+use crate::tui::widgets::{bold, chosen, dim, good, needs_look, needs_look_rows, pane, wrap};
 use crate::util::cut;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -70,10 +70,10 @@ pub(super) fn draw(f: &mut Frame, area: Rect, l: &Logbook) {
 fn save_state(l: &Logbook, w: usize) -> Vec<Line<'static>> {
     let (text, style) = match &l.save {
         SaveState::Saved => ("saved ✓ as you go · Ctrl+Z undoes the last change", good()),
-        SaveState::Saving if l.leaving => ("saving … then back to the dashboard", warn()),
-        SaveState::Saving => ("saving …", warn()),
-        SaveState::Kept => ("kept on this client · sent when the server answers", warn()),
-        SaveState::Failed(e) => (e.as_str(), warn()),
+        SaveState::Saving if l.leaving => ("saving … then back to the dashboard", dim()),
+        SaveState::Saving => ("saving …", dim()),
+        SaveState::Kept => ("kept on this client · sent when the server answers", Style::default()),
+        SaveState::Failed(e) => return needs_look_rows(e, w),
     };
     wrap(text, w).into_iter().map(|t| Line::styled(t, style)).collect()
 }
@@ -146,7 +146,7 @@ fn heading(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, w: usize) {
         if first.saved.is_logged() {
             (left, "✓ logged", good())
         } else {
-            (left, "○ not logged", warn())
+            (left, "○ not logged", dim())
         }
     };
     let room = w.saturating_sub(right.chars().count() + 1);
@@ -281,7 +281,7 @@ pub(super) fn note_text(n: &Note) -> String {
 /// The line above the save state: what the last key said, the marks, or the suggestion.
 fn message(l: &Logbook) -> Line<'static> {
     if let Some(n) = &l.note {
-        return Line::styled(n.clone(), warn());
+        return needs_look(n.clone());
     }
     if l.edit.is_some() {
         return Line::styled("Enter saves it · Esc stops", good());

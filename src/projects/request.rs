@@ -559,6 +559,8 @@ mod tests {
                 "mag-purge",
                 "mag-pull",
                 "pull-cancel",
+                "mag-look",
+                "mag-mend",
                 "zmag-forget",
                 "zmag-check",
                 "zmag-check-stop",

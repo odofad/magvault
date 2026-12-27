@@ -9,6 +9,9 @@ pub const KEEP: usize = 7;
 /// The datasets the daily snapshots are for: written by the helper, readable by all.
 pub const CONF: &str = "/etc/magvault/snapshots.conf";
 const FORMAT: &str = "format: magvault-snapshots/1";
+/// While this file lies in a dataset, a damaged mag there may still need one of its
+/// snapshots (PLAN.md D66), so none is destroyed. serve writes it and takes it away.
+pub const NEEDED: &str = ".snapshots-needed";
 
 /// `magvault-auto-20261223-024000`, in UTC.
 pub fn auto_name(t: &super::time::Utc) -> String {

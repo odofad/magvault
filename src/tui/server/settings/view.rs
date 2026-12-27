@@ -5,7 +5,9 @@ use super::{Discard, Row, Settings};
 use crate::config::roots::RootCheck;
 use crate::tui::server::view::{footer, header, Panel};
 use crate::tui::server::App;
-use crate::tui::widgets::{cut, dim, good, key_words, next_keys, pane, popup_frame, sel, show_keys, warn};
+use crate::tui::widgets::{
+    bad, cut, dim, good, key_words, needs_look, needs_look_rows, next_keys, pane, popup_frame, sel, show_keys,
+};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -40,7 +42,7 @@ pub fn check_text(c: &RootCheck) -> (String, Style) {
         RootCheck::Exists => ("✓ exists".into(), good()),
         RootCheck::WillCreate => ("+ will be created".into(), Style::default()),
         RootCheck::NotSet => ("· not set".into(), dim()),
-        RootCheck::Error(e) => (format!("✖ {e}"), warn()),
+        RootCheck::Error(e) => (format!("✖ {e}"), bad()),
     }
 }
 
@@ -53,7 +55,7 @@ fn roots_pane(f: &mut Frame, area: Rect, s: &Settings) {
         lines.push(row_line(s, i, r, vw));
     }
     if let Some(e) = &s.error {
-        lines.push(Line::styled(cut(&format!(" {e}"), w), warn()));
+        lines.push(needs_look(cut(&format!(" {e}"), w)));
     }
     lines.extend([
         Line::raw(""),
@@ -74,7 +76,7 @@ fn roots_pane(f: &mut Frame, area: Rect, s: &Settings) {
         lines.push(Line::raw(""));
     }
     lines.extend(foot);
-    f.render_widget(Paragraph::new(lines).block(pane("1 path.conf roots", true)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("path.conf roots", true)), area);
 }
 
 fn row_line(s: &Settings, i: usize, r: &Row, vw: usize) -> Line<'static> {
@@ -108,8 +110,7 @@ fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
     }
     lines.push(Line::raw(""));
     if s.blocked().is_some() {
-        lines.push(Line::styled(" Save is blocked while any root", warn()));
-        lines.push(Line::styled(" has an error.", warn()));
+        lines.extend(needs_look_rows(" Save is blocked while any root has an error.", w));
         lines.push(Line::raw(""));
     }
     let others: Vec<&Row> = s.rows.iter().enumerate().filter(|(i, _)| *i != s.sel).map(|(_, r)| r).collect();
@@ -118,7 +119,7 @@ fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
     let unset = others.iter().filter(|r| r.check == RootCheck::NotSet).count();
     lines.push(Line::raw(format!("   {} ✓ exist or can be created", others.len() - bad - unset)));
     if bad > 0 {
-        lines.push(Line::styled(format!("   {bad} ✖ with an error"), warn()));
+        lines.push(needs_look(format!("   ✖ {bad} with an error")));
     }
     lines.push(Line::raw(""));
     lines.push(Line::raw(" Writes"));
@@ -132,7 +133,7 @@ fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
     }
     let keys = if s.editing.is_some() { crate::tui::settings::TYPING_PANE } else { " Enter edit · Esc dashboard" };
     lines.push(key_words(keys));
-    f.render_widget(Paragraph::new(lines).block(pane("2 Selected setting", false)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("Selected setting", false)), area);
 }
 
 /// The Settings screen with its header, keys line and footer.
@@ -193,8 +194,8 @@ mod tests {
             let s = screen(&a, w, h);
             for want in [
                 "Settings (admin)  ·  unsaved changes",
-                "1 path.conf roots",
-                "2 Selected setting",
+                "path.conf roots",
+                "Selected setting",
                 "▶ logs",
                 "/var/log/magvault",
                 "✖ not writable by this",

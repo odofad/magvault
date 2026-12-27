@@ -131,7 +131,10 @@ pub(super) fn snapshot() -> Snapshot {
         disk("/dev/sde", 32 * GB, "NEW_32"),
         DriveRow::Disk(Candidate {
             path: "/dev/sdf".into(),
-            disk: Err("/dev/sdf has an existing ZFS signature; wipe it first (wipefs), then Prepare".into()),
+            disk: Err(
+                "/dev/sdf already holds ZFS data: it is not prepared, so nothing on it is lost. Use another drive"
+                    .into(),
+            ),
         }),
     ];
     s

@@ -42,15 +42,17 @@ USAGE
   magvault zmags unevict <mag>...     back online from the recycle bin
   magvault zmags purge <mag>...       clear from the recycle bin (the zmag copies stay)
   magvault zmags forget <zmag>        a zmag that is gone for good: its copies stop counting
-  magvault zmags pulls                mags asked back from a zmag: by which export or program,
-                                      and the zmag to dock (serve then copies it back)
+  magvault zmags pulls                mags asked back from a zmag: by whom, and the zmag to
+                                      dock (serve then copies it back)
+  magvault zmags back <mag>...        bring cold mags back to the server, once one of their
+                                      zmags is docked (the Library's `u`; not only the admin)
   magvault zmags cancel <mag>         cancel what is asked for this mag
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 ROOT ACTIONS (magvault-helper through sudo; the password is asked every time, on the
 terminal, or read as one line on stdin; logged under zmag)
   magvault zmags import               import the zmags on the attached drives
-  magvault zmags eject <zmag>         zpool export (not while a copy, pull or check uses it)
+  magvault zmags eject <zmag>         zpool export (not while a copy or pull uses it)
   magvault zmags clear                delete the cleared mags' files waiting in mags/
   magvault zmags drives               raw, unused drives (no root), and those left out
   magvault zmags new <disk>... --role primary|backup [--layout <l>] [--yes]
@@ -126,6 +128,9 @@ fn requests(d: &ZData, sub: &str, args: &[String], yes: Yes) -> Result<Vec<Reque
             confirmed(yes, "purge deletes the mags' folders from the server (their zmag copies stay)")?;
             reqs
         }
+        ("back", ms) if !ms.is_empty() => {
+            ms.iter().map(|m| Request::mag_pull(&mag(d, m)?.id, "")).collect::<Result<_>>()?
+        }
         ("cancel", [m]) => cancel_requests(d, m)?,
         ("forget", [z]) => {
             let r = forget_request(d, z)?;
@@ -134,7 +139,7 @@ fn requests(d: &ZData, sub: &str, args: &[String], yes: Yes) -> Result<Vec<Reque
         }
         (
             "list" | "mags" | "show" | "bin" | "pulls" | "cancel" | "check" | "copy" | "evict" | "unevict" | "purge"
-            | "forget",
+            | "forget" | "back",
             _,
         ) => {
             bail!("zmags {sub}: wrong arguments (see `magvault zmags --help`)")
@@ -596,7 +601,7 @@ mod tests {
         let s = show_lines(&d, &d.tabs[0]).join("\n");
         assert!(s.contains("complete    check waits") && s.contains("warm & cold  checked 2026-12-24"), "{s}");
         assert_eq!(check_stop_request(&d, "zmag-01").unwrap().action, RequestAction::ZmagCheckStop);
-        assert!(d.in_use("zmag-01").unwrap().contains("being checked (1 to go)"));
+        assert_eq!(d.in_use("zmag-01"), None, "a check does not hold a zmag");
         assert_eq!(d.in_use("zmag-03"), None);
     }
 

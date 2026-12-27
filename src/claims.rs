@@ -30,7 +30,7 @@ pub const RENEW_EVERY: i64 = 15 * 60;
 /// Claims that ran out are kept this long.
 const KEEP_EXPIRED: i64 = 30 * 86_400;
 
-/// Who holds a claim: a stable id (`uid:<n>`, `key:<label>`; [`crate::projects::spool::Sender::id`]) and the
+/// Who holds a claim: a stable id (`uid:<n>`, `key:<label>`; [`crate::projects::sender::Sender::id`]) and the
 /// name people see.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Holder {
@@ -52,7 +52,7 @@ impl Holder {
         }
     }
 
-    /// The account `uid`, as [`crate::projects::spool::Sender::id`] names it.
+    /// The account `uid`, as [`crate::projects::sender::Sender::id`] names it.
     pub fn account_id(uid: u32) -> String {
         format!("uid:{uid}")
     }

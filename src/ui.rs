@@ -16,6 +16,10 @@ pub trait Ui: Sync {
     fn progress_every(&self) -> Option<Duration>;
     /// Progress of a stage (hashing, copying, verifying, uploading).
     fn progress(&self, label: &str, done: u64, total: u64);
+    /// Nobody wants the work any more: what runs ends at its next step.
+    fn stopped(&self) -> bool {
+        false
+    }
     /// The stage is over.
     fn progress_end(&self, label: &str, done: u64, total: u64);
     /// rsync's own progress output: `true` when it was passed on as it came (the terminal),

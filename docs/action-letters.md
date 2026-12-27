@@ -31,7 +31,7 @@ The rules behind it:
 | `r` | look again · read again · refresh · reload |
 | `s` | snaps |
 | `t` | self-test |
-| `u` | back online · pulls · write to USB |
+| `u` | back online · bring back · pulls · write to USB |
 | `v` | check · full check |
 | `w` | write to file |
 | `x` | abort · cancel · clear · del · destroy · eject · remove · retire · revoke |

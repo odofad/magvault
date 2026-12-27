@@ -148,7 +148,7 @@ impl Request {
     }
 
     /// An action on one mag, by its id: `log-card`, `log-complete`, `log-reopen`
-    /// (Logging); `mag-evict`, `mag-unevict`, `mag-purge` (Zmag manager).
+    /// (Logging); `mag-evict`, `mag-unevict`, `mag-purge`, `mag-look` (Zmag manager).
     pub fn on_mag(action: RequestAction, mag_id: &str) -> Result<Request> {
         let mut r = of(action, &[Slot::Mag])?;
         r.body = match action.group() {
@@ -274,6 +274,12 @@ impl Request {
         with(RequestAction::ZmagCopy, Body::Zmag(b))
     }
 
+    /// `mag-mend`: the damaged files of `mag_id` put back from `copy`, a zmag or a snapshot.
+    pub fn mag_mend(mag_id: &str, copy: &str) -> Result<Request> {
+        let b = ZmagBody { mag: mag_id.into(), zmag: copy.into(), ..ZmagBody::default() };
+        with(RequestAction::MagMend, Body::Zmag(b))
+    }
+
     /// `zmag-check`: every file's hash of these mags' copies on `zmag`; of all of them when
     /// none is named.
     pub fn zmag_check(zmag: &str, mags: &[String]) -> Result<Request> {
@@ -352,6 +358,8 @@ mod tests {
             )
             .unwrap(),
             Request::on_mag(RequestAction::MagEvict, U).unwrap(),
+            Request::on_mag(RequestAction::MagLook, U).unwrap(),
+            Request::mag_mend(U, "auto-20261224").unwrap(),
             Request::mag_pull("20261201_x", "species run").unwrap(),
             Request::pull_cancel(U).unwrap(),
             Request::export_create(U, U, "night-select").unwrap(),

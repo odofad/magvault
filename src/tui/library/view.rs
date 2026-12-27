@@ -7,7 +7,10 @@ use crate::library::source::MagDetail;
 use crate::library::store::{ExportState, Since};
 use crate::mag::store::MagStatus;
 use crate::tui::input::{text_box, Focus};
-use crate::tui::widgets::{cut, cut_left, dim, good, key_words, pane, popup_frame, sel, warn};
+use crate::tui::look::DONE;
+use crate::tui::widgets::{
+    accent, bad, cut, cut_left, dim, good, key_words, needs_look, needs_look_rows, pane, popup_frame, sel, wrap_line,
+};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -32,9 +35,9 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, (detail, viewer): (Detail, V
     let wide = area.width >= 150;
     let [body, strip] = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     let [projects, mags, clips, right] = Layout::horizontal([
-        Constraint::Length(if wide { 26 } else { 22 }),
+        Constraint::Length(if wide { 28 } else { 24 }),
         Constraint::Fill(1),
-        Constraint::Length(if wide { 36 } else { 26 }),
+        Constraint::Length(if wide { 34 } else { 24 }),
         Constraint::Length(if wide { 48 } else { 38 }),
     ])
     .areas(body);
@@ -46,11 +49,15 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Library, (detail, viewer): (Detail, V
     clips_pane(f, clips, l);
     details_pane(f, right, l, detail, viewer);
     let [warm, cold, pulling, missing] = l.strip();
-    let project = l.project().map(|p| p.label()).unwrap_or_default();
-    let text = format!(" {project}: {} mag(s)   warm {warm}   cold {cold}   pulling {pulling}", l.mags.len());
+    let project = l.project().map(project_name).unwrap_or_default();
+    let text = format!(
+        " {project}: {}   warm {warm}   cold {cold}   coming back {pulling}",
+        crate::util::count(l.mags.len(), "mag")
+    );
     let mut spans = vec![Span::raw(text)];
     if missing > 0 {
-        spans.push(Span::styled(format!("   missing {missing}"), warn()));
+        spans.push(Span::raw("   "));
+        spans.extend(needs_look(format!("missing {missing}")).spans);
     }
     let marked = l.marks().len();
     if marked > 0 {
@@ -80,14 +87,14 @@ fn picker(f: &mut Frame, area: Rect, l: &Library, p: &super::Picker) {
     }));
     let targets = l.targets();
     for i in window(targets.len(), p.sel, 10) {
-        lines.push(Line::raw(format!("  {}{}", sel(i == p.sel), cut(&targets[i].label(), 50))));
+        lines.push(Line::raw(format!("  {}{}", sel(i == p.sel), cut(&project_name(targets[i]), 50))));
     }
     if targets.is_empty() {
         lines.push(Line::styled("  no open project matches", dim()));
     }
     lines.push(Line::raw(""));
-    lines.push(Line::styled("  open real projects and Unassigned; temps are approved", dim()));
-    lines.push(Line::styled("  or merged in the Project manager", dim()));
+    lines.push(Line::styled("  Open projects. One from the field is answered first,", dim()));
+    lines.push(Line::styled("  on the Projects screen.", dim()));
     lines.push(key_words("  type to filter · ↑↓ pick · Enter ask · Esc cancel"));
     popup_frame(f, area, "Project", lines, 60);
 }
@@ -96,10 +103,10 @@ fn picker(f: &mut Frame, area: Rect, l: &Library, p: &super::Picker) {
 /// for one that should be there and is not (`magvault reconcile` says more).
 fn mag_word(l: &Library, id: &str, s: MagStatus) -> (&'static str, Style) {
     if s == MagStatus::Cold && l.hot.contains(id) {
-        return ("warm & cold", warn());
+        return ("warm & cold", dim());
     }
     if s == MagStatus::Online && l.missing.contains(id) {
-        return ("missing", warn());
+        return ("missing", bad());
     }
     state_word(s)
 }
@@ -107,9 +114,9 @@ fn mag_word(l: &Library, id: &str, s: MagStatus) -> (&'static str, Style) {
 /// `warm` / `cold` / `pulling` (other states as stored).
 pub fn state_word(s: MagStatus) -> (&'static str, Style) {
     match s {
-        MagStatus::Online => ("warm", good()),
-        MagStatus::Cold => ("cold", warn()),
-        MagStatus::Pulling => ("pulling", warn()),
+        MagStatus::Online => ("warm", dim()),
+        MagStatus::Cold => ("cold", dim()),
+        MagStatus::Pulling => ("coming back", accent()),
         other => (other.as_str(), dim()),
     }
 }
@@ -126,22 +133,25 @@ fn with_legend(mut lines: Vec<Line<'static>>, legend: &[&str], area: Rect) -> Ve
     while lines.len() + legend.len() < room {
         lines.push(Line::raw(""));
     }
-    lines.extend(legend.iter().map(|t| Line::styled(format!(" {t}"), dim())));
+    lines.extend(legend.iter().map(|t| key_words(&format!(" {t}"))));
     lines
 }
 
 fn projects_pane(f: &mut Frame, area: Rect, l: &Library) {
-    let w = area.width.saturating_sub(4) as usize;
-    let rows = (area.height.saturating_sub(4) / 2) as usize;
-    let mut lines = vec![Line::raw("")];
-    for i in window(l.projects.len(), l.psel, rows) {
-        let p = &l.projects[i];
-        lines.push(Line::raw(format!("{}{}", sel(i == l.psel), cut(&p.label(), w))));
-        lines.push(Line::styled(format!("  {}", p.status.as_str()), dim()));
-    }
-    let lines = with_legend(lines, &["open + closed shown"], area);
+    let row = |p: &crate::library::gate::LibProject| crate::tui::projects::Row {
+        name: project_name(p),
+        kind: p.kind,
+        status: p.status,
+        mags: l.counts.get(&p.id).copied().unwrap_or(0),
+        asks: String::new(),
+    };
+    let rows: Vec<_> = l.projects.iter().map(row).collect();
     let focus = l.pane() == Pane::Projects && l.search.is_none();
-    f.render_widget(Paragraph::new(lines).block(pane("1 Projects", focus)), area);
+    crate::tui::projects::draw(f, area, pane("Projects", focus), &rows, l.psel, "no projects");
+}
+
+fn project_name(p: &crate::library::gate::LibProject) -> String {
+    crate::tui::projects::on_screen(&p.id, &p.name)
 }
 
 /// A mag folder name without its UUID (`<day>_<location>_<camera>_<kind>`); an old
@@ -214,14 +224,24 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
             (false, at) => sel(at).into(),
         };
         lines.push(Line::from(vec![Span::raw(format!("{head}{name:<pad$} ")), Span::styled(word, style)]));
-        lines.push(Line::styled(format!("  {}", cut(&facts_line(l, &m.id), w.saturating_sub(2))), dim()));
+        let (under, style) =
+            l.coming(&m.id).map_or_else(|| (facts_line(l, &m.id), dim()), |s| (shorter(s, w - 2), accent()));
+        lines.push(Line::styled(format!("  {}", cut(&under, w.saturating_sub(2))), style));
     }
     if l.mags.is_empty() {
         lines.push(Line::styled("  no mags", dim()));
     }
     let legend = ["warm = on the server", "cold = on a zmag only", "warm & cold = both"];
     let lines = with_legend(lines, &legend, area);
-    f.render_widget(Paragraph::new(lines).block(pane("2 Mags", l.pane() == Pane::Mags)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("Mags", l.pane() == Pane::Mags)), area);
+}
+
+/// `○ coming back · dock zmag-03 or zmag-07` in a narrow list: what to do is kept, whole.
+fn shorter(coming: String, w: usize) -> String {
+    if coming.chars().count() <= w {
+        return coming;
+    }
+    coming.replace("coming back · ", "")
 }
 
 /// `/`: the words, then the mags found, two lines each: name and state, then the project and
@@ -250,7 +270,7 @@ fn search_pane(f: &mut Frame, area: Rect, l: &Library, s: &super::Search) {
                 Span::raw(format!("{}{name:<room$} ", sel(i == s.sel))),
                 Span::styled(word, style),
             ]));
-            let project = l.projects.iter().find(|p| p.id == h.project_id).map(|p| p.label()).unwrap_or_default();
+            let project = l.projects.iter().find(|p| p.id == h.project_id).map(project_name).unwrap_or_default();
             let what = format!("{project} · {}/{} clips", h.matched, h.clips);
             lines.push(Line::styled(format!("  {}", cut(&what, w.saturating_sub(2))), dim()));
         }
@@ -260,7 +280,7 @@ fn search_pane(f: &mut Frame, area: Rect, l: &Library, s: &super::Search) {
     }
     let legend = ["words ANDed: logging, mag names,", "camera, location, project", "Enter open · / words · Esc close"];
     let lines = with_legend(lines, &legend, area);
-    f.render_widget(Paragraph::new(lines).block(pane("2 Search", true)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("Search", true)), area);
 }
 
 fn clips_pane(f: &mut Frame, area: Rect, l: &Library) {
@@ -276,7 +296,7 @@ fn clips_pane(f: &mut Frame, area: Rect, l: &Library) {
         lines.push(Line::styled("  no clips", dim()));
     }
     let lines = with_legend(lines, &["read-only: mags are", "exported whole"], area);
-    f.render_widget(Paragraph::new(lines).block(pane("3 Clips", l.pane() == Pane::Clips)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("Clips", l.pane() == Pane::Clips)), area);
 }
 
 /// `label  value`, the value cut to the pane.
@@ -318,17 +338,17 @@ fn details_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail, viewer: 
     }
     if let Some(n) = &l.note {
         lines.push(Line::raw(""));
-        lines.push(Line::styled(cut(&format!(" {n}"), w), warn()));
+        lines.push(needs_look(cut(&format!(" {n}"), w.saturating_sub(2))));
     }
     if let Some(e) = &l.error {
-        lines.push(Line::styled(cut(&format!(" {e}"), w), warn()));
+        lines.push(needs_look(cut(&format!(" {e}"), w.saturating_sub(2))));
     }
     let legend: &[&str] = match viewer {
-        Viewer::Admin => &["Space mark · Shift+↑↓ mark on", "e export", "/ search"],
-        Viewer::Producer => &["/ search", "exports and sorting: admin only"],
+        Viewer::Admin => &[],
+        Viewer::Producer => &["exports and sorting: admin only"],
     };
     let lines = with_legend(lines, legend, area);
-    f.render_widget(Paragraph::new(lines).block(pane("4 Details", l.pane() == Pane::Details)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("Details", l.pane() == Pane::Details)), area);
 }
 
 /// The mag's record: camera, day, place, frame rates, clips, size and the exports it is on.
@@ -359,16 +379,18 @@ fn record_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: u
         lines.push(field("clips", &format!("{} ({} logged)", f.clips, f.logged), w));
     }
     lines.push(field("size", &format!("{} in {} files", crate::util::human(d.bytes), d.files), w));
+    back_lines(lines, l, d, w);
     if d.exports.is_empty() {
         lines.push(field("exports", "none", w));
     }
     for (i, x) in d.exports.iter().enumerate() {
         let (name, word) = (&x.name, x.word());
         let style = match x.state {
-            _ if x.since == Since::Changed => warn(),
+            _ if x.since == Since::Changed => bad(),
             _ if x.since == Since::Removed => dim(),
             ExportState::Done => good(),
-            ExportState::Failed | ExportState::Pulling => warn(),
+            ExportState::Failed => bad(),
+            ExportState::Pulling => accent(),
             ExportState::Queued | ExportState::Checking | ExportState::Copying => dim(),
         };
         let label = if i == 0 { "exports" } else { "" };
@@ -379,9 +401,29 @@ fn record_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: u
             Span::styled(word, style),
         ]));
         if !x.error.is_empty() {
-            let why = Line::styled(format!("            {}", x.error), warn());
-            lines.extend(crate::tui::widgets::wrap_line(&why, w));
+            lines.extend(needs_look_rows(format!("            {}", x.error), w));
         }
+    }
+}
+
+/// A mag's copies on zmags; for one that is cold, how it comes back, and why it did not the
+/// last time.
+fn back_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: usize) {
+    for (i, (zmag, role, checked)) in d.copies.iter().enumerate() {
+        let day = checked.get(..10).map(crate::time::day_text).unwrap_or_default();
+        let whole = format!("{zmag} {role} · checked {day}");
+        let text = if whole.chars().count() + 12 <= w { whole } else { format!("{DONE} {zmag} · {day}") };
+        lines.push(field(if i == 0 { "copies" } else { "" }, &text, w));
+    }
+    if d.mag.status != MagStatus::Cold {
+        return;
+    }
+    match l.coming(&d.mag.id) {
+        Some(coming) => lines.extend(wrap_line(&Line::styled(format!(" {coming}"), accent()), w)),
+        None if !d.not_back.is_empty() => {
+            lines.extend(needs_look_rows(format!(" not brought back: {}", d.not_back), w));
+        }
+        None => {}
     }
 }
 
@@ -406,7 +448,7 @@ fn naming(f: &mut Frame, area: Rect, l: &Library, what: &str, typed: &str) {
         lines.push(Line::raw(format!("  {}", cut(&names.join(", "), 54))));
     }
     if let Some(n) = &l.note {
-        lines.push(Line::styled(format!("  {}", cut(n, 54)), warn()));
+        lines.push(needs_look(format!("  {}", cut(n, 52))));
     }
     lines.push(Line::styled("  A cold mag is pulled back from its zmag first.", dim()));
     lines.push(key_words("  Enter export · Esc cancel"));
@@ -483,7 +525,7 @@ mod tests {
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&l, w, h);
             assert!(s.contains("▶*20250517_0cd8e1") && s.contains(" *20250412_55d0aa"), "{w}x{h}\n{s}");
-            assert!(s.contains("pulling 0   2 mags selected"), "{w}x{h}\n{s}");
+            assert!(s.contains("coming back 0   2 mags selected"), "{w}x{h}\n{s}");
         }
     }
 
@@ -510,7 +552,7 @@ mod tests {
         fill(&mut l);
         let s = screen(&l, 120, 36);
         assert!(!s.contains("Proxies") && !s.contains("p pull") && !s.contains("Player"), "no playback (D35)\n{s}");
-        assert_eq!(state_word(MagStatus::Pulling).0, "pulling");
+        assert_eq!(state_word(MagStatus::Pulling).0, "coming back");
         assert_eq!(screen(&l, 150, 42).matches("warm & cold").count(), 1, "only the legend");
         l.hot.insert(COLD.into());
         let s = screen(&l, 150, 42);

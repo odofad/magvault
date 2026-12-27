@@ -111,7 +111,7 @@ commands. Without a terminal, `magvault` prints the help and `magvault ui` refus
 `usb::clean` — the code behind `ingest`, `sync`, `usb prepare-*` and `usb clean` — with
 the operator's choices and `--yes` (the TUI popup is the confirmation). They run on a
 worker thread; what the CLI would print and its progress come back through one output
-sink (`src/out.rs`). A pull runs in the Ingest bar ("Ingesting": `x ABORT`, a bar with
+sink (`src/out.rs`). A pull runs in the Ingest bar ("Ingesting": `copying` (`x` stops it, on the last line), a bar with
 bytes and percent, the stages hash → copy → verify → server commit) while the panes stay
 visible and locked; Sync, Prepare and Clean show a progress popup. When the step ends,
 the TUI stays where it was: one line in the log, a message on failure. `x` (pull) or
@@ -377,7 +377,7 @@ marks a mag synced (set) or removes it (staging) only after the server answered
   model name, and any drive with a mounted camera layout are left out of `usb status` and
   `usb prepare`, and `prepare-master --device` refuses them (the helper also refuses
   `mmcblk*`). A disk that still carries a ZFS, LVM, RAID or LUKS signature is refused with
-  `/dev/sdX has an existing ZFS signature; wipe it first (wipefs), then Prepare` (shown in
+  `/dev/sdX already holds ZFS data: it is not prepared, so nothing on it is lost. Use another drive` (shown in
   `usb status` too); Magvault never wipes such a disk itself. A disk mounted outside
   `/media`, `/run/media`, `/mnt` is refused with "unmount it first".
 - **Clean** (`usb clean`): only when both drives are mounted, belong to the same set, list

@@ -5,7 +5,7 @@
 use super::*;
 use crate::client::temps::{Known, Lock};
 use crate::tui::forms::ReqField;
-use crate::tui::widgets::{dim, key_words, warn};
+use crate::tui::widgets::{dim, key_words, needs_look_rows};
 
 impl App {
     pub(super) fn project_form_key(&mut self, mut f: ProjectForm, k: KeyEvent) -> Option<Action> {
@@ -162,9 +162,7 @@ pub(super) fn form_panel(fm: &ProjectForm) -> Panel {
     }
     l.push(Line::raw(""));
     if let Some(e) = &fm.error {
-        for w in wrap_indent(e, 76, "  ") {
-            l.push(Line::styled(w, warn()));
-        }
+        l.extend(needs_look_rows(format!("  {e}"), 80));
         l.push(Line::raw(""));
     }
     l.push(Line::styled("  Name and frame rate required · 24 25 30 50 60 · 4K HD SD · intra, long-GOP", dim()));
@@ -178,7 +176,7 @@ pub(super) fn delete_panel(label: &str) -> Panel {
         Line::raw(format!("  Delete temp project {label}?")),
         Line::raw("  It has no mags; it is not on the server."),
         Line::raw(""),
-        Line::raw("  [ y  Delete ]"),
+        key_words("  y  Delete"),
         Line::styled("  any other key keeps it", dim()),
     ];
     ("Delete temp project".into(), l, 70)

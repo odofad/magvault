@@ -9,7 +9,7 @@ use crate::mag::store::MagSize;
 use crate::projects::{Request, RequestAction};
 use crate::tui::input::TextInput;
 use crate::tui::nav;
-use crate::tui::widgets::{cut, dim, next_keys, pane};
+use crate::tui::widgets::{cut, dim, needs_look, next_keys, pane};
 use crate::tui::widgets::{sel, Note};
 use crate::util::human;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -158,10 +158,8 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
     }
     if !d.waiting.is_empty() {
         l.push(Line::raw(""));
-        l.push(Line::styled(
-            cut(&format!(" {} cleared mag(s) wait to be deleted: x (sudo password)", d.waiting.len()), w),
-            crate::tui::widgets::warn(),
-        ));
+        let mags = crate::util::count(d.waiting.len(), "cleared mag");
+        l.push(needs_look(cut(&format!(" {mags} still to be deleted: x (sudo password)"), w.saturating_sub(2))));
         for (f, size) in waiting.iter().take(4) {
             l.push(Line::styled(format!("       {}{:>11}", listed(d, f, LIST_W), human(*size)), dim()));
         }
@@ -312,7 +310,7 @@ mod tests {
         press(&mut a, &[key(KeyCode::Esc)]);
         // Cancelled: the bin says what waits; x asks again.
         let s = screen(&a, 120, 36);
-        assert!(s.contains("1 cleared mag(s) wait to be deleted: x (sudo password)"), "{s}");
+        assert!(s.contains("! 1 cleared mag still to be deleted: x (sudo password)"), "{s}");
         // Its files are still on the server: the total says so, and its row has its size.
         let size = crate::util::human(a.zmag.data.bin[0].size);
         assert!(s.contains(&format!("+ {size} waiting to be deleted")), "{s}");

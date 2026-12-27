@@ -2,9 +2,10 @@
 //! (`tui::library::load`) from the database, opened read-only, the way the gate answers a
 //! client.
 
-use super::{ClipRow, Library};
+use super::{Back, ClipRow, Library};
 use crate::config::Config;
 use crate::library::source::Database;
+use crate::tui::server::{App, Popup};
 
 /// Read the lists again, keeping the selection on the same project, mag and clip.
 pub fn load(cfg: &Config, lib: &mut Library) {
@@ -15,6 +16,25 @@ pub fn load(cfg: &Config, lib: &mut Library) {
         }
         Err(e) => lib.error = Some(e.into_msg()),
     }
+}
+
+/// `u`: the question, with what bringing `mags` back needs; the note says why it cannot be
+/// read.
+pub fn ask_back(cfg: &Config, app: &mut App, mags: Vec<String>, name: String) {
+    match needs(cfg, mags, name) {
+        Ok(b) => app.popup = Some(Popup::Back(b)),
+        Err(e) => app.lib.note = Some(e.into_msg()),
+    }
+}
+
+fn needs(cfg: &Config, mags: Vec<String>, name: String) -> crate::error::Result<Back> {
+    let db = crate::db::Db::open_readonly(&cfg.paths.db_file())?;
+    let needs = crate::zmag::asks::needs(cfg, &db, &mags)?;
+    // Pools that cannot be read are "not known" in the question; serve looks again.
+    let docked = crate::zmag::zfs::pools()
+        .ok()
+        .map(|p| p.zmags.into_iter().filter(|z| z.mountpoint.is_some()).map(|z| z.name).collect());
+    Ok(Back { mags, name, needs, docked })
 }
 
 #[cfg(test)]
@@ -34,11 +54,11 @@ mod tests {
         let mut lib = Library::default();
         load(&s.cfg, &mut lib);
         let names: Vec<&str> = lib.projects.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(names, ["Unassigned", "Bamba"], "Unassigned first");
-        assert_eq!((lib.mags.len(), lib.clips.len()), (0, 0), "{:?}", lib.error);
+        assert_eq!(names, ["Bamba", "Unassigned"], "nothing unsorted: it is last");
+        assert_eq!(lib.counts.get(P), Some(&1), "each project's mags are counted");
         lib.select = Some(crate::tui::library::Selected { project: P.into(), ..Default::default() });
         load(&s.cfg, &mut lib);
-        assert_eq!((lib.psel, lib.mags.len(), lib.clips.len()), (1, 1, 2), "{:?}", lib.error);
+        assert_eq!((lib.psel, lib.mags.len(), lib.clips.len()), (0, 1, 2), "{:?}", lib.error);
         let f = &lib.facts[M];
         assert_eq!((f.number, f.clips, f.fps.as_slice()), (1, 2, ["25".to_string()].as_slice()));
         let d = lib.detail.as_ref().unwrap();

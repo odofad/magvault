@@ -5,7 +5,7 @@ use super::*;
 use crate::cardinfo::Requirements;
 use crate::client::temps::Known;
 use crate::tui::forms::ReqField;
-use crate::tui::widgets::{dim, key_words, warn};
+use crate::tui::widgets::{dim, key_words, needs_look};
 
 impl App {
     pub(super) fn jobcard_popup_key(
@@ -67,7 +67,7 @@ pub(super) fn panel(project: &Known, req: &Requirements, row: usize, error: Opti
     }
     l.push(Line::raw(""));
     if let Some(e) = error {
-        l.push(Line::styled(format!("  {e}"), warn()));
+        l.push(needs_look(format!("  {e}")));
         l.push(Line::raw(""));
     }
     l.push(Line::styled("  Later ingests are checked against it; mags already in are not rewritten.", dim()));
@@ -94,7 +94,7 @@ mod tests {
         s.projects.push(Known { id: TEMP_ID.into(), name: "Night".into(), kind: Kind::Temp, lock: Lock::Free });
         s.producer = Some(false);
         let mut app = App::new(s, Vec::new());
-        assert!(screen(&app, 120, 36, "dashboard-jobcard").contains("[j] Job card"));
+        assert!(screen(&app, 120, 36, "dashboard-jobcard").contains("j  Job card"));
         assert_eq!(press(&mut app, &[ch('j')]).len(), 1, "j opens the Job card (and refreshes)");
         assert_eq!(app.screen, Screen::JobCard);
         let sc = screen(&app, 120, 36, "jobcard");

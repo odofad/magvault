@@ -87,8 +87,58 @@ pub fn accent() -> Style {
     look::ink(Role::Accent)
 }
 
-pub fn warn() -> Style {
-    look::ink(Role::Look).add_modifier(Modifier::BOLD)
+/// The colour of a mark that needs a look (PLAN.md D65, rules 9 and 10): for the mark alone,
+/// never for words. A line that needs one is [`needs_look`].
+pub fn look_mark() -> Style {
+    look::ink(Role::Look)
+}
+
+/// The mark at the head of `text`, and its colour, where the text brings one.
+fn own_mark(text: &str) -> Option<(&str, Style)> {
+    let marks = [
+        (look::LOOK, look_mark()),
+        (look::FAILED, bad()),
+        (look::PARTLY, look_mark()),
+        (look::NOT_YET, look_mark()),
+        (look::NOW, look_mark()),
+    ];
+    marks.into_iter().find(|(m, _)| text.starts_with(&format!("{m} ")))
+}
+
+/// A line that needs a look: `!` in its colour, and what is so in the text's. The spaces in
+/// front stay, and a mark that the text brings is the one shown.
+pub fn needs_look(text: impl AsRef<str>) -> Line<'static> {
+    let (lead, says) = split_lead(text.as_ref());
+    match own_mark(says) {
+        Some((m, style)) => Line::from(vec![
+            Span::raw(lead.to_string()),
+            Span::styled(m.to_string(), style),
+            Span::raw(says[m.len()..].to_string()),
+        ]),
+        None => Line::from(vec![
+            Span::raw(lead.to_string()),
+            Span::styled(look::LOOK, look_mark()),
+            Span::raw(format!(" {says}")),
+        ]),
+    }
+}
+
+/// [`needs_look`] over rows of `width` cells, the later ones under the first word.
+pub fn needs_look_rows(text: impl AsRef<str>, width: usize) -> Vec<Line<'static>> {
+    let (lead, says) = split_lead(text.as_ref());
+    let under = " ".repeat(lead.len() + 2);
+    let own = own_mark(says).map_or("", |(m, _)| m);
+    let rows = wrap(says[own.len()..].trim_start(), width.saturating_sub(under.len()));
+    let row = |(i, t): (usize, String)| match (i, own) {
+        (0, "") => needs_look(format!("{lead}{t}")),
+        (0, m) => needs_look(format!("{lead}{m} {t}")),
+        _ => Line::raw(format!("{under}{t}")),
+    };
+    rows.into_iter().enumerate().map(row).collect()
+}
+
+fn split_lead(text: &str) -> (&str, &str) {
+    text.split_at(text.len() - text.trim_start().len())
 }
 
 /// Something that failed, or must not be used (a drive SMART calls failing).
@@ -96,15 +146,27 @@ pub fn bad() -> Style {
     look::ink(Role::Stop).add_modifier(Modifier::BOLD)
 }
 
-/// The first line of a screen: whose it is, where you are, and `state` at the right edge.
-pub fn header(f: &mut Frame, area: Rect, at: &str, (state, style): (&str, Style)) {
+/// The right edge of a screen's first line: a mark in its colour, and what it says.
+pub struct State<'a> {
+    pub mark: &'static str,
+    pub style: Style,
+    pub says: &'a str,
+}
+
+/// The first line of a screen: whose it is, where you are, and at the right edge `who` is
+/// here and the server's state.
+pub fn header(f: &mut Frame, area: Rect, at: &str, who: &str, state: &State) {
     let name = " MAGVAULT ";
-    let used = name.len() + 2 + Span::raw(at).width() + Span::raw(state).width() + 1;
+    let gap = if who.is_empty() { "" } else { "   " };
+    let who = format!("{who}{gap}");
+    let used = name.len() + 2 + Span::raw(at).width() + Span::raw(&who).width() + 2 + Span::raw(state.says).width() + 1;
     let line = Line::from(vec![
         Span::styled(name, look::block()),
         Span::styled(format!("  {at}"), bold()),
         Span::raw(" ".repeat(usize::from(area.width).saturating_sub(used))),
-        Span::styled(state.to_string(), style),
+        Span::styled(who, dim()),
+        Span::styled(format!("{} ", state.mark), state.style),
+        Span::raw(state.says.to_string()),
     ]);
     f.render_widget(Paragraph::new(line), area);
 }
@@ -150,9 +212,10 @@ pub fn key_words(text: &str) -> Line<'static> {
         let mut words = part.split_whitespace().peekable();
         let mut at_keys = true;
         while let Some(w) = words.next() {
-            at_keys = at_keys && is_key(w);
+            let lead = at_keys && w.len() > 1 && w.ends_with(':');
+            at_keys = at_keys && (lead || is_key(w));
             let gap = if words.peek().is_some() { " " } else { "" };
-            spans.push(Span::styled(format!("{w}{gap}"), if at_keys { key } else { dim() }));
+            spans.push(Span::styled(format!("{w}{gap}"), if at_keys && !lead { key } else { dim() }));
         }
     }
     Line::from(spans)
@@ -186,10 +249,22 @@ impl Note {
         self.tone == Tone::Good
     }
 
-    pub fn style(&self) -> Style {
+    /// The note over rows of `width` cells, `lead` spaces in front.
+    pub fn rows(&self, lead: usize, width: usize) -> Vec<Line<'static>> {
+        let text = format!("{}{}", " ".repeat(lead), self.text);
         match self.tone {
-            Tone::Good => good(),
-            Tone::Warn => warn(),
+            Tone::Good => wrap_line(&Line::styled(text, good()), width),
+            Tone::Warn => needs_look_rows(text, width),
+        }
+    }
+
+    /// The note on one row of `width` cells; its end (where to, what happened) stays.
+    pub fn one_row(&self, width: usize) -> Line<'static> {
+        match self.tone {
+            Tone::Good => {
+                Line::styled(format!(" {}", crate::util::fit_line(&self.text, width.saturating_sub(1))), good())
+            }
+            Tone::Warn => needs_look(format!(" {}", crate::util::fit_line(&self.text, width.saturating_sub(3)))),
         }
     }
 }
@@ -364,13 +439,13 @@ mod tests {
             Line::raw(text.clone()),
             Line::raw(text),
             Line::raw(""),
-            Line::styled("[ y  Send to serve ]", good()),
+            Line::styled("y Send to serve", good()),
             Line::styled("Esc / n cancels", dim()),
         ];
         let mut t = ratatui::Terminal::new(TestBackend::new(80, 30)).unwrap();
         t.draw(|f| popup_frame(f, f.area(), "Confirm", lines.clone(), 60)).unwrap();
         let shown: String = t.backend().buffer().content().iter().map(|c| c.symbol()).collect();
-        assert!(shown.contains("[ y  Send to serve ]") && shown.contains("Esc / n cancels"), "cut off");
+        assert!(shown.contains("y Send to serve") && shown.contains("Esc / n cancels"), "cut off");
         assert_eq!(wrapped_height(&lines, 60), 6 + 6 + 1 + 1 + 1, "two words a row: 3 rows a line");
     }
 
@@ -385,6 +460,9 @@ mod tests {
             .map(|s| s.content.trim())
             .collect();
         assert_eq!(bold, ["↑↓", "Enter", "v/V", "Ctrl+S", "a", "F1"]);
+        let led = key_words("Type: i Interview");
+        assert!(!led.spans[1].style.add_modifier.contains(Modifier::BOLD), "what the keys are for is quiet");
+        assert!(led.spans[2].style.add_modifier.contains(Modifier::BOLD), "the key after it is not");
     }
 
     #[test]
@@ -412,7 +490,7 @@ mod tests {
 
     #[test]
     fn a_long_line_counts_as_the_rows_it_wraps_to() {
-        let lines = vec![Line::raw("x".repeat(100)), Line::raw(""), Line::raw("  [ y  Send to serve ]")];
+        let lines = vec![Line::raw("x".repeat(100)), Line::raw(""), key_words("  y  Send to serve")];
         // 98 cells inside a 100-wide box: 100 characters take 2 rows, the empty line 1.
         assert_eq!(wrapped_height(&lines, 100), 4);
         assert_eq!(wrapped_height(&lines, 200), 3);

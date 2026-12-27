@@ -6,7 +6,7 @@ use super::*;
 use crate::fieldset;
 use crate::fieldset::Disk;
 use crate::tui::nav;
-use crate::tui::widgets::{dim, key_words, warn};
+use crate::tui::widgets::{bold, dim, key_words, needs_look};
 
 impl App {
     pub(super) fn prepare_key(&mut self, mut p: PrepareState, k: KeyEvent) -> Option<Action> {
@@ -201,7 +201,7 @@ pub(super) fn panel(app: &App, ps: &PrepareState) -> Panel {
         ),
     };
     let mut l =
-        vec![Line::raw(""), Line::styled(format!("  {intro}"), warn()), Line::raw(""), Line::raw("  Connected drives")];
+        vec![Line::raw(""), Line::styled(format!("  {intro}"), bold()), Line::raw(""), Line::raw("  Connected drives")];
     if rows.is_empty() {
         l.push(Line::styled("    no USB drive found (camera cards are never prepared)", dim()));
     }
@@ -220,8 +220,7 @@ pub(super) fn panel(app: &App, ps: &PrepareState) -> Panel {
             _ => String::new(),
         };
         let n = scrub(&refusal(&path, n, tech), tech);
-        let st = if n.starts_with("Will use") { Style::default() } else { warn() };
-        l.push(Line::styled(format!("  {n}"), st));
+        l.push(if n.starts_with("Will use") { Line::raw(format!("  {n}")) } else { needs_look(format!("  {n}")) });
     }
     l.extend(step_lines(app, ps, disk));
     l.push(Line::raw("  Nothing is written until the sudo password is accepted."));
@@ -241,20 +240,14 @@ fn step_lines(app: &App, ps: &PrepareState, disk: Option<&Disk>) -> Vec<Line<'st
         (PrepStep::Master, Some(d), true) => {
             l.push(Line::raw(format!("  Master   {}", disk_name(d, tech))));
             l.push(Line::raw(format!("  Set size {}   label {}  (e edit)", human(d.size / 4096 * 4096), ps.label)));
-            l.push(Line::styled(
-                format!("  ALL DATA ON THIS DRIVE ({}) WILL BE DESTROYED.", disk_name(d, tech)),
-                warn(),
-            ));
-            l.push(Line::raw("  [ Enter  Confirm size ]  then the sudo password;"));
+            l.push(needs_look(format!("  ALL DATA ON THIS DRIVE ({}) WILL BE DESTROYED.", disk_name(d, tech))));
+            l.push(key_words("  Enter  Confirm size then the sudo password;"));
             l.push(Line::raw("  then: format ext4, write magvault-backup.txt (master)."));
         }
         (PrepStep::Slave { .. }, Some(d), true) => {
             l.push(Line::raw(format!("  Slave    {}", disk_name(d, tech))));
-            l.push(Line::styled(
-                format!("  ALL DATA ON THIS DRIVE ({}) WILL BE DESTROYED.", disk_name(d, tech)),
-                warn(),
-            ));
-            l.push(Line::raw("  [ Enter  Confirm ]  then the sudo password;"));
+            l.push(needs_look(format!("  ALL DATA ON THIS DRIVE ({}) WILL BE DESTROYED.", disk_name(d, tech))));
+            l.push(key_words("  Enter  Confirm then the sudo password;"));
             l.push(Line::raw("  then: limit to the set size, write magvault-backup.txt (slave)."));
         }
         (PrepStep::Master, _, _) => {
@@ -287,7 +280,7 @@ mod tests {
             "Mount the smaller drive first and prepare it as master.",
             "ST500LM021 · 64.0 GB · NEW_64",
             "ST500LM021 · 128.0 GB · NEW_128",
-            "this drive has an existing ZFS signature",
+            "this drive already holds ZFS data",
             "Esc Cancel   nothing is written until sudo is accepted",
         ] {
             assert!(s.contains(want), "prepare popup misses {want:?}\n{s}");
@@ -343,7 +336,7 @@ mod tests {
         to_targets_row(&mut app, 0);
         press(&mut app, &[ch('o'), key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Down)]);
         let s = screen(&app, 150, 42, "prepare-zfs");
-        assert!(s.contains("has an existing ZFS signature; wipe it first (wipefs), then Prepare"), "{s}");
+        assert!(s.contains("already holds ZFS data: it is not prepared"), "{s}");
         assert!(
             press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]).is_empty(),
             "a refused disk is never prepared"

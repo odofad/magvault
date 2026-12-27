@@ -7,7 +7,7 @@ use crate::logview::Entry;
 use crate::tui::input::Focus;
 use crate::tui::server::view::{footer, header, Panel};
 use crate::tui::server::App;
-use crate::tui::widgets::{chosen, cut, dim, next_keys, pane, sel, show_keys, warn, wrap};
+use crate::tui::widgets::{bad, bold, chosen, cut, dim, needs_look, next_keys, pane, sel, show_keys, wrap};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -26,7 +26,8 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Logs) {
 
 fn level_style(l: Level) -> Style {
     match l {
-        Level::Error | Level::Warn => warn(),
+        Level::Error => bad(),
+        Level::Warn => bold(),
         Level::Debug => dim(),
         Level::Info => Style::default(),
     }
@@ -71,7 +72,7 @@ fn filter_pane(f: &mut Frame, area: Rect, l: &Logs) {
         choices("module", &modules, l.mi, focus(FilterRow::Module), w),
         choices("level", &levels, l.li, focus(FilterRow::Level), w),
     ];
-    f.render_widget(Paragraph::new(lines).block(pane("1 Filter", on)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("Filter", on)), area);
 }
 
 /// A list row; `focus` marks the selected one.
@@ -111,12 +112,15 @@ fn list_pane(f: &mut Frame, area: Rect, l: &Logs) {
             None if l.entries.is_empty() => "no log files yet".into(),
             None => "no entries match the filter".into(),
         };
-        lines.push(Line::styled(cut(&format!("   {why}"), w), if l.error.is_some() { warn() } else { dim() }));
+        lines.push(match l.error {
+            Some(_) => needs_look(cut(&format!("   {why}"), w.saturating_sub(2))),
+            None => Line::styled(cut(&format!("   {why}"), w), dim()),
+        });
     }
     let title = if l.left_out > 0 {
-        format!("2 Log (newest first · {} older entries not shown)", l.left_out)
+        format!("Log (newest first · {} older entries not shown)", l.left_out)
     } else {
-        "2 Log (newest first)".to_string()
+        "Log (newest first)".to_string()
     };
     f.render_widget(Paragraph::new(lines).block(pane(&title, l.pane == Pane::List)), area);
 }
@@ -155,7 +159,7 @@ fn entry_pane(f: &mut Frame, area: Rect, l: &Logs) {
         lines.push(Line::raw(""));
     }
     lines.extend(foot);
-    f.render_widget(Paragraph::new(lines).block(pane("3 Entry", l.pane == Pane::Entry)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("Entry", l.pane == Pane::Entry)), area);
 }
 
 /// The Logs viewer with its header (follow on or off), keys line and footer.
@@ -198,17 +202,17 @@ mod tests {
             let t = screen(&a, w, h);
             for want in [
                 "Logs  ·  follow: off",
-                "1 Filter",
+                "Filter",
                 "module  all  encoder  ingest  library  logging  settings  system  zmag",
                 "level   all  DEBUG  INFO  WARN  ERROR",
-                "2 Log (newest first)",
+                "Log (newest first)",
                 "time      level  module    message",
                 "── logs/2026-11-22.log ─",
                 "── logs/2026-11-21.log ─",
                 "  21:16:40  INFO   library   Export list updated: 3 clips",
                 "▶ 21:15:05  ERROR  zmag      zmag-02 degraded: sdg faulted",
                 "  22:31:30  INFO   ingest    Mag 20250520_b71e04 ingested (61 GB)",
-                "3 Entry",
+                "Entry",
                 "time     2026-11-22T21:15:05Z",
                 "file     logs/2026-11-22.log",
                 "Context (lines that follow)",

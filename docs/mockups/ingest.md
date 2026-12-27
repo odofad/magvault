@@ -66,7 +66,7 @@ A card read, no project yet, 150x42:
 │    USB drive       ST500LM021 · 64.0 GB · NEW_64  ·  not prepared  ·  [ o Prepare ]                                                                │
 │    USB drive       ST500LM021 · 128.0 GB · NEW_128  ·  not prepared  ·  [ o Prepare ]                                                              │
 │    USB drive       ST500LM021 · 32.0 GB · NEW_32  ·  not prepared  ·  [ o Prepare ]                                                                │
-│    USB drive       this drive has an existing ZFS signature; wipe it first (wipefs), then Prepare                                                  │
+│    USB drive       this drive already holds ZFS data: it is not prepared. Use another drive                                                        │
 │[!] No field backup: keep the card until the server confirms.  ·  Staging is cleaned once two backups exist, never when it is the only copy.        │
 └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  ←→ pane · Enter pick · n new project · p PULL · r read again · l log · F1 help · Esc dashboard
@@ -107,7 +107,7 @@ Ready, while waiting mags are sent, 120x36:
 │    USB drive       ST500LM021 · 64.0 GB · NEW_64  ·  not prepared  ·  [ o Prepare ]                                  │
 │    USB drive       ST500LM021 · 128.0 GB · NEW_128  ·  not prepared  ·  [ o Prepare ]                                │
 │    USB drive       ST500LM021 · 32.0 GB · NEW_32  ·  not prepared  ·  [ o Prepare ]                                  │
-│    USB drive       this drive has an existing ZFS signature; wipe it first (wipefs), then Prepare                    │
+│    USB drive       this drive already holds ZFS data: it is not prepared. Use another drive                          │
 │[!] No field backup: keep the card until the server confirms.                                                         │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  ←→ pane · Enter pick · n new project · p PULL · r read again · l log · F1 help · Esc dashboard

@@ -5,6 +5,7 @@
 use super::{at, Library, Selected};
 use crate::library::gate::{LibClip, LibProject};
 use crate::library::source::{Database, MagDetail, Source};
+use crate::library::store::OpenPull;
 use crate::library::ExportName;
 use crate::mag::store::{MagState, MagStatus, ProjectMag};
 use std::collections::{BTreeMap, BTreeSet};
@@ -23,6 +24,8 @@ pub struct LoadAsk {
 #[derive(Debug, Clone, Default)]
 pub struct Loaded {
     pub projects: Vec<LibProject>,
+    /// How many mags each project holds; one without any is not in it.
+    pub counts: BTreeMap<String, i64>,
     pub psel: usize,
     pub mags: Vec<MagState>,
     /// Cold mags still on the server ("warm & cold"), by id.
@@ -32,6 +35,8 @@ pub struct Loaded {
     /// Each mag's display name in the project (PLAN.md D1, D2), by id.
     pub names: BTreeMap<String, String>,
     pub facts: BTreeMap<String, ProjectMag>,
+    /// The mags asked back from a zmag, by id.
+    pub pulls: BTreeMap<String, OpenPull>,
     pub msel: usize,
     pub detail: Option<MagDetail>,
     pub clips: Vec<LibClip>,
@@ -41,11 +46,13 @@ pub struct Loaded {
     pub hits: Option<Vec<crate::library::search::Hit>>,
 }
 
-/// Read every project (Unassigned, open, closed), the selected project's mags with their
+/// Read every project (in the order they are listed), the selected project's mags with their
 /// facts, the selected mag's details and clips, and every export's name, keeping the
 /// selection.
 pub fn load(src: &Database, ask: &LoadAsk) -> crate::error::Result<Loaded> {
-    let mut l = Loaded { projects: src.projects()?, ..Loaded::default() };
+    let mut l = Loaded { projects: src.projects()?, counts: src.counts()?, ..Loaded::default() };
+    l.projects
+        .sort_by_key(|p| crate::tui::projects::place(p.kind, p.status, l.counts.get(&p.id).copied().unwrap_or(0)));
     l.psel = at(l.projects.iter().map(|p| &p.id), &ask.keep.project, ask.psel);
     if let Some(p) = l.projects.get(l.psel) {
         // By display name, as `magvault mags` lists them: day, then camera and number.
@@ -62,6 +69,7 @@ pub fn load(src: &Database, ask: &LoadAsk) -> crate::error::Result<Loaded> {
         l.facts = src.facts(&p.id)?.into_iter().map(|f| (f.id.clone(), f)).collect();
     }
     l.msel = at(l.mags.iter().map(|m| &m.id), &ask.keep.mag, 0);
+    l.pulls = src.pulls()?;
     l.exports = src.exports()?;
     if let Some(q) = &ask.search {
         l.hits = Some(src.search(q)?);
@@ -94,7 +102,7 @@ impl Library {
     pub fn take(&mut self, l: Loaded) -> Vec<LibClip> {
         self.error = None;
         (self.projects, self.psel, self.mags, self.msel, self.csel) = (l.projects, l.psel, l.mags, l.msel, l.csel);
-        self.missing = l.missing;
+        (self.missing, self.pulls, self.counts) = (l.missing, l.pulls, l.counts);
         // A mag no longer in the project (moved, removed) loses its mark.
         let here: BTreeSet<&str> = self.mags.iter().map(|m| m.id.as_str()).collect();
         self.marked.retain(|id| here.contains(id.as_str()));

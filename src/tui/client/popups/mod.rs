@@ -17,7 +17,6 @@ use crate::tui::widgets::{popup_frame, sel};
 use crate::util::human;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
-use ratatui::style::Style;
 use ratatui::text::Line;
 use ratatui::Frame;
 

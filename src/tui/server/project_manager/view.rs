@@ -6,57 +6,28 @@ use super::super::view::{footer, header};
 use super::super::*;
 use crate::mag::shown;
 use crate::tui::forms::ReqField;
-use crate::tui::widgets::{bold, key_words, next_keys, show_keys};
-
-fn group(p: &Project) -> &'static str {
-    match (p.open, p.kind) {
-        (true, Kind::Real) => "Open real projects",
-        (true, Kind::Temp) => "Temp projects (T): waiting for a producer",
-        (true, Kind::Unassigned) => "Unassigned: mags not sorted into a project yet",
-        (false, _) => "Closed",
-    }
-}
+use crate::tui::look;
+use crate::tui::widgets::{bold, dim, key_words, look_mark, needs_look, next_keys, show_keys};
+use ratatui::text::Span;
 
 pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &App) {
     let [list, detail] = Layout::horizontal([Constraint::Percentage(45), Constraint::Fill(1)]).areas(area);
-    let mut l = Vec::new();
-    let mut last = "";
-    let mut sel_line = 0usize;
-    for (i, p) in app.data.projects.iter().enumerate() {
-        let g = group(p);
-        if g != last {
-            if !l.is_empty() {
-                l.push(Line::raw(""));
-            }
-            l.push(Line::styled(format!(" {g}"), bold()));
-            last = g;
-        }
-        if i == app.sel {
-            sel_line = l.len();
-        }
-        let mark = crate::tui::widgets::sel(i == app.sel);
-        l.push(Line::raw(project_line(p, mark, list.width.saturating_sub(2) as usize)));
-    }
-    if app.data.projects.is_empty() {
-        l.push(Line::styled("  No projects yet. n creates a real project.", dim()));
-    }
-    let h = list.height.saturating_sub(2) as usize;
-    let skip = sel_line.saturating_sub(h.saturating_sub(2));
-    let l: Vec<Line> = l.into_iter().skip(skip).collect();
-    f.render_widget(Paragraph::new(l).block(pane("Projects", true)), list);
+    let rows: Vec<_> = app.data.projects.iter().map(listed).collect();
+    let none = "No projects yet. n makes one.";
+    crate::tui::projects::draw(f, list, pane("Projects", true), &rows, app.sel, none);
 
     let mut d = Vec::new();
     if let Some(p) = app.selected() {
         let kind = match (p.kind, p.open) {
-            (Kind::Real, true) => "real · open",
-            (Kind::Real, false) => "real · closed",
-            (Kind::Temp, true) => "temp (T) · open · waiting to be merged or approved",
-            (Kind::Temp, false) => "temp (T) · closed",
-            (Kind::Unassigned, _) => "Unassigned · mags not sorted into a project yet",
+            (Kind::Real, true) => "open",
+            (Kind::Real, false) => "closed",
+            (Kind::Temp, true) => "from the field, waiting for your answer",
+            (Kind::Temp, false) => "from the field, closed",
+            (Kind::Unassigned, _) => "mags in no project yet",
         };
         d.push(Line::raw(""));
-        d.push(Line::styled(format!("  {}", p.label()), bold()));
-        d.push(Line::raw(format!("  Kind       {kind}")));
+        d.push(Line::styled(format!("  {}", crate::tui::projects::on_screen(&p.id, &p.name)), bold()));
+        d.push(Line::raw(format!("  State      {kind}")));
         d.push(Line::raw(format!("  Requires   {}", p.requirements.display())));
         d.push(Line::raw(format!("  Mags       {}", p.mags)));
         if !p.notes.is_empty() {
@@ -130,8 +101,12 @@ fn log_part(d: &mut Vec<Line<'static>>, log: &Log, width: u16) {
     let inner = (width as usize).saturating_sub(2);
     let shown = log_shown(width).min(log.lines.len());
     for LogLine { at, level, message: msg } in log.lines.iter().rev().take(shown) {
-        let st = if level == crate::log::Level::Warn.as_str() { warn() } else { Style::default() };
-        let line = Line::styled(format!("  {}  {level:<4}  {msg}", crate::time::stored_when(at)), st);
+        let mark = if level == crate::log::Level::Warn.as_str() { look::LOOK } else { " " };
+        let line = Line::from(vec![
+            Span::styled(format!("  {}  ", crate::time::stored_when(at)), dim()),
+            Span::styled(format!("{mark} "), look_mark()),
+            Span::raw(msg.clone()),
+        ]);
         d.extend(crate::tui::widgets::wrap_line(&line, inner));
     }
     let more = log.total.max(log.lines.len()).saturating_sub(shown);
@@ -171,21 +146,15 @@ fn mag_lines(d: &mut Vec<Line<'static>>, mags: &[super::super::app::ProjectMagRo
     }
 }
 
-/// A project in the list, fitted to `width`: the name and the mag count (`0 mag(s)` too)
-/// always; then as many whole requirement items as fit (the details pane has them all),
-/// never one cut in the middle.
-fn project_line(p: &Project, mark: &str, width: usize) -> String {
-    let head = format!(" {mark}{}  · {} mag(s)", p.label(), p.mags);
-    let req = p.requirements.display();
-    let items: Vec<&str> = req.split(" · ").collect();
-    for n in (1..=items.len()).rev() {
-        let more = if n < items.len() { " …" } else { "" };
-        let line = format!("{head}  · requires {}{more}", items[..n].join(" · "));
-        if line.chars().count() <= width {
-            return line;
-        }
+/// A project as the list takes it.
+fn listed(p: &Project) -> crate::tui::projects::Row {
+    crate::tui::projects::Row {
+        name: crate::tui::projects::on_screen(&p.id, &p.name),
+        kind: p.kind,
+        status: p.status(),
+        mags: p.mags,
+        asks: p.requirements.fps.map(|f| format!("{f} fps")).unwrap_or_default(),
     }
-    head
 }
 
 /// The project form: create, edit or approve.
@@ -221,7 +190,7 @@ pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
     }
     l.push(Line::raw(""));
     if let Some(e) = &fm.error {
-        l.push(Line::styled(format!("  {e}"), warn()));
+        l.push(needs_look(format!("  {e}")));
         l.push(Line::raw(""));
     }
     l.push(key_words("  ↑↓ row · type the name · ←→ change a list · Enter send to serve · Esc cancel"));
@@ -297,20 +266,11 @@ mod tests {
         press(&mut a, &[ch('m')]);
         let s = screen(&a, 150, 42);
         let at = |t: &str| s.find(t).unwrap_or_else(|| panic!("misses {t:?}\n{s}"));
-        assert!(at("Open real projects") < at("Temp projects (T): waiting for a producer"));
-        assert!(at("Temp projects (T): waiting for a producer") < at("Closed"));
-        assert!(
-            s.contains("▶ ACME  · 3 mag(s)  · requires 25 fps")
-                && crate::tui::testing::row_has(&s, "Kind       real · open")
-        );
+        assert!(at(" Open") < at("▶ ACME"), "{s}");
+        assert!(at("Waiting for you") < at("Night") && at("Night") < at("from the field · 2 mags"), "{s}");
+        assert!(at("ACME") < at("3 mags · 25 fps") && at("3 mags · 25 fps") < at("Closed"), "{s}");
+        assert!(crate::tui::testing::row_has(&s, "State      open"), "{s}");
         assert!(s.contains("Mags (0)") && s.contains("(none)"), "{s}");
-        // A project with no mags says so; requirements that do not fit go whole, not mid-item.
-        let mut p = a.data.projects[0].clone();
-        p.mags = 0;
-        p.requirements = crate::cardinfo::Requirements::parse("fps=25 res=HD gop=intra");
-        assert_eq!(super::project_line(&p, "  ", 80), "   ACME  · 0 mag(s)  · requires 25 fps · HD · intra");
-        assert_eq!(super::project_line(&p, "  ", 40), "   ACME  · 0 mag(s)  · requires 25 fps …");
-        assert_eq!(super::project_line(&p, "  ", 22), "   ACME  · 0 mag(s)");
         let mut admin = super::super::super::tests::admin();
         admin.data.projects = a.data.projects.clone();
         press(&mut admin, &[ch('m')]);

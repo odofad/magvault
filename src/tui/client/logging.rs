@@ -17,7 +17,7 @@ use crate::log::Log;
 use crate::mag::store::LogMag;
 use crate::projects::{Request, RequestAction};
 use crate::tui::logging::{draw, keys_line, title, Do, Fresh, Logbook, Place, SaveState};
-use crate::tui::widgets::{dim, show_keys, warn};
+use crate::tui::widgets::{dim, needs_look, show_keys};
 use crate::util::cut;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -47,8 +47,8 @@ pub(super) fn screen(f: &mut Frame, area: Rect, app: &App) {
     draw(f, body, &app.logbook);
     show_keys(f, keys, &keys_line(&app.logbook, keys.width));
     let line = match &app.log_news {
-        None if !app.refused.changes.is_empty() => Line::styled(app.refused.line(), warn()),
-        Some(n) => Line::styled(cut(&format!(" {n}"), foot.width as usize), warn()),
+        None if !app.refused.changes.is_empty() => needs_look(app.refused.line()),
+        Some(n) => needs_look(cut(&format!(" {n}"), usize::from(foot.width).saturating_sub(2))),
         None => Line::styled(format!(" {}", server_text(&app.snap.server, false)), dim()),
     };
     f.render_widget(Paragraph::new(line), foot);

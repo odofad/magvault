@@ -7,7 +7,7 @@ use crate::keys::Whose;
 use crate::tui::input::{text_box, Focus};
 use crate::tui::server::view::{footer, header};
 use crate::tui::server::App;
-use crate::tui::widgets::{cut, dim, good, key_words, pane, sel, show_keys, warn, wrap};
+use crate::tui::widgets::{bold, cut, dim, good, key_words, needs_look, needs_look_rows, pane, sel, show_keys, wrap};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
@@ -107,14 +107,14 @@ fn list_pane(f: &mut Frame, area: Rect, k: &KeyScreen, focus: Focus) {
     lines.push(Line::raw(""));
     lines.push(Line::raw(if strip { strip_count(k.list.len()) } else { count(k.list.len() - clients, clients) }));
     if let (Some(p), false) = (&k.problem, strip) {
-        lines.extend(wrap(p, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));
+        lines.extend(needs_look_rows(format!(" {p}"), w));
     }
     if let Some(e) = &k.error {
-        lines.push(Line::styled(cut(&format!(" {e}"), w), warn()));
+        lines.push(needs_look(cut(&format!(" {e}"), w.saturating_sub(2))));
     }
     if let Some(n) = &k.note {
         lines.push(Line::raw(""));
-        lines.extend(wrap(&n.text, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), n.style())));
+        lines.extend(n.rows(1, w));
     }
     let foot: Vec<Line<'static>> = if strip {
         vec![Line::styled(" Public keys only.", dim())]
@@ -129,7 +129,7 @@ fn list_pane(f: &mut Frame, area: Rect, k: &KeyScreen, focus: Focus) {
         lines.push(Line::raw(""));
     }
     lines.extend(foot);
-    f.render_widget(Paragraph::new(lines).block(pane("1 Keys", focus == Focus::On)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("Keys", focus == Focus::On)), area);
 }
 
 /// ` 2 keys in client-keys.txt, 1 in reader-keys.txt`.
@@ -192,18 +192,18 @@ fn right_pane(k: &KeyScreen, w: usize) -> (String, Vec<Line<'static>>) {
     let title = match &k.flow {
         Flow::List => {
             selected(&mut l, k, w);
-            "2 Selected key"
+            "Selected key"
         }
         Flow::Choose => {
             l.extend(CHOICES.map(|t| Line::raw(format!(" {t}"))));
-            "2 New key"
+            "New key"
         }
         Flow::Add { mode, label, key, field } => {
             add(&mut l, *mode, label, key, *field, w);
             if *mode == AddMode::Generate {
-                "2 New key · generate on server"
+                "New key · generate on server"
             } else {
-                "2 New key · paste public key"
+                "New key · paste public key"
             }
         }
         Flow::Program(p) => {
@@ -213,23 +213,23 @@ fn right_pane(k: &KeyScreen, w: usize) -> (String, Vec<Line<'static>>) {
         }
         Flow::Shown => {
             shown(&mut l, k, &hand, w);
-            "2 New key · generate on server"
+            "New key · generate on server"
         }
         Flow::ToFile(path) => {
             to_file(&mut l, &hand, path, w);
-            "2 New key · write to file"
+            "New key · write to file"
         }
         Flow::ToUsb { drives, sel: at, name, field } => {
             to_usb(&mut l, &hand, (drives, *at), name, *field, w);
-            "2 New key · write to USB"
+            "New key · write to USB"
         }
         Flow::Done(path, privacy) => {
             done(&mut l, k, path, *privacy, w);
-            "2 New key · done"
+            "New key · done"
         }
         Flow::Revoke => {
             revoke(&mut l, k, w);
-            "2 Revoke key"
+            "Revoke key"
         }
     };
     (title.to_string(), l)
@@ -240,7 +240,7 @@ fn revoke(l: &mut Vec<Line<'static>>, k: &KeyScreen, w: usize) {
         who(l, &Whom::of(key), w);
     }
     l.push(Line::raw(""));
-    l.push(Line::styled(" Revoke this key?", warn()));
+    l.push(Line::styled(" Revoke this key?", bold()));
     l.push(Line::raw(" It cannot log in again."));
     if k.selected().is_some_and(|x| x.reads.is_some()) {
         l.push(Line::raw(" A copy that runs now goes on to its end."));
@@ -275,7 +275,7 @@ fn to_usb(
         l.push(Line::raw(cut(&line, w)));
     }
     if drives.is_empty() {
-        l.push(Line::styled("   no mounted USB drive: plug one in, then r", warn()));
+        l.push(needs_look("   no mounted USB drive: plug one in, then r"));
     }
     l.push(Line::raw(""));
     l.push(Line::raw(" file name"));
@@ -295,7 +295,7 @@ fn done(l: &mut Vec<Line<'static>>, k: &KeyScreen, path: &str, privacy: super::P
     l.push(Line::raw(""));
     if privacy == super::Privacy::Open {
         let warn_text = crate::keys::handover::NOT_PRIVATE;
-        l.extend(wrap(warn_text, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));
+        l.extend(needs_look_rows(format!(" {warn_text}"), w));
         l.push(Line::raw(""));
     }
     let kept = "It is not kept on the server: only the public key and the label stay.";
@@ -391,7 +391,7 @@ fn shown(l: &mut Vec<Line<'static>>, k: &KeyScreen, hand: &Whom, w: usize) {
     let how = format!("Hand it to {to} with w or u: a key copied off the screen can lose or break characters. It is not stored after that.");
     l.extend(wrap(&how, w.saturating_sub(2)).into_iter().map(|t| Line::raw(format!(" {t}"))));
     let esc = "Esc instead: the private key is discarded and its public key revoked: nobody holds it.";
-    l.extend(wrap(esc, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));
+    l.extend(needs_look_rows(format!(" {esc}"), w));
     l.push(Line::raw(""));
     l.push(Line::raw(" Hand over"));
     l.push(Line::raw("   w  Write to a chosen file"));
@@ -431,12 +431,12 @@ mod tests {
                 &t,
                 &[
                     "Key module  ·  server (admin)",
-                    "1 Keys",
+                    "Keys",
                     "clients             fingerprint",
                     "▶ dit-cart-a          SHA256:Vq/4Hc7",
                     "  edit-suite-02       SHA256:a6x2kub",
                     "2 keys in client-keys.txt",
-                    "2 Selected key",
+                    "Selected key",
                     "label (client)  dit-cart-a",
                     "x  Revoke this key (asks first)",
                     "n  New key   g  Generate   p  Paste",
@@ -449,7 +449,7 @@ mod tests {
         press(&mut a, &[ch('g')]);
         press(&mut a, &"wrangler-tablet".chars().map(ch).collect::<Vec<_>>());
         let t = screen(&a, 120, 36);
-        has(&t, &["2 New key · generate on server", "Step 1 of 2  ·  name the client", "wrangler-tablet▏"], (120, 36));
+        has(&t, &["New key · generate on server", "Step 1 of 2  ·  name the client", "wrangler-tablet▏"], (120, 36));
         let act = match press(&mut a, &[key(KeyCode::Enter)]).as_slice() {
             [crate::tui::server::Action::Keys(act)] => act.clone(),
             other => panic!("{other:?}"),
@@ -479,7 +479,7 @@ mod tests {
         press(&mut a, &[ch('w')]);
         has(
             &screen(&a, 150, 42),
-            &["2 New key · write to file", "magvault-client.key▏", "Enter write   Esc back"],
+            &["New key · write to file", "magvault-client.key▏", "Enter write   Esc back"],
             (150, 42),
         );
         press(&mut a, &[key(KeyCode::Esc)]);
@@ -495,7 +495,7 @@ mod tests {
             let t = screen(&a, size.0, size.1);
             has(
                 &t,
-                &["2 New key · write to USB", "▶ KEYSTICK", "/dev/sdh1", "magvault-client.key", "↑↓ drive   Tab field"],
+                &["New key · write to USB", "▶ KEYSTICK", "/dev/sdh1", "magvault-client.key", "↑↓ drive   Tab field"],
                 size,
             );
         }
@@ -511,7 +511,7 @@ mod tests {
             has(
                 &t,
                 &[
-                    "2 New key · paste public key",
+                    "New key · paste public key",
                     "label (client name)",
                     "ssh-ed25519 AAAA… (paste)",
                     "Tab field   Enter add key   Esc cancel (back to list)",
@@ -522,7 +522,7 @@ mod tests {
         press(&mut a, &[key(KeyCode::Esc), ch('x')]);
         for size in [(120, 36), (150, 42)] {
             let t = screen(&a, size.0, size.1);
-            has(&t, &["2 Revoke key", "Revoke this key?", "Enter revoke   Esc cancel"], size);
+            has(&t, &["Revoke key", "Revoke this key?", "Enter revoke   Esc cancel"], size);
         }
         let _ = std::fs::remove_dir_all(&s.root);
     }

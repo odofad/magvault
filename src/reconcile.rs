@@ -148,7 +148,8 @@ fn orphan_folders(cfg: &Config, db: &Db) -> Result<Vec<Report>> {
     Ok(found)
 }
 
-fn internal(rel: &str) -> bool {
+/// Magvault's own files in a mag folder: they did not come from the card.
+pub fn internal(rel: &str) -> bool {
     rel == magcard::FILE_NAME
         || rel == mhl::DIR
         || rel.starts_with(&format!("{}/", mhl::DIR))
@@ -200,6 +201,12 @@ pub fn check_one(cfg: &Config, rec: &MagRecord, camera: Option<&CameraProfile>, 
                 }
             }
         }
+    }
+
+    // The list made in the first read of the card: without it a damaged file cannot be told
+    // from a wrong record (PLAN.md D66).
+    if let Err(e) = mhl::read(&dir) {
+        rep.integrity.push(format!("the card's own list ({}/) is missing or damaged: {e}", mhl::DIR));
     }
 
     // Card vs database.
@@ -449,6 +456,9 @@ mod tests {
         let rep = check_one(&s.cfg, &rec, None, true).unwrap();
         assert!(rep.integrity.is_empty() && rep.rewritten.is_empty() && rep.notes.is_empty(), "{rep:?}");
         assert_eq!(std::fs::read(dir.join(magcard::FILE_NAME)).unwrap(), before);
+        std::fs::remove_dir_all(dir.join(mhl::DIR)).unwrap();
+        let rep = check_one(&s.cfg, &rec, None, false).unwrap();
+        assert!(rep.integrity.len() == 1 && rep.integrity[0].starts_with("the card's own list"), "{rep:?}");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

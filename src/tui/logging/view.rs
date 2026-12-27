@@ -9,7 +9,7 @@ use crate::cliplog::{ClipType, Subject, TEXT_MAX};
 use crate::mag::shown;
 use crate::tui::input::{text_box, Focus};
 use crate::tui::look;
-use crate::tui::widgets::{dim, good, key_words, pane, popup_frame, sel, warn};
+use crate::tui::widgets::{dim, good, key_words, pane, popup_frame, sel};
 use crate::util::cut;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
@@ -56,7 +56,7 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Logbook) {
     let start = l.msel.saturating_sub(rows - 1);
     for (i, m) in l.data.mags.iter().enumerate().skip(start).take(rows) {
         let (mark, style) = match (m.mag.complete, m.mag.edited) {
-            (true, true) => ("!", warn()),
+            (true, true) => (crate::tui::look::LOOK, Style::default()),
             (true, false) => ("✓", good()),
             (false, _) => (" ", Style::default()),
         };
@@ -140,7 +140,7 @@ fn mag_pane(f: &mut Frame, area: Rect, l: &Logbook) {
         )));
         let operator = l.data.lists.person(&m.mag.camera_operator).unwrap_or("—");
         let (hint, style) = if m.mag.edited {
-            ("Complete, edited after · c signs it off again", warn())
+            ("Complete, edited after · c signs it off again", dim())
         } else if l.pane == Pane::Mag {
             ("Enter corrects it", dim())
         } else {

@@ -4,7 +4,7 @@
 use super::*;
 use crate::tui::client::ready::{self, Stand};
 use crate::tui::look;
-use crate::tui::widgets::{bold, dim, key_words, next_keys, sel};
+use crate::tui::widgets::{bold, dim, good, key_words, look_mark, next_keys, sel};
 
 /// A log entry as the log has it: its line, then its context lines indented under it.
 fn activity(e: &LogEntry) -> Vec<Line<'static>> {
@@ -35,7 +35,7 @@ fn ready_lines(app: &App, width: usize) -> Vec<Line<'static>> {
     for c in &checks {
         let (mark, style) = match c.stand {
             Stand::Good => (look::DONE, good()),
-            Stand::ToDo => (look::LOOK, warn()),
+            Stand::ToDo => (look::LOOK, look_mark()),
             Stand::Unknown => (look::NOT_YET, dim()),
         };
         let mut row = vec![Span::styled(format!(" {mark}  "), style)];
@@ -72,7 +72,7 @@ fn lately_pane(f: &mut Frame, area: Rect, app: &App) {
             let mark = if e.concern { look::LOOK } else { " " };
             Line::from(vec![
                 Span::styled(format!(" {at}  "), dim()),
-                Span::styled(format!("{mark} "), warn()),
+                Span::styled(format!("{mark} "), look_mark()),
                 Span::raw(e.text.clone()),
             ])
         }));
@@ -114,13 +114,11 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
 fn modules_pane(f: &mut Frame, menu: Rect, app: &App) {
     let mut lines = vec![Line::raw("")];
     for (i, (k, name)) in MENU.iter().enumerate() {
-        lines.push(Line::raw(format!("{}[{k}] {name}", sel(i == app.dash_sel))));
+        lines.push(Line::raw(format!("{}{k}  {name}", sel(i == app.dash_sel))));
         lines.push(Line::raw(""));
     }
-    lines.push(key_words(" ↑↓ move   Enter open"));
     lines.push(key_words(" r read again"));
-    lines.push(key_words(" d details   F1 help"));
-    lines.push(key_words(" q quit"));
+    lines.push(key_words(" d details"));
     f.render_widget(Paragraph::new(lines).block(pane("Modules", true)), menu);
 }
 
@@ -151,7 +149,7 @@ mod tests {
             crate::tui::testing::row_has(&i, "Server          not taking mags right now: the mag waits here"),
             "{i}"
         );
-        assert!(i.contains("[!] No field backup, and the server does not answer"), "{i}");
+        assert!(i.contains("! No field backup, and the server does not answer"), "{i}");
         assert!(!i.contains("reachable"), "{i}");
         press(&mut app, &[ch('d')]);
         assert!(screen(&app, 150, 42, "ingest-committer-down-details").contains("(magvaultclient@archive)"));

@@ -6,15 +6,15 @@
 
 use super::{Action, App, Sub, Tab, ZAct};
 use crate::tui::nav;
-use crate::tui::widgets::{bad, next_keys, sel, Note};
-use crate::tui::widgets::{cut, dim, pane, warn, wrap};
+use crate::tui::widgets::{bad, dim, needs_look, needs_look_rows, next_keys, sel, Note};
+use crate::tui::widgets::{cut, pane};
 use crate::util::human;
 use crate::zmag::drives::RawDrive;
 use crate::zmag::helper::Op;
 use crate::zmag::{layouts_for, Role, ZLayout, MAX_DRIVES, MIN_DRIVES};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::text::{Line, Span};
+use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
@@ -216,13 +216,13 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Create) {
         }
     }
     match &c.error {
-        Some(e) => l.push(Line::styled(cut(&format!("   {e}"), w), warn())),
+        Some(e) => l.push(needs_look(cut(&format!("   {e}"), w.saturating_sub(2)))),
         None if c.drives.is_empty() => l.push(Line::styled("   no raw drives", dim())),
         None => {}
     }
     for o in &c.left_out {
         let text = format!("not listed: {} {}", o.drive, o.why);
-        l.extend(wrap(&text, w.saturating_sub(3)).into_iter().map(|t| Line::styled(format!("   {t}"), warn())));
+        l.extend(needs_look_rows(format!("   {text}"), w));
     }
     l.push(Line::raw(""));
     l.push(Line::raw(format!(" {} marked ({MIN_DRIVES} to {MAX_DRIVES})", c.marked.len())));
@@ -238,7 +238,7 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Create) {
     for o in &c.others {
         l.push(Line::styled(format!("   {o:<10}not a zmag, ignored"), dim()));
     }
-    f.render_widget(Paragraph::new(l).block(pane("1 Raw drives (mark 2 to 12)", c.pane == Pane::Drives)), left);
+    f.render_widget(Paragraph::new(l).block(pane("Raw drives (mark 2 to 12)", c.pane == Pane::Drives)), left);
     confirm(f, right, c);
 }
 
@@ -255,7 +255,7 @@ fn confirm(f: &mut Frame, area: Rect, c: &Create) {
     l.extend(layout_lines(c));
     l.extend([
         match c.smallest() {
-            Some(min) => Line::styled(format!(" mixed sizes: each drive used at {}", human(min)), warn()),
+            Some(min) => needs_look(format!(" mixed sizes: each drive used at {}", human(min))),
             None => Line::raw(""),
         },
         Line::raw(" fixed properties"),
@@ -276,9 +276,9 @@ fn confirm(f: &mut Frame, area: Rect, c: &Create) {
             .filter(|d| c.marked.contains(&d.name))
             .map(|d| if d.serial.is_empty() { d.name.clone() } else { format!("{} ({})", d.serial, d.name) })
             .collect();
-        let text = format!("[!] Drives {} will be erased.", and_list(&named));
+        let text = format!(" Drives {} will be erased.", and_list(&named));
         let w = area.width.saturating_sub(4) as usize;
-        l.extend(wrap(&text, w).into_iter().map(|t| Line::from(vec![Span::styled(format!(" {t}"), warn())])));
+        l.extend(needs_look_rows(text, w));
         l.push(Line::raw(" This cannot be undone."));
     } else {
         l.push(Line::styled(format!(" Mark {MIN_DRIVES} to {MAX_DRIVES} drives ({} marked).", picked.len()), dim()));
@@ -292,7 +292,7 @@ fn confirm(f: &mut Frame, area: Rect, c: &Create) {
     l.push(Line::raw(""));
     l.push(Line::raw(format!(" 3  Create the pool and mount it at {}/{}.", crate::zmag::MOUNT_BASE, c.name)));
     l.push(Line::raw("     New zmag then appears in the contents pane."));
-    f.render_widget(Paragraph::new(l).block(pane("2 Confirm", c.pane == Pane::Confirm)), area);
+    f.render_widget(Paragraph::new(l).block(pane("Confirm", c.pane == Pane::Confirm)), area);
 }
 
 /// `a`, `a and b`, `a, b and c`.
@@ -412,7 +412,7 @@ mod tests {
             let s = screen(&a, w, h);
             for want in [
                 "Zmag manager  ·  new zmag",
-                "1 Raw drives (mark 2 to 12)",
+                "Raw drives (mark 2 to 12)",
                 "[x] sdi    ST4000VN0… ZC2sdi       4.0 TB   raw",
                 "[ ] sdm",
                 "not listed: dm-3 (mpathc) has a partition table",
@@ -420,7 +420,7 @@ mod tests {
                 "to use it",
                 "4 marked (2 to 12)",
                 "tank      not a zmag, ignored",
-                "2 Confirm",
+                "Confirm",
                 "zmag-04  (auto-generated, next free)",
                 "[primary]  backup",
                 "[raidz1]",
@@ -429,7 +429,7 @@ mod tests {
                 "compression=lz4",
                 "atime=off",
                 "magvault:type=zmag",
-                "[!] Drives ZC2sdi (sdi), ZC2sdj (sdj),",
+                "! Drives ZC2sdi (sdi), ZC2sdj (sdj),",
                 "Enter  CREATE ZMAG      Esc  cancel",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");

@@ -5,7 +5,7 @@
 use super::Place;
 use crate::config::Fetch;
 use crate::player::{Opened, Position};
-use crate::tui::widgets::{dim, good, pane, warn};
+use crate::tui::widgets::{dim, good, look_mark, needs_look, pane};
 use crate::util::cut;
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
@@ -143,7 +143,7 @@ impl Deck {
         let (mark, what, style) = match &self.proxy {
             Proxy::Here => ("●", "proxy ready".to_string(), good()),
             Proxy::Coming => ("◌", "fetching the proxy …".into(), dim()),
-            Proxy::Stuck(why) => ("○", format!("proxy not here: {why}"), warn()),
+            Proxy::Stuck(why) => ("○", format!("proxy not here: {why}"), look_mark()),
             Proxy::None => ("○", "no proxy on the server yet".into(), dim()),
         };
         let more = match (&self.running, self.state()) {
@@ -200,7 +200,11 @@ pub(super) fn draw(f: &mut Frame, area: Rect, place: Place, d: &Deck) {
                 "Space  j k l play · ←/→ frame · [ ] 5 s · . sound"
             };
             let (last, wrong) = d.last();
-            vec![d.first(), Line::styled(keys, dim()), Line::styled(cut(&last, w), if wrong { warn() } else { dim() })]
+            let last = match wrong {
+                true => needs_look(cut(&last, w.saturating_sub(2))),
+                false => Line::styled(cut(&last, w), dim()),
+            };
+            vec![d.first(), Line::styled(keys, dim()), last]
         }
     };
     f.render_widget(Paragraph::new(lines).block(pane("Player", false).padding(Padding::horizontal(1))), area);

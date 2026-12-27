@@ -9,7 +9,7 @@ mod to_15;
 use tables::SCHEMA;
 use to_15::to_15;
 
-pub const SCHEMA_VERSION: i64 = 17;
+pub const SCHEMA_VERSION: i64 = 18;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -63,7 +63,7 @@ fn ensure_schema_from(db: &Db) -> Result<Option<i64>> {
 type Step = fn(&Db) -> Result<()>;
 
 /// Each upgrade, from the version it starts at.
-const STEPS: [(i64, Step); 16] = [
+const STEPS: [(i64, Step); 17] = [
     (1, to_2),
     (2, to_3),
     (3, to_4),
@@ -80,6 +80,8 @@ const STEPS: [(i64, Step); 16] = [
     (14, to_15),
     (15, to_16),
     (16, to_17),
+    // What is known of a damaged mag (PLAN.md D66): its tables come from SCHEMA.
+    (17, |db| migrate(db, || db.set_schema_version(18))),
 ];
 
 /// 1 → 2: project requirements and the project log (PLAN.md "Project requirements
@@ -690,7 +692,7 @@ mod tests {
             .collect();
         let lines: Vec<&str> = text.lines().filter(|l| l.contains("database upgraded")).collect();
         assert_eq!(lines.len(), 1, "{text}");
-        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 17"), "{text}");
+        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 18"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

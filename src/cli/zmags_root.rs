@@ -7,6 +7,7 @@
 use super::args::{confirmed, Cli};
 use crate::error::{Error, Result};
 use crate::fieldset::Secret;
+use crate::projects::Request;
 use crate::zmag::helper::Op;
 use crate::zmag::view::{self as data, Place, Tab, ZData};
 use crate::zmag::{Role, ZLayout};
@@ -41,6 +42,7 @@ pub(super) fn is_root_action(sub: &str) -> bool {
 pub(super) fn run(cfg: &config::Config, cli: &mut Cli, pos: &[String]) -> Result<()> {
     let role = cli.take("--role");
     let layout = cli.take("--layout");
+    let wait = cli.wait()?;
     let yes = cli.yes();
     cli.reject_unknown(&["--yes", "-y"])?;
     let by = super::common::require_admin(cfg, "the Zmag manager is the admin's (the account serve runs as)")?;
@@ -66,6 +68,12 @@ pub(super) fn run(cfg: &config::Config, cli: &mut Cli, pos: &[String]) -> Result
             _ => format!("{}: it cannot be undone", op.what()),
         };
         confirmed(yes, &warn)?;
+    }
+    if let Op::Export(z) = &op {
+        // As the screen does it: a check does not hold a zmag, it is stopped.
+        if d.checks_of(z) > 0 {
+            super::common::send_all(cfg, &[Request::zmag_check_stop(z)?], wait)?;
+        }
     }
     let ran = crate::zmag::helper::run_logged(cfg, &op, &by, password(&op)?).map_err(|f| {
         let mut said: Vec<String> =

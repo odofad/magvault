@@ -2,7 +2,7 @@
 //! A producer key may change them (the Job card popup).
 
 use super::*;
-use crate::tui::widgets::{bold, dim, next_keys, sel};
+use crate::tui::widgets::{bold, dim, good, next_keys, sel};
 
 /// The Job card lines of a project's requirements (big, plain).
 fn card_lines(r: &crate::cardinfo::Requirements) -> Vec<Line<'static>> {
@@ -56,7 +56,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     };
     d.push(role);
     if app.jc_sending {
-        d.push(Line::styled("  Sending the change to the server …", warn()));
+        d.push(Line::raw("  Sending the change to the server …"));
     }
     let width = usize::from(right.width.saturating_sub(2));
     let d: Vec<Line> = d.iter().flat_map(|l| crate::tui::widgets::wrap_line(l, width)).collect();

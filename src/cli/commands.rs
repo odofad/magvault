@@ -119,6 +119,7 @@ pub(super) const COMMANDS: &[Command] = &[
     server("keys", super::keys::HELP, |c, cli| done(super::keys::server_keys(c, cli))),
     server("zmags", super::zmags::HELP, |c, cli| done(super::zmags::server_zmags(c, cli))),
     server("readers", super::readers::HELP, |c, cli| done(super::readers::server_readers(c, cli))),
+    server("damaged", super::damaged::HELP, |c, cli| done(super::damaged::server_damaged(c, cli))),
     server("snapshots", super::snapshots::HELP, |c, cli| done(super::snapshots::server_snapshots(c, cli))),
     client("sync", help::SYNC, super::client::sync),
     client("usb", help::USB, |cc, cli| done(super::usb::command(cc, cli))),

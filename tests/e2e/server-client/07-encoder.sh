@@ -169,7 +169,7 @@ pass "client: all of a mag's proxies in its cache, byte for byte, and the cache 
 # The client's Logging screen with a player beside it (a test double that shows nothing).
 echo "magplay: $REPO/tests/fake-bin/magplay" >> "$CCFG/magvault.conf"
 cat > "$W/play.script" <<'TUI'
-wait [g] Logging
+wait g  Logging
 send g
 wait proxy ready · paused · 0:00 / 0:40 · CH1 CH2 · 8 channels
 send ]
@@ -181,7 +181,7 @@ wait paused · 0:05
 send .
 wait · CH1 · 8 channels
 send \e
-wait [g] Logging
+wait g  Logging
 send q
 exit 0
 TUI

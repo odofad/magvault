@@ -8,7 +8,7 @@
 use super::*;
 use crate::lists::{Location, Person};
 use crate::tui::nav;
-use crate::tui::widgets::key_words;
+use crate::tui::widgets::{bold, key_words, needs_look};
 
 /// Which list the popup shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,7 +175,7 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
     }
     lines.push(Line::raw(""));
     if let Some(name) = &l.retiring {
-        lines.push(Line::styled(format!("  Retire {name}?"), warn()));
+        lines.push(Line::styled(format!("  Retire {name}?"), bold()));
         lines.push(Line::raw("  It leaves the pickers and is never taken again; mags that have it keep it."));
         lines.push(key_words("  y retire · n / Esc keep it"));
     } else if let Some((what, text)) = &l.typing {
@@ -196,7 +196,7 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
         ));
     }
     if let Some(e) = &l.error {
-        lines.push(Line::styled(format!("  {e}"), warn()));
+        lines.push(needs_look(format!("  {e}")));
     }
     ("Locations and people".into(), lines, 84)
 }

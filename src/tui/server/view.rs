@@ -3,7 +3,11 @@
 
 use super::{App, Popup, Screen, MIN_H, MIN_W};
 use crate::encoder::queue::JobStatus;
-use crate::tui::widgets::{good, key_words, next_keys, pane, popup_frame, sel, show_keys, warn};
+use crate::tui::look;
+use crate::tui::widgets::{
+    dim, good, key_words, look_mark, needs_look, needs_look_rows, next_keys, pane, popup_frame, sel, show_keys, State,
+};
+use crate::util::count;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -23,35 +27,31 @@ pub(super) fn server_state(st: Option<&crate::gate::ServeState>) -> String {
     }
 }
 
-/// Green when serve runs, amber otherwise.
-fn serve_style(app: &App) -> Style {
-    if app.data.serve.as_ref().is_some_and(|s| s.is_alive()) {
-        good()
-    } else {
-        warn()
+/// serve's mark: green when it runs, one that needs a look otherwise.
+fn serve_mark(app: &App) -> (&'static str, Style) {
+    match app.data.serve.as_ref().is_some_and(|s| s.is_alive()) {
+        true => (look::NOW, good()),
+        false => (look::LOOK, look_mark()),
     }
 }
 
 pub(super) fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
-    let who = if app.producer { format!("{} · producer", app.user) } else { format!("{} · admin", app.user) };
-    let st = server_state(app.data.serve.as_ref());
-    crate::tui::widgets::header(f, area, &format!("server  ·  {title}  ·  {who}"), (&st, serve_style(app)));
+    let who = if app.producer { "producer" } else { "admin" };
+    let says = server_state(app.data.serve.as_ref());
+    let (mark, style) = serve_mark(app);
+    crate::tui::widgets::header(f, area, title, who, &State { mark, style, says: says.trim_start_matches("server ") });
 }
 
 pub(super) fn footer(f: &mut Frame, area: Rect, app: &App) {
     let line = match (&app.requests.batch, &app.status) {
         // A key refused while waiting (status is cleared when requests are sent): say both.
         (Some(p), Some(n)) if !n.ok() => {
-            Line::styled(format!(" {} ({} request(s) sent, waiting)", n.text, p.reqs.len()), warn())
+            needs_look(format!(" {} ({} sent, waiting)", n.text, count(p.reqs.len(), "request")))
         }
         (Some(p), _) => {
-            Line::styled(format!(" sent {} request(s) to serve; waiting for the answer …", p.reqs.len()), warn())
+            Line::raw(format!(" sent {} to serve; waiting for the answer …", count(p.reqs.len(), "request")))
         }
-        // One row: its end (where to, what happened) stays on screen.
-        (None, Some(n)) => Line::styled(
-            format!(" {}", crate::util::fit_line(&n.text, area.width.saturating_sub(1) as usize)),
-            n.style(),
-        ),
+        (None, Some(n)) => n.one_row(usize::from(area.width)),
         (None, None) => Line::raw(""),
     };
     f.render_widget(Paragraph::new(line), area);
@@ -90,6 +90,7 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Keys => super::clientkeys::view::screen(f, [head, body, keys, foot], app),
         Screen::Zmag => super::zmag::view::screen(f, [head, body, keys, foot], app),
         Screen::Profiles => super::profiles::view::screen(f, [head, body, keys, foot], app),
+        Screen::Damaged => super::damaged::view::screen(f, [head, body, keys, foot], app),
     }
     if let Some(p) = &app.popup {
         popup(f, area, app, p);
@@ -119,9 +120,10 @@ fn dashboard_help(app: &App) -> Panel {
     for line in [
         "",
         "  ↑↓ and Enter open the selected module, as its letter does.",
-        "  Cold pulls: mags asked back from a zmag, by an export or a program, and the",
-        "  zmags to dock one of (admin; z, then u, has them all).",
+        "  Coming back: mags asked back from a zmag, by a person, an export or a program,",
+        "  and the zmags to dock one of (admin: z, then u, has them all).",
         "  f the snapshots of mags and proxies, and their space (admin)",
+        "  h a mag with damaged files: which copies are good, and putting them back",
         "  r refresh · d details · q quit",
         "",
     ] {
@@ -140,8 +142,15 @@ fn pull_lines(pulls: &[String], w: usize) -> Vec<Line<'static>> {
     if pulls.len() > SHOWN {
         text.push(format!("and {} more: z, then u", pulls.len() - SHOWN));
     }
-    let label = |i: usize| if i == 0 { "Cold pulls" } else { "" };
-    text.into_iter().enumerate().map(|(i, t)| Line::styled(format!("  {:<13}{t}", label(i)), warn())).collect()
+    let label = |i: usize| if i == 0 { "Coming back" } else { "" };
+    text.into_iter().enumerate().map(|(i, t)| Line::raw(format!("  {:<13}{t}", label(i)))).collect()
+}
+
+/// A Status row that needs a look: its label, the mark, and what is so.
+fn labelled(label: &str, says: &str) -> Line<'static> {
+    let mut l = needs_look(says);
+    l.spans.insert(0, Span::raw(format!("  {label:<13}")));
+    l
 }
 
 fn dashboard(f: &mut Frame, area: Rect, app: &App) {
@@ -150,28 +159,22 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
     for (i, row) in app.menu().iter().enumerate() {
         m.push(Line::raw(format!("  {}{}  {}", sel(i == app.dsel), row.key, row.name)));
     }
-    m.push(Line::raw(""));
-    m.push(key_words("  ↑↓ move · Enter open"));
     f.render_widget(Paragraph::new(m).block(pane("Modules", true)), menu);
     let c = &app.data.counts;
     let mut l = vec![
         Line::raw(""),
         Line::from(vec![
             Span::raw("  Server       "),
-            Span::styled(
-                server_state(app.data.serve.as_ref()).trim_start_matches("server ").to_string(),
-                serve_style(app),
-            ),
+            Span::styled(format!("{} ", serve_mark(app).0), serve_mark(app).1),
+            Span::raw(server_state(app.data.serve.as_ref()).trim_start_matches("server ").to_string()),
         ]),
         Line::raw(""),
-        Line::raw(format!("  Projects     {} open real · {} temp (T) · {} closed", c.open_real, c.temps, c.closed)),
+        Line::raw(format!("  Projects     {} open · {} from the field · {} closed", c.open_real, c.temps, c.closed)),
     ];
     if c.temps > 0 {
-        l.push(Line::styled(
-            format!("  Waiting      {} mag(s) in temp projects, for a producer to", c.temp_mags),
-            warn(),
-        ));
-        l.push(Line::styled("               merge or approve them (m Project manager)", warn()));
+        let waits = format!("{} in projects from the field, for a producer to", count(c.temp_mags as usize, "mag"));
+        l.push(labelled("Waiting", &waits));
+        l.push(Line::styled(format!("{:17}merge or approve them (m Project manager)", ""), dim()));
     }
     let running = app
         .data
@@ -186,28 +189,31 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         if app.data.paused { " · PAUSED" } else { "" },
         if running.is_empty() { String::new() } else { format!(" · running {}", running.join(", ")) }
     )));
-    l.extend(health_lines(app.data.health.as_ref()));
+    l.extend(health_lines(app.data.health.as_ref(), &app.data.damaged));
+    l.extend(super::damaged::view::dashboard_lines(app, right.width.saturating_sub(2) as usize));
+    l.extend(pull_lines(&app.data.pulls, right.width.saturating_sub(2) as usize));
     if !app.producer {
-        l.extend(pull_lines(&app.data.pulls, right.width.saturating_sub(2) as usize));
         l.extend(super::snapshots::dashboard_lines(&app.data.snapshots, crate::time::now_secs()));
     }
     if let Some(e) = &app.data.error {
         l.push(Line::raw(""));
-        l.push(Line::styled(format!("  Database: {e}"), warn()));
+        l.push(needs_look(format!("  Database: {e}")));
     }
     f.render_widget(Paragraph::new(l).wrap(Wrap { trim: false }).block(pane("Status", false)), right);
 }
 
 /// The dashboard's Health rows: the health file as outside monitors see it (PLAN.md D34).
-fn health_lines(h: Option<&crate::health::Check>) -> Vec<Line<'static>> {
+/// A damaged mag has its own line below, in plain words.
+fn health_lines(h: Option<&crate::health::Check>, d: &crate::zmag::mend::shown::View) -> Vec<Line<'static>> {
     use crate::health::Check;
     match h {
         None => Vec::new(),
         Some(Check::Ok) => vec![Line::raw("  Health       ok")],
-        Some(Check::Unreadable(why)) => vec![Line::styled(format!("  Health       file unreadable: {why}"), warn())],
+        Some(Check::Unreadable(why)) => vec![labelled("Health", &format!("its file cannot be read: {why}"))],
         Some(Check::Problems(lines)) => {
-            let mut l = vec![Line::styled(format!("  Health       {} problem(s)", lines.len()), warn())];
-            l.extend(lines.iter().map(|p| Line::styled(format!("               {p}"), warn())));
+            let mut l = vec![labelled("Health", &count(lines.len(), "problem"))];
+            let below = |p: &&String| !d.open().any(|m| **p == crate::health::in_mag(&m.folder));
+            l.extend(lines.iter().filter(below).map(|p| Line::raw(format!("{:17}{p}", ""))));
             l
         }
     }
@@ -228,8 +234,12 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             let failed = matches!(p, Popup::Failed(..));
             let mut l = vec![Line::raw("")];
             for (i, s) in m.iter().enumerate() {
-                let style = if failed && i + 1 == m.len() { warn() } else { Style::default() };
-                l.extend(crate::tui::widgets::wrap(s, 88).into_iter().map(|t| Line::styled(format!("  {t}"), style)));
+                match failed && i + 1 == m.len() {
+                    true => l.extend(needs_look_rows(format!("  {s}"), 90)),
+                    false => {
+                        l.extend(crate::tui::widgets::wrap(s, 88).into_iter().map(|t| Line::raw(format!("  {t}"))))
+                    }
+                }
             }
             l.push(Line::raw(""));
             l.push(crate::tui::widgets::closes());
@@ -241,10 +251,11 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             let mut l = vec![Line::raw("")];
             l.extend(text.iter().map(|s| Line::raw(format!("  {s}"))));
             l.push(Line::raw(""));
-            l.push(Line::raw("  [ y  Send to serve ]"));
+            l.push(key_words("  y  Send to serve"));
             l.push(key_words("  Esc / n cancels"));
             ("Confirm".into(), l, 100)
         }
+        Popup::Back(b) => ("Bring back".into(), b.panel(), 74),
         Popup::Merge { temp, into, sel: s } => {
             let mut l = vec![
                 Line::raw(""),
@@ -282,6 +293,7 @@ pub(super) fn screen_help(app: &App) -> Panel {
         Screen::Keys => super::clientkeys::view::help(),
         Screen::Zmag => super::zmag::view::help(&app.zmag),
         Screen::Profiles => super::profiles::view::help(),
+        Screen::Damaged => super::damaged::view::help(),
         Screen::Encoder => super::encoder::view::help(),
         Screen::Dashboard => dashboard_help(app),
         Screen::Projects => super::project_manager::view::help(),
@@ -309,10 +321,10 @@ mod tests {
     #[test]
     fn the_admins_dashboard_says_which_zmag_to_dock_for_whom() {
         let mut a = crate::tui::server::tests::admin();
-        assert!(!screen(&a, 120, 36).contains("Cold pulls"));
-        a.data.pulls = (1..6).map(|i| format!("Mag0{i} asked by program speciesnet: dock zmag-01")).collect();
+        assert!(!screen(&a, 120, 36).contains("Coming back"));
+        a.data.pulls = (1..6).map(|i| format!("1 mag waits to come back · dock zmag-0{i}")).collect();
         let s = screen(&a, 120, 36);
-        assert!(s.contains("Cold pulls   Mag01 asked by program speciesnet: dock zmag-01"), "{s}");
+        assert!(s.contains("Coming back  1 mag waits to come back · dock zmag-01"), "{s}");
         assert!(s.contains("and 2 more: z, then u"), "{s}");
         let long = "2026_11_27_FieldTests_A7III_Mag23 asked by program mvtestask: dock zmag-02 or zmag-04";
         a.data.pulls = vec![long.into()];
@@ -328,12 +340,12 @@ mod tests {
         let mut a = app();
         let s = screen(&a, 120, 36);
         for want in [
-            "server  ·  Dashboard  ·  magvault-producer · producer",
-            "server running",
-            "Server       running",
+            "MAGVAULT   Dashboard",
+            "producer   ● running",
+            "Server       ● running",
             "m  Project manager",
-            "1 open real · 1 temp (T) · 1 closed",
-            "2 mag(s) in temp projects",
+            "1 open · 1 from the field · 1 closed",
+            "! 2 mags in projects from the field",
             "3 job(s) queued",
         ] {
             assert!(crate::tui::testing::row_has(&s, want), "dashboard misses {want:?}\n{s}");
@@ -341,14 +353,9 @@ mod tests {
         assert!(!s.contains("read-only"), "the producer's changes go to serve: not read-only");
         assert_eq!(press(&mut a, &[ch('m')]), vec![Action::Refresh]);
         let s = screen(&a, 150, 42);
-        for want in [
-            "Open real projects",
-            "▶ ACME  · 3 mag(s)  · requires 25 fps",
-            "Temp projects (T): waiting for a producer",
-            "Night (T)  · requires 25 fps",
-            "Closed",
-            "Kind       real · open",
-        ] {
+        for want in
+            ["▶ ACME", "3 mags · 25 fps", "Waiting for you", "from the field · 2 mags", "Closed", "State      open"]
+        {
             assert!(crate::tui::testing::row_has(&s, want), "projects misses {want:?}\n{s}");
         }
         assert!(press(&mut a, &[key(KeyCode::Esc)]).is_empty());
@@ -363,7 +370,7 @@ mod tests {
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             assert!(s.contains("▶ m  Project manager"), "{w}x{h}\n{s}");
-            assert!(s.contains("↑↓ move   Enter open"), "{w}x{h}\n{s}");
+            assert!(s.contains("Enter Project manager   ↑↓ move"), "{w}x{h}\n{s}");
         }
         assert!(press(&mut a, &[key(KeyCode::Down), key(KeyCode::Down)]).is_empty());
         assert!(screen(&a, 120, 36).contains("▶ l  Library"));
@@ -389,7 +396,7 @@ mod tests {
             Some(Check::Problems(vec!["zmag-02 pool DEGRADED".into(), "encode of 20261201_a failed".into()]));
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
-            for want in ["Health       2 problem(s)", "zmag-02 pool DEGRADED", "encode of 20261201_a failed"] {
+            for want in ["Health       ! 2 problems", "zmag-02 pool DEGRADED", "encode of 20261201_a failed"] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h} misses {want:?}\n{s}");
             }
         }
@@ -415,7 +422,7 @@ mod tests {
         let long = "a confirmation line long enough to wrap twice in a hundred-wide popup ".repeat(3);
         a.popup = Some(Popup::Confirm { text: vec![long.clone(), long.clone(), long], reqs: Vec::new() });
         let s = screen(&a, 120, 36);
-        assert!(s.contains("[ y  Send to serve ]"), "the button is cut off\n{s}");
+        assert!(s.contains("y Send to serve"), "the button is cut off\n{s}");
         assert!(s.contains("Esc / n cancels"), "the cancel hint is cut off\n{s}");
     }
 }

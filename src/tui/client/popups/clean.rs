@@ -60,7 +60,7 @@ pub(super) fn panel(label: &str, mags: usize) -> Panel {
         Line::raw("  After clean the set is empty, still valid, ready for new mags."),
         Line::raw("  This action is logged."),
         Line::raw(""),
-        Line::raw("  [ Enter  Wipe master and slave ]   then the sudo password"),
+        key_words("  Enter  Wipe master and slave then the sudo password"),
         Line::raw(""),
         key_words("  Esc  Cancel · nothing is deleted until sudo is accepted"),
     ];
@@ -90,7 +90,7 @@ mod tests {
             ),
             "{shown}"
         );
-        assert!(!shown.contains("c Clean ]"), "{shown}");
+        assert!(!shown.contains("   c Clean"), "{shown}");
         to_targets_row(&mut app, 2);
         // The refusal is shown and handed to the runtime for the log.
         let acts = press(&mut app, &[ch('c')]);
@@ -118,7 +118,7 @@ mod tests {
         s.sets = vec![set("TESTSET1", Some(MagState::Synced))];
         app.set_snapshot(s);
         let shown = screen(&app, 150, 42, "clean-synced");
-        assert!(shown.contains("valid · 1 synced  ·  [ c Clean ]"), "{shown}");
+        assert!(shown.contains("valid · 1 synced   c Clean"), "{shown}");
         press(&mut app, &[ch('c')]);
         let shown = screen(&app, 150, 42, "clean-popup");
         assert!(shown.contains("All mags on TESTSET1 are on the server. Wipe master and slave?"), "{shown}");

@@ -7,7 +7,7 @@ use crate::mag::shown;
 use crate::tui::library::view::Detail;
 use crate::tui::server::view::{footer, header, Panel};
 use crate::tui::server::App;
-use crate::tui::widgets::{cut, dim, good, key_words, next_keys, pane, sel, show_keys, warn};
+use crate::tui::widgets::{accent, bad, cut, dim, good, needs_look, needs_look_rows, next_keys, pane, sel, show_keys};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -30,7 +30,8 @@ pub fn draw(f: &mut Frame, area: Rect, app: &App) {
 fn status_style(s: BinStatus) -> Style {
     match s {
         BinStatus::Done => good(),
-        BinStatus::Cold | BinStatus::Copying | BinStatus::Failed | BinStatus::Changed => warn(),
+        BinStatus::Failed | BinStatus::Changed => bad(),
+        BinStatus::Cold | BinStatus::Copying => accent(),
         BinStatus::Removed => dim(),
         BinStatus::Waiting => Style::default(),
     }
@@ -74,7 +75,7 @@ fn exports_pane(f: &mut Frame, area: Rect, b: &Bins, (nw, pw): (usize, usize)) {
     lines.push(Line::styled(" changed / removed: by people, in the bins", dim()));
     lines.push(Line::styled(" dim: not whole yet, hidden from the share", dim()));
     if let Some(e) = &b.error {
-        lines.push(Line::styled(format!(" {e}"), warn()));
+        lines.push(needs_look(format!(" {e}")));
     }
     let foot = [
         "Read-only. No editing and no delete here.",
@@ -84,18 +85,18 @@ fn exports_pane(f: &mut Frame, area: Rect, b: &Bins, (nw, pw): (usize, usize)) {
     ];
     let foot = foot.iter().map(|t| Line::styled(format!(" {t}"), dim())).collect();
     let lines = with_foot(lines, foot, area);
-    f.render_widget(Paragraph::new(lines).block(pane("1 Exports (bins/)", b.pane == Pane::Exports)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("Exports (bins/)", b.pane == Pane::Exports)), area);
 }
 
 fn card_pane(f: &mut Frame, area: Rect, b: &Bins, detail: Detail) {
     let w = area.width.saturating_sub(2) as usize;
     let title = match b.selected() {
         Some(x) if x.building && x.status() == Some(BinStatus::Failed) => {
-            format!("2 Export card · {} (failed, hidden)", x.name)
+            format!("Export card · {} (failed, hidden)", x.name)
         }
-        Some(x) if x.building => format!("2 Export card · {} (hidden: being built)", x.name),
-        Some(x) => format!("2 Export card · {}", x.name),
-        None => "2 Export card".to_string(),
+        Some(x) if x.building => format!("Export card · {} (hidden: being built)", x.name),
+        Some(x) => format!("Export card · {}", x.name),
+        None => "Export card".to_string(),
     };
     let mut lines = vec![Line::raw("")];
     match b.selected() {
@@ -103,8 +104,7 @@ fn card_pane(f: &mut Frame, area: Rect, b: &Bins, detail: Detail) {
         Some(x) => match &x.card {
             None => {
                 // Wrapped: the reason is the whole content of the pane.
-                let why = Line::styled(format!(" {}", x.problem.as_deref().unwrap_or("no export card")), warn());
-                lines.extend(crate::tui::widgets::wrap_line(&why, w));
+                lines.extend(needs_look_rows(format!(" {}", x.problem.as_deref().unwrap_or("no export card")), w));
             }
             Some(_) => card_lines(&mut lines, x, w, detail),
         },
@@ -153,10 +153,10 @@ fn card_lines(lines: &mut Vec<Line<'static>>, x: &Bin, w: usize, detail: Detail)
         lines.push(Line::from(vec![Span::raw(" Export status: "), Span::styled(s.as_str(), status_style(s))]));
     }
     if let Some(why) = x.why() {
-        lines.extend(crate::tui::widgets::wrap_line(&Line::styled(format!("   {why}"), warn()), w));
+        lines.extend(needs_look_rows(format!("   {why}"), w));
     }
     if x.to_check > 0 {
-        lines.push(Line::styled(format!(" full check: {} mag(s) to go", x.to_check), warn()));
+        lines.push(Line::raw(format!(" full check: {} to go", crate::util::count(x.to_check, "mag"))));
     }
     let counts: Vec<String> = x.counts().iter().filter(|(_, n)| *n > 0).map(|(s, n)| format!("{n} {s}")).collect();
     let counts = if counts.is_empty() { "no mags on the card yet".to_string() } else { counts.join(" · ") };
@@ -180,11 +180,10 @@ fn disk_pane(f: &mut Frame, area: Rect, b: &Bins) {
     }
     let mut foot = Vec::new();
     if let Some(n) = &b.note {
-        foot.push(Line::styled(cut(&format!(" {n}"), w), warn()));
+        foot.push(needs_look(cut(&format!(" {n}"), w.saturating_sub(2))));
     }
-    foot.push(key_words(" Enter  its project in the Library · v full check"));
     let lines = with_foot(lines, foot, area);
-    f.render_widget(Paragraph::new(lines).block(pane("3 On disk", b.pane == Pane::Disk)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("On disk", b.pane == Pane::Disk)), area);
 }
 
 /// The Export bins browser with its header, keys line and footer.
@@ -234,10 +233,10 @@ mod tests {
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&a, w, h);
             for want in [
-                "·  Export bins  ·",
-                "1 Exports (bins/)",
-                "2 Export card · Bamba-Cutaways",
-                "3 On disk",
+                "MAGVAULT   Export bins",
+                "Exports (bins/)",
+                "Export card · Bamba-Cutaways",
+                "On disk",
                 "▶ Bamba-Cutaways",
                 "22 Nov 2026  cold",
                 "18 Nov 2026  done",
@@ -254,7 +253,6 @@ mod tests {
                 "20261121_9c0d11/  (copying)",
                 "20261120_f4e219/  (no files yet)",
                 "Read-only. No editing and no delete here.",
-                "Enter  its project in the Library",
                 "Enter its project in the Library   v full check   Tab pane   F1 all keys   Esc dashboard",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
@@ -292,7 +290,7 @@ mod tests {
         a.bins.list[2].problem =
             Some("an old clip-list card (magvault-exportcard/1, before D35): not an export".into());
         let s = screen(&a, 120, 36);
-        assert!(s.contains("before D35): not │") && s.contains("│ an export "), "wrapped, nothing cut\n{s}");
+        assert!(s.contains("before D35):   │") && s.contains("│   not an export"), "wrapped, nothing cut\n{s}");
         assert!(screen(&a, 150, 42).contains("before D35): not an export"), "whole on one row");
         a.bins.list.clear();
         let s = screen(&a, 120, 36);

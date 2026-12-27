@@ -1,16 +1,17 @@
-//! Pull requests from programs (PLAN.md D36, docs/app-access.md §10b): a program with the
-//! right asks for a cold mag to be brought back (`mag-pull`), serve checks it by rule and
-//! queues it beside the exports' own cold pulls ([`super::pull`] does the pulling). The admin
-//! cancels one with `pull-cancel`; one that waited [`WAIT_DAYS`] expires.
+//! Asking for a cold mag (`mag-pull`): a person does in the Library (PLAN.md D66), and a
+//! program with the right (PLAN.md D36, docs/app-access.md §10b). serve checks it by rule and
+//! queues it beside the exports' own cold pulls ([`super::pull`] does the pulling, one way for
+//! all three). `pull-cancel` takes one back. A program's that waited [`WAIT_DAYS`] expires; a
+//! person's waits until the mag is back.
 //!
-//! Who may ask is the queue's to say (`projects::spool`): it takes `mag-pull` only from a
-//! program's own inbox or a reader key with the right.
+//! Who may ask is the queue's to say (`projects::spool`): anybody at the server, a program
+//! from its own inbox, a reader key with the right.
 
 use super::store::{self, PlacementStatus};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::Result;
-use crate::library::store::{open_pulls, set_pull, OpenPull, PullStatus};
+use crate::library::store::{open_pulls, set_pull, Asker, OpenPull, PullStatus};
 use crate::log::Log;
 use crate::mag::store::{MagSize, MagStatus};
 use crate::time;
@@ -40,7 +41,7 @@ pub fn holders(db: &Db, mag: &str) -> Result<Vec<String>> {
     Ok(zmags)
 }
 
-/// `mag-pull`: `mag` (its folder or its id) back from its zmag, asked `by` a program.
+/// `mag-pull`: `mag` (its folder or its id) back from its zmag, asked `by` a program or a person.
 ///
 /// # Errors
 /// The mag is not known or not cold, no zmag holds it, the program has [`WAITING_MAX`]
@@ -54,11 +55,17 @@ pub fn ask(cfg: &Config, db: &Db, mag: &str, reason: &str, by: &str, now: &str) 
         crate::bail!("{} is online already; nothing to pull back", m.folder);
     }
     let open = open_pulls(db)?;
-    let theirs = |p: &&OpenPull| p.by_program() && p.by == by;
+    let program = crate::projects::sender::is_program(by);
+    let theirs = |p: &&OpenPull| match p.asker() {
+        Asker::Program => program && p.by == by,
+        // One person's request is every person's: whoever asked, the mag comes back for all.
+        Asker::Person => !program,
+        Asker::Export => false,
+    };
     if open.iter().filter(theirs).any(|p| p.mag_id == m.id) {
         return Ok(format!("{} is asked for already; it waits", m.folder));
     }
-    if open.iter().filter(theirs).count() >= WAITING_MAX {
+    if program && open.iter().filter(theirs).count() >= WAITING_MAX {
         crate::bail!("{WAITING_MAX} of your requests wait already; ask again when one is done");
     }
     // Hot & cold: nothing is copied, so it needs no zmag and no room.
@@ -74,14 +81,44 @@ pub fn ask(cfg: &Config, db: &Db, mag: &str, reason: &str, by: &str, now: &str) 
     if here {
         return Ok(format!("{} is still on the server; it is online again in a moment", m.folder));
     }
-    Ok(format!("{} is asked for; it comes back once {} is docked", m.folder, zmags.join(" or ")))
+    Ok(format!("{} is asked for; it comes back from {} when that is docked", m.folder, zmags.join(" or ")))
+}
+
+/// What the mags asked for already take once they are back, `but` those being asked about.
+fn waiting(sizes: &[MagSize], open: &[OpenPull], but: &[String]) -> u64 {
+    let waits =
+        |s: &&MagSize| !but.contains(&s.id) && s.status == MagStatus::Cold && open.iter().any(|p| p.mag_id == s.id);
+    sizes.iter().filter(waits).map(|s| s.size).sum()
+}
+
+/// What bringing cold mags back needs, for the question before it is asked (PLAN.md D66).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Needs {
+    pub size: u64,
+    /// The room on the server beside the mags asked for already; `None`: not known.
+    pub free: Option<u64>,
+    /// For each mag, the zmags with a whole copy of it, the one to dock first at the head.
+    pub zmags: Vec<Vec<String>>,
+}
+
+/// What bringing `mags` (ids) back needs.
+///
+/// # Errors
+/// A database error.
+pub fn needs(cfg: &Config, db: &Db, mags: &[String]) -> Result<Needs> {
+    let sizes = crate::mag::store::sizes(db)?;
+    let before = waiting(&sizes, &open_pulls(db)?, mags);
+    Ok(Needs {
+        size: sizes.iter().filter(|m| mags.contains(&m.id)).map(|m| m.size).sum(),
+        free: super::pull::free_bytes(&cfg.paths.incoming).map(|free| free.saturating_sub(before)),
+        zmags: mags.iter().map(|m| holders(db, m)).collect::<Result<_>>()?,
+    })
 }
 
 /// Is there room for `m` beside the mags already waiting to come back?
 fn room(cfg: &Config, m: &MagSize, sizes: &[MagSize], open: &[OpenPull]) -> Result<()> {
     let Some(free) = super::pull::free_bytes(&cfg.paths.incoming) else { return Ok(()) };
-    let waits = |s: &&MagSize| s.id != m.id && s.status == MagStatus::Cold && open.iter().any(|p| p.mag_id == s.id);
-    let waiting: u64 = sizes.iter().filter(waits).map(|s| s.size).sum();
+    let waiting = waiting(sizes, open, std::slice::from_ref(&m.id));
     if free < m.size.saturating_add(waiting) {
         let (size, free) = (crate::util::human(m.size), crate::util::human(free));
         let beside = match waiting {
@@ -93,7 +130,15 @@ fn room(cfg: &Config, m: &MagSize, sizes: &[MagSize], open: &[OpenPull]) -> Resu
     Ok(())
 }
 
-/// `pull-cancel` (the admin's): the waiting request `id`, an export's or a program's.
+/// Is `id` a request that waits and that a person made? Then anybody here may cancel it.
+///
+/// # Errors
+/// A database error.
+pub fn by_person(db: &Db, id: &str) -> Result<bool> {
+    Ok(open_pulls(db)?.iter().any(|p| p.id == id && p.asker() == Asker::Person))
+}
+
+/// `pull-cancel`: the waiting request `id`, an export's, a program's or a person's.
 ///
 /// # Errors
 /// It does not wait any more, or its mag is being copied back now.
@@ -117,7 +162,7 @@ pub fn cancel(db: &Db, id: &str, by: &str, now: &str) -> Result<String> {
 /// A database error.
 pub fn expire(db: &Db, log: &Log, now: i64) -> Result<()> {
     let before = time::iso_utc(now - WAIT_DAYS * 86_400);
-    let old = |p: &OpenPull| p.by_program() && p.status != PullStatus::Pulling && p.asked_at < before;
+    let old = |p: &OpenPull| p.asker() == Asker::Program && p.status != PullStatus::Pulling && p.asked_at < before;
     for p in open_pulls(db)?.into_iter().filter(old) {
         let why = format!("not docked within {WAIT_DAYS} days");
         set_pull(db, &p.id, PullStatus::Cancelled, None, Some(&why), &time::iso_utc(now))?;
@@ -165,11 +210,11 @@ mod tests {
         let ask = |mag: &str| ask(&s.cfg, &s.db, mag, "species run", APP, T);
         assert_eq!(
             ask(&folder(0)).unwrap(),
-            format!("{} is asked for; it comes back once zmag-01 is docked", folder(0))
+            format!("{} is asked for; it comes back from zmag-01 when that is docked", folder(0))
         );
         assert_eq!(ask(&id(0)).unwrap(), format!("{} is asked for already; it waits", folder(0)), "by its id, once");
         let p = &open_pulls(&s.db).unwrap()[0];
-        assert!(p.by_program() && p.by == APP && p.reason == "species run", "{p:?}");
+        assert!(p.asker() == Asker::Program && p.by == APP && p.reason == "species run", "{p:?}");
         assert_eq!(p.asked(), "asked by program speciesnet");
         assert!(ask("nosuch").unwrap_err().msg().contains("no mag"));
         assert!(ask(&folder(50)).unwrap_err().msg().contains("online already"));
@@ -192,6 +237,34 @@ mod tests {
         s.db.execute("UPDATE mags SET size_bytes = ?2 WHERE id = ?1", &[id(21).into(), i64::MAX.into()]).unwrap();
         let e = ask(&s.cfg, &s.db, &folder(21), "", "program other", T).unwrap_err();
         assert!(e.msg().starts_with(&format!("no room for {}", folder(21))), "{}", e.msg());
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_persons_request_stays_until_the_mag_is_back_and_is_one_for_all_people() {
+        const LATER: &str = "2026-12-24T11:00:00Z";
+        let s = cold("asks-person", 2);
+        ask(&s.cfg, &s.db, &folder(0), "", APP, T).unwrap();
+        assert!(
+            ask(&s.cfg, &s.db, &id(0), "", "anna", LATER).unwrap().contains("comes back from zmag-01"),
+            "a person's own"
+        );
+        assert!(ask(&s.cfg, &s.db, &id(0), "", "naledi", T).unwrap().contains("asked for already"));
+        let asked = time::parse_iso(T).unwrap();
+        expire(&s.db, &s.log, asked + 400 * 86_400).unwrap();
+        let open = open_pulls(&s.db).unwrap();
+        assert_eq!((open.len(), open[0].asker(), open[0].asked().as_str()), (1, Asker::Person, "asked by anna"));
+        assert!(by_person(&s.db, &open[0].id).unwrap() && !by_person(&s.db, "no-such").unwrap());
+        // What the question says before: the size, and the zmags to dock.
+        let n = needs(&s.cfg, &s.db, &[id(0), id(1)]).unwrap();
+        assert_eq!((n.size, n.zmags), (6, vec![vec!["zmag-01".to_string()]; 2]));
+        assert!(n.free.is_some_and(|f| f > 0));
+        // One that failed says why, until it is asked for again.
+        set_pull(&s.db, &open[0].id, PullStatus::Failed, None, Some("a file did not match"), T).unwrap();
+        let why = || crate::library::store::last_failure(&s.db, &id(0)).unwrap();
+        assert_eq!(why(), "a file did not match");
+        ask(&s.cfg, &s.db, &id(0), "", "anna", "2027-12-24T10:00:00Z").unwrap();
+        assert_eq!(why(), "");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

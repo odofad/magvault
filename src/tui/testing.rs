@@ -40,6 +40,8 @@ pub fn render(w: u16, h: u16, name: &str, draw: impl FnOnce(&mut Frame)) -> Stri
     if w >= 120 && h >= 36 {
         let wrong = geometry(&out);
         assert!(wrong.is_empty(), "{name} at {w}x{h}: {}\n{out}", wrong.join("; "));
+        let amber = words_in_look(buf);
+        assert!(amber.is_empty(), "{name} at {w}x{h}: words in the colour for marks: {amber:?}\n{out}");
     }
     if let Ok(dir) = std::env::var("MAGVAULT_TUI_DUMP") {
         let n = DUMPED.fetch_add(1, Ordering::SeqCst);
@@ -51,6 +53,16 @@ pub fn render(w: u16, h: u16, name: &str, draw: impl FnOnce(&mut Frame)) -> Stri
         let _ = std::fs::write(file.with_extension("ansi"), coloured(buf));
     }
     out
+}
+
+/// Letters and digits in the colour that says "needs a look": it is for the mark alone
+/// (PLAN.md D65, rule 9), or none of the lines that need a look stands out.
+fn words_in_look(buf: &Buffer) -> Vec<String> {
+    let look = crate::tui::widgets::look_mark().fg;
+    let rows = buf.content.chunks(usize::from(buf.area.width));
+    let word = |c: &&ratatui::buffer::Cell| Some(c.fg) == look && c.symbol().chars().any(char::is_alphanumeric);
+    let found = rows.map(|row| row.iter().filter(word).map(|c| c.symbol()).collect::<String>());
+    found.filter(|s| !s.is_empty()).collect()
 }
 
 /// A drawn screen with its colours as a terminal's own codes.

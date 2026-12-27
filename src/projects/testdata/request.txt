@@ -294,6 +294,19 @@ pull: cce28b9f-0000-4000-8000-0000000000a1
 format: magvault-request/1
 seq: 7
 request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-look
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: mag-mend
+name: Night
+mag: cce28b9f-0000-4000-8000-0000000000a1
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
 action: zmag-forget
 name: zmag-01
 ---

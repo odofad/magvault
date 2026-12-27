@@ -167,6 +167,45 @@ CREATE TABLE IF NOT EXISTS import_values (
   PRIMARY KEY (file, clip_id, animal)
 );
 
+-- A mag with an integrity problem, and what serve found when it compared its files and its
+-- copies (schema 18, D66). One row a mag, kept after it is mended.
+CREATE TABLE IF NOT EXISTS damage (
+  mag_id    TEXT PRIMARY KEY REFERENCES mags(id) ON DELETE CASCADE,
+  found_at  TEXT NOT NULL,
+  step      TEXT NOT NULL CHECK (step IN ('look','looked','put','mended')),
+  -- How far a look or a put is.
+  percent   INTEGER NOT NULL DEFAULT 0,
+  looked_at TEXT,
+  -- The copy to put the files back from (a snapshot's name or a zmag's), and who asked.
+  source    TEXT,
+  asked_by  TEXT,
+  -- How many files were put back, and when the whole mag checked out.
+  put_back  INTEGER NOT NULL DEFAULT 0,
+  mended_at TEXT,
+  -- Why the last look or put did not work.
+  error     TEXT
+);
+CREATE TABLE IF NOT EXISTS damage_files (
+  mag_id        TEXT NOT NULL REFERENCES damage(mag_id) ON DELETE CASCADE,
+  relative_path TEXT NOT NULL,
+  what          TEXT NOT NULL CHECK (what IN ('differs','missing','unreadable','catalogue-wrong','list-wrong','not-from-card')),
+  PRIMARY KEY (mag_id, relative_path)
+);
+-- `source`: a snapshot's name, or a zmag's. `good`: how many of the damaged files are good
+-- there. `position`: the order the screen shows them in.
+CREATE TABLE IF NOT EXISTS damage_copies (
+  mag_id     TEXT NOT NULL REFERENCES damage(mag_id) ON DELETE CASCADE,
+  position   INTEGER NOT NULL,
+  kind       TEXT NOT NULL CHECK (kind IN ('snapshot','zmag')),
+  source     TEXT NOT NULL,
+  state      TEXT NOT NULL CHECK (state IN ('good','partly','bad','away')),
+  good       INTEGER NOT NULL,
+  -- When its files were last found right or wrong; when a snapshot was taken.
+  checked_at TEXT NOT NULL,
+  taken_at   TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (mag_id, source)
+);
+
 -- Notes on a clip, or on the mag (`clip_id` empty): only ever added (schema 15, D41).
 CREATE TABLE IF NOT EXISTS notes (
   id      INTEGER PRIMARY KEY,

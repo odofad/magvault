@@ -5,6 +5,11 @@ use crate::error::{Context, Result};
 use std::io::Read;
 use std::path::Path;
 
+/// `1 mag`, `3 mags`.
+pub fn count(n: usize, what: &str) -> String {
+    format!("{n} {what}{}", if n == 1 { "" } else { "s" })
+}
+
 /// Random (version 4) UUID, lowercase canonical form.
 pub fn uuid_v4() -> Result<String> {
     let mut b = [0u8; 16];

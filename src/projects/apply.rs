@@ -237,7 +237,7 @@ pub struct ApplyCtx<'a> {
     pub db: &'a Db,
     pub log: &'a Log,
     pub by: &'a str,
-    /// The sender's stable id ([`super::spool::Sender::id`]), for the claims.
+    /// The sender's stable id ([`super::sender::Sender::id`]), for the claims.
     pub id: &'a str,
     pub now: &'a str,
 }

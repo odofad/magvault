@@ -124,7 +124,7 @@ pub fn classify_disks(text: &str, allow_loop: bool, is_camera: &dyn Fn(&Path) ->
         if !sigs.is_empty() {
             out.push(Candidate {
                 disk: Err(format!(
-                    "{path} has an existing {} signature; wipe it first (wipefs), then Prepare",
+                    "{path} already holds {} data: it is not prepared, so nothing on it is lost. Use another drive",
                     sigs.join("/")
                 )),
                 path,
@@ -160,7 +160,7 @@ pub fn classify_disks(text: &str, allow_loop: bool, is_camera: &dyn Fn(&Path) ->
                     )
                 } else {
                     format!(
-                        "{path} is labelled as the {} of field set {set} but has no readable {FILE}; check it before anything else (to reuse it, wipe it first with wipefs, then Prepare)",
+                        "{path} is labelled as the {} of field set {set} but has no readable {FILE}: it is not prepared, so nothing on it is lost. Ask the admin",
                         role.as_str()
                     )
                 };
@@ -238,11 +238,11 @@ NAME="loop0" PATH="/dev/loop0" SIZE="67108864" TYPE="loop" RM="0" HOTPLUG="0" TR
         );
         assert_eq!(
             c[0].disk.as_ref().unwrap_err(),
-            "/dev/sda has an existing ZFS signature; wipe it first (wipefs), then Prepare"
+            "/dev/sda already holds ZFS data: it is not prepared, so nothing on it is lost. Use another drive"
         );
         assert_eq!(
             c[1].disk.as_ref().unwrap_err(),
-            "/dev/sdb has an existing LVM signature; wipe it first (wipefs), then Prepare"
+            "/dev/sdb already holds LVM data: it is not prepared, so nothing on it is lost. Use another drive"
         );
         let ok = c[2].disk.as_ref().unwrap();
         assert_eq!((ok.size, ok.label.as_str()), (1000204886016, "SPARE"), "USB drive with RM=0 accepted via TRAN=usb");

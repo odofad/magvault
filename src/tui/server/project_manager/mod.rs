@@ -289,7 +289,7 @@ mod tests {
         assert!(screen(&a, 120, 36).contains("Merge Night (T) (2 mag(s)) into:"));
         press(&mut a, &[key(KeyCode::Enter)]);
         let s = screen(&a, 120, 36);
-        assert!(s.contains("Merge Night (T) into ACME?") && s.contains("[ y  Send to serve ]"), "{s}");
+        assert!(s.contains("Merge Night (T) into ACME?") && s.contains("y Send to serve"), "{s}");
         let acts = press(&mut a, &[ch('y')]);
         let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!(

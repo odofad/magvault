@@ -4,7 +4,7 @@
 //!
 //! What runs unprivileged lives here: reading pools, their state and snapshots (`zfs`),
 //! SMART output and raw drives (`drives`), the database rows (`store`), the whole-mag
-//! copies and auto-backup inside serve (`copy`), the database's copies (`dbcopy`), and serve's requests (`apply`). What needs
+//! copies and auto-backup inside serve (`copy`), damaged mags (`mend`), the database's copies (`dbcopy`), and serve's requests (`apply`). What needs
 //! root (create, scrub, replace, SMART, snapshot hold / release / destroy) goes through the
 //! root helper with the sudo password every time (`helper`).
 
@@ -15,6 +15,7 @@ pub mod copy;
 pub mod dbcopy;
 pub mod drives;
 pub mod helper;
+pub mod mend;
 pub mod onzmag;
 pub mod paths;
 pub mod pull;

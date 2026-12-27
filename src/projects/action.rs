@@ -53,6 +53,8 @@ crate::text_enum! {
         MagPurge = "mag-purge",
         MagPull = "mag-pull",
         PullCancel = "pull-cancel",
+        MagLook = "mag-look",
+        MagMend = "mag-mend",
         ZmagForget = "zmag-forget",
         ZmagCheck = "zmag-check",
         ZmagCheckStop = "zmag-check-stop",
@@ -157,8 +159,8 @@ impl RequestAction {
             ReaderKeyAdd => &[K::Name, K::PublicKey, K::Folders, K::Limit, K::Pulls],
             ReaderKeySet => &[K::Name, K::Folders, K::Limit, K::Pulls],
             KeyRevoke | ZmagForget | ZmagCheckStop => &[K::Name],
-            ZmagCopy | ZmagCheck => &[K::Mag, K::Name],
-            MagEvict | MagUnevict | MagPurge => &[K::Mag],
+            ZmagCopy | ZmagCheck | MagMend => &[K::Mag, K::Name],
+            MagEvict | MagUnevict | MagPurge | MagLook => &[K::Mag],
             MagPull => &[K::Mag, K::Reason],
             PullCancel => &[K::Pull],
             DriveFailing => &[K::Name, K::Notes],
@@ -181,8 +183,8 @@ impl RequestAction {
             ExportCreate | ExportAdd | ExportCheck | MagMove | MagCopy | MagRemove => Group::Library,
             SettingsSave => Group::Settings,
             KeyAdd | KeyRevoke | ReaderKeyAdd | ReaderKeySet => Group::Keys,
-            ZmagCopy | MagEvict | MagUnevict | MagPurge | MagPull | PullCancel | ZmagForget | ZmagCheck
-            | ZmagCheckStop | DriveFailing => Group::Zmag,
+            ZmagCopy | MagEvict | MagUnevict | MagPurge | MagPull | PullCancel | MagLook | MagMend | ZmagForget
+            | ZmagCheck | ZmagCheckStop | DriveFailing => Group::Zmag,
             ProfileSave | ProfileDelete => Group::Profiles,
             LocationAdd | LocationRetire | PersonAdd | PersonRename => Group::Lists,
         }
@@ -202,9 +204,10 @@ impl RequestAction {
         }
     }
 
-    /// The admin's only: the Encoder, Settings, keys, zmags, profiles.
+    /// The admin's only: the Encoder, Settings, keys, zmags, profiles. Asking for a cold mag
+    /// is for anybody here (PLAN.md D66): it deletes nothing.
     pub fn is_admin_only(self) -> bool {
-        self.group().admin_only()
+        self.group().admin_only() && self != RequestAction::MagPull
     }
 
     /// The module serve logs the request under.
@@ -319,7 +322,8 @@ mod tests {
         let mut by_group: Vec<(&str, bool, usize)> = Vec::new();
         for a in RequestAction::ALL {
             let g = a.group();
-            assert_eq!((a.module(), a.is_admin_only()), (g.module(), g.admin_only()), "{a}");
+            let admins = g.admin_only() && *a != RequestAction::MagPull;
+            assert_eq!((a.module(), a.is_admin_only()), (g.module(), admins), "{a}");
             match by_group.iter_mut().find(|(m, _, _)| *m == g.module()) {
                 Some(row) => row.2 += 1,
                 None => by_group.push((g.module(), g.admin_only(), 1)),
@@ -337,7 +341,7 @@ mod tests {
                 ("profiles", true, 2),
                 ("project", false, 7),
                 ("settings", true, 1),
-                ("zmag", true, 10),
+                ("zmag", true, 12),
             ]
         );
     }

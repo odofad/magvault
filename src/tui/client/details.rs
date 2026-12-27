@@ -68,9 +68,9 @@ impl DetailsState {
 
     /// The format, gamma and gamut that need no question.
     pub(super) fn facts(&self) -> String {
-        let all = [&self.format, &self.gamma, &self.gamut];
-        let of = all.iter().zip(self.known).filter(|(v, k)| k.is_fact() && !v.is_empty());
-        of.map(|(v, _)| v.as_str()).collect::<Vec<_>>().join(" · ")
+        let all = [("format", &self.format), ("gamma", &self.gamma), ("gamut", &self.gamut)];
+        let of = all.iter().zip(self.known).filter(|((_, v), k)| k.is_fact() && !v.is_empty());
+        of.map(|((what, v), _)| format!("{what} {v}")).collect::<Vec<_>>().join(" · ")
     }
 }
 
@@ -110,13 +110,14 @@ mod tests {
         let mut a = in_ingest_with_card();
         assert!(a.fields().contains(&Field::Format), "two formats, and the card does not say");
         for s in [screen(&a, 120, 36, "details-guess-small"), screen(&a, 150, 42, "details-guess")] {
-            assert!(s.contains("a guess: Enter"), "{s}");
+            assert!(s.contains("! a guess"), "{s}");
         }
         a.details.known = [Known::Card, Known::Profile, Known::Card];
         assert_eq!(a.fields().len(), FIELDS.len() - 3);
         let facts = a.details.facts();
+        assert!(facts.starts_with("format XAVC S · gamma "), "each with its name: {facts}");
         for s in [screen(&a, 120, 36, "details-facts-small"), screen(&a, 150, 42, "details-facts")] {
-            assert!(s.contains(&facts) && !s.contains("Gamma ") && !s.contains("a guess"), "{s}");
+            assert!(s.contains("format XAVC S") && !s.contains("Gamma ") && !s.contains("a guess"), "{s}");
         }
         // One a person picked stays, to pick again.
         a.details.give(Field::Gamma, "S-Log2".into());

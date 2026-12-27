@@ -205,9 +205,9 @@ pass "rename: name and server cards follow"
 echo "== Project manager TUI (server magvault ui, a bot at the keyboard)"
 cat > "$W/pm.script" <<'TUI'
 wait Project manager
-wait server running
+wait ● running
 send m
-wait Open real projects
+wait Waiting for you
 send n
 wait New real project
 send TuiReal
@@ -216,7 +216,7 @@ right
 wait Frame rate  ◀ 24 fps ▶
 send \r
 wait real project TuiReal created (requires 24 fps)
-seek ReqNew (T)
+seek ReqNew
 send a
 wait Approve ReqNew (T)
 send \r

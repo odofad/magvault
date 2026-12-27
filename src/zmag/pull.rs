@@ -20,7 +20,7 @@ use super::zfs::Pool;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, ErrorKind, Result};
-use crate::library::store::{OpenPull, PullStatus};
+use crate::library::store::{Asker, OpenPull, PullStatus};
 use crate::log::Log;
 use crate::mag::store::{MagSize, MagStatus};
 use crate::time;
@@ -128,7 +128,7 @@ fn complete_all(cfg: &Config, db: &Db, log: &Log, m: &MagSize, zmag: &str, now: 
     let mut asked: Vec<String> = Vec::new();
     for r in crate::library::store::open_pulls(db)?.into_iter().filter(|r| r.mag_id == m.id) {
         crate::library::store::set_pull(db, &r.id, PullStatus::Complete, None, None, now)?;
-        let who = if r.by_program() { r.by } else { format!("export {}", r.export_name) };
+        let who = if r.asker() == Asker::Export { format!("export {}", r.export_name) } else { r.by };
         if !asked.contains(&who) {
             asked.push(who);
         }
@@ -189,7 +189,11 @@ fn after_failure(cfg: &Config, db: &Db, log: &Log, m: &MagSize, pool: &Pool, e: 
     // Read again on the zmag itself, so a fault on the server's side does not cost the mag a
     // good copy, maybe its only one.
     let copying = matches!(e.kind(), ErrorKind::Integrity | ErrorKind::Io | ErrorKind::ToolFailed);
-    let again = if copying { super::check::reread(cfg, db, m, pool) } else { Ok(()) };
+    let again = if copying {
+        super::check::reread(db, m, pool, &super::copy::Progress::new(&cfg.paths.db_file(), None))
+    } else {
+        Ok(())
+    };
     let Some(why) = again.err().and_then(|e| super::check::fault(pool, m, &e)) else { return PullStatus::Failed };
     let zmag = &pool.name;
     let marked = super::store::suspect(db, zmag, Some(&m.id), &format!("{why} (cold pull)"));

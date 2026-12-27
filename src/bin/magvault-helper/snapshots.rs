@@ -9,13 +9,13 @@
 //!       is no zmag, without a database in it.
 //!   snapshots-take
 //!       What the timer runs: one snapshot of each dataset, all of a pool at one instant,
-//!       then the oldest go until 7 are left.
+//!       then the oldest go until 7 are left. None goes while a damaged mag may need it.
 //!   snapshots-clear <dataset@snapshot>…
-//!       Destroy these daily snapshots.
+//!       Destroy these daily snapshots, unless a damaged mag may need them.
 
 use super::readers::own_folder;
 use super::snapshot_rules::{
-    auto_name, is_auto, parse_conf, per_dataset, pool_of, render_conf, too_many, valid_dataset, Found, CONF,
+    auto_name, is_auto, parse_conf, per_dataset, pool_of, render_conf, too_many, valid_dataset, Found, CONF, NEEDED,
 };
 use super::zmag::{capture, status_untimed};
 use super::zmag_rules::{STEP, TYPE_PROP, TYPE_VALUE};
@@ -127,6 +127,13 @@ fn fresh(all: &[Found], now: i64) -> bool {
     daily.map(|f| f.created).max().is_some_and(|t| now - t < NIGHT)
 }
 
+/// May a damaged mag still need a snapshot of this dataset? Serve's file in it says so.
+fn needed(ds: &str) -> bool {
+    let of = |(source, mount): (String, String)| (source == ds).then_some(mount);
+    let mount = mounts().into_iter().rev().find_map(of);
+    mount.is_some_and(|m| std::fs::symlink_metadata(Path::new(&m).join(NEEDED)).is_ok())
+}
+
 fn take() {
     let datasets = listed();
     let name = auto_name(&time::utc(time::now_secs()));
@@ -139,7 +146,11 @@ fn take() {
         run("zfs", &args);
         println!("{STEP}snapshot taken: {}", new.join(", "));
     }
-    let old: Vec<String> = datasets.iter().flat_map(|d| too_many(&snapshots(d))).collect();
+    let (stay, free): (Vec<String>, Vec<String>) = datasets.into_iter().partition(|d| needed(d));
+    for ds in &stay {
+        println!("{STEP}a mag is damaged: every snapshot of {ds} stays until it is mended");
+    }
+    let old: Vec<String> = free.iter().flat_map(|d| too_many(&snapshots(d))).collect();
     destroy(&old);
 }
 
@@ -166,7 +177,11 @@ fn clear(args: &[String]) {
     // Every name is checked before the first one goes.
     for snap in args {
         match snap.split_once('@') {
-            Some((ds, name)) if is_auto(name) && datasets.iter().any(|d| d == ds) => {}
+            Some((ds, name)) if is_auto(name) && datasets.iter().any(|d| d == ds) => {
+                if needed(ds) {
+                    die(&format!("a mag is damaged and may need a snapshot of {ds}; nothing was destroyed"));
+                }
+            }
             _ => die(&format!("{snap:?} is not a daily snapshot of the mags or the proxies; nothing was destroyed")),
         }
     }

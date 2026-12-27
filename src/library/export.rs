@@ -180,7 +180,16 @@ pub fn tick(cfg: &Config, db: &Db, log: &Log, stop: &AtomicBool) -> Result<()> {
             log.error("export", &format!("cannot follow the pull of {}: {}", w.folder, e.msg()), &[]);
         }
     }
-    if let Some(w) = waiting.iter().find(|w| w.mag_status == MagStatus::Online) {
+    // A mag with damaged files waits until they are put back (D66).
+    let held = |w: &Waiting| crate::zmag::mend::store::held(db, &w.mag_id).map(|h| h.is_some());
+    let mut next = None;
+    for w in waiting.iter().filter(|w| w.mag_status == MagStatus::Online) {
+        if !held(w)? {
+            next = Some(w);
+            break;
+        }
+    }
+    if let Some(w) = next {
         let e = store::get(db, &w.export_id)?.ok_or_else(|| Error::new(format!("no export {}", w.export_id)))?;
         watch::drop_deleted(cfg, db, log, &e)?;
         copy_one(cfg, db, log, &e, w, stop);

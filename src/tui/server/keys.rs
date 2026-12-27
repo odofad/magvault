@@ -57,6 +57,7 @@ impl App {
             Screen::Keys => self.keys_key(k),
             Screen::Zmag => self.zmag_key(k),
             Screen::Profiles => self.profiles_key(k),
+            Screen::Damaged => self.damaged_key(k),
         }
     }
 
@@ -64,7 +65,9 @@ impl App {
     /// shared keys work only then.
     fn at_rest(&self) -> bool {
         match self.screen {
-            Screen::Dashboard | Screen::Projects | Screen::Encoder | Screen::Bins | Screen::Logs => true,
+            Screen::Dashboard | Screen::Projects | Screen::Encoder | Screen::Bins | Screen::Logs | Screen::Damaged => {
+                true
+            }
             Screen::Logging => self.log.at_rest(),
             Screen::Library => {
                 let l = &self.lib;
@@ -99,6 +102,7 @@ impl App {
             }
             KeyCode::Char('r') => Some(Action::Refresh),
             KeyCode::Char('f') => self.open_snapshots(),
+            KeyCode::Char('h') => self.open_damaged(),
             KeyCode::Char(c) => MODULES.iter().find(|m| m.key == c).and_then(|m| self.open_module(m.module)),
             _ => None,
         }
@@ -168,6 +172,7 @@ impl App {
                     None
                 }
             },
+            Popup::Back(b) => self.back_key(b, k),
             Popup::Merge { temp, into, sel } => self.merge_key(temp, into, sel, k),
             Popup::Lists(l) => self.lists_key(l, k),
             // The popup's own help, in its place.
@@ -236,6 +241,7 @@ mod tests {
             Screen::Keys,
             Screen::Zmag,
             Screen::Profiles,
+            Screen::Damaged,
         ];
         for s in screens {
             let mut a = admin();

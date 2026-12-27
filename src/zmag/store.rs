@@ -337,6 +337,14 @@ pub fn ask_check(db: &Db, zmag: &str, mags: &[String]) -> Result<usize> {
     Ok(n)
 }
 
+/// Is a check of `mag`'s copy on `zmag` still asked for?
+///
+/// # Errors
+/// A database error.
+pub fn check_asked(db: &Db, mag: &str, zmag: &str) -> Result<bool> {
+    Ok(placements(db)?.iter().any(|p| p.mag_id == mag && p.zmag_id == zmag && p.check_asked))
+}
+
 /// The checks of `zmag` still to come are not wanted any more: how many.
 ///
 /// # Errors

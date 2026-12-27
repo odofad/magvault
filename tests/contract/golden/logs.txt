@@ -116,6 +116,9 @@ srv: INFO   settings  settings-save by <USER>: path.conf saved (bins: <W>/srv/bi
 srv: INFO   system    <W>/srv/logs closed to other accounts; its group reads it
 srv: INFO   system    serve started (client commits)
 srv: INFO   system    serve stopped
+srv: INFO   zmag      20250520_E2E-Field_A7SIII_mixed_<UUID>: an integrity problem; every file and its copies are compared
+srv: INFO   zmag      20250520_E2E-Field_A7SIII_mixed_<UUID>: every file matches the card; nothing is damaged
+srv: INFO   zmag      a mag may be damaged: the snapshots of the mags stay until it is mended
 srv: WARN   client    dit-a  Job card by client key dit-a refused: the key dit-a is not a producer key; the Job card is read-only for it (project Field)
 srv: WARN   client    dit-a  [<TIME>] project Field: Camera footage does not meet project requirements. Mag 20250521_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
 srv: WARN   client    dit-a  [<TIME>] project Field: Camera footage does not meet project requirements. Mag 20250523_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)

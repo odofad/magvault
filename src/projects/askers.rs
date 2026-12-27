@@ -7,7 +7,7 @@
 //! - A reader key: `pulls` in `reader-keys.txt`. The gate writes its request into the key's
 //!   folder in the mailbox, and waits for the answer beside it.
 
-use super::spool::Sender;
+use super::sender::Sender;
 use super::{own_uid, user_name};
 use crate::config::Config;
 use crate::layout::{reader_mailbox, CLIENT_ANSWERS, INBOX, READER_ANSWER, ROLES, SHARED_FILE};

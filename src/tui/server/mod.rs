@@ -28,7 +28,7 @@
 //! `library`, `bins`, `settings`, `logs`, `clientkeys`, `zmag`, `profiles`), `tests`
 //! (fixtures and the tests that span keys and screens).
 
-use super::widgets::{dim, pane, sel, warn};
+use super::widgets::{dim, pane, sel};
 use crate::cardinfo::Requirements;
 use crate::encoder::queue::{JobStatus, JobType};
 use crate::projects::store::{LogLine, Project};
@@ -45,6 +45,7 @@ use std::time::Duration;
 mod app;
 pub mod bins;
 pub mod clientkeys;
+pub mod damaged;
 mod data;
 mod encoder;
 mod keys;

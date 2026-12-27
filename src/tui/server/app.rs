@@ -29,6 +29,8 @@ pub enum Screen {
     Zmag,
     /// PLAN.md "Profile Editor module" (admin only).
     Profiles,
+    /// A damaged mag and its copies (PLAN.md D66).
+    Damaged,
 }
 
 impl Screen {
@@ -36,7 +38,7 @@ impl Screen {
     /// its own actions; the Profile Editor has no details; in Logging `d` is the description
     /// (PLAN.md D60).
     pub fn has_details(self) -> bool {
-        !matches!(self, Screen::Zmag | Screen::Profiles | Screen::Logging)
+        !matches!(self, Screen::Zmag | Screen::Profiles | Screen::Logging | Screen::Damaged)
     }
 }
 
@@ -80,6 +82,8 @@ pub struct Data {
     pub snapshots: crate::snapshots::View,
     /// The mags asked back from a zmag, each as one line, the oldest first.
     pub pulls: Vec<String>,
+    /// The mags with damaged files, and their copies.
+    pub damaged: crate::zmag::mend::shown::View,
     pub error: Option<String>,
     /// The lists pickers offer (D37, D39), as serve last wrote them.
     pub locations: Vec<crate::lists::Location>,
@@ -144,6 +148,8 @@ pub enum Popup {
         text: Vec<String>,
         reqs: Vec<Request>,
     },
+    /// Library `u`: what bringing a cold mag back needs; Enter asks for it.
+    Back(super::library::Back),
     Message(Vec<String>),
     /// A message with its own title.
     Notice(String, Vec<String>),
@@ -170,6 +176,8 @@ pub enum Action {
     Submit(Vec<Request>),
     /// Library: read the lists and the export again.
     LibLoad,
+    /// Library: what bringing these mags (ids, and their name) back needs, then the question.
+    LibNeeds(Vec<String>, String),
     /// Export bins: walk `bins/` again.
     BinsLoad,
     /// Export bins `r`: read again, say so and log it.
@@ -230,6 +238,8 @@ pub struct App {
     /// The Zmag manager.
     pub zmag: super::zmag::Zmags,
     pub profiles: super::profiles::Profiles,
+    /// The damaged mag's screen.
+    pub damaged: super::damaged::Cursor,
     /// The dashboard's selected module (an index into [`App::menu`]).
     pub dsel: usize,
 }
@@ -339,6 +349,7 @@ impl App {
             clientkeys: super::clientkeys::KeyScreen::default(),
             zmag: super::zmag::Zmags::default(),
             profiles: super::profiles::Profiles::default(),
+            damaged: super::damaged::Cursor::default(),
             dsel: 0,
         }
     }
@@ -355,6 +366,10 @@ impl App {
         // The same for the selected encoder job: a priority change re-sorts the queue, and the
         // cursor must stay on that job, not on its old row.
         let job = self.selected_job().map(|j| j.id.clone());
+        // What was said of a damaged mag was said of the state before.
+        if self.screen == Screen::Damaged && self.data.damaged != d.damaged {
+            self.status = None;
+        }
         self.data = d;
         self.sel = id
             .and_then(|id| self.data.projects.iter().position(|p| p.id == id))
@@ -471,11 +486,11 @@ mod tests {
         let mut a = app();
         press(&mut a, &[ch('m')]);
         a.requests.sent(vec![Request::new(RequestAction::Close).unwrap()], None);
-        assert!(screen(&a, 120, 36).contains("sent 1 request(s) to serve; waiting for the answer"));
+        assert!(screen(&a, 120, 36).contains("sent 1 request to serve; waiting for the answer"));
         // A key refused while waiting says so instead of being lost behind the waiting line.
         a.status = Some(Note::warn("still waiting for serve's answer to the last request".into()));
         assert!(screen(&a, 120, 36)
-            .contains("still waiting for serve's answer to the last request (1 request(s) sent, waiting)"));
+            .contains("still waiting for serve's answer to the last request (1 request sent, waiting)"));
         // A key that would start a change says the same: one rule, one message.
         a.status = None;
         press(&mut a, &[ch('n')]);

@@ -5,7 +5,7 @@
 //! (`shared/snapshot_rules.rs`). Magvault never frees anything by itself.
 
 use crate::config::Config;
-use crate::shared::snapshot_rules::{is_auto, parse_conf, per_dataset, pool_of, CONF, KEEP};
+use crate::shared::snapshot_rules::{is_auto, parse_conf, per_dataset, pool_of, CONF, KEEP, NEEDED};
 use crate::util::{full_path, human};
 use crate::zmag::helper::Op;
 use crate::zmag::zfs::{self, Snapshot};
@@ -28,6 +28,8 @@ pub struct Kept {
     pub can_go: u64,
     /// The daily ones, newest first.
     pub daily: Vec<Snapshot>,
+    /// A damaged mag may still need one of them, so none is freed.
+    pub needed: bool,
     /// Snapshots someone else took: shown as a number, never touched.
     pub others: usize,
 }
@@ -53,7 +55,10 @@ pub fn read(cfg: &Config) -> View {
     let mut v = View::default();
     for (root, path) in [("mags", &cfg.paths.mags), ("proxies", &cfg.paths.proxies)] {
         match zfs::dataset_at(path) {
-            Ok(dataset) => v.kept.push(Kept { root, dataset, ..Kept::default() }),
+            Ok(dataset) => {
+                let needed = path.join(NEEDED).exists();
+                v.kept.push(Kept { root, dataset, needed, ..Kept::default() });
+            }
             Err(e) => return View { none: Some(e.into_msg()), ..View::default() },
         }
     }
@@ -112,16 +117,20 @@ fn nightly() -> (Option<i64>, bool) {
 }
 
 impl Kept {
-    /// The daily ones that nobody holds, of those `old` says.
+    /// The daily ones that nobody holds, of those `old` says; none while a damaged mag may
+    /// need them.
     fn free_names(&self, old: impl Fn(&Snapshot) -> bool) -> Vec<String> {
-        self.daily.iter().filter(|s| !s.held() && old(s)).map(|s| s.name.clone()).collect()
+        self.daily.iter().filter(|s| !self.needed && !s.held() && old(s)).map(|s| s.name.clone()).collect()
     }
 
     /// `400.0 GB held · about 390.0 GB can be freed · 7 daily · 1 of others`.
     pub fn says(&self) -> String {
         let others = if self.others == 0 { String::new() } else { format!(" · {} of others", self.others) };
-        let (held, free) = (human(self.held), human(self.can_go));
-        format!("{held} held · about {free} can be freed · {} daily{others}", self.daily.len())
+        let free = match self.needed {
+            true => "all stay until the damaged mag is mended".to_string(),
+            false => format!("about {} can be freed", human(self.can_go)),
+        };
+        format!("{} held · {free} · {} daily{others}", human(self.held), self.daily.len())
     }
 }
 
@@ -277,7 +286,7 @@ pub(crate) mod samples {
         };
         let kept = |root, held, others| {
             let can_go = held / 10 * 9;
-            Kept { root, dataset: format!("tank/{root}"), held, can_go, daily: nights(root), others }
+            Kept { root, dataset: format!("tank/{root}"), held, can_go, daily: nights(root), needed: false, others }
         };
         View { kept: vec![kept("mags", 400_000_000_000, 1), kept("proxies", 10_000_000_000, 0)], ..View::default() }
     }
@@ -319,6 +328,16 @@ mod tests {
         assert!(v.on_clear().unwrap().contains("up to 7 nights more (they hold 410.0 GB now)"));
         assert_eq!(View::default().on_clear(), None);
         assert!(View { none: Some("not ZFS".into()), ..View::default() }.problems(now).is_empty());
+    }
+
+    #[test]
+    fn while_a_mag_is_damaged_no_snapshot_of_the_mags_is_offered() {
+        let now = 1_798_000_000;
+        let mut v = view(now, 5);
+        v.kept[0].needed = true;
+        let all = v.choice(None, now);
+        assert!(!all.names.is_empty() && all.names.iter().all(|n| n.starts_with("tank/proxies@")), "{:?}", all.names);
+        assert!(v.kept[0].says().contains("all stay until the damaged mag is mended"));
     }
 
     #[test]

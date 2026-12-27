@@ -12,6 +12,7 @@ pub mod library;
 pub mod logging;
 pub mod look;
 pub mod nav;
+pub mod projects;
 pub mod server;
 pub mod settings;
 pub mod splash;

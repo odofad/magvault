@@ -21,8 +21,13 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
 /// offered.
 fn next_line(app: &App) -> String {
     let l = &app.lib;
+    let on_mag = l.pane() != Pane::Projects && l.marked.is_empty();
+    let coming = on_mag && l.cancel_ask().is_some();
+    let cold = on_mag && l.mag().is_some_and(|m| m.status == crate::mag::store::MagStatus::Cold);
     let now: &[&str] = match l.pane() {
         _ if l.search.is_some() => &["Enter open it", "/ search again"],
+        _ if coming => &["x cancel the request", "/ search"],
+        _ if cold => &["u bring back", "/ search"],
         _ if app.producer => &["Enter next pane", "/ search"],
         Pane::Projects => &["Enter its mags", "e export the whole project", "/ search"],
         Pane::Mags if l.marked.is_empty() => &["e export", "Space mark", "m move", "/ search"],
@@ -49,6 +54,8 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  m   move the mag, or the marked mags, to another project",
         "  c   copy to another project: it stays here too",
         "  x   remove from this project; from its last one it goes to Unassigned",
+        "  u   bring a cold mag back: it says whether there is room and which zmag to",
+        "      dock, and copies it by itself once one is. x on it then cancels that",
         "  d   details · r refresh · Esc dashboard",
         "",
         "  An export: you name it, and the name is its folder in the bins. A name",

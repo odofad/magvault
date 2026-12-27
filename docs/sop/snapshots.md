@@ -33,36 +33,25 @@ What is freed cannot be brought back: a file deleted by mistake last week is gon
 
 ## Get a mag or a file back
 
-The snapshots are under the folder itself, read-only. Work as `magvault` (`sudo -u magvault -i`), so that serve can use what comes back.
+A file or a whole mag that was deleted or changed is put back by Magvault itself. Nothing is copied by hand.
 
-1. **Choose the snapshot.** `ls /srv/magvault/mags/.zfs/snapshot/`. Take the newest one from after the mag was committed and before the mistake. The names are in UTC.
-
-2. **A whole mag:** copy the folder, then check it.
+1. **Have the mag looked at**, when the dashboard does not name it yet. Work as `magvault` (`sudo -u magvault -i`):
 
    ```sh
-   cd /srv/magvault/mags
-   cp -a .zfs/snapshot/<snapshot>/<mag folder> .
    magvault reconcile <mag folder> --verify-hashes
    ```
 
-   Its files belong to `magvault` now, not to the upload account, and the folders inside lose their set-group bit. Both are fine: only serve writes there.
+   Within a minute the dashboard has a line for it, and Magvault compares its files with the snapshots and with every zmag that is docked. For a large mag that takes a while.
 
-3. **One file:** remove the damaged one first. Written over, it keeps its old owner, and `cp` cannot give it its time back.
+2. **Press `h` on the dashboard.** The screen shows the damaged and missing files, and which copies are good. The cursor is on the best one.
 
-   ```sh
-   cd /srv/magvault/mags/<mag folder>
-   rm <file>
-   cp -p ../.zfs/snapshot/<snapshot>/<mag folder>/<file> <file>
-   magvault reconcile <mag folder> --verify-hashes
-   ```
+3. **Press Enter, then `y`.** Only the damaged files are put back, and the whole mag is checked. When no good copy is here, the screen names the zmag to dock; the files are put back by themselves once it is docked.
 
-   The file belongs to `magvault` now, and its neighbours to the upload account. That is fine too.
+On the command line: `magvault damaged`, then `magvault damaged show <mag>` and `magvault damaged mend <mag>`.
 
 4. **A proxy** needs no snapshot: `magvault reconcile <mag folder>` finds that it is gone, and the encoder makes it again.
 
-5. `--verify-hashes` with nothing wrong also clears the mag's problem in the health file, within two minutes. serve needs no restart.
-
-6. **An export that failed meanwhile** is not tried again by itself: add the mag to it again (Library, `e`).
+5. **An export that failed meanwhile** is not tried again by itself: add the mag to it again (Library, `e`).
 
 ## When the row is amber
 

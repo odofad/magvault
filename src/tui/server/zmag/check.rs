@@ -88,9 +88,9 @@ mod tests {
             let s = screen(&a, w, h);
             assert!(s.contains("check waits") && s.contains(&format!("copies on zmag-01: {n} to go")), "{s}");
         }
-        // Not ejected meanwhile; V stops the rest.
-        assert!(press(&mut a, &[ch('x')]).is_empty());
-        assert!(a.status.as_ref().unwrap().text.contains("being checked"));
+        // x stops the rest and, once serve has, asks for the password to eject; V only stops.
+        assert_eq!(sent(&mut a, 'x').unwrap().action, RequestAction::ZmagCheckStop);
+        assert_eq!(a.zmag.eject_after.as_deref(), Some("zmag-01"));
         assert_eq!(sent(&mut a, 'V').unwrap().action, RequestAction::ZmagCheckStop);
     }
 }

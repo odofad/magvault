@@ -123,8 +123,11 @@ A strict `magvault-import/1` file an outside tool writes into `event_folder/impo
 **Health file**  
 `/run/magvault/health` (`app-health/1`, Vitalstatistix's format): what is wrong in Magvault right now, at most five lines, rewritten by serve every 60 s. Read by `magvault status --check`, the gate's `health`, the dashboard and Vitalstatistix (built).
 
+**Damaged mag**  
+A mag on the server with a file that matches neither the server's record nor the list in the mag, that cannot be read, or that is missing. Magvault compares its copies by itself and puts the good files back when the admin says so (dashboard, `h`; `magvault damaged`). Until then it is not exported, copied to a zmag or evicted (D66).
+
 **Pull request (cold mag)**  
-A program's request for a mag that is only on a zmag to be brought back (`mag-pull`). The program needs the right (off by default). It waits with the exports' cold pulls until the zmag is docked, at most 7 days.
+A request for a mag that is only on a zmag to be brought back (`mag-pull`), by a person in the Library (`u`) or by a program. The program needs the right (off by default). It waits with the exports' cold pulls until the zmag is docked; a program's at most 7 days.
 
 **Reader / reader key**  
 A program that may read the archive: a local account in `magvault-readers` (a read-only ACL; `magvault readers`, Settings → Apps with read access) and, for the names of people, in `magvault-library`; or a program on another machine with a reader key (`magvault keys … --folders`, Key module `m`), which may only rsync the folders it is allowed.

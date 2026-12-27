@@ -46,7 +46,7 @@ NAME="sdv" PATH="/dev/null" SIZE="320072933376" TYPE="disk" RM="0" HOTPLUG="0" T
 LSBLK
 fl() { PATH="$REPO/tests/fake-lsblk:$PATH" FAKE_LSBLK_FILE="$W/lsblk.txt" "$@"; }
 st=$(fl mc usb status)
-grep -q "^USB drive /dev/zero has an existing ZFS signature; wipe it first (wipefs), then Prepare$" <<<"$st" || { echo "$st"; fail "status: ZFS disk reason"; }
+grep -q "^USB drive /dev/zero already holds ZFS data: it is not prepared, so nothing on it is lost. Use another drive$" <<<"$st" || { echo "$st"; fail "status: ZFS disk reason"; }
 grep -q "^USB drive /dev/random .*not valid  ·  \[usb prepare\]" <<<"$st" || { echo "$st"; fail "status: clean USB disk (RM=0, TRAN=usb) not offered"; }
 [ "$(grep "^USB drive /dev/random " <<<"$st" | grep -o "not valid" | wc -l)" = 1 ] || { echo "$st"; fail "status: 'not valid' said more than once"; }
 grep -qE "/dev/full|mmcblk|/dev/urandom|EOS" <<<"$st" && { echo "$st"; fail "status offers a camera card / card reader"; }
@@ -55,7 +55,7 @@ grep -q "/dev/null.*\[usb prepare\]" <<<"$st" && { echo "$st"; fail "unmounted s
 pass "usb status: ZFS disk shown with the fix, USB disk with RM=0 offered, unmounted set drive shown as set not mounted (no Prepare), SD slot and card reader not listed"
 expect_fail "prepare-master refuses an unmounted set drive" "/dev/null is the master of field set TESTSET1: set not mounted" \
   fl mc usb prepare-master --device /dev/null --label NOPE --yes
-expect_fail "prepare-master refuses a ZFS-signature disk with the fix (before sudo)" "/dev/zero has an existing ZFS signature; wipe it first (wipefs), then Prepare" \
+expect_fail "prepare-master refuses a ZFS-signature disk with the fix (before sudo)" "/dev/zero already holds ZFS data: it is not prepared, so nothing on it is lost. Use another drive" \
   fl mc usb prepare-master --device /dev/zero --label NOPE --yes
 expect_fail "prepare-master refuses the SD card slot" "camera cards and SD slots are never prepared" \
   fl mc usb prepare-master --device /dev/full --label NOPE --yes

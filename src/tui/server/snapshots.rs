@@ -8,8 +8,9 @@ use super::*;
 use crate::config::Config;
 use crate::snapshots::{Choice, View, DAYS};
 use crate::tui::nav;
-use crate::tui::widgets::{good, sel, wrap_line, Note};
+use crate::tui::widgets::{bold, dim, good, key_words, needs_look, needs_look_rows, sel, wrap_line, Note};
 use crate::zmag::helper::Op;
+use ratatui::text::Span;
 
 /// What the popup is doing.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -144,55 +145,60 @@ pub(in crate::tui::server) fn dashboard_lines(v: &View, now: i64) -> Vec<Line<'s
         return Vec::new();
     }
     // What is wrong comes first: read last, it was missed.
-    let wrong = v.problems(now);
-    let mut rows: Vec<(String, Style)> = wrong.into_iter().map(|p| (p, warn())).collect();
+    let mut rows: Vec<Line<'static>> = v.problems(now).into_iter().map(needs_look).collect();
     if !rows.is_empty() {
-        rows.push(("f opens the snapshots".into(), warn()));
+        rows.push(key_words("  f opens the snapshots"));
     }
-    rows.extend(v.summary(now).map(|t| (t, Style::default())));
-    let label = |i: usize| if i == 0 { "Snapshots" } else { "" };
-    rows.into_iter().enumerate().map(|(i, (t, s))| Line::styled(format!("  {:<13}{t}", label(i)), s)).collect()
+    rows.extend(v.summary(now).map(Line::raw));
+    for (i, row) in rows.iter_mut().enumerate() {
+        row.spans.insert(0, Span::raw(format!("  {:<13}", if i == 0 { "Snapshots" } else { "" })));
+    }
+    rows
 }
 
 /// The popup's width.
 const WIDTH: u16 = 90;
 
+/// A line of the popup, wrapped under its margin.
+fn say(l: &mut Vec<Line<'static>>, text: &str, style: Style) {
+    l.extend(wrap_line(&Line::styled(format!("  {text}"), style), usize::from(WIDTH) - 4));
+}
+
 /// The popup's lines.
 pub(in crate::tui::server) fn panel(s: &Snapshots, now: i64) -> super::view::Panel {
     let mut l = vec![Line::raw("")];
-    let mut say =
-        |text: &str, style| l.extend(wrap_line(&Line::styled(format!("  {text}"), style), WIDTH as usize - 4));
-    say("A snapshot of the mags and the proxies is taken every night and the 7 newest stay, so a mistake can be undone.", Style::default());
-    say("Mags do not change, so they hold little, until mags are cleared: that space comes back when the last snapshot of them goes.", Style::default());
-    say("", Style::default());
+    say(&mut l, "A snapshot of the mags and the proxies is taken every night and the 7 newest stay, so a mistake can be undone.", Style::default());
+    say(&mut l, "Mags do not change, so they hold little, until mags are cleared: that space comes back when the last snapshot of them goes.", Style::default());
+    say(&mut l, "", Style::default());
     if let Some(why) = &s.view.none {
-        say(why, warn());
+        l.extend(needs_look_rows(format!("  {}", why), usize::from(WIDTH) - 4));
     }
     for k in &s.view.kept {
-        say(&format!("{:<9}{}", k.root, k.dataset), Style::default());
-        say(&format!("{:<9}{}", "", k.says()), Style::default());
+        say(&mut l, &format!("{:<9}{}", k.root, k.dataset), Style::default());
+        say(&mut l, &format!("{:<9}{}", "", k.says()), Style::default());
     }
     for p in s.view.problems(now) {
-        say(&p, warn());
+        l.extend(needs_look_rows(format!("  {}", &p), usize::from(WIDTH) - 4));
     }
-    say("", Style::default());
+    say(&mut l, "", Style::default());
     match &s.choices {
-        None => say("reading …", dim()),
+        None => say(&mut l, "reading …", dim()),
         Some(c) if !c.is_empty() => {
-            say("Free the space of the daily snapshots:", Style::default());
+            say(&mut l, "Free the space of the daily snapshots:", Style::default());
             for (i, c) in c.iter().enumerate() {
-                say(&format!("{}{:<20}{}", sel(i == s.sel), c.what, c.says()), Style::default());
+                say(&mut l, &format!("{}{:<20}{}", sel(i == s.sel), c.what, c.says()), Style::default());
             }
-            say("", Style::default());
+            say(&mut l, "", Style::default());
         }
         Some(_) => {}
     }
     let told = s.done.iter().flat_map(|d| d.split("; ")).map(|d| (d, good()));
-    for (text, style) in told.chain(s.error.iter().map(|e| (e.as_str(), warn()))) {
-        say(text, style);
+    for (text, style) in told {
+        say(&mut l, text, style);
     }
+    l.extend(s.error.iter().flat_map(|e| needs_look_rows(format!("  {e}"), usize::from(WIDTH) - 4)));
     if s.done.is_some() || s.error.is_some() {
-        say("", Style::default());
+        say(&mut l, "", Style::default());
     }
     l.extend(step_lines(s));
     ("Snapshots of mags and proxies".into(), l, WIDTH)
@@ -207,7 +213,7 @@ fn step_lines(s: &Snapshots) -> Vec<Line<'static>> {
             keys("  s set up the nightly timer (again)"),
         ],
         Step::Sure(c) => vec![
-            Line::styled(format!("  Destroy the daily snapshots, {}: {}?", c.what, c.says()), warn()),
+            Line::styled(format!("  Destroy the daily snapshots, {}: {}?", c.what, c.says()), bold()),
             Line::raw("  The mags and proxies stay. What was deleted before then cannot be brought back."),
             keys("  y destroy them · n / Esc keep them"),
         ],

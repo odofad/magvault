@@ -153,8 +153,8 @@ impl Program {
 
     pub fn title(&self) -> &'static str {
         match self.what {
-            For::New => "2 New reader key",
-            For::Change => "2 Reader key",
+            For::New => "New reader key",
+            For::Change => "Reader key",
         }
     }
 

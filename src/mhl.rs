@@ -113,6 +113,54 @@ pub fn write_initial(
     Ok(name)
 }
 
+/// The C4 of each file of the mag in `mag_dir`, from generation 0001, the one made in the
+/// first read of the card. The manifest itself is checked against the chain file first.
+///
+/// # Errors
+/// No list, one that cannot be read, or one that is not what the chain file says it is.
+pub fn read(mag_dir: &Path) -> Result<std::collections::BTreeMap<String, String>> {
+    let dir = mag_dir.join(DIR);
+    let text = |name: &str| std::fs::read_to_string(dir.join(name)).ctx(format!("cannot read {name}"));
+    let chain = text("ascmhl_chain.xml")?;
+    let Some((name, c4)) = listed(&chain).into_iter().next() else { crate::bail!("the chain file names no list") };
+    // A name in this folder, never a path out of it.
+    if name.contains('/') {
+        crate::bail!("the chain file names a list outside the mag");
+    }
+    let xml = text(&name)?;
+    if c4_of_bytes(xml.as_bytes()) != c4 {
+        crate::bail!("{name} is not the list its chain file names");
+    }
+    Ok(listed(&xml).into_iter().collect())
+}
+
+/// Each `<path …>` with the `<c4 …>` after it.
+fn listed(xml: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut path = None;
+    for line in xml.lines().map(str::trim) {
+        if let Some(p) = inside(line, "path") {
+            path = Some(xml_plain(p));
+        } else if let (Some(c4), Some(_)) = (inside(line, "c4"), &path) {
+            out.extend(path.take().map(|p| (p, c4.to_string())));
+        }
+    }
+    out
+}
+
+/// The text of a line that is one whole element: `<tag …>text</tag>`.
+fn inside<'a>(line: &'a str, tag: &str) -> Option<&'a str> {
+    let rest = line.strip_prefix('<')?.strip_prefix(tag)?.strip_suffix(&format!("</{tag}>"))?;
+    let (head, text) = rest.split_once('>')?;
+    (head.is_empty() || head.starts_with(' ')).then_some(text)
+}
+
+/// The other way round of [`xml_escape`].
+fn xml_plain(s: &str) -> String {
+    let pairs = [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&apos;", "'"), ("&amp;", "&")];
+    pairs.iter().fold(s.to_string(), |t, (from, to)| t.replace(from, to))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,5 +177,22 @@ mod tests {
         assert!(xml.contains("<pattern>magcard.txt</pattern>"));
         let chain = chain_xml(&[("0001_x.mhl".into(), c4.clone())]);
         assert!(chain.contains("<hashlist sequencenr=\"1\">"));
+    }
+
+    #[test]
+    fn a_list_is_read_back_and_one_that_was_changed_is_refused() {
+        let dir = crate::testkit::scratch("mhl-read");
+        let c4 = c4_of_bytes(b"one");
+        let e = [Entry { rel: "A/<Lion> & \"Cub\".MP4", size: 3, mtime: 0, c4: &c4 }];
+        let name = write_initial(&dir, "f", &e, 0, 0, "h").unwrap();
+        let back = read(&dir).unwrap();
+        assert_eq!(back.into_iter().collect::<Vec<_>>(), [(e[0].rel.to_string(), c4.clone())]);
+        let list = dir.join(DIR).join(name);
+        let text = std::fs::read_to_string(&list).unwrap();
+        std::fs::write(&list, text.replace("size=\"3\"", "size=\"4\"")).unwrap();
+        assert!(read(&dir).unwrap_err().msg().contains("is not the list its chain file names"));
+        std::fs::remove_dir_all(dir.join(DIR)).unwrap();
+        assert!(read(&dir).is_err());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

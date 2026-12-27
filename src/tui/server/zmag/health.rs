@@ -4,11 +4,11 @@
 //! read SMART: each asks for the sudo password. Local pools only; a remote station's zmag
 //! shows "not managed here".
 
-use super::view::health_style;
+use super::view::health_word;
 use super::{Action, App, Place, Sub, Tab, ZAct, ZData};
 use crate::tui::nav;
-use crate::tui::widgets::{bad, key_words, next_keys, sel, Note};
-use crate::tui::widgets::{cut, dim, pane, popup_frame, warn, wrap};
+use crate::tui::widgets::{bad, dim, key_words, needs_look, needs_look_rows, next_keys, sel, Note};
+use crate::tui::widgets::{cut, pane, popup_frame};
 use crate::util::human;
 use crate::zmag::drives::RawDrive;
 use crate::zmag::helper::Op;
@@ -235,11 +235,11 @@ pub fn draw(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
         }
         for o in &h.left_out {
             let text = format!("not listed: {} {}", o.drive, o.why);
-            l.extend(wrap(&text, 64).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));
+            l.extend(needs_look_rows(format!(" {text}"), 66));
         }
         l.push(Line::raw(""));
         if p == Pick::Nothing {
-            l.push(Line::styled(" Nothing chosen yet: check the serial, then ↑↓.", warn()));
+            l.push(needs_look(" Nothing chosen yet: check the serial, then ↑↓."));
         }
         l.push(Line::styled(" Red: SMART failing; skipped, never chosen.", dim()));
         l.push(key_words(" ↑↓ choose · Enter replace (asks sudo password) · Esc cancel"));
@@ -252,10 +252,9 @@ fn pools(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
     for (i, t) in d.tabs.iter().enumerate() {
         let on = i == h.psel;
         match &t.place {
-            Place::Local { .. } => l.push(Line::from(vec![
-                Span::raw(format!(" {}{:<12}", sel(on), t.id)),
-                Span::styled(t.health.clone(), health_style(&t.health)),
-            ])),
+            Place::Local { .. } => {
+                l.push(Line::from(vec![Span::raw(format!(" {}{:<12}", sel(on), t.id)), health_word(&t.health, 0)]))
+            }
             Place::Away { .. } => {
                 let what = if t.remote() { "remote" } else { "away" };
                 l.push(Line::raw(format!(" {}{:<12}{what}", sel(on), t.id)));
@@ -266,16 +265,13 @@ fn pools(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
     if let Some(s) = &h.status {
         if s.state != "ONLINE" {
             l.push(Line::raw(""));
-            l.push(Line::styled(
-                format!(" {} is {}", d.tabs.get(h.psel).map_or("", |t| t.id.as_str()), s.state),
-                warn(),
-            ));
+            l.push(needs_look(format!(" {} is {}", d.tabs.get(h.psel).map_or("", |t| t.id.as_str()), s.state)));
             for dr in s.drives.iter().filter(|x| x.state != "ONLINE") {
-                l.push(Line::styled(format!(" {} {}", dr.name, dr.state), warn()));
+                l.push(needs_look(format!(" {} {}", dr.name, dr.state)));
             }
         }
     }
-    f.render_widget(Paragraph::new(l).block(pane("1 Pools", h.pane == Pane::Pools)), area);
+    f.render_widget(Paragraph::new(l).block(pane("Pools", h.pane == Pane::Pools)), area);
 }
 
 fn status_pane(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
@@ -286,7 +282,7 @@ fn status_pane(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
         (Some(s), Some(t)) => {
             l.push(Line::from(vec![
                 Span::raw(" state   "),
-                Span::styled(format!("{:<12}", s.state), health_style(&s.state)),
+                health_word(&s.state, 12),
                 Span::raw(format!(
                     "{} · {} drives · {} · {} used",
                     if s.layout.is_empty() { "?" } else { s.layout.as_str() },
@@ -302,7 +298,7 @@ fn status_pane(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
             for (i, dr) in s.drives.iter().enumerate() {
                 l.push(Line::from(vec![
                     Span::raw(format!(" {}{:<10}", sel(i == h.dsel && h.pane == Pane::Drives), dr.name)),
-                    Span::styled(format!("{:<12}", dr.state), health_style(&dr.state)),
+                    health_word(&dr.state, 12),
                     Span::raw(format!(
                         "{:<18}{}",
                         format!("{} {} {}", dr.read, dr.write, dr.cksum),
@@ -311,7 +307,7 @@ fn status_pane(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
                     match h.paths.get(&dr.name) {
                         Some(p) => Span::styled(
                             format!("   {}", mpaths::note(p)),
-                            if mpaths::whole(p) { dim() } else { warn() },
+                            if mpaths::whole(p) { dim() } else { bad() },
                         ),
                         None => Span::raw(""),
                     },
@@ -319,21 +315,21 @@ fn status_pane(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
             }
             if let Some(bad) = s.drives.iter().find(|x| x.state != "ONLINE") {
                 l.push(Line::raw(""));
-                l.push(Line::styled(format!(" [!] replace {}, then resilver runs automatically", bad.name), warn()));
+                l.push(needs_look(format!(" ! replace {}, then resilver runs automatically", bad.name)));
             }
             if let Some((d, p)) = h.paths.iter().find(|(_, p)| !mpaths::whole(p)) {
                 let (up, all) = mpaths::counts(p);
-                let line = format!(" [!] {d} has {up} of {all} paths up: check the cable and HBA of the missing path");
-                l.push(Line::styled(cut(&line, w), warn()));
+                let line = format!(" ! {d} has {up} of {all} paths up: check the cable and HBA of the missing path");
+                l.push(needs_look(cut(&line, w)));
             }
         }
         (None, Some(t)) if !matches!(t.place, Place::Local { .. }) => {
             l.push(Line::raw(format!(" {} is not managed here.", t.id)));
             l.push(Line::styled(" Pool health is for zmags plugged into this server.", dim()));
         }
-        _ => l.push(Line::styled(cut(&format!(" {}", h.error.as_deref().unwrap_or("no pool")), w), warn())),
+        _ => l.push(needs_look(cut(&format!(" {}", h.error.as_deref().unwrap_or("no pool")), w.saturating_sub(2)))),
     }
-    let title = format!("2 {} status", t.map_or("pool", |t| t.id.as_str()));
+    let title = format!("{} status", t.map_or("pool", |t| t.id.as_str()));
     f.render_widget(Paragraph::new(l).block(pane(&title, h.pane == Pane::Drives)), area);
 }
 
@@ -346,7 +342,7 @@ fn smart_pane(f: &mut Frame, area: Rect, h: &Health) {
                 row("model", &s.model),
                 Line::from(vec![
                     Span::raw(format!(" {:<22}", "health")),
-                    Span::styled(s.health.clone(), if s.health.starts_with("PASSED") { dim() } else { warn() }),
+                    Span::styled(s.health.clone(), if s.health.starts_with("PASSED") { dim() } else { bad() }),
                 ]),
                 row("temperature", &s.temperature),
                 row("power-on hours", &s.power_on_hours),
@@ -354,11 +350,11 @@ fn smart_pane(f: &mut Frame, area: Rect, h: &Health) {
                 row("pending sectors", &s.pending),
                 row("last self-test", &s.last_self_test),
             ]);
-            format!("3 SMART · selected drive {drive}")
+            format!("SMART · selected drive {drive}")
         }
         _ => {
             l.push(key_words(" m reads SMART for the selected drive (sudo password)."));
-            format!("3 SMART · selected drive {}", h.drive().unwrap_or("-"))
+            format!("SMART · selected drive {}", h.drive().unwrap_or("-"))
         }
     };
     l.push(Line::raw(""));
@@ -396,19 +392,19 @@ mod tests {
             for want in [
                 "Zmag manager  ·  pool health",
                 "ZA1B2C3D",
-                "1 Pools",
-                "2 zmag-02 status",
+                "Pools",
+                "zmag-02 status",
                 "DEGRADED",
                 "raidz1 · 4 drives",
                 "scrub   scrub repaired 0B in 01:02:03 with 0 errors",
                 "sdg",
                 "FAULTED",
                 "12 4 0",
-                "[!] replace sdg, then resilver runs automatically",
+                "! replace sdg, then resilver runs automatically",
                 "multipath (sdm sdo)",
                 "zmag-03",
                 "not managed here",
-                "3 SMART · selected drive sde",
+                "SMART · selected drive sde",
                 "b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{hh}: {want}\n{s}");
@@ -419,7 +415,7 @@ mod tests {
         h.paths.insert("sdh".into(), vec![path("sdm", "offline"), path("sdo", "running")]);
         let s = screen(&a, 150, 42);
         assert!(s.contains("multipath (sdm offline, sdo) · 1 of 2 paths up"), "{s}");
-        assert!(s.contains("[!] sdh has 1 of 2 paths up: check the cable and HBA"), "{s}");
+        assert!(s.contains("! sdh has 1 of 2 paths up: check the cable and HBA"), "{s}");
         let Sub::Health(h) = &mut a.zmag.sub else { panic!("health") };
         h.paths.insert("sdh".into(), vec![path("sdm", "running"), path("sdo", "running")]);
         // The drives pane: sdg, m reads its SMART (password first), the panel shows it.
@@ -436,10 +432,7 @@ mod tests {
             ),
         ));
         let s = screen(&a, 150, 42);
-        assert!(
-            s.contains("3 SMART · selected drive sdg") && s.contains("ST4000VN006") && s.contains("FAILED!"),
-            "{s}"
-        );
+        assert!(s.contains("SMART · selected drive sdg") && s.contains("ST4000VN006") && s.contains("FAILED!"), "{s}");
         // r: nothing is chosen until ↑↓ (two drives of one model, told apart by serial).
         press(&mut a, &[ch('n')]);
         let s = screen(&a, 120, 36);

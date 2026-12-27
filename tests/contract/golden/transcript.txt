@@ -23,6 +23,7 @@ SERVER COMMANDS (config without `mode: client`)
   keys        client and reader keys: list, add, generate, change, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
   readers     programs on this server that may read the archive: list, add, remove (admin)
+  damaged     mags with damaged files, and putting the good files back
   snapshots   the daily snapshots of mags and proxies, and freeing their space (admin)
 
 CLIENT COMMANDS (config with `mode: client`)
@@ -46,8 +47,7 @@ BOTH
   settings    path.conf as the Settings screen edits it (server roots: admin)
 
 GLOBAL
-  --config <dir>   config directory (else MAGVAULT_CONFIG, ~/.config/magvault/config-dir,
-                   /etc/magvault/config-dir)
+  --config <dir>   config directory (else MAGVAULT_CONFIG, else what a config-dir file names)
   --verbose, --debug   DEBUG lines in the log for this run (else `debug: yes` in magvault.conf)
   --version        print the version · --help, -h  this text
 --- stderr
@@ -343,6 +343,33 @@ FLAGS
 
 EXAMPLE
   magvault cards --details
+--- stderr
+--- exit 0
+
+### help damaged
+$ magvault help damaged
+--- stdout
+magvault damaged — mags with damaged files, and putting the good files back
+
+When a file of a mag is found to be wrong or missing, Magvault compares the whole mag and
+every copy at hand (the daily snapshots and the zmags docked) with the two lists made when
+the card was first read: the server's record and the ASC MHL in the mag. A copy of a file is
+good only when it matches both.
+
+USAGE
+  magvault damaged [list]
+  magvault damaged show <mag>
+  magvault damaged mend <mag> [--from <copy>]     (admin)
+  magvault damaged look <mag>                     (admin)
+
+mend puts only the damaged files back, from the nearest good copy or the one named (a
+snapshot or a zmag, as show names it), and then checks the whole mag. The damaged files are
+kept aside until that check has passed. When the only good copy is on a zmag that is not
+docked, dock it: the files are then put back by themselves. look compares everything again.
+  --wait <seconds>      how long to wait for serve's answer (default 30)
+
+EXAMPLE
+  magvault damaged mend 2026_11_26_Lions_At_Home_FX6_Mag02 --from zmag-03
 --- stderr
 --- exit 0
 
@@ -1153,15 +1180,17 @@ USAGE
   magvault zmags unevict <mag>...     back online from the recycle bin
   magvault zmags purge <mag>...       clear from the recycle bin (the zmag copies stay)
   magvault zmags forget <zmag>        a zmag that is gone for good: its copies stop counting
-  magvault zmags pulls                mags asked back from a zmag: by which export or program,
-                                      and the zmag to dock (serve then copies it back)
+  magvault zmags pulls                mags asked back from a zmag: by whom, and the zmag to
+                                      dock (serve then copies it back)
+  magvault zmags back <mag>...        bring cold mags back to the server, once one of their
+                                      zmags is docked (the Library's `u`; not only the admin)
   magvault zmags cancel <mag>         cancel what is asked for this mag
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 ROOT ACTIONS (magvault-helper through sudo; the password is asked every time, on the
 terminal, or read as one line on stdin; logged under zmag)
   magvault zmags import               import the zmags on the attached drives
-  magvault zmags eject <zmag>         zpool export (not while a copy, pull or check uses it)
+  magvault zmags eject <zmag>         zpool export (not while a copy or pull uses it)
   magvault zmags clear                delete the cleared mags' files waiting in mags/
   magvault zmags drives               raw, unused drives (no root), and those left out
   magvault zmags new <disk>... --role primary|backup [--layout <l>] [--yes]

@@ -91,6 +91,40 @@ CREATE TABLE copy_jobs (
   finished_at      TEXT,
   error            TEXT
 );
+CREATE TABLE damage (
+  mag_id    TEXT PRIMARY KEY REFERENCES mags(id) ON DELETE CASCADE,
+  found_at  TEXT NOT NULL,
+  step      TEXT NOT NULL CHECK (step IN ('look','looked','put','mended')),
+  -- How far a look or a put is.
+  percent   INTEGER NOT NULL DEFAULT 0,
+  looked_at TEXT,
+  -- The copy to put the files back from (a snapshot's name or a zmag's), and who asked.
+  source    TEXT,
+  asked_by  TEXT,
+  -- How many files were put back, and when the whole mag checked out.
+  put_back  INTEGER NOT NULL DEFAULT 0,
+  mended_at TEXT,
+  -- Why the last look or put did not work.
+  error     TEXT
+);
+CREATE TABLE damage_copies (
+  mag_id     TEXT NOT NULL REFERENCES damage(mag_id) ON DELETE CASCADE,
+  position   INTEGER NOT NULL,
+  kind       TEXT NOT NULL CHECK (kind IN ('snapshot','zmag')),
+  source     TEXT NOT NULL,
+  state      TEXT NOT NULL CHECK (state IN ('good','partly','bad','away')),
+  good       INTEGER NOT NULL,
+  -- When its files were last found right or wrong; when a snapshot was taken.
+  checked_at TEXT NOT NULL,
+  taken_at   TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (mag_id, source)
+);
+CREATE TABLE damage_files (
+  mag_id        TEXT NOT NULL REFERENCES damage(mag_id) ON DELETE CASCADE,
+  relative_path TEXT NOT NULL,
+  what          TEXT NOT NULL CHECK (what IN ('differs','missing','unreadable','catalogue-wrong','list-wrong','not-from-card')),
+  PRIMARY KEY (mag_id, relative_path)
+);
 CREATE TABLE encoder_job_clips (
   job_id  TEXT NOT NULL REFERENCES encoder_jobs(id),
   clip_id TEXT NOT NULL REFERENCES clips(id),
@@ -288,4 +322,4 @@ encoder_settings
 schema_version
 
 -- schema_version
-17
+18

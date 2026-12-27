@@ -13,6 +13,7 @@ use super::askers::Asker;
 pub use super::held::{Held, HOLD_AT_MOST};
 use super::held::{Say, Wait, REFUSALS_LOGGED};
 use super::request::{render_outcome, Outcome, Request, Status};
+use super::sender::Sender;
 use super::{is_admin, own_uid, user_name};
 use crate::config::Config;
 use crate::db::Db;
@@ -26,48 +27,6 @@ use std::cell::{Cell, RefCell};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-
-/// Who sent a request.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Sender {
-    /// The account serve runs as, from its own spool.
-    Admin { uid: u32, name: String },
-    /// Any other local account (or the admin's, from the producers' spool).
-    Producer { uid: u32, name: String },
-    /// A client key, from its folder.
-    Client { label: String },
-    /// A program on this server, from its own folder in the inbox (D36).
-    Program { uid: u32, name: String },
-    /// A program on another machine, from its reader key's folder in the mailbox (D36).
-    Reader { label: String },
-}
-
-impl Sender {
-    /// A stable id, for comparing senders (D41's claims): `uid:<n>` or `key:<label>`. An
-    /// account renamed, or missing from `/etc/passwd`, keeps its id.
-    pub fn id(&self) -> String {
-        match self {
-            Sender::Admin { uid, .. } | Sender::Producer { uid, .. } | Sender::Program { uid, .. } => {
-                crate::claims::Holder::account_id(*uid)
-            }
-            // No label is both a client's and a reader's.
-            Sender::Client { label } | Sender::Reader { label } => format!("key:{label}"),
-        }
-    }
-}
-
-/// As the log and the database's `created_by` show it: the account's name (`uid <n>` when
-/// it has none), `client key <label>`, `program <account>` or `reader key <label>`.
-impl std::fmt::Display for Sender {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Sender::Admin { name, .. } | Sender::Producer { name, .. } => f.write_str(name),
-            Sender::Client { label } => write!(f, "client key {label}"),
-            Sender::Program { name, .. } => write!(f, "program {name}"),
-            Sender::Reader { label } => write!(f, "reader key {label}"),
-        }
-    }
-}
 
 /// A queue serve reads, which decides what its sender may ask and where the answer goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,11 +86,22 @@ struct Refusal {
     log: Option<String>,
 }
 
+/// Is this request the admin's only? A cold mag that a person asked back is the exception
+/// (PLAN.md D66): anybody here may take that request back.
+fn admins(db: &Db, r: &Request) -> bool {
+    // A request that cannot be read is the admin's.
+    let persons = |id: &str| matches!(crate::zmag::asks::by_person(db, id), Ok(true));
+    match (r.action, r.zmag()) {
+        (RequestAction::PullCancel, Ok(b)) if persons(&b.pull) => false,
+        _ => r.action.is_admin_only(),
+    }
+}
+
 /// What a queue lets its sender ask: the rules as data, one place (the admin's actions from
 /// the admin's own spool only, S2; the Job card's requirements from a producer key).
-fn allowed(queue: Queue, sender: &Sender, r: &Request, producers: &[String]) -> Result<(), Refusal> {
+fn allowed(db: &Db, queue: Queue, sender: &Sender, r: &Request, producers: &[String]) -> Result<(), Refusal> {
     match queue {
-        Queue::Admin | Queue::Producer if r.action.is_admin_only() && !matches!(sender, Sender::Admin { .. }) => {
+        Queue::Admin | Queue::Producer if !matches!(sender, Sender::Admin { .. }) && admins(db, r) => {
             let why = super::apply::not_admin(r.action);
             Err(Refusal { message: why.into(), log: Some(format!("{} by {sender} refused: {why}", r.action)) })
         }
@@ -319,7 +289,7 @@ impl Pass<'_> {
             Ok(p) => p,
             Err(failed) => return Some(failed),
         };
-        if let Err(no) = allowed(queue, &sender, &r, producers) {
+        if let Err(no) = allowed(self.db, queue, &sender, &r, producers) {
             if let Some(line) = &no.log {
                 self.say_refused(queue, r.action.module(), line);
             }
@@ -562,13 +532,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_sender_shows_its_name_and_compares_by_a_stable_id() {
-        let a = Sender::Producer { uid: 1001, name: "naledi".into() };
-        let renamed = Sender::Producer { uid: 1001, name: "uid 1001".into() };
-        assert_eq!((a.to_string(), a.id()), ("naledi".to_string(), "uid:1001".to_string()));
-        assert_eq!(a.id(), renamed.id(), "the same account, renamed or not in /etc/passwd");
-        let k = Sender::Client { label: "dit-a".into() };
-        assert_eq!((k.to_string(), k.id()), ("client key dit-a".to_string(), "key:dit-a".to_string()));
+    fn anybody_here_asks_for_a_cold_mag_and_takes_a_persons_request_back() {
+        use crate::library::store::{ask_pull, open_pulls};
+        let s = crate::testkit::server("spool-persons");
+        let (p, m) = ("cce28b9f-0000-4000-8000-0000000000f1", "cce28b9f-0000-4000-8000-0000000000f2");
+        crate::testkit::project(&s.db, p, "Bamba", crate::projects::Kind::Real, None);
+        crate::testkit::mag(&s.db, m, p, &[("A/C1.MP4", b"one")]);
+        let anna = Sender::Producer { uid: 1001, name: "anna".into() };
+        let may = |queue: Queue, who: &Sender, r: &Request| allowed(&s.db, queue, who, r, &[]).is_ok();
+        assert!(may(Queue::Producer, &anna, &Request::mag_pull(m, "").unwrap()));
+        assert!(!may(Queue::Producer, &anna, &Request::on_mag(RequestAction::MagEvict, m).unwrap()));
+        let client = Sender::Client { label: "dit-a".into() };
+        assert!(!may(Queue::Client("dit-a"), &client, &Request::mag_pull(m, "").unwrap()), "not a client key");
+        let (theirs, programs) = ("cce28b9f-0000-4000-8000-0000000000e1", "cce28b9f-0000-4000-8000-0000000000e2");
+        ask_pull(&s.db, theirs, m, "naledi", "", "t").unwrap();
+        ask_pull(&s.db, programs, m, "program speciesnet", "", "t").unwrap();
+        assert_eq!(open_pulls(&s.db).unwrap().len(), 2);
+        assert!(may(Queue::Producer, &anna, &Request::pull_cancel(theirs).unwrap()));
+        assert!(!may(Queue::Producer, &anna, &Request::pull_cancel(programs).unwrap()), "the admin's");
+        let _ = std::fs::remove_dir_all(&s.root);
     }
 
     #[test]

@@ -3,7 +3,10 @@
 
 use super::{Ask, Pane, Profiles, Then};
 use crate::profile_edit::{Mark, ProfileKind, Row, LOCKED};
-use crate::tui::widgets::{bad, cut, dim, good, key_words, next_keys, pane, popup_frame, sel, show_keys, warn};
+use crate::tui::look;
+use crate::tui::widgets::{
+    bad, cut, dim, good, key_words, look_mark, needs_look, next_keys, pane, popup_frame, sel, show_keys,
+};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -61,7 +64,7 @@ fn type_pane(f: &mut Frame, area: Rect, p: &Profiles) {
         lines.push(Line::raw(""));
     }
     lines.push(key_words(" r reload disk"));
-    f.render_widget(Paragraph::new(lines).block(pane("1 Type", p.pane == Pane::Type)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("Type", p.pane == Pane::Type)), area);
 }
 
 fn files_pane(f: &mut Frame, area: Rect, p: &Profiles) {
@@ -73,14 +76,14 @@ fn files_pane(f: &mut Frame, area: Rect, p: &Profiles) {
     let mut lines = vec![Line::raw("")];
     for (i, e) in p.files.iter().enumerate() {
         let name = cut(&format!("{}.{}", e.id, p.kind.ext()), w.saturating_sub(4));
-        let style = if e.problem.is_some() { warn() } else { Style::default() };
-        lines.push(Line::styled(
-            format!(" {}{name}", sel(i == p.fsel && p.draft.as_ref().is_some_and(|d| !d.new))),
-            style,
-        ));
+        let mut line = Line::raw(format!(" {}{name}", sel(i == p.fsel && p.draft.as_ref().is_some_and(|d| !d.new))));
+        if e.problem.is_some() {
+            line.push_span(Span::styled(format!(" {}", look::LOOK), look_mark()));
+        }
+        lines.push(line);
     }
     if let Some(d) = p.draft.as_ref().filter(|d| d.new) {
-        lines.push(Line::styled(cut(&format!(" {}{}.{} (new)", sel(true), d.id(), p.kind.ext()), w), warn()));
+        lines.push(Line::raw(cut(&format!(" {}{}.{} (new)", sel(true), d.id(), p.kind.ext()), w)));
     }
     if p.files.is_empty() && p.draft.is_none() {
         lines.push(Line::styled(" no profiles yet: n makes one", dim()));
@@ -91,14 +94,14 @@ fn files_pane(f: &mut Frame, area: Rect, p: &Profiles) {
         lines.push(Line::raw(""));
     }
     lines.extend(foot.iter().map(|t| Line::styled(format!(" {t}"), dim())));
-    f.render_widget(Paragraph::new(lines).block(pane(&format!("2 {folder}"), p.pane == Pane::Files)), area);
+    f.render_widget(Paragraph::new(lines).block(pane(folder, p.pane == Pane::Files)), area);
 }
 
 fn edit_pane(f: &mut Frame, area: Rect, p: &Profiles) {
     let w = area.width.saturating_sub(2) as usize;
     let title = match &p.draft {
-        Some(d) => format!("3 Edit {}.{}", d.id(), p.kind.ext()),
-        None => "3 Edit".to_string(),
+        Some(d) => format!("Edit {}.{}", d.id(), p.kind.ext()),
+        None => "Edit".to_string(),
     };
     let mut lines = vec![Line::raw("")];
     if let Some(d) = &p.draft {
@@ -122,12 +125,7 @@ fn edit_pane(f: &mut Frame, area: Rect, p: &Profiles) {
     } else {
         " Enter edit · Tab next pane · Esc dashboard"
     };
-    let note: Vec<Line> = p
-        .note
-        .iter()
-        .flat_map(|n| wrap(&n.text, w.saturating_sub(2)).into_iter().map(move |t| (t, n)))
-        .map(|(t, n)| Line::styled(cut(&format!(" {t}"), w), n.style()))
-        .collect();
+    let note: Vec<Line> = p.note.iter().flat_map(|n| n.rows(1, w)).collect();
     let room = (area.height.saturating_sub(3) as usize).saturating_sub(note.len());
     lines.truncate(room);
     while lines.len() < room {
@@ -155,15 +153,16 @@ fn disk_pane(f: &mut Frame, area: Rect, p: &Profiles) {
         let (mark, style) = match c.mark {
             Mark::Ok => ("✓", good()),
             Mark::Bad => ("✖", bad()),
-            Mark::Warn => ("!", warn()),
+            Mark::Warn => (look::LOOK, look_mark()),
         };
         for (i, part) in wrap(&c.text, w.saturating_sub(4)).into_iter().enumerate() {
             let lead = if i == 0 { mark } else { " " };
-            tail.push(Line::styled(cut(&format!(" {lead} {part}"), w), style));
+            let says = cut(&part, w.saturating_sub(3));
+            tail.push(Line::from(vec![Span::styled(format!(" {lead} "), style), Span::raw(says)]));
         }
     }
     if checks.iter().any(|c| c.mark == Mark::Bad) {
-        tail.push(Line::styled(" Save blocked until valid.", warn()));
+        tail.push(needs_look(" Save blocked until valid."));
     }
     let room = (area.height.saturating_sub(2) as usize).saturating_sub(tail.len());
     lines.truncate(room);
@@ -171,7 +170,7 @@ fn disk_pane(f: &mut Frame, area: Rect, p: &Profiles) {
         lines.push(Line::raw(""));
     }
     lines.extend(tail);
-    f.render_widget(Paragraph::new(lines).block(pane("4 File on disk / checks", p.pane == Pane::Disk)), area);
+    f.render_widget(Paragraph::new(lines).block(pane("File on disk / checks", p.pane == Pane::Disk)), area);
 }
 
 /// `text` in lines of at most `width` characters, broken at spaces (the mockup wraps a
@@ -213,7 +212,7 @@ fn ask(f: &mut Frame, area: Rect, p: &Profiles, a: &Ask) {
         Ask::Delete => {
             let id = p.draft.as_ref().map(|d| d.id()).unwrap_or_default();
             let mut l = vec![Line::raw(""), Line::raw(format!("  Delete {id}.{}?", p.kind.ext()))];
-            l.extend(p.in_use.iter().map(|c| Line::styled(format!("  ! {}", c.text), warn())));
+            l.extend(p.in_use.iter().map(|c| needs_look(format!("  ! {}", c.text))));
             l.extend([
                 Line::styled("  The file is removed from the folder.", dim()),
                 Line::raw(""),

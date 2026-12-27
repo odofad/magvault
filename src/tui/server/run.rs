@@ -79,6 +79,7 @@ pub fn run(cfg: &Config) -> Result<()> {
                     last_refresh = Instant::now();
                 }
                 Action::LibLoad => library::load(cfg, &mut app.lib),
+                Action::LibNeeds(mags, name) => library::ask_back(cfg, &mut app, mags, name),
                 Action::BinsLoad => bins::load(cfg, &mut app.bins),
                 Action::BinsRefresh => bins::refresh(cfg, &mut app),
                 Action::SetLoad => settings::load(cfg, &mut app.settings),

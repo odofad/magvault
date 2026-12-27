@@ -16,8 +16,10 @@ use crate::tui::nav;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod back;
 mod load;
 pub mod view;
+pub use back::Back;
 pub use load::{load, LoadAsk, Loaded};
 pub use view::draw;
 
@@ -82,6 +84,8 @@ pub struct Picker {
 #[derive(Debug, Clone, Default)]
 pub struct Library {
     pub projects: Vec<LibProject>,
+    /// How many mags each project holds.
+    pub counts: std::collections::BTreeMap<String, i64>,
     pub psel: usize,
     pub mags: Vec<MagState>,
     /// Cold mags whose folder is still on the server ("warm & cold"), by id.
@@ -92,6 +96,8 @@ pub struct Library {
     pub names: BTreeMap<String, String>,
     /// Each mag's number, day, camera, frame rates and logged count in the project, by id.
     pub facts: BTreeMap<String, ProjectMag>,
+    /// The mags asked back from a zmag, by id.
+    pub pulls: BTreeMap<String, crate::library::store::OpenPull>,
     pub msel: usize,
     /// The marked mags of the project, by id (PLAN.md D7): `e`, `m`, `c`, `u` and `z` act on
     /// them; none marked, on the selected mag (`z`: the project).
@@ -216,7 +222,7 @@ impl Library {
 
     /// The mags a key acts on, with their name: the marked ones (`4 mags`), or the selected
     /// one. Empty: the project has none.
-    fn acted_on(&self) -> (Vec<String>, String) {
+    pub(super) fn acted_on(&self) -> (Vec<String>, String) {
         let marks = self.marks();
         match (marks.as_slice(), self.mag()) {
             ([], None) => (marks, String::new()),
@@ -550,6 +556,7 @@ pub(crate) mod fixtures {
             project(P, "Bamba_Cutaways", ProjectStatus::Open),
             project("cce28b9f-0000-4000-8000-0000000000a2", "Karoo", ProjectStatus::Closed),
         ];
+        l.counts = [(P.to_string(), 2)].into();
         l.mags = vec![
             MagState { id: WARM.into(), folder: "20250517_0cd8e1".into(), status: MagStatus::Online },
             MagState { id: COLD.into(), folder: "20250412_55d0aa".into(), status: MagStatus::Cold },

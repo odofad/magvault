@@ -2,9 +2,10 @@
 //! the marked mags or the selected one, and in the projects pane the whole project (with the
 //! name prompt; serve queues the copies), `Esc` dashboard.
 
-use crate::tui::library::{Pane, Sort, Waiting};
+use crate::projects::Request;
+use crate::tui::library::{Back, Pane, Sort, Waiting};
 use crate::tui::nav;
-use crate::tui::server::{Action, App, Screen};
+use crate::tui::server::{Action, App, Popup, Screen};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 impl App {
@@ -14,6 +15,9 @@ impl App {
             return taken;
         }
         if let Some(taken) = self.library_mark_key(k) {
+            return taken;
+        }
+        if let Some(taken) = self.library_back_key(k) {
             return taken;
         }
         match k.code {
@@ -52,7 +56,7 @@ impl App {
             }
             KeyCode::Char('x') => {
                 let (text, reqs) = self.lib.remove_ask()?;
-                self.popup = Some(crate::tui::server::Popup::Confirm { text, reqs });
+                self.popup = Some(Popup::Confirm { text, reqs });
                 None
             }
             KeyCode::Char('e') => {
@@ -63,6 +67,44 @@ impl App {
                 None
             }
             _ => None,
+        }
+    }
+
+    /// `u`, and `x` on a mag that is coming back (it stays cold); `None` for any other key.
+    fn library_back_key(&mut self, k: KeyEvent) -> Option<Option<Action>> {
+        let cancel = if k.code == KeyCode::Char('x') { self.lib.cancel_ask() } else { None };
+        if k.code != KeyCode::Char('u') && cancel.is_none() {
+            return None;
+        }
+        if self.busy() {
+            return Some(None);
+        }
+        if let Some((text, reqs)) = cancel {
+            self.popup = Some(Popup::Confirm { text, reqs });
+            return Some(None);
+        }
+        Some(self.bring_back())
+    }
+
+    /// `u`: a mag in the recycle bin comes back at once; for one on its zmags the question is
+    /// read first (what it needs).
+    fn bring_back(&mut self) -> Option<Action> {
+        let (mags, name) = self.lib.back()?;
+        if !self.lib.in_bin(&mags) {
+            return Some(Action::LibNeeds(mags, name));
+        }
+        Some(Action::Submit(mags.iter().filter_map(|m| Request::mag_pull(m, "").ok()).collect()))
+    }
+
+    /// A key at the question: Enter asks for the mags.
+    pub(in crate::tui::server) fn back_key(&mut self, b: Back, k: KeyEvent) -> Option<Action> {
+        match k.code {
+            KeyCode::Enter if b.can() => Some(Action::Submit(b.requests())),
+            KeyCode::Esc => None,
+            _ => {
+                self.popup = Some(Popup::Back(b));
+                None
+            }
         }
     }
 
@@ -97,7 +139,7 @@ impl App {
         }
         if self.lib.picker.is_some() {
             if let Some((text, reqs)) = self.lib.picker_key(k) {
-                self.popup = Some(crate::tui::server::Popup::Confirm { text, reqs });
+                self.popup = Some(Popup::Confirm { text, reqs });
             }
             return Some(None);
         }
@@ -113,7 +155,7 @@ impl App {
 mod tests {
     use super::super::tests::*;
     use super::*;
-    use crate::projects::{Request, RequestAction};
+    use crate::projects::RequestAction;
     use crate::tui::widgets::Note;
 
     #[test]
@@ -181,8 +223,34 @@ mod tests {
     }
 
     #[test]
+    fn u_asks_what_it_needs_and_a_mag_in_the_bin_comes_back_at_once() {
+        use crate::tui::library::fixtures::{fill, COLD};
+        // A producer may: it deletes nothing (D66).
+        let mut a = app();
+        press(&mut a, &[ch('l')]);
+        fill(&mut a.lib);
+        press(&mut a, &[key(KeyCode::Tab)]);
+        assert!(!screen(&a, 120, 36).contains("u bring back   "), "not for a mag that is here");
+        a.lib.msel = 1;
+        assert!(screen(&a, 120, 36).contains("u bring back   "), "{}", screen(&a, 120, 36));
+        let acts = press(&mut a, &[ch('u')]);
+        assert!(matches!(acts.as_slice(), [Action::LibNeeds(mags, _)] if mags == &[COLD]), "{acts:?}");
+        let needs = crate::zmag::asks::Needs { size: 1, free: Some(9), zmags: vec![vec!["zmag-03".into()]] };
+        let b = Back { mags: vec![COLD.into()], name: "a mag".into(), needs, docked: Some(Vec::new()) };
+        a.popup = Some(Popup::Back(b));
+        for (w, h) in [(120, 36), (150, 42)] {
+            assert!(screen(&a, w, h).contains("○  Dock zmag-03"), "{}", screen(&a, w, h));
+        }
+        assert!(press(&mut a, &[ch('y')]).is_empty() && a.popup.is_some(), "Enter asks, nothing else");
+        let acts = press(&mut a, &[key(KeyCode::Enter)]);
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::MagPull), "{acts:?}");
+        a.lib.hot.insert(COLD.into());
+        let acts = press(&mut a, &[ch('u')]);
+        assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::MagPull), "{acts:?}");
+    }
+
+    #[test]
     fn m_picks_a_project_then_asks_and_x_asks() {
-        use crate::tui::server::Popup;
         let mut a = library();
         assert!(press(&mut a, &[ch('m')]).is_empty());
         assert!(a.lib.picker.is_some());

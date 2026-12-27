@@ -178,6 +178,13 @@ pub struct Status {
     pub drives: Vec<Drive>,
 }
 
+impl Status {
+    /// A new or returned drive is being filled now.
+    pub fn rebuilds(&self) -> bool {
+        self.scan.starts_with("resilver in progress") || self.scan.starts_with("draid rebuild in progress")
+    }
+}
+
 /// # Errors
 /// `zpool` missing or failing.
 pub fn status(pool: &str) -> Result<Status> {
@@ -404,6 +411,14 @@ zmag-02\tmagvault:type\tzmag\nzmag-02\tmagvault:role\tbackup\nzmag-02\tmountpoin
 mod tests {
     use super::samples::*;
     use super::*;
+
+    #[test]
+    fn a_pool_rebuilds_while_its_scan_line_says_so() {
+        let at = |scan: &str| parse_status(&format!("  pool: zmag-01\n state: DEGRADED\n  scan: {scan}\nconfig:\n"));
+        assert!(at("resilver in progress since Sat Nov  1 18:14:00 2025").rebuilds());
+        assert!(!at("resilvered 1.2T in 05:00:00 with 0 errors on Sat Nov  1 23:14:00 2025").rebuilds());
+        assert!(!at("scrub in progress since Sat Nov  1 18:14:00 2025").rebuilds());
+    }
 
     #[test]
     fn only_pools_marked_zmag_are_zmags_with_their_role_and_mount() {

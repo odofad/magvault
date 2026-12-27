@@ -51,7 +51,7 @@ A mag may leave the server only when **two different zmags** hold a complete cop
 ## Bring a cold mag back
 
 - **Still in the recycle bin:** `b`, mark it, `u`. Nothing is copied.
-- **Deleted from the server:** ask for it by adding it to an export (Library). Press `u` in the Zmag manager to see which zmag to dock. Dock one: the mag is copied back and checked by itself.
+- **Deleted from the server:** select it in the Library and press `u`. It says whether there is room and which zmag to dock. Press `Enter`, then dock one: the mag is copied back and checked by itself. `x` on it cancels.
 
 The dashboard also says which zmag to dock.
 

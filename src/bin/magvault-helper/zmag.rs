@@ -496,6 +496,18 @@ fn make_safe_and_mount(name: &str) -> Option<String> {
     None
 }
 
+/// Eject. A check that was stopped a moment ago may still have its last file open: a busy
+/// pool is tried again for a few seconds, then the tool's own refusal stands.
+fn export(pool: &str) {
+    for _ in 0..5 {
+        if capture("zpool", &["export", pool]).0 == Some(0) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+    }
+    run("zpool", &["export", pool]);
+}
+
 /// Unmount and export a pool that is not let in; what to say about it. An export that fails
 /// is said loudly, not fatal, so the rest of the import still runs (S6).
 fn export_again(name: &str, why: &str) -> String {
@@ -553,10 +565,15 @@ fn clear(dir: &str) {
 pub fn dispatch(verb: &str, args: &[String]) -> bool {
     match verb {
         "zmag-create" => create(args),
-        "zmag-scrub" | "zmag-export" => {
-            let [pool] = args else { die(&format!("usage: {verb} <pool>")) };
+        "zmag-scrub" => {
+            let [pool] = args else { die("usage: zmag-scrub <pool>") };
             check_zmag(pool);
-            run("zpool", &[if verb == "zmag-scrub" { "scrub" } else { "export" }, pool]);
+            run("zpool", &["scrub", pool]);
+        }
+        "zmag-export" => {
+            let [pool] = args else { die("usage: zmag-export <pool>") };
+            check_zmag(pool);
+            export(pool);
         }
         "zmag-clear" => {
             let [dir] = args else { die("usage: zmag-clear <mags folder>") };

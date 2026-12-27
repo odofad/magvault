@@ -21,12 +21,12 @@ fn the_four_panes_and_the_strip_at_both_sizes() {
     for (w, h) in [(120, 36), (150, 42)] {
         let s = screen(&a, w, h);
         for want in [
-            "1 Projects",
-            "2 Mags",
-            "3 Clips",
-            "4 Details",
-            "▶ Bamba_Cutaways",
-            "closed",
+            "Projects",
+            "Mags",
+            "Clips",
+            "Details",
+            "▶ Bamba Cutaways",
+            "Closed",
             "17 May 2025 FX6 Mag 01",
             "25, 50 fps · 2/3 logged",
             "20250412_55d0aa",
@@ -34,7 +34,7 @@ fn the_four_panes_and_the_strip_at_both_sizes() {
             "warm",
             "cold",
             "A001_C002.mov",
-            "Bamba_Cutaways: 2 mag(s)   warm 1   cold 1   pulling 0",
+            "Bamba Cutaways: 2 mags   warm 1   cold 1   coming back 0",
             "e export",
         ] {
             assert!(
@@ -55,7 +55,7 @@ fn the_search_lists_the_mags_found_with_their_project_and_matching_clips() {
     let mut a = library();
     press(&mut a, &[ch('/'), ch('l'), ch('i'), ch('o'), ch('n')]);
     let s = screen(&a, 120, 36);
-    assert!(s.contains("2 Search") && s.contains("lion") && s.contains("Enter search   Esc close"), "{s}");
+    assert!(s.contains("Search") && s.contains("lion") && s.contains("Enter search   Esc close"), "{s}");
     assert_eq!(press(&mut a, &[key(ratatui::crossterm::event::KeyCode::Enter)]), [Action::LibLoad]);
     a.lib.search.as_mut().unwrap().hits = vec![crate::library::search::Hit {
         mag_id: fixtures::WARM.into(),
@@ -68,7 +68,7 @@ fn the_search_lists_the_mags_found_with_their_project_and_matching_clips() {
     }];
     for (w, h) in [(120, 36), (150, 42)] {
         let s = screen(&a, w, h);
-        for want in ["1 mag(s) found", "17 May 2025 FX6 Mag 01", "Bamba_Cutaways · 2/3 clips", "Enter open"] {
+        for want in ["1 mag(s) found", "17 May 2025 FX6 Mag 01", "Bamba Cutaways · 2/3 clips", "Enter open"] {
             assert!(s.contains(want) || s.contains("17 May 2025 · FX6 · Mag 01"), "{w}x{h}: {want}\n{s}");
         }
     }
@@ -88,7 +88,7 @@ fn the_project_popup_lists_the_targets_and_its_filter() {
     press(&mut a, &[ch('c')]);
     for (w, h) in [(120, 36), (150, 42)] {
         let s = screen(&a, w, h);
-        for want in ["Copy 20250517_0cd8e1 to:", "▶ Lions_At_Home", "open real projects and Unassigned", "Enter ask"]
+        for want in ["Copy 20250517_0cd8e1 to:", "▶ Lions At Home", "Open projects. One from the field", "Enter ask"]
         {
             assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
         }
@@ -120,7 +120,7 @@ fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     b.lib.missing.insert(fixtures::WARM.into());
     for (w, h) in [(120, 36), (150, 42)] {
         let sc = screen(&b, w, h);
-        for want in ["failed", "the bins are full:", "warm 0   cold 1   pulling 0   missing 1"] {
+        for want in ["failed", "the bins are full:", "warm 0   cold 1   coming back 0   ! missing 1"] {
             assert!(sc.contains(want), "{w}x{h} {want}\n{sc}");
         }
     }
@@ -188,4 +188,74 @@ fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
         assert!(sc.contains(want), "{want}\n{sc}");
     }
     let _ = std::fs::remove_dir_all(&s.root);
+}
+
+#[test]
+fn a_mag_on_its_way_back_says_so_in_its_row_and_its_details_name_its_copies() {
+    use crate::library::source::MagDetail;
+    use crate::library::store::{OpenPull, PullStatus};
+    use crate::zmag::Role;
+    let mut a = library();
+    press(&mut a, &[key(ratatui::crossterm::event::KeyCode::Tab)]);
+    a.lib.msel = 1;
+    a.lib.names.insert(fixtures::COLD.into(), "2026_11_27_Bamba_Cutaways_FX6_Mag02".into());
+    let mag = crate::mag::store::Mag {
+        id: fixtures::COLD.into(),
+        status: crate::mag::store::MagStatus::Cold,
+        shoot_date: "2026-11-27".into(),
+        facts: crate::mag::store::MagFacts { location: "Serengeti".into(), ..Default::default() },
+        camera_profile_id: Some("sony-fx6".into()),
+        mixed_cameras: false,
+        folder: String::new(),
+        project_id: String::new(),
+        file_format: String::new(),
+        gamma: String::new(),
+        gamut: String::new(),
+        source_label: String::new(),
+        ingested_by: String::new(),
+        ingested_at: String::new(),
+        updated_at: String::new(),
+        notes: String::new(),
+    };
+    a.lib.detail = Some(MagDetail {
+        mag,
+        files: 11,
+        bytes: 118_000_000_000,
+        exports: Vec::new(),
+        projects: vec![("Bamba_Cutaways".into(), 2)],
+        copies: vec![
+            ("zmag-03".into(), Role::Primary, "2026-12-14T08:00:00Z".into()),
+            ("zmag-07".into(), Role::Backup, "2026-12-02T08:00:00Z".into()),
+        ],
+        not_back: "a file did not match".into(),
+    });
+    for (w, h) in [(120, 36), (150, 42)] {
+        let s = screen(&a, w, h);
+        assert!(s.contains("zmag-03") && s.contains("not brought back:"), "{w}x{h}\n{s}");
+    }
+    let pull = OpenPull {
+        id: fixtures::X.into(),
+        mag_id: fixtures::COLD.into(),
+        folder: "20250412_55d0aa".into(),
+        export_id: String::new(),
+        export_name: String::new(),
+        by: "anna".into(),
+        reason: String::new(),
+        asked_at: "2026-12-24T10:00:00Z".into(),
+        zmag_id: "zmag-03".into(),
+        held_by: "zmag-03 or zmag-07".into(),
+        status: PullStatus::DockNeeded,
+    };
+    a.lib.pulls.insert(fixtures::COLD.into(), pull);
+    for (w, h) in [(120, 36), (150, 42)] {
+        let s = screen(&a, w, h);
+        assert!(
+            s.contains("○ dock zmag-03 or zmag-07  ") || s.contains("○ coming back · dock zmag-03 or zmag-07"),
+            "{s}"
+        );
+        assert!(s.contains("○ coming back · dock zmag-03") && !s.contains("not brought back"), "{w}x{h}\n{s}");
+        assert!(s.contains("x cancel the request"), "{w}x{h}\n{s}");
+    }
+    press(&mut a, &[ch('x')]);
+    assert!(screen(&a, 120, 36).contains("It was asked by anna."), "{}", screen(&a, 120, 36));
 }

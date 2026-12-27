@@ -177,7 +177,13 @@ pub(super) fn check_zmag(r: &Request) -> Result<()> {
         one_mag(r, &b.also)?;
     }
     match r.action {
-        RequestAction::MagEvict | RequestAction::MagUnevict | RequestAction::MagPurge => mag_ok(),
+        RequestAction::MagEvict | RequestAction::MagUnevict | RequestAction::MagPurge | RequestAction::MagLook => {
+            mag_ok()
+        }
+        RequestAction::MagMend if b.zmag.is_empty() || b.zmag.contains('/') => {
+            crate::bail!("name is not a zmag or a snapshot")
+        }
+        RequestAction::MagMend => mag_ok(),
         // A program names a mag as the catalogue does, by its folder, or by its id.
         RequestAction::MagPull if b.mag.is_empty() => crate::bail!("the request has no mag: line"),
         RequestAction::MagPull if b.mag.contains('/') => {

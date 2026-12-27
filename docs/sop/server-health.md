@@ -18,7 +18,7 @@ A monitoring program can read the same with `magvault status --check`.
 
 | Line | What to do |
 |---|---|
-| `integrity problem in mag …` | A file no longer matches what was read from the card. Do not clear or evict the mag. Get a good copy back from a snapshot (`snapshots.md`) or from a zmag, then check it as that SOP describes |
+| `integrity problem in mag …` | A file no longer matches what was read from the card. Magvault compares the mag and its copies by itself, which takes a while for a large mag. On the dashboard press `h`: the screen shows which copies are good, and Enter puts the good files back. When no good copy is here it names the zmag to dock, and mends the mag once that is docked. Delete nothing until then |
 | `drive … failing` | Replace the drive with that serial number. On a zmag: `zmags.md` |
 | `zmag-NN pool …` (not `ONLINE`) | Zmag manager (`z`), then `p`. Replace the drive it names (`zmags.md`) |
 | `copy of … on zmag-NN suspect` | Dock that zmag and copy the mag there again (`c`). If it is suspect again, look at the drives (`p`) |

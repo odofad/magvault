@@ -6,7 +6,9 @@ use super::*;
 use crate::client::client_ingest::Via;
 use crate::tui::client::data::Preview;
 use crate::tui::look;
-use crate::tui::widgets::{bad, bold, dim, key_words, next_keys, sel};
+use crate::tui::widgets::{
+    accent, bad, bold, dim, good, key_words, look_mark, needs_look, needs_look_rows, next_keys, sel,
+};
 
 /// The one thing to do next, for Ingest.
 fn ingest_next(app: &App) -> String {
@@ -28,7 +30,7 @@ fn ingest_next(app: &App) -> String {
 fn dump_mark(d: &DumpStatus) -> Span<'static> {
     let (mark, style) = match d {
         DumpStatus::NotDumped => (look::NOT_YET, bad()),
-        DumpStatus::Dumped | DumpStatus::Matches { .. } => (look::LOOK, warn()),
+        DumpStatus::Dumped | DumpStatus::Matches { .. } => (look::LOOK, look_mark()),
         DumpStatus::Safe { .. } => (look::DONE, good()),
     };
     Span::styled(format!("{mark} "), style)
@@ -115,7 +117,7 @@ fn detected_pane(f: &mut Frame, det: Rect, app: &App, det_w: u16) {
         }
         let chosen = if app.source.as_ref() == Some(&c.volume.mount) { " · selected" } else { "" };
         match (&c.problem, app.snap.dump.get(i)) {
-            (Some(p), _) => l.push(Line::styled(format!("  ✖ {}", scrub(p, tech)), warn())),
+            (Some(p), _) => l.push(needs_look(format!("  ✖ {}", scrub(p, tech)))),
             (None, Some(d)) => {
                 l.push(Line::from(vec![Span::raw("  "), dump_mark(d), Span::raw(format!("{}{chosen}", d.short()))]))
             }
@@ -138,7 +140,6 @@ fn detected_pane(f: &mut Frame, det: Rect, app: &App, det_w: u16) {
     for _ in used..det.height.saturating_sub(1) {
         l.push(Line::raw(""));
     }
-    l.push(key_words(" ↑↓ item"));
     f.render_widget(Paragraph::new(l).block(pane("Detected", app.pane == Pane::Detected)), det);
 }
 
@@ -149,7 +150,7 @@ fn card_pane(f: &mut Frame, cardp: Rect, app: &App, card_in: usize) {
     match (&app.source, &app.preview) {
         (None, _) => l.push(Line::styled(" pick a card (Enter)", dim())),
         (Some(s), None) => l.push(Line::raw(format!(" {}  · reading the card…", card_label(s)))),
-        (Some(_), Some(Err(e))) => l.push(Line::styled(format!(" cannot ingest: {}", scrub(e, tech)), warn())),
+        (Some(_), Some(Err(e))) => l.push(needs_look(format!(" cannot ingest: {}", scrub(e, tech)))),
         (Some(s), Some(Ok(p))) => {
             l.extend(summary_lines(app, s, p));
             l.extend(dump_lines(app, s, card_in));
@@ -196,7 +197,11 @@ fn summary_lines(app: &App, s: &Path, p: &Preview) -> Vec<Line<'static>> {
         if extra.is_empty() {
             Line::raw(format!(" {label:<12} {v}"))
         } else {
-            Line::from(vec![Span::raw(format!(" {label:<12} {v}")), Span::styled(extra, warn())])
+            Line::from(vec![
+                Span::raw(format!(" {label:<12} {v}")),
+                Span::styled(format!("  {}", look::LOOK), look_mark()),
+                Span::raw(extra.trim_start().replacen('(', " (", 1)),
+            ])
         }
     };
     l.push(row("Frame rate", sm.fps_label(), fr));
@@ -238,22 +243,14 @@ fn notes_lines(p: &Preview, card_in: usize) -> Vec<Line<'static>> {
     let mut l = Vec::new();
     if !p.ffprobe {
         l.push(Line::raw(""));
-        for w in wrap_indent("! ffprobe not found: frame rate, resolution, GOP and clip times are not read. Install ffmpeg or set ffprobe: in magvault.conf.", card_in, " ") {
-            l.push(Line::styled(w, warn()));
-        }
+        let why = " ffprobe not found: frame rate, resolution, GOP and clip times are not read. Install ffmpeg or set ffprobe: in magvault.conf.";
+        l.extend(needs_look_rows(why, card_in));
     }
     if !p.mixed.is_empty() {
         l.push(Line::raw(""));
-        for w in wrap_indent(
-            &format!(
-                "! More than one camera on this card: {}. One mag is one camera; Pull asks first.",
-                p.mixed.join(", ")
-            ),
-            card_in,
-            " ",
-        ) {
-            l.push(Line::styled(w, warn()));
-        }
+        let cameras = p.mixed.join(", ");
+        let why = format!(" More than one camera on this card: {cameras}. One mag is one camera; Pull asks first.");
+        l.extend(needs_look_rows(why, card_in));
     }
     l.push(Line::raw(""));
     for w in wrap_indent(
@@ -290,9 +287,7 @@ fn project_pane(f: &mut Frame, proj: Rect, app: &App, right_in: usize) {
     }
     match &check {
         Some(c) if !c.ok() => {
-            for w in wrap_indent(crate::cardinfo::WARNING, right_in, "  ") {
-                l.push(Line::styled(w, warn()));
-            }
+            l.extend(needs_look_rows(format!("  {}", crate::cardinfo::WARNING), right_in));
             for w in wrap_indent("Not a hard stop. Logged to the project.", right_in, "  ") {
                 l.push(Line::raw(w));
             }
@@ -301,7 +296,11 @@ fn project_pane(f: &mut Frame, proj: Rect, app: &App, right_in: usize) {
             l.push(Line::styled(format!("  not checked: {}", c.unchecked.join(", ")), dim()))
         }
         Some(_) => l.push(Line::styled("  ✓ card meets the requirements", good())),
-        None if app.project.is_none() => l.push(key_words("  Enter pick · n new temp project")),
+        None if app.project.is_none() && app.job.as_ref().is_none_or(|j| !j.inline) => {
+            for w in wrap_indent("its frame rate and size are checked against the card", right_in, "  ") {
+                l.push(Line::styled(w, dim()));
+            }
+        }
         None => {}
     }
     f.render_widget(Paragraph::new(l).block(pane("Project", app.pane == Pane::Project)), proj);
@@ -350,7 +349,8 @@ fn detail_rows(app: &App, width: usize) -> Vec<Line<'static>> {
         let v = if v.is_empty() { "-" } else { v };
         let mut line = Line::raw(format!("{cursor}{name:<10} {v}{}", if picked { "  ▾" } else { "" }));
         if d.is_guess(*f) {
-            line.spans.push(Span::styled("  a guess: Enter", warn()));
+            line.spans.push(Span::styled(format!("  {}", look::LOOK), look_mark()));
+            line.spans.push(Span::styled(" a guess", dim()));
         }
         l.push(line);
         if *f == F::Camera && !d.facts().is_empty() {
@@ -397,7 +397,7 @@ fn folder_preview(app: &App) -> String {
     format!("{}_{location}_{camera}_{kind}_…", if date.is_empty() { "?" } else { &date })
 }
 
-/// Ingest bar: PULL and the route, or the running pull (x ABORT, progress, stages).
+/// Ingest bar: PULL and the route, or the running pull (progress, stages).
 fn pull_bar(f: &mut Frame, bar: Rect, app: &App) {
     match app.job.as_ref().filter(|j| j.inline) {
         Some(j) => {
@@ -406,7 +406,7 @@ fn pull_bar(f: &mut Frame, bar: Rect, app: &App) {
             f.render_widget(block, bar);
             let [top, stages] = Layout::vertical([Constraint::Length(1), Constraint::Length(1)]).areas(inner);
             let [abort, gauge] = Layout::horizontal([Constraint::Length(11), Constraint::Fill(1)]).areas(top);
-            f.render_widget(Paragraph::new(if j.cancelling { " aborting…" } else { " x ABORT" }).style(warn()), abort);
+            f.render_widget(Paragraph::new(if j.cancelling { " stopping…" } else { " copying" }).style(dim()), abort);
             if j.total > 0 {
                 f.render_widget(super::job::progress_of(j, gauge), gauge);
             } else {
@@ -416,10 +416,9 @@ fn pull_bar(f: &mut Frame, bar: Rect, app: &App) {
         }
         None => {
             f.render_widget(
-                Paragraph::new(format!(
-                    " [ p  PULL ]  {}  · SHA-256 verified · folder {}",
-                    app.route_text(),
-                    folder_preview(app)
+                Paragraph::new(with_key(
+                    " p PULL",
+                    format!("   {}  · SHA-256 verified · folder {}", app.route_text(), folder_preview(app)),
                 ))
                 .block(pane("Ingest", false)),
                 bar,
@@ -435,16 +434,15 @@ fn targets_pane(f: &mut Frame, tgt: Rect, app: &App, targets: &[TargetRow], targ
         if app.pane == Pane::Targets { app.target_sel.saturating_sub(target_rows.saturating_sub(1)) } else { 0 };
     for (i, t) in targets.iter().enumerate().skip(first).take(target_rows) {
         let cur = sel(app.pane == Pane::Targets && i == app.target_sel);
-        l.push(Line::raw(target_line(app, cur, t)));
+        l.push(target_line(app, cur, t));
     }
     // One footer line: what the card is still needed for, and the staging rule.
     let rule = "Staging is cleaned once two backups exist, never when it is the only copy.";
     let width = tgt.width.saturating_sub(2) as usize;
     match app.target_warning() {
         Some(w) => {
-            let w = format!("[!] {w}");
-            let room = w.chars().count() + 5 + rule.chars().count() <= width;
-            let mut spans = vec![Span::styled(w, warn())];
+            let room = w.chars().count() + 8 + rule.chars().count() <= width;
+            let mut spans = needs_look(format!(" {w}")).spans;
             spans.extend(room.then(|| Span::styled(format!("  ·  {rule}"), dim())));
             l.push(Line::from(spans));
         }
@@ -456,17 +454,18 @@ fn targets_pane(f: &mut Frame, tgt: Rect, app: &App, targets: &[TargetRow], targ
 }
 
 /// One row of Targets: the cursor, whether the mag goes there, and what the target is.
-fn target_line(app: &App, cur: &str, t: &TargetRow) -> String {
+fn target_line(app: &App, cur: &str, t: &TargetRow) -> Line<'static> {
     let tech = app.show_tech;
     match t {
-        TargetRow::Staging => staging_row(app, cur),
-        TargetRow::Server => server_row(app, cur),
+        TargetRow::Staging => Line::raw(staging_row(app, cur)),
+        TargetRow::Server => Line::raw(server_row(app, cur)),
         TargetRow::Set(k) => set_row(app, cur, *k),
         TargetRow::Drive(k) => match &app.snap.drives[*k] {
             DriveRow::Disk(c) if c.disk.is_ok() => {
-                format!("{cur}  USB drive       {}  ·  [ o Prepare ]", drive_text(&app.snap.drives[*k], tech))
+                let row = format!("{cur}  USB drive       {}", drive_text(&app.snap.drives[*k], tech));
+                key_after(row, "o Prepare")
             }
-            other => format!("{cur}  USB drive       {}", drive_text(other, tech)),
+            other => Line::raw(format!("{cur}  USB drive       {}", drive_text(other, tech))),
         },
     }
 }
@@ -517,26 +516,44 @@ fn server_row(app: &App, cur: &str) -> String {
 }
 
 /// A field set: its roles, size, state and the action it offers (Clean or Prepare slave).
-fn set_row(app: &App, cur: &str, k: usize) -> String {
+fn set_row(app: &App, cur: &str, k: usize) -> Line<'static> {
     let s = &app.snap.sets[k];
     let used = app.set_now().is_some_and(|n| n.label == s.label);
     let action = if crate::fieldset::clean_allowed(s).is_ok() {
-        "  ·  [ c Clean ]"
+        "c Clean"
     } else if s.master.is_some() && s.slave.is_none() && s.mags.is_empty() {
-        "  ·  [ o Prepare slave ]"
+        "o Prepare slave"
     } else if !used && s.status == crate::fieldset::SetStatus::Valid {
-        "  ·  [ Enter: copy here instead ]"
+        "Enter copy here instead"
     } else {
         ""
     };
-    format!(
-        "{cur}{} USB set         {}  {} {} · {}{action}",
+    let row = format!(
+        "{cur}{} USB set         {}  {} {} · {}",
         GOES[usize::from(used)],
         s.label,
         s.roles(),
         human(s.set_size),
         set_state(s)
-    )
+    );
+    key_after(row, action)
+}
+
+/// `text`, then the key it offers, as on the foot line.
+fn key_after(text: String, key: &str) -> Line<'static> {
+    let mut l = Line::raw(text);
+    if !key.is_empty() {
+        l.push_span(Span::raw("   "));
+        l.spans.extend(key_words(key).spans);
+    }
+    l
+}
+
+/// A key, then what it would do now.
+fn with_key(key: &str, text: String) -> Line<'static> {
+    let mut l = key_words(key);
+    l.push_span(Span::raw(text));
+    l
 }
 
 /// `● hash  ○ copy  ○ verify  ○ server commit` from the current progress label.
@@ -549,7 +566,7 @@ fn pull_stages(stage: &str) -> Line<'static> {
     for (i, (name, _)) in STAGES.iter().enumerate() {
         let (dot, style) = match cur {
             Some(c) if i < c => ("✓ ", good()),
-            Some(c) if i == c => ("● ", warn()),
+            Some(c) if i == c => ("● ", accent()),
             _ => ("○ ", dim()),
         };
         spans.push(Span::styled(format!("{dot}{name}"), style));
@@ -604,11 +621,11 @@ mod tests {
                 }
             }
         }
-        assert_eq!(dots[..3], [good(), warn(), bad()].map(|s| s.fg.unwrap()), "{dots:?}");
+        assert_eq!(dots[..3], [good(), look_mark(), bad()].map(|s| s.fg.unwrap()), "{dots:?}");
         app.snap.sets = vec![set("X", None)];
         app.snap.drives.truncate(1);
         let sc = screen(&app, 150, 42, "autoclean-note");
-        assert!(sc.contains("Staging is cleaned once two backups exist") && !sc.contains("[!]"), "{sc}");
+        assert!(sc.contains("Staging is cleaned once two backups exist") && !sc.contains("! No"), "{sc}");
         assert!(sc.contains("→ USB set         X") && !sc.contains("╭─ Log"), "{sc}");
         app.start_pull("Pull X");
         assert!(screen(&app, 150, 42, "log-visible").contains("╭─ Log"), "the progress of a pull");

@@ -82,10 +82,12 @@ fn worker(cfg: &Config, stop: &AtomicBool) {
     }
     let mut said_no_zfs = false;
     let mut said_unreadable = None;
+    let mut docked = super::check::Docked::default();
     while !stop.load(Ordering::SeqCst) {
         match super::zfs::pools() {
             Ok(p) => {
                 said_no_zfs = false;
+                docked.ask_for_the_old(&db, &log, &p.zmags);
                 // Said once until it changes or reads again.
                 let failed = tick(cfg, &db, &log, &p.zmags).err().map(|e| e.into_msg());
                 if failed.is_some() && failed != said_unreadable {
@@ -131,8 +133,8 @@ fn stopping(stop: &AtomicBool) -> bool {
 }
 
 /// One pass: record the mounted zmags, queue auto-backup's copies, run the next copy, then
-/// the next cold pull (`pull`), then the next check asked for (`check`): one mag's a pass, so
-/// a copy or a pull never waits for more than that.
+/// the next cold pull (`pull`), the next check asked for (`check`), and the next damaged mag
+/// (`mend`): one mag's a pass, so a copy or a pull never waits for more than that.
 ///
 /// # Errors
 /// The copy queue could not be read, or a zmag did not take the
@@ -146,8 +148,11 @@ pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) -> crate::error::R
         log.error("zmag", &format!("auto-backup: {}", e.msg()), &[]);
     }
     let jobs = store::jobs(db, 0);
+    // A mag with damaged files waits until they are put back; not knowing is no yes.
+    let held = |mag: &str| super::mend::store::held(db, mag).map_or(true, |h| h.is_some());
     let next = jobs.as_ref().ok().and_then(|jobs| {
-        jobs.iter().find(|j| j.status == CopyJobStatus::Queued && mounted(pools, &j.zmag_id).is_some())
+        jobs.iter()
+            .find(|j| j.status == CopyJobStatus::Queued && mounted(pools, &j.zmag_id).is_some() && !held(&j.mag_id))
     });
     if let Some(job) = next {
         if let Some(pool) = mounted(pools, &job.zmag_id) {
@@ -156,6 +161,7 @@ pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) -> crate::error::R
     }
     super::pull::tick(cfg, db, log, pools);
     super::check::tick(cfg, db, log, pools);
+    super::mend::tick(cfg, db, log, pools);
     jobs.ctx("the copy queue waits")?;
     database_copies(cfg, log, pools)
 }
@@ -233,7 +239,9 @@ const AGAIN_SECS: i64 = 86_400;
 
 /// Auto-backup: each mounted zmag gets the online mags that have no copy on a zmag of its
 /// role yet, none queued for that role, and no copy to it that failed in the last day (that
-/// one is tried again by itself then, or by hand, `c`). A mag larger than the space left waits.
+/// one is tried again by itself then, or by hand, `c`). A mag whose copy on this very zmag is
+/// suspect is copied there again, whatever the others hold. A mag larger than the space left
+/// waits.
 fn auto_queue(db: &Db, log: &Log, pools: &[Pool], now: &str) -> Result<()> {
     let roles: Vec<(String, super::Role)> = store::zmags(db)?.into_iter().map(|z| (z.id, z.role)).collect();
     let role_of = |z: &str| roles.iter().find(|(id, _)| id == z).map(|(_, r)| *r);
@@ -248,14 +256,28 @@ fn auto_queue(db: &Db, log: &Log, pools: &[Pool], now: &str) -> Result<()> {
             let has_role = placed.iter().any(|p| {
                 p.mag_id == m.id && p.status == PlacementStatus::Complete && role_of(&p.zmag_id) == Some(role)
             });
-            let queued = open.iter().any(|j| j.mag_id == m.id && role_of(&j.zmag_id) == Some(role));
+            let suspect = placed
+                .iter()
+                .any(|p| p.mag_id == m.id && p.zmag_id == pool.name && p.status == PlacementStatus::Suspect);
+            let queued = open.iter().any(|j| {
+                j.mag_id == m.id && (j.zmag_id == pool.name || (!suspect && role_of(&j.zmag_id) == Some(role)))
+            });
             let failed_here = failed.iter().any(|f| f.folder == m.folder && f.zmag == pool.name);
-            if has_role || queued || failed_here || m.size > free {
+            // The suspect copy's files make way for the new ones.
+            let there =
+                suspect && pool.mountpoint.as_ref().is_some_and(|d| super::onzmag::folder(d, Some(&m.folder)).is_ok());
+            let room = if there { free + m.size } else { free };
+            if (has_role && !suspect)
+                || queued
+                || failed_here
+                || m.size > room
+                || super::mend::store::held(db, &m.id)?.is_some()
+            {
                 continue;
             }
             store::queue(db, &crate::util::uuid_v4()?, &m.id, &pool.name, m.size as i64, AUTO_BY, now)?;
             log.info("zmag", &format!("auto-backup: {} queued for {} ({role})", m.folder, pool.name));
-            free -= m.size;
+            free = room - m.size;
             open = store::jobs(db, 0)?;
         }
     }
@@ -365,12 +387,34 @@ pub(super) struct Progress {
     db: PathBuf,
     /// The copy's row and its bytes; `None` (a cold pull) records nothing.
     job: Option<(String, u64)>,
+    /// The mag and zmag of a check that may be stopped while it reads.
+    check: Option<(String, String)>,
+    stopped: AtomicBool,
     last: Mutex<Option<Instant>>,
 }
 
 impl Progress {
     pub(super) fn new(db: &Path, job: Option<(&str, u64)>) -> Progress {
-        Progress { db: db.to_path_buf(), job: job.map(|(id, total)| (id.to_string(), total)), last: Mutex::new(None) }
+        Progress {
+            db: db.to_path_buf(),
+            job: job.map(|(id, total)| (id.to_string(), total)),
+            check: None,
+            stopped: AtomicBool::new(false),
+            last: Mutex::new(None),
+        }
+    }
+
+    /// Of a check: it ends as soon as nobody asks for it any more.
+    pub(super) fn of_check(db: &Path, mag: &str, zmag: &str) -> Progress {
+        Progress { check: Some((mag.into(), zmag.into())), ..Progress::new(db, None) }
+    }
+
+    fn look_if_stopped(&self) {
+        let Some((mag, zmag)) = &self.check else { return };
+        match Db::open(&self.db).and_then(|db| store::check_asked(&db, mag, zmag)) {
+            Ok(asked) => self.stopped.store(!asked, Ordering::SeqCst),
+            Err(e) => crate::log::dbg("zmag", &format!("not known whether the check is still wanted: {}", e.msg())),
+        }
     }
 }
 
@@ -406,6 +450,10 @@ impl crate::ui::Ui for Progress {
         }
         *last = Some(Instant::now());
         self.record(label, done);
+        self.look_if_stopped();
+    }
+    fn stopped(&self) -> bool {
+        self.stopped.load(Ordering::SeqCst)
     }
     fn progress_end(&self, label: &str, done: u64, _total: u64) {
         self.record(label, done);
@@ -555,6 +603,29 @@ mod tests {
         store::suspect(&s.db, "zmag-01", Some(M), "test").unwrap();
         assert_eq!(copy("t3"), PlacementStatus::Failed);
         assert!(beside.is_file());
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_suspect_copy_is_made_again_by_itself_though_another_zmag_has_the_role() {
+        let s = testkit::server("zmag-suspect-again");
+        testkit::project(&s.db, P, "Bamba", Kind::Real, Some(25));
+        testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one")]);
+        let log = Log::new(&s.cfg.paths.logs);
+        let (z1, mut z3) = (pool(&s, "zmag-01", Role::Primary), pool(&s, "zmag-03", Role::Primary));
+        let state = |z: &str| store::placements(&s.db).unwrap().iter().find(|p| p.zmag_id == z).map(|p| p.status);
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
+        tick(&s.cfg, &s.db, &log, &[z1.clone(), z3.clone()]).unwrap();
+        assert_eq!(state("zmag-03"), None, "the role has its copy");
+        super::super::apply::queue_copy(&s.cfg, &s.db, M, "zmag-03", "magvault", "t").unwrap();
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z3)).unwrap();
+        store::suspect(&s.db, "zmag-03", Some(M), "test").unwrap();
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
+        assert_eq!(state("zmag-03"), Some(PlacementStatus::Suspect), "not docked: it waits");
+        // Full, but for the room the bad copy takes.
+        z3.alloc = z3.size;
+        tick(&s.cfg, &s.db, &log, &[z1, z3]).unwrap();
+        assert_eq!(state("zmag-03"), Some(PlacementStatus::Complete));
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

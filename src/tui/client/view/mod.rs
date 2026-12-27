@@ -18,7 +18,7 @@ use crate::client::staging::DumpStatus;
 use crate::fieldset::Disk;
 use crate::ingest::is_mag_folder;
 use crate::tui::look;
-use crate::tui::widgets::{good, pane, show_keys, warn};
+use crate::tui::widgets::{good, look_mark, pane, show_keys, State};
 use crate::util::{human, uuid_ok};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
@@ -92,24 +92,21 @@ pub fn scrub(s: &str, tech: bool) -> String {
     out.join(" ")
 }
 
-fn server_style(s: &ServerState) -> Style {
+/// The server's mark: here, or one that needs a look.
+fn server_mark(s: &ServerState) -> (&'static str, Style) {
     match s {
-        ServerState::Ready(_) => good(),
-        _ => warn(),
+        ServerState::Ready(_) => (look::NOW, good()),
+        ServerState::CommitterDown(..) => (look::PARTLY, look_mark()),
+        _ => (look::NOT_YET, look_mark()),
     }
 }
 
 pub(in crate::tui::client) fn server_text(s: &ServerState, tech: bool) -> String {
-    let dot = match s {
-        ServerState::Ready(_) => look::NOW,
-        ServerState::CommitterDown(..) => look::PARTLY,
-        _ => look::NOT_YET,
-    };
     let host = s.host();
     if tech && !host.is_empty() {
-        format!("{dot} {} · {host}", s.plain())
+        format!("{} · {host}", s.plain())
     } else {
-        format!("{dot} {}", s.plain())
+        s.plain().to_string()
     }
 }
 
@@ -129,7 +126,7 @@ pub(in crate::tui::client) fn disk_name(d: &Disk, tech: bool) -> String {
     s
 }
 
-/// A refusal like "/dev/sda has an existing ZFS signature; …" for the screen.
+/// A refusal like "/dev/sda already holds ZFS data: …" for the screen.
 pub(in crate::tui::client) fn refusal(path: &str, why: &str, tech: bool) -> String {
     if tech || path.is_empty() {
         why.to_string()
@@ -157,14 +154,16 @@ fn card_label(p: &Path) -> String {
 
 pub(in crate::tui::client) fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
     let server = server_text(&app.snap.server, app.show_tech);
-    let s = app.quiet_text().map_or(server.clone(), |q| format!("{q}  ·  {server}"));
+    let quiet = app.quiet_text().unwrap_or_default();
+    let (mark, style) = server_mark(&app.snap.server);
     let refreshing = if app.refreshing { "  · refreshing…" } else { "" };
     // The shoot day is guessed from it, so it is there on Ingest.
     let clock = match app.screen {
         Screen::Ingest => format!("  ·  {}", crate::time::now_line(app.now())),
         _ => String::new(),
     };
-    crate::tui::widgets::header(f, area, &format!("{title}{clock}{refreshing}"), (&s, server_style(&app.snap.server)));
+    let at = format!("{title}{clock}{refreshing}");
+    crate::tui::widgets::header(f, area, &at, &quiet, &State { mark, style, says: &server });
 }
 
 pub fn draw(f: &mut Frame, app: &App) {

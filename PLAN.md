@@ -2788,7 +2788,7 @@ From the workflow planner's proposals (Forgejo issues 33 to 36). Each is built w
 The owner asked for prettier screens; the workflow planner drew them and the designer reviewed them (Forgejo issue 38). There is one look, without themes or colour settings.
 
 - **Eight colours**, each with one meaning: the ground, text, quiet (labels and hints), line (borders), accent (where you are), good, look and stop. Magvault paints its own dark ground, so it looks the same in every terminal. The dark look is tried outdoors on a field computer in the alpha test before a light one is considered.
-- **Eight rules:**
+- **Eleven rules:**
   1. Values are bright, labels are quiet.
   2. One thin rounded border; the pane in use has it in the accent.
   3. The selected row is a bar across its pane, and keeps its `▶`.
@@ -2797,6 +2797,9 @@ The owner asked for prettier screens; the workflow planner drew them and the des
   6. Every state has a mark and a word, never a colour alone: `✓` done, `●` now, `○` not yet, `!` look, `✖` failed, `◐` partly; the stars of a rating are `★` and `☆`.
   7. Column heads are small quiet capitals, numbers stand right, progress is one thin line.
   8. No themes.
+  9. A line that needs a look has three weights: the mark `!` in the look colour, the fact in the text colour, and what to do quiet with its key bold. No word is ever drawn in the look colour; a test counts them on every screen.
+  10. The look colour is only for what needs the person. A normal, safe state is quiet, however unusual its word: "cold" is quiet, like "here".
+  11. A key hint looks the same wherever it stands, and stands in one place: a pane does not repeat what the last line shows.
 - **Terminals with less:** the nearest of 256 colours (most terminals through SSH), then the terminal's own sixteen on its own ground, then none (`NO_COLOR`, a serial console), where the pane in use gets a double border and the selected row is reversed. The layout is the same in all.
 - **A mag's name on a screen** is `27 Nov 2026 · Lions At Home · FX6 · Mag 03`; in a list the same parts stand in columns. Files, cards, logs, the catalogue and what a command prints keep D2's form. Searching finds both.
 - **Every screen is tested** at 150x42 and 120x36: closed borders, nothing over a border, columns lined up, widths as they are displayed.
@@ -2806,19 +2809,20 @@ The owner asked for prettier screens; the workflow planner drew them and the des
 Two screens take the last typed commands for footage away from the admin. The drawings, their rules and the designer's review are on Forgejo issue 53.
 
 - **Bring a cold mag back** with one key on the mag in the Library. It uses the request an export already makes, so there is one way a mag comes back. In alpha.
-- **A damaged mag** has a screen that shows which copies are good and puts the good files back, at least from a snapshot or a docked zmag. In alpha.
   - A person's request does not run out after seven days, as a program's does; `x` on the same row cancels it. A producer may ask too. `zmag/asks.rs` owns the request for the Library, an export and a program.
-- **When a damaged file may be put back.** The hash stored at ingest is in two places: the catalogue, and the ASC MHL in the mag's folder. The screen reads the file, the catalogue and the MHL, and decides by this table and nothing else:
+- **A damaged mag** has a screen that shows which copies are good and puts the good files back, at least from a snapshot or a docked zmag. In alpha.
+- **When a damaged file may be put back.** Two lists were made in the first read of the card: the catalogue's SHA-256, and the C4 in the ASC MHL in the mag's folder (ASC MHL has no SHA-256). They cannot be compared with each other, only with a file. So each file is read once for both hashes, and this table decides, and nothing else:
 
-  | The file | Catalogue and MHL | What it is | What the screen offers |
-  |---|---|---|---|
-  | matches both | agree | good | nothing |
-  | matches the MHL only | differ | the catalogue is wrong | nothing; it says so |
-  | matches the catalogue only | differ | the MHL is wrong | nothing; it says so |
-  | matches neither, or is missing | agree | damaged | the good file back |
-  | matches neither, or is missing | differ, or one cannot be read | not known which hash is right | nothing; it says so |
+  | The file on the server | What it is | What the screen offers |
+  |---|---|---|
+  | matches the catalogue and the MHL | good | nothing |
+  | matches the MHL only | the catalogue is wrong | nothing; it says so |
+  | matches the catalogue only | the MHL is wrong | nothing; it says so |
+  | matches neither, cannot be read, or is missing | damaged | a good copy, if there is one |
+  | is on neither list | not from the card | nothing; it is named and left where it is |
 
-  A copy is good only when its file has the agreed hash, never because it equals another copy.
+  **A copy of a file is good only when it matches both lists**, never because it equals another copy. A copy that matches one of them shows that the lists disagree: nothing is offered. When the mag's own MHL is gone or does not match its chain file, the MHL beside the copy takes its place.
 - **How it is put back.** By serve, after one question and without a password. The good file is copied beside the damaged one under another name, written out to the drive, read back and hashed; only then is the damaged file moved aside and the new one given its name. From a snapshot it is a copy of that one file, never a rollback. The damaged files wait outside the mag's folder, on the same dataset, until the whole mag has checked out.
-- **While a mag is damaged** it is not exported, not copied to a zmag, and not deleted from the server or a zmag. It can still be logged. A pool with errors is said first, above the copies. There is an event when damage is found and one when the mag is mended, and a command does what the screen does.
+- **While a mag is damaged** it is not exported, not copied to a zmag, and not deleted from the server or a zmag. It can still be logged. The snapshots of the mags stay too, those the nightly run would remove among them: the good files may be only there. A pool with errors is said first, above the copies. There is an event when damage is found and one when the mag is mended, and a command does what the screen does.
+- **The card's own list is checked with the mag** (added after the test of 27 December): a list that is missing, or not the one its chain file names, is an integrity problem like a damaged file, and is put back like one.
 - **Making room when the server fills** stays after alpha.

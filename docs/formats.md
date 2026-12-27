@@ -229,13 +229,17 @@ copy is marked suspect. `zmag-check-stop` carries the zmag in `name:`: the check
 come are dropped. `drive-failing` carries a drive's serial in `name:`
 (letters, digits, `-`, `_`, `.`; at most 40) and what the root helper said in `notes:` (one
 line, at most 300 bytes): serve remembers the drive as SMART failing (`failing_drives`,
-schema 4). `pull-cancel` carries a waiting cold pull in `pull:` (its id).
+schema 4). `pull-cancel` carries a waiting cold pull in `pull:` (its id). `mag-look` carries a
+damaged mag in `mag:`: its files and every copy at hand are compared again. `mag-mend` carries
+the mag in `mag:` and in `name:` the copy its good files are put back from, a zmag or one of
+the snapshots the last look found good files in (D66).
 
 `mag-pull` asks for a cold mag: the mag's folder name or id in `mag:`, and if
-the program wants a `reason:` (at most 200 bytes). The answer names the zmag to dock. It is
+a program wants a `reason:` (at most 200 bytes). The answer names the zmag to dock. It is
 refused for a mag that is online or not known, one no zmag holds whole, one the server has no
-room for, and when 20 of the asker's requests wait. Asking again for the same mag is answered
-ok and changes nothing. A request that waited 7 days expires.
+room for, and when 20 of a program's requests wait. Asking again for the same mag is answered
+ok and changes nothing. A program's request that waited 7
+days expires; a person's (the Library's `u`, D66) waits until the mag is back or it is cancelled.
 
 **Profile requests**. `profile-save` and `profile-delete` (admin only, from
 the Profile Editor and `magvault profiles`) carry `kind:` (`camera` or `encoder`) and
@@ -279,7 +283,7 @@ problem: zmag-02 pool DEGRADED     (at most 5, most serious first; plain ASCII, 
 Problems, most serious first:
 - `database not read: <why>` (serve cannot read its database: never "ok");
 - `root <key> missing`;
-- `integrity problem in mag <folder>` (from reconcile's `problem` events; until a later `reconcile --verify-hashes` finds every file right, or the mag is no longer on the server);
+- `integrity problem in mag <folder>` (from reconcile's `problem` events; until the mag is mended (D66) or a later `reconcile --verify-hashes` finds every file right, or the mag is no longer on the server);
 - `<mags|proxies|db|config> dataset shared over <Samba|NFS>` (ZFS roots only);
 - `<zmag> pool <state>` (a zmag pool not ONLINE);
 - `drive <serial> failing`;
@@ -367,10 +371,11 @@ magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not
 | `mag-logged` | `mag`, `mag_id`, `mag_path`, `by` |
 | `mag-claimed`, `mag-released`, `claim-expired`, `claim-cleared` | `mag`, `holder` (`key:<label>` or `uid:<n>`), `by` (the name people see); cleared: its file was deleted by hand |
 | `zmag-copy-done` | `mag`, `mag_id`, `zmag`, `zmag_path`, `copies` |
-| `mag-pulled` | `mag`, `mag_id`, `mag_path`, `zmag` (empty: it was on the server still), `asked_by` (everyone who waited for it: `program <account>`, `reader key <label>`, `export <name>`) |
+| `mag-pulled` | `mag`, `mag_id`, `mag_path`, `zmag` (empty: it was on the server still), `asked_by` (everyone who waited for it: `program <account>`, `reader key <label>`, `export <name>`, a person's account) |
 | `export-started` | `export`, `export_id`, `export_path`, `mag` (its folder), `clips` (that mag's), `cold_pulls` (`1` for a cold mag), `by`; one per mag added the first time (a mag added again is checked: no event) |
 | `export-removed` | `export`, `export_id`, `export_path`, `mags` (how many it had); its folder was deleted from the bins (D38), once |
 | `export-done` | `export`, `export_id`, `export_path`, `mags` (how many); when the last mag on the export is copied and checked (again after mags were added or copied again; a mag only checked, nothing copied, writes none unless it shows the export) |
+| `mag-mended` | `mag`, `mag_id`, `mag_path`, `files` (how many were put back), `from` (a snapshot or a zmag), `asked_by` (`docking`: a zmag that was docked mended it by itself); once the whole mag matches its card |
 | `problem` | `kind` (`encode-failed`, `copy-failed`, `integrity`, `drive-failing`, `path-down`, `proxy-broken`), `what`, and where it applies `mag`, `clip`, `zmag`, `drive`, `serial` |
 
 **Request order.** Every request writer takes the next number of its spool

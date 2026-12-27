@@ -136,7 +136,7 @@ mod tests {
         assert!(a.settings.rows[0].value.ends_with("client-proxies"), "{}", a.settings.rows[0].value);
         for want in [
             "Settings  ·  CLIENT VIEW",
-            "1 Client settings",
+            "Client settings",
             "proxy cache",
             "fetch        as-you-play",
             "cache size   50",

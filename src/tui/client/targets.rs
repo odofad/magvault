@@ -99,7 +99,7 @@ mod tests {
         let mut app = in_ingest_with_card();
         assert_eq!(app.route().unwrap(), (Via::Staging, false));
         assert!(
-            screen(&app, 150, 42, "targets").contains("[!] No field backup: keep the card until the server confirms.")
+            screen(&app, 150, 42, "targets").contains("! No field backup: keep the card until the server confirms.")
         );
         app.snap.sets = vec![set("FIELD-A", None), set("FIELD-B", None)];
         assert_eq!((app.route().unwrap(), app.set_now().unwrap().label.as_str()), ((Via::Staging, true), "FIELD-A"));

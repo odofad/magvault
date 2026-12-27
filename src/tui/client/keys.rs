@@ -439,16 +439,16 @@ mod tests {
         for want in [
             "MAGVAULT   Dashboard",
             "Modules",
-            "[i] Ingest",
-            "[h] Server dashboard",
-            "[s] Settings",
+            "i  Ingest",
+            "h  Server dashboard",
+            "s  Settings",
             "● server ready",
             "Ready for the field",
             "Lately",
             "Next",
             "A card is in the reader: Sony A7S III, 106.8 MB, not dumped yet.   i ingests it.",
             "q quit",
-            "F1 help",
+            "F1 all keys",
         ] {
             assert!(s.contains(want), "dashboard misses {want:?}\n{s}");
         }
@@ -462,7 +462,7 @@ mod tests {
             "Project",
             "Details",
             "Targets",
-            "[ p  PULL ]",
+            "p PULL",
             "Sony A7S III",
             "A7SIII_128",
             "Next: pick a card",
@@ -571,7 +571,7 @@ mod tests {
         let s = screen(&app, 150, 42, "pull-inline");
         for want in [
             "Ingesting",
-            "x ABORT",
+            "copying",
             "18.2 MB / 42.7 MB  (43 %)",
             "✓ hash",
             "● copy",
@@ -585,6 +585,6 @@ mod tests {
         assert!(press(&mut app, &[ch('p'), key(KeyCode::Esc), key(KeyCode::Right)]).is_empty());
         assert_eq!(app.pane, Pane::Detected, "inputs locked");
         assert!(matches!(press(&mut app, &[ch('x')]).as_slice(), [Action::Cancel]));
-        assert!(screen(&app, 120, 36, "pull-aborting").contains("aborting…"));
+        assert!(screen(&app, 120, 36, "pull-aborting").contains("stopping…"));
     }
 }

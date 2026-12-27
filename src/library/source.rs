@@ -6,6 +6,7 @@
 //! server's screen, its CLI and a client see one answer.
 
 use super::gate::{self as lg, LibClip, LibMag, LibProject};
+use super::store::ExportState;
 use super::{ExportName, ExportView};
 use crate::client::Transport;
 use crate::config::Config;
@@ -49,6 +50,10 @@ pub struct MagDetail {
     pub exports: Vec<super::store::OnExport>,
     /// Every project it is in, with its number there (a mag copied with `c` is in several).
     pub projects: Vec<(String, i64)>,
+    /// Its copies on zmags, whole and good: the zmag, its role, and when it was last checked.
+    pub copies: Vec<(String, crate::zmag::Role, String)>,
+    /// Why it did not come back from a zmag the last time it was asked for; empty otherwise.
+    pub not_back: String,
 }
 
 /// What only the server's Library screen reads, straight from the database.
@@ -59,6 +64,14 @@ impl Database<'_> {
     /// A database error.
     pub fn facts(&self, project: &str) -> Result<Vec<crate::mag::store::ProjectMag>> {
         crate::mag::store::project_mags(&self.db, project)
+    }
+
+    /// How many mags each project holds; one without any is not in it.
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn counts(&self) -> Result<std::collections::BTreeMap<String, i64>> {
+        crate::mag::store::count_by_project(&self.db)
     }
 
     /// The basic search (D35): the mags found, each with its count of matching clips.
@@ -87,8 +100,32 @@ impl Database<'_> {
                 ps.sort_by_key(|p| p.project_id == crate::projects::store::UNASSIGNED_ID);
                 ps.into_iter().map(|p| (p.project_name, p.mag_number)).collect()
             },
+            copies: self.copies(mag)?,
+            not_back: super::store::last_failure(&self.db, mag)?,
             mag: m,
         }))
+    }
+
+    /// The zmags with a whole copy of `mag`, the one to dock first at the head.
+    fn copies(&self, mag: &str) -> Result<Vec<(String, crate::zmag::Role, String)>> {
+        use crate::zmag::store as zmags;
+        let (known, all) = (zmags::zmags(&self.db)?, zmags::placements(&self.db)?);
+        let of = |id: String| {
+            let z = known.iter().find(|z| z.id == id)?;
+            let p = all.iter().find(|p| p.zmag_id == id && p.mag_id == mag)?;
+            Some((id, z.role, p.verified_at.clone()))
+        };
+        Ok(crate::zmag::asks::holders(&self.db, mag)?.into_iter().filter_map(of).collect())
+    }
+
+    /// The mags asked back from a zmag, by id; of several requests for one mag, a person's.
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn pulls(&self) -> Result<std::collections::BTreeMap<String, super::store::OpenPull>> {
+        let mut all = super::store::open_pulls(&self.db)?;
+        all.sort_by_key(|p| p.asker() == super::store::Asker::Person);
+        Ok(all.into_iter().map(|p| (p.mag_id.clone(), p)).collect())
     }
 }
 
@@ -112,6 +149,11 @@ impl Source for Database<'_> {
             for now in super::watch::mags(self.cfg, &self.db, &e)? {
                 if let Some(m) = v.mags.iter_mut().find(|m| m.mag_id == now.mag_id) {
                     m.changed = now.changed;
+                }
+            }
+            for m in v.mags.iter_mut().filter(|m| m.state == ExportState::Queued) {
+                if let Some(why) = crate::zmag::mend::store::held(&self.db, &m.mag_id)? {
+                    m.changed = format!("waits: {why}");
                 }
             }
         }

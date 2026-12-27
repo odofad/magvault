@@ -11,6 +11,7 @@ mod cards;
 mod client;
 mod commands;
 mod common;
+mod damaged;
 mod database;
 mod encoder;
 pub mod help;

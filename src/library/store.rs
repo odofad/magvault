@@ -481,16 +481,28 @@ pub fn pulls_of(db: &Db, export: &str) -> Result<Vec<ColdPull>> {
     )
 }
 
+/// Who asked for a cold mag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asker {
+    /// An export with the mag on it.
+    Export,
+    /// Its request runs out ([`crate::zmag::asks::WAIT_DAYS`]).
+    Program,
+    /// In the Library (PLAN.md D66): it waits until the mag is back or somebody cancels it.
+    Person,
+}
+
 /// A cold-pull request still open, for the Zmag manager's operations strip.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenPull {
     pub id: String,
     pub mag_id: String,
     pub folder: String,
-    /// The export that asked; empty when a program did.
+    /// The export that asked; empty when a program or a person did.
     pub export_id: String,
     pub export_name: String,
-    /// Who asked (`program <account>`, `reader key <label>`; the export's maker).
+    /// Who asked (`program <account>`, `reader key <label>`, a person's account; the export's
+    /// maker).
     pub by: String,
     /// A program's reason (empty: none given).
     pub reason: String,
@@ -503,17 +515,19 @@ pub struct OpenPull {
 }
 
 impl OpenPull {
-    /// A program asked, not an export.
-    pub fn by_program(&self) -> bool {
-        self.export_id.is_empty()
+    pub fn asker(&self) -> Asker {
+        match (self.export_id.is_empty(), crate::projects::sender::is_program(&self.by)) {
+            (false, _) => Asker::Export,
+            (true, true) => Asker::Program,
+            (true, false) => Asker::Person,
+        }
     }
 
-    /// `for the export Cuts`, `asked by program speciesnet`.
+    /// `for the export Cuts`, `asked by program speciesnet`, `asked by anna`.
     pub fn asked(&self) -> String {
-        if self.by_program() {
-            format!("asked by {}", self.by)
-        } else {
-            format!("for the export {}", self.export_name)
+        match self.asker() {
+            Asker::Export => format!("for the export {}", self.export_name),
+            Asker::Program | Asker::Person => format!("asked by {}", self.by),
         }
     }
 }
@@ -564,6 +578,31 @@ pub fn open_pulls(db: &Db) -> Result<Vec<OpenPull>> {
         ),
         &open,
     )
+}
+
+/// Why the last request for `mag` ended without the mag; empty when it did not fail.
+///
+/// # Errors
+/// A database error.
+pub fn last_failure(db: &Db, mag: &str) -> Result<String> {
+    let last: Option<Ended> = db.query_one_as(
+        "SELECT status, error FROM cold_pull_requests WHERE mag_id = ?1
+         ORDER BY created_at DESC, id DESC LIMIT 1",
+        &[mag.into()],
+    )?;
+    Ok(last.filter(|e| e.status == PullStatus::Failed).map(|e| e.error).unwrap_or_default())
+}
+
+/// How a request ended.
+struct Ended {
+    status: PullStatus,
+    error: String,
+}
+
+impl FromRow for Ended {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        Ok(Ended { status: r.parse("status")?, error: r.opt_text("error")?.unwrap_or_default() })
+    }
 }
 
 /// A cold pull moves on (the Zmag manager's worker): the zmag it waits for or comes from,

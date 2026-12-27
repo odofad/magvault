@@ -32,6 +32,8 @@ fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Stri
         RequestAction::MagPurge => return purge(cfg, db, &b.mag),
         RequestAction::MagPull => return super::asks::ask(cfg, db, &b.mag, &b.reason, by, now),
         RequestAction::PullCancel => return super::asks::cancel(db, &b.pull, by, now),
+        RequestAction::MagLook => return super::mend::look_again(db, &mag_of(db, &b.mag)?, by),
+        RequestAction::MagMend => return super::mend::ask(db, &mag_of(db, &b.mag)?, &b.zmag, by),
         RequestAction::ZmagForget => return forget(db, &b.zmag),
         RequestAction::ZmagCheck => {
             let mags: Vec<String> = std::iter::once(&b.mag).chain(&b.also).filter(|m| !m.is_empty()).cloned().collect();
@@ -78,6 +80,7 @@ pub fn queue_copy(cfg: &Config, db: &Db, mag: &str, zmag: &str, by: &str, now: &
     if m.status != MagStatus::Online {
         crate::bail!("{} is not online on the server ({}); only online mags are copied", m.folder, state_of(cfg, &m));
     }
+    whole(db, &m)?;
     if !cfg.paths.mags.join(&m.folder).is_dir() {
         crate::bail!("{} is not in the mags folder on the server; nothing to copy", m.folder);
     }
@@ -138,12 +141,21 @@ fn state_of(cfg: &Config, m: &crate::mag::store::MagSize) -> String {
     m.status.to_string()
 }
 
+/// A mag with damaged files is not copied or evicted (PLAN.md D66).
+fn whole(db: &Db, m: &crate::mag::store::MagSize) -> Result<()> {
+    match super::mend::store::held(db, &m.id)? {
+        Some(why) => crate::bail!("{}: {why}", m.folder),
+        None => Ok(()),
+    }
+}
+
 /// `mag-evict`: online, on disk, two copies → cold (the folder stays).
 fn evict(cfg: &Config, db: &Db, mag: &str, now: &str) -> Result<String> {
     let m = mag_of(db, mag)?;
     if m.status != MagStatus::Online || !cfg.paths.mags.join(&m.folder).is_dir() {
         crate::bail!("{} is not online on the server ({}); only an online mag is evicted", m.folder, state_of(cfg, &m));
     }
+    whole(db, &m)?;
     let z = two_copies(db, &m)?;
     crate::mag::store::set_status(db, mag, MagStatus::Cold, now)?;
     Ok(format!(

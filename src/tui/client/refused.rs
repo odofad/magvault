@@ -8,7 +8,7 @@ use crate::client::outbox::{Outbox, State};
 use crate::config::ClientConfig;
 use crate::error::Result;
 use crate::tui::logging::SaveState;
-use crate::tui::widgets::{dim, key_words, warn};
+use crate::tui::widgets::{dim, key_words, needs_look};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::text::Line;
 
@@ -77,9 +77,9 @@ pub(super) fn panel(changes: &[Refused]) -> (String, Vec<Line<'static>>, u16) {
     let mut l = vec![
         Line::raw(""),
         Line::raw(format!("  {}", first.what)),
-        Line::styled(format!("  {}", first.why), warn()),
+        needs_look(format!("  {}", first.why)),
         Line::raw(""),
-        Line::raw("  [ Enter  Send it again ]"),
+        key_words("  Enter  Send it again"),
         Line::raw("  x    Drop it: the change is lost"),
         key_words("  Esc  Later · it is kept on this client"),
     ];

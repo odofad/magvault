@@ -76,7 +76,7 @@ fn a_camera_with_a_default_gamma_off_its_list_is_not_saved() {
             && shot.contains("Save blocked until valid."),
         "{shot}"
     );
-    assert!(screen(&a, 120, 36).contains("3 Edit"), "the minimum size draws");
+    assert!(screen(&a, 120, 36).contains("Edit"), "the minimum size draws");
     // Esc asks; any other key keeps editing; y leaves.
     run(&s, &mut a, &[key(KeyCode::Esc)]);
     assert!(matches!(a.profiles.ask, Some(Ask::Discard(Then::Leave))));

@@ -25,6 +25,7 @@ SERVER COMMANDS (config without `mode: client`)
   keys        client and reader keys: list, add, generate, change, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
   readers     programs on this server that may read the archive: list, add, remove (admin)
+  damaged     mags with damaged files, and putting the good files back
   snapshots   the daily snapshots of mags and proxies, and freeing their space (admin)
 
 CLIENT COMMANDS (config with `mode: client`)
@@ -48,8 +49,7 @@ BOTH
   settings    path.conf as the Settings screen edits it (server roots: admin)
 
 GLOBAL
-  --config <dir>   config directory (else MAGVAULT_CONFIG, ~/.config/magvault/config-dir,
-                   /etc/magvault/config-dir)
+  --config <dir>   config directory (else MAGVAULT_CONFIG, else what a config-dir file names)
   --verbose, --debug   DEBUG lines in the log for this run (else `debug: yes` in magvault.conf)
   --version        print the version · --help, -h  this text
 ";

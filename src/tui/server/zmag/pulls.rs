@@ -4,10 +4,10 @@
 
 use super::view::LIST_W;
 use super::{Action, App, Sub, ZAct, ZData};
-use crate::library::store::OpenPull;
+use crate::library::store::{Asker, OpenPull};
 use crate::projects::Request;
 use crate::tui::nav;
-use crate::tui::widgets::{cut, dim, key_words, next_keys, pane, sel, warn, Note};
+use crate::tui::widgets::{bold, cut, dim, key_words, next_keys, pane, sel, Note};
 use crate::zmag::asks::WAIT_DAYS;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -26,7 +26,7 @@ pub struct Pulls {
 pub const HELP: &[&str] = &[
     "",
     "  Mags asked back from a zmag, the oldest first. An export asks for the cold",
-    "  mags on it. A program asks when the admin lets it: Settings, a, then c; the",
+    "  mags on it, and a person in the Library (u). A program asks when the admin lets it: Settings, a, then c; the",
     "  Key module for a program on another machine.",
     "",
     "  Dock one of the zmags named: serve copies the mag back, checks every file,",
@@ -141,14 +141,14 @@ pub fn draw(f: &mut Frame, area: Rect, p: &Pulls, d: &ZData) {
     }
     l.push(Line::raw(""));
     if let Some(x) = d.pulls.get(at) {
-        if x.by_program() {
+        if x.asker() == Asker::Program {
             let why = if x.reason.is_empty() { "no reason given" } else { &x.reason };
             let ends = minute(&x.asked_at, WAIT_DAYS);
             let text = format!(" {}: ends {ends} · {}", mag(x), crate::util::esc(why));
             l.push(Line::styled(cut(&text, w), dim()));
         }
         if p.sure.as_ref() == Some(&x.id) {
-            l.push(Line::styled(cut(&format!(" Cancel the pull of {} {}?", mag(x), x.asked()), w), warn()));
+            l.push(Line::styled(cut(&format!(" Cancel the pull of {} {}?", mag(x), x.asked()), w), bold()));
             l.push(key_words(" y cancel it · n / Esc it stays"));
         }
     }

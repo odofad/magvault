@@ -4,7 +4,8 @@
 use super::super::view::Panel;
 use super::super::view::{footer, header};
 use super::super::*;
-use crate::tui::widgets::{bar, bold, dim, next_keys, pane, sel, show_keys, warn};
+use crate::tui::look;
+use crate::tui::widgets::{bad, bar, bold, dim, next_keys, pane, sel, show_keys};
 use ratatui::text::Span;
 
 pub(in crate::tui::server) fn encoder_screen(f: &mut Frame, area: Rect, app: &App) {
@@ -52,8 +53,8 @@ pub(in crate::tui::server) fn encoder_screen(f: &mut Frame, area: Rect, app: &Ap
                 l.push(Line::raw(format!("{head}  · prio {:+} · {} clip(s)", j.priority, j.clips_total)))
             }
             JobStatus::Failed => {
-                l.push(Line::styled(format!("{head}  ✖"), warn()));
-                l.push(Line::styled(format!("     {}", j.error.chars().take(100).collect::<String>()), warn()));
+                l.push(Line::from(vec![Span::raw(format!("{head}  ")), Span::styled(look::FAILED, bad())]));
+                l.push(Line::raw(format!("     {}", j.error.chars().take(100).collect::<String>())));
             }
             st => l.push(Line::styled(format!("{head}  · {st} {}", when_done(&j.finished_at)), dim())),
         }

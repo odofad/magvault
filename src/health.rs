@@ -248,9 +248,9 @@ impl Writer {
     }
 }
 
-/// The line for a mag with an integrity problem.
-fn in_mag(folder: &str) -> String {
-    format!("integrity problem in mag {folder}")
+/// The line for a mag with an integrity problem, as the file has it.
+pub fn in_mag(folder: &str) -> String {
+    clean(&format!("integrity problem in mag {folder}"))
 }
 
 /// Everything serve judges at this moment (the integrity problems it remembers aside).

@@ -206,7 +206,7 @@ impl Op {
             Op::Import => "import done; imported zmags show within a few seconds".into(),
             Op::Clear(_) => "the cleared mags' files are deleted".into(),
             Op::Replace { pool, old, new } => {
-                format!("{old} in {pool} is being replaced by {new}; resilver runs by itself")
+                format!("{old} in {pool} is being replaced by {new}; every copy on it is checked once it is rebuilt")
             }
             Op::Smart(d) => format!("SMART of {d} read"),
             Op::SelfTest(d) => format!("short self-test started on {d}; m reads the result in a few minutes"),
@@ -283,6 +283,9 @@ pub fn run_logged(
                 // ignore: as below, a log the account cannot write is said by the answer
                 let _ = log.try_write(crate::log::Level::Info, op.module(), &format!("{}: {step}", op.what()), &[]);
             }
+            if let Op::Replace { pool, .. } = op {
+                check_after_rebuild(cfg, &log, pool);
+            }
             let said = if op.says_itself() && !said.is_empty() { said.join("; ") } else { op.done() };
             let logged =
                 log.try_write(crate::log::Level::Info, op.module(), &format!("{} by {by}: {said}", op.what()), &[]);
@@ -320,6 +323,15 @@ fn remember_failing(cfg: &crate::config::Config, log: &crate::log::Log, op: &Op,
     let Ok(r) = Request::drive_failing(&serial, msg) else { return };
     if let Err(e) = crate::projects::submit(cfg, &r) {
         log.warn("zmag", &format!("drive {serial} not remembered as failing: {}", e.msg()));
+    }
+}
+
+/// A drive of `pool` was replaced: every copy on it is checked, which serve starts when the
+/// pool is rebuilt. Sent without waiting for the answer.
+fn check_after_rebuild(cfg: &crate::config::Config, log: &crate::log::Log, pool: &str) {
+    let sent = crate::projects::Request::zmag_check(pool, &[]).and_then(|r| crate::projects::submit(cfg, &r));
+    if let Err(e) = sent {
+        log.warn("zmag", &format!("{pool}: the check after the rebuild is not asked for: {}", e.msg()));
     }
 }
 

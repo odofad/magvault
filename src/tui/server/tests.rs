@@ -109,7 +109,7 @@ fn encoder_queue_and_actions() {
     assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::EncoderPause));
 }
 
-const SCREENS: [Screen; 11] = [
+const SCREENS: [Screen; 12] = [
     Screen::Dashboard,
     Screen::Projects,
     Screen::Encoder,
@@ -121,6 +121,7 @@ const SCREENS: [Screen; 11] = [
     Screen::Keys,
     Screen::Zmag,
     Screen::Profiles,
+    Screen::Damaged,
 ];
 
 /// PLAN.md D8: a shared key does its one thing on a screen, or nothing. In Logging only, `[`

@@ -7,7 +7,9 @@ use crate::config::roots::RootCheck;
 use crate::config::{AUTOPLAY, MIRROR_PROJECTS, PLAYING_KEYS, PROXY_CACHE, PROXY_CACHE_GB, PROXY_FETCH, SERVER_HOST};
 use crate::tui::client::settings::label;
 use crate::tui::settings::{Discard, Edit, Row};
-use crate::tui::widgets::{cut, dim, key_words, next_keys, popup_frame, sel, show_keys, wrap};
+use crate::tui::widgets::{
+    bad, cut, dim, good, key_words, needs_look_rows, next_keys, popup_frame, sel, show_keys, wrap,
+};
 
 /// What the selected setting does.
 fn about(key: &str) -> &'static str {
@@ -32,7 +34,7 @@ fn about(key: &str) -> &'static str {
 /// A row's check in words: a folder's, or a name's.
 fn check_words(r: &Row) -> (String, Style) {
     match (&r.check, r.key.as_str()) {
-        (RootCheck::Error(e), _) => (format!("✖ {e}"), warn()),
+        (RootCheck::Error(e), _) => (format!("✖ {e}"), bad()),
         (RootCheck::Exists, PROXY_CACHE) => ("✓ exists".into(), good()),
         (RootCheck::WillCreate, _) => ("+ will be created".into(), Style::default()),
         (_, SERVER_HOST) if r.value.is_empty() => ("no server: offline only".into(), dim()),
@@ -79,7 +81,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
         l.push(Line::raw(""));
     }
     l.extend([key_words(" Ctrl+S saves · r reload from disk"), Line::raw(""), Line::raw(""), Line::raw("")]);
-    f.render_widget(Paragraph::new(l).block(pane("1 Client settings", true)), left);
+    f.render_widget(Paragraph::new(l).block(pane("Client settings", true)), left);
     selected(f, right, s);
     let text = if s.editing.is_some() {
         crate::tui::settings::TYPING_KEYS.to_string()
@@ -133,10 +135,10 @@ fn selected(f: &mut Frame, area: Rect, s: &crate::tui::settings::Settings) {
     }
     if let Some(n) = &s.note {
         l.push(Line::raw(""));
-        l.extend(wrap(&n.text, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), n.style())));
+        l.extend(n.rows(1, w));
     }
     if let Some(e) = &s.error {
-        l.extend(wrap(e, w.saturating_sub(2)).into_iter().map(|t| Line::styled(format!(" {t}"), warn())));
+        l.extend(needs_look_rows(format!(" {e}"), w));
     }
     let room = area.height.saturating_sub(2) as usize;
     while l.len() + 1 < room {
@@ -144,7 +146,7 @@ fn selected(f: &mut Frame, area: Rect, s: &crate::tui::settings::Settings) {
     }
     let keys = if s.editing.is_some() { crate::tui::settings::TYPING_PANE } else { " Enter edit · Esc dashboard" };
     l.push(key_words(keys));
-    f.render_widget(Paragraph::new(l).block(pane("2 Selected setting", false)), area);
+    f.render_widget(Paragraph::new(l).block(pane("Selected setting", false)), area);
 }
 
 #[cfg(test)]

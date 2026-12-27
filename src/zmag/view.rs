@@ -117,17 +117,15 @@ impl ZData {
         self.placements.iter().filter(|p| p.zmag_id == zmag && p.check_asked).count()
     }
 
-    /// Why `zmag` cannot be ejected now: a copy, a pull or a check uses it.
+    /// Why `zmag` cannot be ejected now: a copy or a pull uses it. A check does not hold it:
+    /// it is stopped first.
     pub fn in_use(&self, zmag: &str) -> Option<String> {
         let job = self.jobs.iter().any(|j| j.zmag_id == zmag && j.status == store::CopyJobStatus::Running);
         let pull = |p: &crate::library::store::OpenPull| {
             p.zmag_id == zmag && p.status == crate::library::store::PullStatus::Pulling
         };
-        if job || self.pulls.iter().any(pull) {
-            return Some(format!("{zmag} is in use by a copy or pull; eject it when that ends"));
-        }
-        let n = self.checks_of(zmag);
-        (n > 0).then(|| format!("{zmag} is being checked ({n} to go); eject it when that ends, or stop the checks"))
+        (job || self.pulls.iter().any(pull))
+            .then(|| format!("{zmag} is in use by a copy or pull; eject it when that ends"))
     }
 
     /// What the contents pane says of a mag that is not online: `warm & cold` (evicted, still
