@@ -1,36 +1,36 @@
-# Test plan: a destructive test on serval (D36, step 4: snapshots)
+# Test plan: a destructive test on the test server (D36, step 4: snapshots)
 
 Magvault takes a snapshot of the mags and the proxies every night, and an admin can free the
-space they hold. This is the first time that runs on real ZFS. With the archive on serval
+space they hold. This is the first time that runs on real ZFS. With the archive on the test server
 expendable, the test also does what earlier ones had to skip: mags deleted, damaged, cleared
 for real and pulled back, serve killed in the middle of its work, and a full disk.
 
-- **Server:** serval (`ssh serval`). **Client:** claude_vm. Read `/home/ubuntu/MAGVAULT_SERVAL_BRIEF.md` on claude_vm first; where it and this plan differ about wildraid, this plan wins.
-- **Tester:** a Claude bot on claude_vm that runs and checks every step itself.
+- **Server:** The test server (`ssh <test-server>`). **Client:** The test client. Read `the test server's brief` on the test client first; where it and this plan differ about wildraid, this plan wins.
+- **Tester:** a Claude bot on the test client that runs and checks every step itself.
 - **Commit under test:** the head of `main` (record it; it must include `4780139`). **Before:** `2be32cc`.
 - **Report:** `docs/tests/phase8a-destructive-serval-<commit>-<YYYYMMDD>.md`, captures in `docs/tests/assets/<same name>/` (testing guidelines §10, §11), committed to its own branch, `claude/phase8a-destructive-serval-<commit>-<YYYYMMDD>`, not to `main`.
 - **Rules:** every rule in `docs/testing-guidelines.md` §9–§11, but for what the next section allows. No commits to `main` while the test is open.
 
 ## What may be destroyed, and what may not
 
-The owner, 23 December 2026: a complete destructive test on serval is allowed; the host OS is not touched.
+The owner, 23 December 2026: a complete destructive test on the test server is allowed; the host OS is not touched.
 
-**Allowed on serval:** anything below `/srv/magvault`, the datasets `wildraid/magvault` and below, zmag-02's contents through Magvault, killing serve.
+**Allowed on the test server:** anything below `/srv/magvault`, the datasets `wildraid/magvault` and below, zmag-02's contents through Magvault, killing serve.
 
 **Not touched:**
 - The host OS: the OS disk, its partitions and packages, the kernel, boot, network, WireGuard, the clock, `/etc/sudoers.d/`, other services and accounts. Nothing is installed.
 - sshd's configuration and `~magvaultclient/.ssh/authorized_keys`.
 - The pool `wildraid` itself and its drives (no `zpool` command at all), and any dataset of it outside `wildraid/magvault`, but for the quota of X08.
-- `/home/magvault/backup-*`, elever, dora and the production hosts.
+- `/home/magvault/backup-*`, the alpha server, test machine A and the production hosts.
 
 **Exceptions in `/etc` and `/home`,** each undone or named in X11:
 - the accounts `mvtestreader` and `mvtestlib`;
 - `/etc/magvault/allow-loop-devices` (Magvault's own test switch);
 - what Magvault itself writes: `/etc/magvault/snapshots.conf` and the units `magvault-snapshots.service` and `.timer`;
 - a timer drop-in under `/run/systemd/system/` (X03.5);
-- loop files in `/home/serval/mvloops/` (at most 9 GB; check that `/home` has 12 GB free first, else SKIP X05 and X06).
+- loop files in `/home/<user>/mvloops/` (at most 9 GB; check that `/home` has 12 GB free first, else SKIP X05 and X06).
 
-**`zfs` commands typed by hand:** only `zfs list` and `zfs get` (read), and these, as `serval` with `sudo`, word for word but for the numbers:
+**`zfs` commands typed by hand:** only `zfs list` and `zfs get` (read), and these, as the test server with `sudo`, word for word but for the numbers:
 - `zfs snapshot -r wildraid/magvault@before-destructive` (X00);
 - `zfs hold` and `zfs release` with the tag `mvtest` on one `magvault-auto-…` snapshot (X03.4, X07.4);
 - `zfs snapshot wildraid/magvault/db@magvault-auto-20261201-024000`, and `zfs destroy` of exactly that one (X07);
@@ -40,7 +40,7 @@ No `zfs rollback`, `zfs receive`, `zfs destroy -r` or any other destroy by hand.
 
 ## The password
 
-As in `docs/tests/plans/sudo-serval-20261223.md`, "The password", but with no wrong password on purpose. It is `magvault`'s, in `MV_SUDO_PW`. If it is not set, stop and ask. Before X00, as `serval`: `sudo -l -U magvault` lists only the helper, and without NOPASSWD. If not, stop and ask.
+As in `docs/tests/plans/sudo-serval-20261223.md`, "The password", but with no wrong password on purpose. It is `magvault`'s, in `MV_SUDO_PW`. If it is not set, stop and ask. Before X00, as the test server: `sudo -l -U magvault` lists only the helper, and without NOPASSWD. If not, stop and ask.
 
 ## Stop at once if
 
@@ -58,13 +58,13 @@ Record the state and report. Do not repair by hand. Any other FAIL is recorded a
 3. Record: the build, `magvault mags`, `projects --all`, `exports`, `zmags`, `zmags mags`, `reconcile --all`; `zfs list -o space -r wildraid/magvault`; `zfs list -t snapshot -o name,creation,used,userrefs -r wildraid/magvault`; `losetup -a`; `systemctl list-timers --all`; every file below `mags/`, `proxies/` and `bins/` with inode, size, mtime, owner and mode; dmesg's SATA lines.
 
 ### X01 Build, install, the last test's fixes
-1. Build; install `magvault` and `magvault-helper` on serval, `magvault` on claude_vm, the same build. Restart serve. Record the sha256s. The log says once that `/srv/magvault/logs` is closed; it is `2750 magvault:magvault-producer`. As `magvault-producer`, the Logs screen and `magvault logs` still work. `llmtest` cannot list it.
+1. Build; install `magvault` and `magvault-helper` on the test server, `magvault` on the test client, the same build. Restart serve. Record the sha256s. The log says once that `/srv/magvault/logs` is closed; it is `2750 magvault:magvault-producer`. As `magvault-producer`, the Logs screen and `magvault logs` still work. `llmtest` cannot list it.
 2. Make the accounts: `sudo useradd --system --no-create-home --shell /usr/sbin/nologin mvtestreader`, and `mvtestlib`.
 3. Refusals before the password: `magvault readers add root`, `magvault`, `magvaultclient`, `magvault-producer`, `nosuch`; `magvault readers remove mvtestreader --yes`. No prompt is shown. The same for `root` in the popup.
 4. Settings, `a`: give `mvtestreader` read access without names, and `mvtestlib` with them. The result is whole in the popup; its two key rows are clear of the border and end with `Esc close`. The file named follows the selection (`readers/share.txt`, `library/share.txt`).
 5. `p` on `mvtestlib`: "Take the names of people from mvtestlib needs your sudo password". Run it. `p` again: "Let mvtestlib read the names of people". Run it.
 6. With the popup open and at rest in a second admin TUI: it shows each change of step 5 within 10 s, without a key.
-7. claude_vm, Settings at 120x36 and 150x42: a long value of the selected line is whole.
+7. The test client, Settings at 120x36 and 150x42: a long value of the selected line is whole.
 
 ### X02 Setting the snapshots up
 1. The Dashboard has the Snapshots row in amber: not taken yet, `f` opens it. `magvault snapshots` says the same. As the producer: no row, and `f` is refused.
@@ -80,7 +80,7 @@ Record the state and report. Do not repair by hand. Any other FAIL is recorded a
 5. **The timer itself:** a drop-in `/run/systemd/system/magvault-snapshots.timer.d/test.conf` with `[Timer]`, `OnCalendar=`, and `OnCalendar=` three minutes from now; `daemon-reload`, restart the timer. It fires by itself. Remove the drop-in, `daemon-reload`, restart the timer: next is 02:40 again.
 
 ### X04 A mistake is undone
-Ingest one card on claude_vm and sync it (`--force`): call it **N1**. Wait for its proxies. Run the snapshot service once.
+Ingest one card on the test client and sync it (`--force`): call it **N1**. Wait for its proxies. Run the snapshot service once.
 1. **A mag deleted:** `sudo rm -rf` of N1's folder in `mags/`. Record what the Library, `magvault reconcile N1`, the health file and an export of N1 say: a clear reason, no crash, and no other mag affected.
 2. Bring it back as `docs/sop/snapshots.md` says. After a restart of serve: `reconcile N1 --verify-hashes` is clean, the folder is `750 magvault:magvault`, `mvtestreader` reads every file of it, the export works. Record every place where the SOP was wrong or not enough.
 3. **A file damaged:** in another mag, change one byte in the middle of a media file (`dd conv=notrunc`). `reconcile <mag> --verify-hashes` names that file. Copy it back from a snapshot: clean.
@@ -88,7 +88,7 @@ Ingest one card on claude_vm and sync it (`--force`): call it **N1**. Wait for i
 5. **What a snapshot shows to others:** under `mags/.zfs/snapshot/<newest>/`, `mvtestreader` reads a mag's files, but not `.incoming` or a mag's `.magvault/`; `magvaultclient` and `llmtest` read nothing.
 
 ### X05 Clear a mag, and get its space back
-1. Loop files: three sparse files of 3 GB in `/home/serval/mvloops/`, `losetup` on each; `sudo install -o root -m 0644 /dev/null /etc/magvault/allow-loop-devices`. `magvault zmags drives` offers those three and no drive of the OS or of wildraid.
+1. Loop files: three sparse files of 3 GB in `/home/<user>/mvloops/`, `losetup` on each; `sudo install -o root -m 0644 /dev/null /etc/magvault/allow-loop-devices`. `magvault zmags drives` offers those three and no drive of the OS or of wildraid.
 2. In the Zmag manager, `n`: a new backup zmag from two of them (check the loop names twice). It is ONLINE, listed as backup.
 3. Ingest one more card (**N2**, the largest that fits). Copy N1 and N2 to zmag-02 and to the new zmag: complete, verified. Run the snapshot service.
 4. Record `zfs list -o space wildraid/magvault/mags`. Evict N1 and N2 (`e`): cold. The recycle bin, `b`: clearing them says that the snapshots keep the files up to 7 nights more, how much they hold, and where to free it. Read that text at 120x36.
@@ -103,7 +103,7 @@ Ingest one card on claude_vm and sync it (`--force`): call it **N1**. Wait for i
 4. **A damaged copy:** eject the loop zmag. In one of its loop files overwrite 1 MB where it holds data (`filefrag -v` shows the used parts; the middle of a sparse file is empty) (`dd conv=notrunc`). Import it (`magvault zmags import`; allowed for the loop zmag here, whatever the brief says), scrub it: ZFS repairs it from the mirror, and the pool health says so.
 
 ### X07 What must never go
-Run as `serval`: `sudo env SUDO_UID=$(id -u magvault) /usr/lib/magvault/magvault-helper snapshots-clear …`, which skips every check of the app.
+Run as the test server: `sudo env SUDO_UID=$(id -u magvault) /usr/lib/magvault/magvault-helper snapshots-clear …`, which skips every check of the app.
 1. Make `wildraid/magvault/db@magvault-auto-20261201-024000`. Clearing it: refused. Clearing `wildraid/magvault/mags@before-destructive`, `…@golden`, a daily name with `,golden` or `%` behind it, the dataset without a snapshot, and one good name together with one bad: each refused, and nothing went (list before and after).
 2. `snapshots-setup /srv/magvault/db /srv/magvault/proxies`; `… /srv/magvault/event_folder …`; `… /etc …`: refused, and `snapshots.conf` is as it was.
 3. Make `snapshots.conf` writable for all (`chmod 666`): the service fails and the helper refuses. Set it back to 0644: the service works.
@@ -114,7 +114,7 @@ Run as `serval`: `sudo env SUDO_UID=$(id -u magvault) /usr/lib/magvault/magvault
 2. Put the quota back to what it was. The amber goes.
 
 ### X09 A full disk
-1. `quota` on `wildraid/magvault/mags`: `used` + 50 MB. Sync a card larger than that from claude_vm. The client says why it failed and keeps the mag; serve stays up; nothing half is in `mags/`; other mags are readable.
+1. `quota` on `wildraid/magvault/mags`: `used` + 50 MB. Sync a card larger than that from the test client. The client says why it failed and keeps the mag; serve stays up; nothing half is in `mags/`; other mags are readable.
 2. `quota=none`. Sync again: committed, clean.
 3. The same with `wildraid/magvault/bins` and an export: `failed` with the reason, nothing half visible in the bins; after `quota=none`, `E` adds it again: done.
 
@@ -125,7 +125,7 @@ Run as `serval`: `sudo env SUDO_UID=$(id -u magvault) /usr/lib/magvault/magvault
 
 ### X11 Screens and end state
 1. The popup Snapshots in every state at 120x36 and 150x42: not set up, set up, a question, the password, a result, a refusal, low pool. The Dashboard with the row, plain and amber; F1. Nothing is cut and no key is missing.
-2. Bring every cold mag back online. Eject and forget the loop zmag (`magvault zmags eject`, `forget`), `losetup -d` its loops, delete `/home/serval/mvloops/` and `/etc/magvault/allow-loop-devices`.
+2. Bring every cold mag back online. Eject and forget the loop zmag (`magvault zmags eject`, `forget`), `losetup -d` its loops, delete `/home/<user>/mvloops/` and `/etc/magvault/allow-loop-devices`.
 3. Take the read access from both accounts, then `sudo userdel` both.
 4. The quotas are as at X00, no drop-in is left, no hold is left, sshd and `sudoers.d` are unchanged (sha256).
 5. **Left on purpose:** the nightly timer stays on, so that "older than 1 day" and "older than 3 days" can be looked at later; the snapshot `before-destructive` stays, for the owner.

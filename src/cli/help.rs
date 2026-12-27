@@ -317,8 +317,7 @@ and logs with the account (the admin sees the same screens). Project manager key
 n new real project, e edit name / requirements, a approve a temp (T) as real, m merge a
 temp into a real project, c close / reopen, r refresh, d details, Esc dashboard, F1 help.
 The admin also has the Encoder (t; not the producer): the queue with progress, waiting and
-failed jobs and the default profiles; p pause / resume, r retry, c cancel, u re-queue,
-+/- priority, n new ad-hoc job (mag → whole or files → profile), e Profile Editor.
+failed jobs and the default profiles; p pause / resume, Enter try a failed job again.
 The other modules: Logging (g), Library (l), Export bins (e), Logs (v); the admin's Settings
 (s), Key module (k), Zmag manager (z) and Profile Editor (p). Each has its command.
 
@@ -339,7 +338,7 @@ KEYS
   job card: ↑↓ project, e change it (producer key only), r refresh
   ingest: n new temp project (name + frame rate; resolution, GOP, notes optional),
           r rescan, p pull, o Prepare, c Clean, l log; in 3 Project (or its list):
-          e edit, Del delete a local temp that has no mags (delete asks first)
+          e edit, x delete a local temp that has no mags (delete asks first)
   both: y sync pending mags, d show / hide details (paths, UUIDs, device names)
   while a pull runs: x or Ctrl-C aborts it
 
@@ -435,9 +434,9 @@ magvault staging — local staging (client)
 
 Lists the mags in local staging: pending (waiting for the server; staging is the only
 copy besides the card), or on the server (kept until a second backup exists). Autoclean
-removes a staged mag once two backups exist (server + field set); `staging_autoclean: no`
-in magvault.conf turns that off. `clean` removes by hand: every mag with two backups, or
-one named mag that the server has confirmed (asks first). A pending mag is never removed.
+removes a staged mag once two backups exist (server + field set). `clean` removes by hand:
+every mag with two backups, or one named mag that the server has confirmed (asks first).
+A pending mag is never removed.
 
 USAGE
   magvault staging
@@ -507,8 +506,8 @@ pub(super) const BINS: &str = "\
 magvault bins — the exports under bins/ (server)
 
 What Export bins shows; exports are made in the Library. An export being built is hidden.
-Status: warm, cold (a mag comes back from a zmag first), copying, done, failed; changed (a
-copied mag is missing or has other files) and removed (its folder was deleted).
+Status: waiting, cold (a mag comes back from a zmag first), copying, done, failed; changed
+(a copied mag is missing or has other files) and removed (its folder was deleted).
 
 USAGE
   magvault bins [list]            each export: name, project, card date, status, mag counts
@@ -578,7 +577,7 @@ name or UUID. move, copy and remove are the server admin's; a mag whose last pro
 goes returns to Unassigned, and a closed project keeps its mags and takes none.
 
 USAGE
-  magvault mags [list] [--project <p>]    each mag: state (warm, cold, hot & cold, pulling, missing)
+  magvault mags [list] [--project <p>]    each mag: state (warm, cold, warm & cold, pulling, missing)
   magvault mags show <mag>                its frame rates, its clips and their 320p
   magvault mags search <word>...          words ANDed over logging, names, camera, location
   magvault mags move <mag>... --project <from> --into <project>

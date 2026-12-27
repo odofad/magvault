@@ -5,7 +5,6 @@ use super::*;
 use crate::tui::forms::ReqField;
 use crate::tui::nav;
 
-pub mod tozmag;
 pub mod view;
 
 impl App {
@@ -21,7 +20,6 @@ impl App {
                 None
             }
             KeyCode::Char('r') => Some(Action::Refresh),
-            KeyCode::Char('z') => self.send_to_zmag(),
             KeyCode::Char('l') => self.open_lists(),
             KeyCode::Char('n') => {
                 if !self.busy() {

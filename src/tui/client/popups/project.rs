@@ -5,6 +5,7 @@
 use super::*;
 use crate::client::temps::{Known, Lock};
 use crate::tui::forms::ReqField;
+use crate::tui::widgets::{dim, key_words, warn};
 
 impl App {
     pub(super) fn project_form_key(&mut self, mut f: ProjectForm, k: KeyEvent) -> Option<Action> {
@@ -68,7 +69,7 @@ impl App {
     /// `e`: edit a local temp project (only while it has no mags).
     pub(in crate::tui::client) fn edit_project(&mut self, k: Option<Known>) {
         let Some(k) = k else {
-            self.popup = Some(Popup::Message(vec!["Pick a project first (Enter in 3 Project).".into()]));
+            self.popup = Some(Popup::Message(vec!["Pick a project first (Enter in Project).".into()]));
             return;
         };
         if let Some(why) = k.lock.why() {
@@ -88,10 +89,10 @@ impl App {
         }));
     }
 
-    /// Delete key: delete a local temp project (asks first).
+    /// `x`: delete a local temp project (asks first).
     pub(in crate::tui::client) fn delete_project(&mut self, k: Option<Known>) {
         let Some(k) = k else {
-            self.popup = Some(Popup::Message(vec!["Pick a project first (Enter in 3 Project).".into()]));
+            self.popup = Some(Popup::Message(vec!["Pick a project first (Enter in Project).".into()]));
             return;
         };
         match k.lock.why() {
@@ -167,7 +168,7 @@ pub(super) fn form_panel(fm: &ProjectForm) -> Panel {
         l.push(Line::raw(""));
     }
     l.push(Line::styled("  Name and frame rate required · 24 25 30 50 60 · 4K HD SD · intra, long-GOP", dim()));
-    l.push(Line::styled("  ↑↓ row · type on Name / Notes · ←→ change a list · Enter save · Esc cancel", dim()));
+    l.push(key_words("  ↑↓ row · type on Name / Notes · ←→ change a list · Enter save · Esc cancel"));
     (title.into(), l, 84)
 }
 
@@ -222,7 +223,7 @@ mod tests {
             "{:?}",
             app.popup
         );
-        press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Delete)]);
+        press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Char('x'))]);
         assert!(matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains("cannot be deleted")));
         press(&mut app, &[key(KeyCode::Esc)]);
         // A local temp: e edits (prefilled), Delete asks first.
@@ -244,17 +245,17 @@ mod tests {
         // In the dropdown: (T), requirements, local.
         press(&mut app, &[key(KeyCode::Enter)]);
         assert!(
-            matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "Night 2 (T)  · requires 25 fps  · local (e edit, Del delete)"),
+            matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "Night 2 (T)  · requires 25 fps  · local (e edit, x delete)"),
             "{:?}",
             app.popup
         );
         press(&mut app, &[key(KeyCode::Esc)]);
-        press(&mut app, &[key(KeyCode::Delete)]);
+        press(&mut app, &[key(KeyCode::Char('x'))]);
         assert!(matches!(&app.popup, Some(Popup::DeleteTemp { .. })));
         assert!(screen(&app, 150, 42, "delete-temp").contains("Delete temp project Night 2 (T)?"));
         assert!(press(&mut app, &[ch('n')]).is_empty(), "anything but y keeps it");
         assert!(app.popup.is_none() && app.project.is_some());
-        let acts = press(&mut app, &[key(KeyCode::Delete), ch('y')]);
+        let acts = press(&mut app, &[key(KeyCode::Char('x')), ch('y')]);
         assert!(matches!(acts.as_slice(), [Action::DeleteTemp { id }] if id == TEMP_ID));
         app.temp_deleted(Ok(saved("Night 2", fps25, "")));
         assert!(app.project.is_none() && app.snap.projects.len() == 1);
@@ -270,7 +271,7 @@ mod tests {
                 "{want}: {:?}",
                 app.popup
             );
-            press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Delete)]);
+            press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Char('x'))]);
             assert!(matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains(want)));
             press(&mut app, &[key(KeyCode::Esc)]);
         }
@@ -343,7 +344,7 @@ mod tests {
         let sc = screen(&app, 150, 42, "temp-project-chosen");
         assert!(
             crate::tui::testing::row_has(&sc, "Project    Night (T)")
-                && sc.contains("Temp · local · e edit · Del delete"),
+                && sc.contains("Temp · local · e edit · x delete"),
             "{sc}"
         );
     }

@@ -49,7 +49,7 @@ Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the 
 │ Cold pull requests  1 pending: 20250412_55d0aa → Bamba_Cutaways (zmag-03 remote, dock needed)                                                      │
 │                                                                                                                                                    │
 └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- Tab pane · ↑↓ move · ←→ zmag · c copy · f project · a auto-backup · n new zmag · s snapshots · p health · Esc dashboard
+ Tab pane · ↑↓ move · ←→ zmag · c copy · f project · n new zmag · s snapshots · p health · Esc dashboard
 ```
 
 ## Main two-pane view, 120x36 (minimum)
@@ -90,7 +90,7 @@ Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the 
 │ Cold pull requests  1 pending: 20250412_55d0aa → Bamba_Cutaways (zmag-03 remote, dock needed)                        │
 │                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- Tab · ↑↓ · ←→ · c copy · a auto · n new · s snaps · p health · Esc dash
+ Tab · ↑↓ · ←→ · c copy · n new · s snaps · p health · Esc dash
 ```
 
 ## Snapshots (`s`), 150x42
@@ -137,7 +137,7 @@ Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the 
 │                            │║ Held snapshots cannot be destroyed until released.                                                                   ║
 │                            │║                                                                                                                      ║
 └────────────────────────────┘╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
- ↑↓ move · h hold/release · d destroy · m mag · z zmag · Tab pane · Esc back to zmag manager
+ ↑↓ move · h hold/release · x destroy · m mag · z zmag · Tab pane · Esc back to zmag manager
 ```
 
 ## Snapshots (`s`), 120x36 (minimum)
@@ -178,7 +178,7 @@ Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the 
 │                        │║ Held snapshots cannot be destroyed until released.                                         ║
 │                        │║                                                                                            ║
 └────────────────────────┘╚════════════════════════════════════════════════════════════════════════════════════════════╝
- ↑↓ move · h hold/release · d destroy · m mag · z zmag · Tab pane · Esc back to zmag manager
+ ↑↓ move · h hold/release · x destroy · m mag · z zmag · Tab pane · Esc back to zmag manager
 ```
 
 ## Pool / drive health (`p`), 150x42
@@ -282,8 +282,8 @@ Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the 
 ║ [x] sdl     ST4000VN006      4.0 TB   raw, unused                           ║│   recordsize=1M                                                     │
 ║ [ ] sdm     WD40EFAX         4.0 TB   raw, unused                           ║│   compression=lz4                                                   │
 ║ [ ] sdn     USB flash        64 GB    raw, unused                           ║│   atime=off                                                         │
-║                                                                             ║│   magvault:type=zmag                                                │
-║ 4 marked (2 to 12)                                                          ║│                                                                     │
+║                                                                             ║│   primarycache=metadata                                             │
+║ 4 marked (2 to 12)                                                          ║│   magvault:type=zmag                                                │
 ║                                                                             ║│ [!] Drives ZA1 (sdi), ZA2 (sdj), ZA3 (sdk) and ZA4                  │
 ║ Space mark / unmark                                                         ║│ (sdl) will be erased.                                               │
 ║ Only drives with no pool and no partitions are listed.                      ║│ This cannot be undone.                                              │
@@ -329,8 +329,8 @@ Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the 
 ║ [x] sdl     ST4000VN006      4.0 TB   raw, unused          ║│   recordsize=1M                                        │
 ║ [ ] sdm     WD40EFAX         4.0 TB   raw, unused          ║│   compression=lz4                                      │
 ║ [ ] sdn     USB flash        64 GB    raw, unused          ║│   atime=off                                            │
-║                                                            ║│   magvault:type=zmag                                   │
-║ 4 marked (2 to 12)                                         ║│                                                        │
+║                                                            ║│   primarycache=metadata                                │
+║ 4 marked (2 to 12)                                         ║│   magvault:type=zmag                                   │
 ║                                                            ║│ [!] Drives ZA1 (sdi), ZA2 (sdj), ZA3 (sdk) and ZA4     │
 ║ Space mark / unmark                                        ║│ (sdl) will be erased.                                  │
 ║ Only drives with no pool and no partitions are listed.     ║│ This cannot be undone.                                 │
@@ -371,7 +371,7 @@ Behaviour source of truth is `PLAN.md` ("Zmag manager"). The module runs on the 
 
 ## Create flow (`n`)
 
-Per `PLAN.md` (D33): list the available raw drives, mark 2 to 12, choose one of the layouts allowed for that count (`l`; the default first: a mirror of 2, raidz1 of 3, raidz2 from 4), confirm the auto-generated name (`zmag-NN`) and the fixed properties (`recordsize=1M`, `compression=lz4`, `atime=off`, `magvault:type=zmag`), enter the sudo password, create and mount the pool. The new zmag then appears in the zmag contents pane. Only drives with no pool and no partitions are listed, and pools that are not zmags are never touched.
+Per `PLAN.md` (D33): list the available raw drives, mark 2 to 12, choose one of the layouts allowed for that count (`l`; the default first: a mirror of 2, raidz1 of 3, raidz2 from 4), confirm the auto-generated name (`zmag-NN`) and the fixed properties (`recordsize=1M`, `compression=lz4`, `atime=off`, `primarycache=metadata`, `magvault:type=zmag`), enter the sudo password, create and mount the pool. The new zmag then appears in the zmag contents pane. Only drives with no pool and no partitions are listed, and pools that are not zmags are never touched.
 
 ## Secondary screens
 
@@ -389,7 +389,6 @@ Opened by key from the main view. `Esc` returns to the main two-pane view (not t
 | `Left` / `Right` | Switch zmag |
 | `c` | Copy selected mag to selected zmag |
 | `f` | Cycle project filter |
-| `a` | Toggle / trigger auto-backup |
 | `n` | New zmag from four raw drives |
 | `s` | Snapshots screen |
 | `p` | Pool / drive health screen |
@@ -409,15 +408,15 @@ Opened by key from the main view. `Esc` returns to the main two-pane view (not t
 - **Header and footer** are the server TUI's own (`MAGVAULT · server · Zmag manager · two-pane · <user> · admin … server running`); the zmags are the tab strip in pane 2, not the header.
 - **Copies column**: complete placements; a column per zmag as room allows (three at 150x42, two at 120x36): `●` copy, `…` copying, `✗` failed, `·` none. 0 or 1 copies in amber, 2+ in green. At 120 the note reads "copies = zmags holding it; 0 or 1 in amber."
 - **Tabs**: every local zmag pool, then every zmag the database knows that is not here: a remote station's (`remote station <name> · status only`) or a local one not plugged in (`not plugged in · last seen <date>`). `c` refuses both. Remote stations themselves are Phase 6; today a zmag is remote only by its database row.
-- **Operations strip**: five lines: auto-backup, the copy running (or "No copy running." and the last finished copy, with its error when it failed), its bar with percent and bytes, the queue per zmag ("waits until it is mounted" for one that is not), and the oldest cold pull that waits: the mag, who asked, the zmag to dock ("and N more"; `u` lists them all). serve does the copies: `c` and `a` are requests (`zmag-copy`, `zmag-auto`).
-- **Copy**: rsync of `<mags>/<folder>/` into `<zmag>/mags/<folder>/`, then every file is checked against the SHA-256 stored at ingest; only then is the placement complete. Auto-backup (`zmag_auto_backup: on|off` in magvault.conf) skips a mag whose copy to that zmag failed (retry with `c`) and one larger than the space left.
+- **Operations strip**: five lines: that every mounted zmag fills by itself, the copy running (or "No copy running." and the last finished copy, with its error when it failed), its bar with percent and bytes, the queue per zmag ("waits until it is mounted" for one that is not), and the oldest cold pull that waits: the mag, who asked, the zmag to dock ("and N more"; `u` lists them all). serve does the copies: `c` is a request (`zmag-copy`).
+- **Copy**: rsync of `<mags>/<folder>/` into `<zmag>/mags/<folder>/`, then every file is checked against the SHA-256 stored at ingest; only then is the placement complete. Auto-backup (always on, PLAN.md D63) skips a mag whose copy to that zmag failed (retry with `c`) and one larger than the space left.
 - **Snapshots**: `m` lists, for the mag selected in the main view, the snapshots taken since its copy on each zmag holding it (mags are folders on a zmag, not datasets). Magvault does not take snapshots in this pass; the screen lists, holds (tag `magvault`), releases and destroys the ones there are. Hold and release ask for the sudo password too (root only, like destroy). `r` reads again.
 - **Sizes**: a zmag's size is what it can hold (its top dataset's used + available, as `zfs list`), and its use is `used`; the raw `zpool list` size (parity counted) shows only when those cannot be read. Drives are named `sdX` on screen (`zpool status -L`); the pool itself is created on their `/dev/disk/by-id` paths.
 - **Pool health**: the SMART panel needs root (smartctl), so `m` asks for the sudo password like the other actions. `r` opens a list of raw drives to replace the selected drive with, each with its serial; with two or more nothing is preselected (Enter first says to choose). The helper refuses a new drive SMART calls failing; the screen then has serve remember its serial, and from then on that drive is red, "SMART failing", in `n` and `r`, cannot be marked, and the cursor skips it. The "not listed" lines wrap so their reason shows whole. Copies queued in the same second run in the order queued. A disk whose only children are empty partitions is named under the list (`n` too) as not listed, with why. Remote or unplugged zmags: "not managed here" and no actions. A multipath drive is named `dm-N` (as `zpool status -L` names it) with "multipath (sdm sdo)" beside it; a path that is down (its SCSI device not running) or gone turns it amber, "multipath (sdm offline, sdo) · 1 of 2 paths up", with a `[!]` line, and serve logs a WARN (INFO when back); its SMART is read through its first path, as smartctl cannot read the map. A SAS drive's panel shows its vendor and product as the model, the current drive temperature, the accumulated power-on hours, its grown defects in the reallocated row and "none on SAS" for pending sectors (SAS has no such count).
 - **New zmag**: the role (primary / backup, PLAN.md: chosen at creation) is a row of the Confirm pane, `←→` (or Space there). The pool is created with `ashift=12`, the fixed properties and `magvault:role=<role>`, mounted at `/mnt/zmags/<name>` and handed to the calling user with `mags/`; serve then lists it and writes its manifest (`magvault-zmag.txt`). The name is the next free `zmag-NN` over the pools here and the database's zmags.
 - **Sudo**: every root action asks for the password in a popup (dots; Enter runs, Esc / Ctrl-C cancels, nothing is run), unless Magvault runs as root. A refusal shows the helper's own messages in a notice; each action is logged under `zmag` with the account.
 - **Eject and import**: `x` ejects the selected zmag (`zpool export`, password; refused while a copy, pull or check uses it); `i` imports every `zmag-NN` pool on the attached drives (password), each by its id on by-id paths, and exports again one without `magvault:type=zmag`. The status line says per pool what happened.
-- **Evict and the recycle bin**: `e` evicts the selected mag once it has copies on two different zmags (no re-check). It leaves the mag list and shows as `hot & cold` in the contents pane and in `b`, the recycle bin: size, the zmags holding it, Space / `a` to mark, `u` back online, `d` clear after a typed `yes` (only the server's working copy is deleted). serve moves the folder aside at once (`.clearing-<folder>`), then the sudo password lets the helper delete its files, which belong to the client account; if the password is not given then, the bin says what waits and `x` there deletes it.
+- **Evict and the recycle bin**: `e` evicts the selected mag once it has copies on two different zmags (no re-check). It leaves the mag list and shows as `warm & cold` in the contents pane and in `b`, the recycle bin: size, the zmags holding it, Space / `a` to mark, `u` back online, `d` clear after a typed `yes` (only the server's working copy is deleted). serve moves the folder aside at once (`.clearing-<folder>`), then the sudo password lets the helper delete its files, which belong to the client account; if the password is not given then, the bin says what waits and `x` there deletes it.
 - **Copies that count**: only complete ones. A copy becomes suspect (✗ with its reason) when its folder is missing from its mounted zmag, when the pool is created again under a known name, or when its zmag is forgotten, or when a cold pull or a check finds it damaged. `v` checks the selected copy again, `V` every copy on the zmag (again: stops those still to come); the contents pane says `check waits` and the operations strip how many are to go. Forgetting is `x` on a zmag not plugged in, its name typed; the tab then says "forgotten · its copies do not count".
 - **Cold pull**: `u` lists the mags asked back: who asked (an export, or a program with the right, D36), what each waits for, since when, a program's reason; `x` cancels one after a question. serve's worker completes a cold-pull request when the mag is online or still on disk, copies it back when a zmag holding it is mounted, and otherwise marks it `dock_needed` naming that zmag (the operations strip and the Dashboard show it). A copy that fails its check leaves the mag cold and the request failed.
 - **Not built yet**: remote stations, the media copy into an export bin (Library, Phase 3), the client view, a CLI (gap G13 in `docs/tui-cli-parity.md`).

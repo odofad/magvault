@@ -459,7 +459,7 @@ These items need **no code change**; PLAN should follow the code:
 
 ## 14. Before Phase 1 closes (the gate)
 
-1. Hardware retest of `2d8f940` on rafiki:
+1. Hardware retest of `2d8f940` on the field client:
    - unmounted set ("set not mounted", no Prepare);
    - already dumped (`--yes` refuses, TUI popup, one `--force`);
    - ffprobe found in a non-interactive session;

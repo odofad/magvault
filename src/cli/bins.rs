@@ -59,7 +59,7 @@ fn list_lines(list: &[Bin]) -> Vec<String> {
     out
 }
 
-/// `2 warm · 1 cold`, or that the card has no mags.
+/// `2 waiting · 1 cold`, or that the card has no mags.
 fn counts(b: &Bin) -> String {
     let c: Vec<String> = b.counts().iter().filter(|(_, n)| *n > 0).map(|(s, n)| format!("{n} {s}")).collect();
     if c.is_empty() {
@@ -132,7 +132,7 @@ mod tests {
         let l = list_lines(&list);
         assert_eq!(l.len(), 3, "{l:?}");
         assert!(
-            l[1].starts_with("Cuts ") && l[1].contains("Bamba") && l[1].contains("2026-11-22  warm     1 warm"),
+            l[1].starts_with("Cuts ") && l[1].contains("Bamba") && l[1].contains("2026-11-22  waiting  1 waiting"),
             "{l:?}"
         );
         assert!(l[2].starts_with("Loose ") && l[2].contains("no card") && l[2].contains("no exportcard.txt"), "{l:?}");
@@ -144,7 +144,7 @@ mod tests {
         );
         assert!(shown.contains("on disk\n  bins/Cuts/"), "{shown}");
         assert!(
-            shown.contains(&format!("  2026_12_01_Bamba_FS5_Mag01  warm  {}", testkit::folder(M))),
+            shown.contains(&format!("  2026_12_01_Bamba_FS5_Mag01  waiting  {}", testkit::folder(M))),
             "the mag by its name, as the screen (D1)\n{shown}"
         );
         assert!(show_lines(find(&list, "Loose").unwrap()).join("\n").contains("PROBLEM  no exportcard.txt"));

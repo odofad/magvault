@@ -3,16 +3,16 @@
 
 use super::{App, Popup, Screen, MIN_H, MIN_W};
 use crate::encoder::queue::JobStatus;
-use crate::tui::widgets::{dim, good, pane, popup_frame, sel, warn};
+use crate::tui::widgets::{good, key_words, next_keys, pane, popup_frame, sel, show_keys, warn};
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 
 /// serve's state as the screens say it: "server running", "server not running: …". The
 /// gate keeps sending "serve alive" / "serve down: …" (clients read those words); "serve"
-/// read like a typo of "server" (serval close-out a6e31e8, finding 10).
+/// read like a typo of "server".
 pub(super) fn server_state(st: Option<&crate::gate::ServeState>) -> String {
     use crate::gate::ServeState;
     match st {
@@ -34,21 +34,11 @@ fn serve_style(app: &App) -> Style {
 
 pub(super) fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
     let who = if app.producer { format!("{} · producer", app.user) } else { format!("{} · admin", app.user) };
-    let left = format!(" MAGVAULT  ·  server  ·  {title}  ·  {who}");
     let st = server_state(app.data.serve.as_ref());
-    let pad = (area.width as usize).saturating_sub(left.chars().count() + st.chars().count() + 1);
-    let style = serve_style(app);
-    f.render_widget(
-        Paragraph::new(Line::from(vec![
-            Span::styled(left, Style::default().add_modifier(Modifier::BOLD)),
-            Span::raw(" ".repeat(pad)),
-            Span::styled(st, style),
-        ])),
-        area,
-    );
+    crate::tui::widgets::header(f, area, &format!("server  ·  {title}  ·  {who}"), (&st, serve_style(app)));
 }
 
-pub(super) fn footer(f: &mut Frame, area: Rect, app: &App, keys: &str) {
+pub(super) fn footer(f: &mut Frame, area: Rect, app: &App) {
     let line = match (&app.requests.batch, &app.status) {
         // A key refused while waiting (status is cleared when requests are sent): say both.
         (Some(p), Some(n)) if !n.ok() => {
@@ -62,7 +52,7 @@ pub(super) fn footer(f: &mut Frame, area: Rect, app: &App, keys: &str) {
             format!(" {}", crate::util::fit_line(&n.text, area.width.saturating_sub(1) as usize)),
             n.style(),
         ),
-        _ => Line::styled(keys.to_string(), dim()),
+        (None, None) => Line::raw(""),
     };
     f.render_widget(Paragraph::new(line), area);
 }
@@ -87,8 +77,8 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Dashboard => {
             header(f, head, "Dashboard", app);
             dashboard(f, body, app);
-            f.render_widget(Paragraph::new(Line::styled(dashboard_keys(app, keys.width), dim())), keys);
-            footer(f, foot, app, "");
+            show_keys(f, keys, &dashboard_keys(app));
+            footer(f, foot, app);
         }
         Screen::Encoder => super::encoder::view::screen(f, [head, body, keys, foot], app),
         Screen::Projects => super::project_manager::view::screen(f, [head, body, keys, foot], app),
@@ -109,15 +99,10 @@ pub fn draw(f: &mut Frame, app: &App) {
 /// The dashboard's keys line, from [`MODULES`] (the producer has no admin modules).
 /// The Dashboard's keys line: each module's letter and name when the line fits `width`;
 /// else the shared keys only, since the Modules pane lists every module with its letter.
-pub(super) fn dashboard_keys(app: &App, width: u16) -> String {
-    let modules: Vec<String> = app.menu().iter().map(|m| format!("{} {}", m.key, m.short)).collect();
-    let (help, snaps) = if app.producer { ("F1 help", "") } else { ("F1", "f snapshots · ") };
-    let full = format!(" {} · {snaps}r refresh · d details · {help} · q quit", modules.join(" · "));
-    if full.chars().count() <= width as usize {
-        full
-    } else {
-        format!(" ↑↓ Enter open · a module's letter opens it · {snaps}r refresh · d details · F1 help · q quit")
-    }
+pub(super) fn dashboard_keys(app: &App) -> String {
+    let open = app.menu().get(app.dsel).map(|m| format!("Enter {}", m.name)).unwrap_or_default();
+    let snapshots = if app.producer { "" } else { "f snapshots" };
+    next_keys(&[&open, "↑↓ move", snapshots], "q quit")
 }
 
 /// The Dashboard's help (F1): what it shows and its keys.
@@ -166,7 +151,7 @@ fn dashboard(f: &mut Frame, area: Rect, app: &App) {
         m.push(Line::raw(format!("  {}{}  {}", sel(i == app.dsel), row.key, row.name)));
     }
     m.push(Line::raw(""));
-    m.push(Line::styled("  ↑↓ move · Enter open", dim()));
+    m.push(key_words("  ↑↓ move · Enter open"));
     f.render_widget(Paragraph::new(m).block(pane("Modules", true)), menu);
     let c = &app.data.counts;
     let mut l = vec![
@@ -257,10 +242,9 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             l.extend(text.iter().map(|s| Line::raw(format!("  {s}"))));
             l.push(Line::raw(""));
             l.push(Line::raw("  [ y  Send to serve ]"));
-            l.push(Line::styled("  Esc / n cancels", dim()));
+            l.push(key_words("  Esc / n cancels"));
             ("Confirm".into(), l, 100)
         }
-        Popup::NewJob(nj) => super::encoder::view::new_job_panel(app, nj),
         Popup::Merge { temp, into, sel: s } => {
             let mut l = vec![
                 Line::raw(""),
@@ -271,11 +255,10 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
                 l.push(Line::raw(format!("  {}{}  · requires {}", sel(i == *s), p.name, p.requirements.display())));
             }
             l.push(Line::raw(""));
-            l.push(Line::styled("  ↑↓ pick · Enter next · Esc cancel", dim()));
+            l.push(key_words("  ↑↓ pick · Enter next · Esc cancel"));
             ("Merge temp project".into(), l, 90)
         }
         Popup::Form(fm) => super::project_manager::view::form_panel(fm),
-        Popup::ToZmag(t) => super::project_manager::tozmag::panel(t),
         Popup::Lists(l) => super::lists::panel(l, &app.data),
         Popup::Readers(r) => super::readers::panel(r),
         Popup::Snapshots(s) => super::snapshots::panel(s, crate::time::now_secs()),
@@ -320,7 +303,7 @@ mod tests {
         assert!(s.contains("Help · Dashboard") && s.contains("z   Zmag manager"), "{s}");
         assert!(!s.contains("Real projects are made here only"), "not the Project manager's help\n{s}");
         let s = screen(&super::super::tests::admin(), 150, 42);
-        assert!(s.contains("F1 help · q quit"), "the keys line keeps F1 and q\n{s}");
+        assert!(s.contains("F1 all keys   q quit"), "the keys line keeps F1 and q\n{s}");
     }
 
     #[test]
@@ -331,7 +314,7 @@ mod tests {
         let s = screen(&a, 120, 36);
         assert!(s.contains("Cold pulls   Mag01 asked by program speciesnet: dock zmag-01"), "{s}");
         assert!(s.contains("and 2 more: z, then u"), "{s}");
-        let long = "2026_11_27_ServalTest_A7III_Mag23 asked by program mvtestask: dock zmag-02 or zmag-04";
+        let long = "2026_11_27_FieldTests_A7III_Mag23 asked by program mvtestask: dock zmag-02 or zmag-04";
         a.data.pulls = vec![long.into()];
         let s = screen(&a, 120, 36);
         assert!(s.contains("│               "), "{s}");
@@ -380,7 +363,7 @@ mod tests {
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             assert!(s.contains("▶ m  Project manager"), "{w}x{h}\n{s}");
-            assert!(s.contains("↑↓ move · Enter open"), "{w}x{h}\n{s}");
+            assert!(s.contains("↑↓ move   Enter open"), "{w}x{h}\n{s}");
         }
         assert!(press(&mut a, &[key(KeyCode::Down), key(KeyCode::Down)]).is_empty());
         assert!(screen(&a, 120, 36).contains("▶ l  Library"));

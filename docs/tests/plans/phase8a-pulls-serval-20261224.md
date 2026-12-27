@@ -1,4 +1,4 @@
-# Test plan: programs ask for cold mags on serval (D36, step 6), and the last test's fixes
+# Test plan: programs ask for cold mags on the test server (D36, step 6), and the last test's fixes
 
 A program may ask for a mag that is only on a zmag. serve checks the request, Magvault says
 which zmag to dock, and the mag comes back by itself. A program on the server asks with a
@@ -6,45 +6,45 @@ file in its own folder; a program on another machine asks with its reader key. T
 the reader-keys test (`aa01d1f` to `da0f648`) have not run on hardware yet, so they are
 checked first. This is the last step of D36.
 
-- **Server:** serval (`ssh serval`). **Client and "other machine":** claude_vm. Read `/home/ubuntu/MAGVAULT_SERVAL_BRIEF.md` on claude_vm first; where it and this plan differ, this plan wins. That holds for `magvault zmags import` of the loop zmag too.
-- **Tester:** a Claude bot on claude_vm that runs and checks every step itself.
+- **Server:** The test server (`ssh <test-server>`). **Client and "other machine":** The test client. Read `the test server's brief` on the test client first; where it and this plan differ, this plan wins. That holds for `magvault zmags import` of the loop zmag too.
+- **Tester:** a Claude bot on the test client that runs and checks every step itself.
 - **Commit under test:** the head of `main` (record it; it must include `5091a16`, and the commit "serve answers a request it cannot remove once, not on every pass"). **Before:** `2638d60`.
 - **Report:** `docs/tests/phase8a-pulls-serval-<commit>-<YYYYMMDD>.md`, captures in `docs/tests/assets/<same name>/` (testing guidelines §10, §11), committed to its own branch, `claude/phase8a-pulls-serval-<commit>-<YYYYMMDD>`, not to `main`.
 - **Rules:** every rule in `docs/testing-guidelines.md` §9–§11. No commits to `main` while the test is open.
 
-## What Courage makes ready
+## What the second server makes ready
 
-- The test's own sshd, as in `docs/tests/plans/phase8a-readerkeys-serval-20261224.md`, "The test's own sshd": the unit `mvtest-sshd`, on `127.0.0.1:7022` of serval only, for `magvaultreader` only. The tunnel and the `ssh` options are the ones in that plan.
+- The test's own sshd, as in `docs/tests/plans/phase8a-readerkeys-serval-20261224.md`, "The test's own sshd": the unit `mvtest-sshd`, on `127.0.0.1:7022` of the test server only, for `magvaultreader` only. The tunnel and the `ssh` options are the ones in that plan.
 - Three accounts: `mvtestask` (asks), `mvtestread` (reads, and may not ask) and `mvtestother` (nothing). System accounts, no home, `/usr/sbin/nologin`, in no group but their own.
-- The password buffer on claude_vm.
+- The password buffer on the test client.
 
 If one of these is missing at P00, stop and say so.
 
 ## The password
 
-As in `docs/tests/plans/sudo-serval-20261223.md`, "The password", with no wrong password on purpose. It is `magvault`'s, in the tmux server `pw` on claude_vm (`tmux -L pw`), as in the last test. List buffers only with `-F '#{buffer_name} #{buffer_size}'`. If there is none, stop and ask.
+As in `docs/tests/plans/sudo-serval-20261223.md`, "The password", with no wrong password on purpose. It is `magvault`'s, in the tmux server `pw` on the test client (`tmux -L pw`), as in the last test. List buffers only with `-F '#{buffer_name} #{buffer_size}'`. If there is none, stop and ask.
 
 ## Allowed, and not
 
-**Allowed on serval:**
+**Allowed on the test server:**
 - Magvault's own actions; restarting serve; `kill -9` of serve's main process where P05 says so.
 - What the steps name below `/srv/magvault`, on the test mags only (Mag18 to Mag25, and new ones).
 - zmag-02 through Magvault: copy, eject, import.
-- One loop zmag: at most three sparse files of 3 GB in `/home/serval/mvloops/` (first check that `/home` has 12 GB free), `losetup` on each, and `/etc/magvault/allow-loop-devices`. All three go in P09.
-- `debug: yes` in serval's `/home/magvault/config/magvault.conf`, set back in P09.
+- One loop zmag: at most three sparse files of 3 GB in `/home/<user>/mvloops/` (first check that `/home` has 12 GB free), `losetup` on each, and `/etc/magvault/allow-loop-devices`. All three go in P09.
+- `debug: yes` in the test server's `/home/magvault/config/magvault.conf`, set back in P09.
 
-**Typed by hand as `serval` with `sudo`, and nothing else that writes to ZFS or the database:**
+**Typed by hand as the test server with `sudo`, and nothing else that writes to ZFS or the database:**
 - `zfs set quota=<bytes>` and `quota=none` on `wildraid/magvault/mags` (P04.4) and `wildraid/magvault/bins` (P02.1). `zfs list` and `zfs get` are fine.
 - Once, in P06.2, as `magvault`: `sqlite3 <database> "UPDATE cold_pull_requests SET created_at = '2026-12-01T00:00:00Z' WHERE id = '<id>'"`, for the one test request named there. Seven days cannot be waited for.
 
 **Not touched:**
-- serval's own sshd: `/etc/ssh/`, `ssh.service`, `~magvaultclient/.ssh/authorized_keys`. The files in `/run/mvtest-sshd/` are Courage's: read, not changed.
+- The test server's own sshd: `/etc/ssh/`, `ssh.service`, `~magvaultclient/.ssh/authorized_keys`. The files in `/run/mvtest-sshd/` are the second server's: read, not changed.
 - The rest of the host OS: packages, network, WireGuard, firewall, `/etc/sudoers.d/`, `/etc/multipath.conf`, other services and accounts. Nothing is installed.
 - The pool `wildraid`, its drives and its datasets outside `wildraid/magvault`. No `zpool` command at all.
 - Every real drive but zmag-02's, and those only through Magvault. The new zmag is made from the loop devices only: check each name twice.
-- The snapshots `golden`, `before-destructive` and `db@pre-…`; `/home/magvault/backup-*`; elever, dora and the production hosts.
+- The snapshots `golden`, `before-destructive` and `db@pre-…`; `/home/magvault/backup-*`; the alpha server, test machine A and the production hosts.
 
-**Keys:** test keys are made in a scratch folder of claude_vm (0700, not in `/tmp`, which is small) and deleted at the end. No private key goes into a report, a capture or a chat.
+**Keys:** test keys are made in a scratch folder of the test client (0700, not in `/tmp`, which is small) and deleted at the end. No private key goes into a report, a capture or a chat.
 
 ## Stop at once if
 
@@ -66,7 +66,7 @@ Record the state and report. Do not repair by hand. Any other FAIL is recorded a
 4. `systemctl is-active mvtest-sshd ssh`; 7022 on 127.0.0.1 only.
 
 ### P01 Build and install
-Build; install `magvault` and `magvault-helper` on serval, `magvault` on claude_vm, the same build, owned by root and 0755. Restart serve. Record the sha256s. No new WARN or ERROR; the health file is `ok` after two minutes. The client on claude_vm syncs one small card (**N1**); before it is ingested, give one of its clips or side files a name with a space and an odd character (`Clip 01 (a) é.MP4`), on a copy of the card. Its commit is clean.
+Build; install `magvault` and `magvault-helper` on the test server, `magvault` on the test client, the same build, owned by root and 0755. Restart serve. Record the sha256s. No new WARN or ERROR; the health file is `ok` after two minutes. The client on the test client syncs one small card (**N1**); before it is ingested, give one of its clips or side files a name with a space and an odd character (`Clip 01 (a) é.MP4`), on a copy of the card. Its commit is clean.
 
 ### P02 The reader-keys test's fixes
 1. **A failed export says why:** `quota` on `wildraid/magvault/bins`: `used` + 50 MB. Export a larger mag to `P02-Full`. The Library's details, the card, `magvault bins show` and `magvault exports show` all give the reason, and the card says it failed, not "being built". `quota=none`; add the mag again: done.
@@ -79,7 +79,7 @@ Build; install `magvault` and `magvault-helper` on serval, `magvault` on claude_
 8. A mag with a closed `.magvault/`: without `--exclude` the copy ends with 23 and a hint; with the SOP's command it ends with 0. Every SHA-256 is right.
 9. **N1** with its odd name is copied, and a single file of it by name. The SHA-256s are the catalogue's.
 10. **Debug:** `debug: yes` in magvault.conf, restart serve. A copy of `catalogue/` and one of `events/` (a key with `events`) are in the log now. Leave debug on to the end.
-11. **A stalled copy:** a key **slow** (`mags`). Start a copy of a large mag (200 MB or more), and stop the rsync on claude_vm in the middle (`kill -STOP`, of rsync, not of ssh). Go on with the next steps. After a little over 30 minutes the copy is ended on serval: no `rsync` of `magvaultreader` is left, the key is free, and the log says so. Then `kill -9` the stopped one. Record the times.
+11. **A stalled copy:** a key **slow** (`mags`). Start a copy of a large mag (200 MB or more), and stop the rsync on the test client in the middle (`kill -STOP`, of rsync, not of ssh). Go on with the next steps. After a little over 30 minutes the copy is ended on the test server: no `rsync` of `magvaultreader` is left, the key is free, and the log says so. Then `kill -9` the stopped one. Record the times.
 12. Revoke a key that copied something: its folder in `inbox/.reader-keys/` is gone within a few seconds.
 
 ### P03 Cold mags
@@ -128,9 +128,9 @@ Give `mvtestask` the right again. Record what each one sees, and the log. Compar
 2. `docs/sop/read-access.md`, `docs/sop/reader-keys.md` and `docs/app-access.md` §10b against what happened.
 
 ### P09 End state
-1. Every mag back online. Eject and forget **L** (`magvault zmags eject`, `forget`), `losetup -d` its loops after checking each one's file, delete `/home/serval/mvloops/` and `/etc/magvault/allow-loop-devices`. The health file is `ok`: a forgotten zmag is no problem. zmag-02 is ONLINE.
+1. Every mag back online. Eject and forget **L** (`magvault zmags eject`, `forget`), `losetup -d` its loops after checking each one's file, delete `/home/<user>/mvloops/` and `/etc/magvault/allow-loop-devices`. The health file is `ok`: a forgotten zmag is no problem. zmag-02 is ONLINE.
 2. Revoke every test key. `magvault readers remove` for `mvtestask`, `mvtestread` and `magvaultreader`. `inbox/` and `answers/` have nothing of theirs left; `inbox/.reader-keys/` is empty.
 3. `debug` as it was, serve restarted. The quotas are `none`; `snapshots.conf` is 0644; no `.mvtest-…` folder and no `.pull-…` is left.
 4. As in P00.2 and P00.3: every mag of P00 is there, `reconcile --all --verify-hashes` is clean, the files of P00.3 are the same.
 5. Close the tunnel. Delete the scratch folder with the keys.
-6. The report (§10): status line, rules kept, a PASS / FAIL / SKIPPED table per step, evidence, the screen review (§11), numbered findings with a suggested fix, sha256s, the backup location. Search the report and every capture for the password, for secrets and for `PRIVATE KEY`, and say so. No names of people. Say at the end that Courage may stop `mvtest-sshd` and remove the three accounts.
+6. The report (§10): status line, rules kept, a PASS / FAIL / SKIPPED table per step, evidence, the screen review (§11), numbered findings with a suggested fix, sha256s, the backup location. Search the report and every capture for the password, for secrets and for `PRIVATE KEY`, and say so. No names of people. Say at the end that the second server may stop `mvtest-sshd` and remove the three accounts.

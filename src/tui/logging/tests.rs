@@ -144,12 +144,15 @@ fn a_mag_is_let_go_while_its_first_value_is_still_on_its_way() {
 #[test]
 fn the_whole_reason_of_a_refusal_shows() {
     let mut a = logging();
-    let why = "not saved: the mag is being logged by magvault, until 2026-12-26 01:33 UTC at the latest; a note can \
+    let why = "not saved: the mag is being logged by magvault, until 26 Dec 2026 03:33 at the latest; a note can \
                be added all the same (20261127_Olduvai-Gorge_FS7_video_3cc5b09f-126b-4339-a10d-83a1eb7a0970)";
     a.log.save = SaveState::Failed(why.into());
     for s in both(&a) {
         assert!(
-            s.contains("until 2026-12-26 01:33") && s.contains("added all the same") && s.contains("Player"),
+            s.contains("until 26 Dec 2026 ")
+                && s.contains(" 03:33 at the latest")
+                && s.contains("added all the same")
+                && s.contains("Player"),
             "{s}"
         );
         assert!(!s.contains("↓ to this"), "{s}");

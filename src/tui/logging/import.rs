@@ -7,13 +7,12 @@ use crate::cliplog::Value;
 use crate::imports::apply::Shown;
 use crate::imports::{file, Import, Offer, SURE};
 use crate::projects::Request;
-use crate::time::DisplayStyle;
 use crate::tui::nav;
-use crate::tui::widgets::{dim, popup_frame, sel};
+use crate::tui::widgets::{bold, dim, popup_frame, sel};
 use crate::util::cut;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Style;
 use ratatui::text::Line;
 use ratatui::Frame;
 use std::collections::BTreeSet;
@@ -194,7 +193,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, l: &Logbook) {
     let values: usize = taken.iter().map(|g| g.offers.len()).sum();
     let width = area.width.saturating_sub(16).min(112);
     let w = width.saturating_sub(4) as usize;
-    let at = crate::time::parse_iso(&i.created).map_or_else(|| i.created.clone(), |t| DisplayStyle::default().when(t));
+    let at = crate::time::stored_when(&i.created);
     let mut lines = vec![
         Line::raw(format!("{} · created {at}", i.said())),
         Line::raw(format!(
@@ -218,7 +217,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, l: &Logbook) {
         let file = g.rel.rsplit('/').next().unwrap_or(g.rel);
         let text = format!("{}{tick} Clip_{:03}  {:<26}{adds}", sel(n == p.sel), g.number, cut(file, 25));
         let style = match (n == p.sel, g.kept && !g.offers.is_empty()) {
-            (true, _) => Style::default().add_modifier(Modifier::BOLD),
+            (true, _) => bold(),
             (false, true) => Style::default(),
             (false, false) => dim(),
         };

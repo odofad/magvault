@@ -417,8 +417,7 @@ impl JobRun<'_> {
                 ClipEnd::Failed(e) if device_failed(&e) => return Err(e),
                 ClipEnd::Failed(e) => {
                     self.tools.no_gpu_decode.insert(clip.format.clone());
-                    // A fixed limit of the card, said once while serve runs (serval retest
-                    // 5a74744, finding 1): not a fault.
+                    // A fixed limit of the card, said once while serve runs: not a fault.
                     self.log.info(
                         "encoder",
                         &format!(

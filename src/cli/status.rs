@@ -160,25 +160,25 @@ mod tests {
 
     #[test]
     fn the_client_says_the_server_this_keys_role_and_what_waits() {
-        let up = Server::Ready("magvaultclient@courage".into());
+        let up = Server::Ready("magvaultclient@archive".into());
         assert_eq!(
             client_lines(&up, &Role::Answered(true), 1, &[("FIELD-A".into(), 2)]),
             [
-                "server   ready (magvaultclient@courage): uploads are verified and committed",
+                "server   ready (magvaultclient@archive): uploads are verified and committed",
                 "role     producer key: may change the Job card",
                 "pending  3 mag(s) wait for the server: 1 in local staging, 2 on field set FIELD-A",
             ]
         );
-        let down = Server::CommitterDown("magvaultclient@courage".into(), "serve down: not running".into());
+        let down = Server::CommitterDown("magvaultclient@archive".into(), "serve down: not running".into());
         let l = client_lines(&down, &Role::Answered(false), 0, &[]);
-        assert_eq!(l[0], "server   server up, committer down (magvaultclient@courage): the server answers but does not commit; serve down: not running");
+        assert_eq!(l[0], "server   server up, committer down (magvaultclient@archive): the server answers but does not commit; serve down: not running");
         assert_eq!(
             l[1..],
             ["role     operator key: the Job card is read-only", "pending  none: every mag is on the server"]
         );
-        let off = Server::Offline("magvaultclient@courage".into(), "ssh: connection refused".into());
+        let off = Server::Offline("magvaultclient@archive".into(), "ssh: connection refused".into());
         let l = client_lines(&off, &Role::LastKnown(true), 0, &[]);
-        assert_eq!(l[0], "server   offline (magvaultclient@courage): mags wait locally; ssh: connection refused");
+        assert_eq!(l[0], "server   offline (magvaultclient@archive): mags wait locally; ssh: connection refused");
         assert_eq!(l[1], "role     producer key: may change the Job card (last known)");
         let l = client_lines(&Server::NotConfigured, &Role::Unknown, 0, &[]);
         assert_eq!(

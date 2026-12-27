@@ -4,7 +4,9 @@
 use super::super::view::Panel;
 use super::super::view::{footer, header};
 use super::super::*;
+use crate::mag::shown;
 use crate::tui::forms::ReqField;
+use crate::tui::widgets::{bold, key_words, next_keys, show_keys};
 
 fn group(p: &Project) -> &'static str {
     match (p.open, p.kind) {
@@ -26,13 +28,13 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
             if !l.is_empty() {
                 l.push(Line::raw(""));
             }
-            l.push(Line::styled(format!(" {g}"), Style::default().add_modifier(Modifier::BOLD)));
+            l.push(Line::styled(format!(" {g}"), bold()));
             last = g;
         }
         if i == app.sel {
             sel_line = l.len();
         }
-        let mark = if i == app.sel { "▶ " } else { "  " };
+        let mark = crate::tui::widgets::sel(i == app.sel);
         l.push(Line::raw(project_line(p, mark, list.width.saturating_sub(2) as usize)));
     }
     if app.data.projects.is_empty() {
@@ -53,19 +55,20 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
             (Kind::Unassigned, _) => "Unassigned · mags not sorted into a project yet",
         };
         d.push(Line::raw(""));
-        d.push(Line::styled(format!("  {}", p.label()), Style::default().add_modifier(Modifier::BOLD)));
+        d.push(Line::styled(format!("  {}", p.label()), bold()));
         d.push(Line::raw(format!("  Kind       {kind}")));
         d.push(Line::raw(format!("  Requires   {}", p.requirements.display())));
         d.push(Line::raw(format!("  Mags       {}", p.mags)));
         if !p.notes.is_empty() {
             d.push(Line::raw(format!("  Notes      {}", p.notes)));
         }
-        d.push(Line::raw(format!("  Created    {}", p.created_at)));
+        d.push(Line::raw(format!("  Created    {}", crate::time::stored_when(&p.created_at))));
         if !p.approved_by.is_empty() {
             // A merged temp was merged, not approved.
+            let at = crate::time::stored_when(&p.approved_at);
             d.push(Line::raw(match p.merged_into.as_str() {
-                "" => format!("  Approved   {} by {}", p.approved_at, p.approved_by),
-                into => format!("  Merged     {} into {into} by {}", p.approved_at, p.approved_by),
+                "" => format!("  Approved   {at} by {}", p.approved_by),
+                into => format!("  Merged     {at} into {into} by {}", p.approved_by),
             }));
         }
         if app.show_tech {
@@ -120,7 +123,7 @@ fn log_shown(width: u16) -> usize {
 /// The project's latest log lines, newest first; a long line wraps under its own start.
 /// The rest are counted (all of the project's lines) and left to `magvault projects show`.
 fn log_part(d: &mut Vec<Line<'static>>, log: &Log, width: u16) {
-    d.push(Line::styled("  Project log (latest first)", Style::default().add_modifier(Modifier::BOLD)));
+    d.push(Line::styled("  Project log (latest first)", bold()));
     if log.lines.is_empty() {
         d.push(Line::styled("  (nothing logged)", dim()));
     }
@@ -128,7 +131,7 @@ fn log_part(d: &mut Vec<Line<'static>>, log: &Log, width: u16) {
     let shown = log_shown(width).min(log.lines.len());
     for LogLine { at, level, message: msg } in log.lines.iter().rev().take(shown) {
         let st = if level == crate::log::Level::Warn.as_str() { warn() } else { Style::default() };
-        let line = Line::styled(format!("  {}  {level:<4}  {msg}", at.get(..16).unwrap_or(at)), st);
+        let line = Line::styled(format!("  {}  {level:<4}  {msg}", crate::time::stored_when(at)), st);
         d.extend(crate::tui::widgets::wrap_line(&line, inner));
     }
     let more = log.total.max(log.lines.len()).saturating_sub(shown);
@@ -141,27 +144,22 @@ fn log_part(d: &mut Vec<Line<'static>>, log: &Log, width: u16) {
 /// The selected project's mags, read only (PLAN.md D6): name, camera, frame rate, shoot
 /// day, logged count. Sorting them into projects is the Library's.
 fn mag_lines(d: &mut Vec<Line<'static>>, mags: &[super::super::app::ProjectMagRow], width: u16, room: usize) {
-    let bold = Style::default().add_modifier(Modifier::BOLD);
+    let bold = bold();
     d.push(Line::styled(format!("  Mags ({})", mags.len()), bold));
     if mags.is_empty() {
         d.push(Line::styled("  (none)", dim()));
         return;
     }
-    // Inside the borders (2): indent 2, the name, gap 2, camera 10, frame rate 12, day 12,
-    // logged count 7 and the state 6 (`  cold`): the name gets the rest. Each column is cut
-    // to leave a space before the next.
-    let name_w = (width as usize).saturating_sub(2 + 2 + 2 + 10 + 12 + 12 + 7 + 6).clamp(16, 40);
-    // The header took a row; a list longer than the rest ends with how many are left out.
-    let fit = if mags.len() < room { mags.len() } else { room.saturating_sub(2) };
+    // Inside the borders (2): indent 2, the name's columns, gap 2, frame rate 14, logged
+    // count 7, gap 2 and the state 4.
+    let name_w = (width as usize).saturating_sub(2 + 2 + 2 + 14 + 7 + 2 + 4).clamp(24, 48);
+    d.push(Line::styled(format!("  {}  {:<14}{:>7}", shown::heads(name_w), "FPS", "LOGGED"), dim()));
+    // The title and the heads took two rows; a list longer than the rest ends with how many are left out.
+    let fit = if mags.len() + 1 < room { mags.len() } else { room.saturating_sub(3) };
     for m in &mags[..fit] {
         let logged = format!("{}/{}", m.logged, m.clips);
-        let text = format!(
-            "  {:<name_w$}  {:<10}{:<12}{:<12}{logged}",
-            crate::util::cut_name(&m.name, name_w),
-            crate::tui::widgets::cut(&m.camera, 9),
-            crate::tui::widgets::cut(&m.fps, 11),
-            m.shoot_date
-        );
+        let text =
+            format!("  {}  {:<14}{logged:>7}", shown::columns(&m.name, name_w), crate::tui::widgets::cut(&m.fps, 13),);
         if m.state.is_empty() {
             d.push(Line::raw(text));
         } else {
@@ -169,7 +167,7 @@ fn mag_lines(d: &mut Vec<Line<'static>>, mags: &[super::super::app::ProjectMagRo
         }
     }
     if fit < mags.len() {
-        d.push(Line::styled(format!("  … {} more: the Library, or magvault mags --project", mags.len() - fit), dim()));
+        d.push(Line::styled(format!("  … {} more, in the Library", mags.len() - fit), dim()));
     }
 }
 
@@ -226,7 +224,7 @@ pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
         l.push(Line::styled(format!("  {e}"), warn()));
         l.push(Line::raw(""));
     }
-    l.push(Line::styled("  ↑↓ row · type the name · ←→ change a list · Enter send to serve · Esc cancel", dim()));
+    l.push(key_words("  ↑↓ row · type the name · ←→ change a list · Enter send to serve · Esc cancel"));
     (title, l, 96)
 }
 
@@ -245,21 +243,19 @@ pub(in crate::tui::server) fn discard_panel(fm: &Form) -> Panel {
 pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
     header(f, head, "Project manager", app);
     project_screen(f, body, app);
-    f.render_widget(Paragraph::new(Line::styled(keys_line(app, keys.width), dim())), keys);
-    footer(f, foot, app, "");
+    show_keys(f, keys, &keys_line(app));
+    footer(f, foot, app);
 }
 
-/// The keys line: in full where it fits, else in short words, so `F1` is never cut. `z` is
-/// the admin's (D6): the producer's line does not show it.
-fn keys_line(app: &App, width: u16) -> String {
-    let z = if app.producer { "" } else { " · z to a zmag" };
-    let full =
-        format!(" ↑↓ project · n new real project · e edit · a approve (T) · m merge (T) · c close/reopen{z} · l lists · r refresh · Esc · F1");
-    if full.chars().count() <= width as usize {
-        return full;
-    }
-    let z = if app.producer { "" } else { " · z zmag" };
-    format!(" ↑↓ · n new · e edit · a approve (T) · m merge (T) · c close/reopen{z} · l lists · r · Esc · F1")
+/// What the selected project may get.
+fn keys_line(app: &App) -> String {
+    let now: &[&str] = match app.selected().map(|p| (p.kind, p.open)) {
+        Some((Kind::Temp, true)) => &["a approve", "m merge into a project", "e edit", "n new project"],
+        Some((Kind::Real, true)) => &["n new project", "e edit", "c close"],
+        Some((Kind::Real | Kind::Temp, false)) => &["c reopen", "n new project"],
+        Some((Kind::Unassigned, _)) | None => &["n new project", "l lists"],
+    };
+    next_keys(now, "Esc dashboard")
 }
 
 pub(in crate::tui::server) fn help() -> Panel {
@@ -283,9 +279,6 @@ pub(in crate::tui::server) fn help() -> Panel {
         "      their cards are rewritten; the temp is closed",
         "  c   close (hidden from ingest) or reopen; a temp with mags is merged",
         "      or approved, not closed",
-        "  z   (admin) send the project to a zmag mounted here: its mags",
-        "      not there yet are copied, after a free-space check; cold mags",
-        "      are skipped",
         "  l   the locations and people lists ingest picks from: add a name,",
         "      retire a location (never taken again), correct a person's name",
         "  d   details (UUIDs) · r refresh · Esc dashboard",
@@ -311,7 +304,6 @@ mod tests {
                 && crate::tui::testing::row_has(&s, "Kind       real · open")
         );
         assert!(s.contains("Mags (0)") && s.contains("(none)"), "{s}");
-        assert!(!s.contains("z to a zmag"), "the producer's keys line");
         // A project with no mags says so; requirements that do not fit go whole, not mid-item.
         let mut p = a.data.projects[0].clone();
         p.mags = 0;
@@ -322,10 +314,9 @@ mod tests {
         let mut admin = super::super::super::tests::admin();
         admin.data.projects = a.data.projects.clone();
         press(&mut admin, &[ch('m')]);
-        assert!(screen(&admin, 160, 42).contains("z to a zmag"));
         let narrow = screen(&admin, 120, 36);
-        assert!(narrow.contains("z zmag · l lists · r · Esc · F1"), "F1 kept at 120\n{narrow}");
-        assert!(super::keys_line(&a, 120).ends_with("Esc · F1") && !super::keys_line(&a, 120).contains("zmag"));
+        assert!(narrow.contains("F1 all keys   Esc dashboard"), "{narrow}");
+        assert!(super::keys_line(&a).ends_with("F1 all keys · Esc dashboard"));
     }
 
     #[test]
@@ -335,9 +326,7 @@ mod tests {
         let row = |n: u8, camera: &str, fps: &str, logged, clips, state: &str| ProjectMagRow {
             id: format!("m{n}"),
             name: format!("2025_05_20_ACME_{camera}_Mag0{n}"),
-            camera: camera.into(),
             fps: fps.into(),
-            shoot_date: "2025-05-20".into(),
             logged,
             clips,
             state: state.into(),
@@ -354,13 +343,16 @@ mod tests {
         press(&mut a, &[ch('m')]);
         let s = screen(&a, 150, 42);
         assert!(s.contains("Mags (3)"), "{s}");
-        assert!(crate::tui::testing::row_has(&s, "2025_05_20_ACME_FX6_Mag01"), "{s}");
-        let line = s.lines().find(|l| l.contains("ACME_FX6_Mag01")).unwrap();
+        assert!(crate::tui::testing::row_has(&s, "DAY  PROJECT  CAM  MAG  FPS  LOGGED"), "{s}");
+        let line = s.lines().find(|l| l.contains(" FX6     01")).unwrap();
         assert!(
-            line.contains("FX6") && line.contains("25 fps") && line.contains("2025-05-20") && line.contains("4/11"),
+            line.contains("FX6")
+                && line.contains("25 fps")
+                && line.contains("20 May 2025 ACME ")
+                && line.contains("4/11"),
             "{line}"
         );
-        let cold = s.lines().find(|l| l.contains("ACME_Mixed_Mag02")).unwrap();
+        let cold = s.lines().find(|l| l.contains("Mixed   02")).unwrap();
         assert!(cold.contains("25/50 fps") && cold.contains("0/3") && cold.contains("cold"), "{cold}");
         // The log comes before the mags, newest first.
         let log = |at: &str, msg: &str| crate::tui::server::LogLine {
@@ -375,9 +367,9 @@ mod tests {
         let s = screen(&a, 150, 42);
         let at = |t: &str| s.find(t).unwrap_or_else(|| panic!("misses {t:?}\n{s}"));
         assert!(at("newest line") < at("oldest line") && at("oldest line") < at("Mags (3)"), "{s}");
-        // A long camera and frame rates are cut with a space left before the next column.
-        let long = s.lines().find(|l| l.contains("Mag03")).unwrap();
-        assert!(long.contains("sony-ilc… ") && long.contains("… 2025-05-20"), "{long}");
+        // A long camera takes its room from the project; the number and the rates stay whole.
+        let long = s.lines().find(|l| l.contains("sony-ilc…")).unwrap();
+        assert!(long.contains("sony-ilc…  03  25i/25/50 fps"), "{long}");
         // Many long WARN lines: the latest few, the rest counted, and the mags still in sight.
         let warn = |i: usize| crate::tui::server::LogLine {
             at: format!("2026-12-21T10:{i:02}:00Z"),
@@ -395,7 +387,7 @@ mod tests {
             let s = screen(&a, w, h);
             assert!(s.contains("line 11:") && !s.contains("line 9:"), "{s}");
             assert!(
-                s.contains("… 11 older line(s): magvault projects show ACME --all") && s.contains("ACME_FX6_Mag01"),
+                s.contains("… 11 older line(s): magvault projects show ACME --all") && s.contains("FX6     01"),
                 "{s}"
             );
         }
@@ -404,7 +396,7 @@ mod tests {
         a.data.project_mags.insert(id, many);
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
-            let more = s.lines().find(|l| l.contains(" more: the Library, or magvault mags --project"));
+            let more = s.lines().find(|l| l.contains(" more, in the Library"));
             assert!(more.is_some() && s.contains("Mags (30)"), "{w}x{h}\n{s}");
         }
     }

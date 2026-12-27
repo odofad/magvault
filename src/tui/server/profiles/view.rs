@@ -3,7 +3,7 @@
 
 use super::{Ask, Pane, Profiles, Then};
 use crate::profile_edit::{Mark, ProfileKind, Row, LOCKED};
-use crate::tui::widgets::{bad, cut, dim, good, pane, popup_frame, sel, warn};
+use crate::tui::widgets::{bad, cut, dim, good, key_words, next_keys, pane, popup_frame, sel, show_keys, warn};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -16,16 +16,14 @@ pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::A
     let title = format!("Profile Editor  ·  {} profiles{unsaved}", p.kind);
     super::super::view::header(f, head, &title, app);
     draw(f, body, p);
-    f.render_widget(Paragraph::new(Line::styled(keys_line(body.width), dim())), keys);
-    super::super::view::footer(f, foot, app, "");
+    show_keys(f, keys, &keys_line(&app.profiles));
+    super::super::view::footer(f, foot, app);
 }
 
-pub fn keys_line(width: u16) -> &'static str {
-    if width >= 150 {
-        " Tab pane · ↑↓ move · Enter edit · n new · c duplicate · x delete · r reload · Ctrl+S save · F1 · Esc dashboard"
-    } else {
-        " Tab · ↑↓ · Enter edit · n new · c dup · x del · r reload · ^S save · F1 · Esc dash"
-    }
+pub fn keys_line(p: &Profiles) -> String {
+    let save = if p.dirty() { "Ctrl+S save" } else { "" };
+    let enter = if p.pane == Pane::Files { "Enter open it" } else { "Enter edit" };
+    next_keys(&[save, enter, "n new", "c duplicate", "x delete"], "Esc dashboard")
 }
 
 pub fn draw(f: &mut Frame, area: Rect, p: &Profiles) {
@@ -62,7 +60,7 @@ fn type_pane(f: &mut Frame, area: Rect, p: &Profiles) {
     while lines.len() < room {
         lines.push(Line::raw(""));
     }
-    lines.push(Line::styled(" r reload disk", dim()));
+    lines.push(key_words(" r reload disk"));
     f.render_widget(Paragraph::new(lines).block(pane("1 Type", p.pane == Pane::Type)), area);
 }
 
@@ -157,7 +155,7 @@ fn disk_pane(f: &mut Frame, area: Rect, p: &Profiles) {
         let (mark, style) = match c.mark {
             Mark::Ok => ("✓", good()),
             Mark::Bad => ("✖", bad()),
-            Mark::Warn => ("⚠", warn()),
+            Mark::Warn => ("!", warn()),
         };
         for (i, part) in wrap(&c.text, w.saturating_sub(4)).into_iter().enumerate() {
             let lead = if i == 0 { mark } else { " " };
@@ -208,14 +206,14 @@ fn ask(f: &mut Frame, area: Rect, p: &Profiles, a: &Ask) {
                         dim(),
                     ),
                     Line::raw(""),
-                    Line::styled("  Enter make it · Esc cancel", dim()),
+                    key_words("  Enter make it · Esc cancel"),
                 ],
             )
         }
         Ask::Delete => {
             let id = p.draft.as_ref().map(|d| d.id()).unwrap_or_default();
             let mut l = vec![Line::raw(""), Line::raw(format!("  Delete {id}.{}?", p.kind.ext()))];
-            l.extend(p.in_use.iter().map(|c| Line::styled(format!("  ⚠ {}", c.text), warn())));
+            l.extend(p.in_use.iter().map(|c| Line::styled(format!("  ! {}", c.text), warn())));
             l.extend([
                 Line::styled("  The file is removed from the folder.", dim()),
                 Line::raw(""),
@@ -254,7 +252,7 @@ pub fn help() -> (String, Vec<Line<'static>>, u16) {
         "  Tab pane · ↑↓ type, file or field · Enter edit a field (Enter keeps, Esc puts",
         "  it back). The id is the file name: c duplicates under another id.",
         "  Pane 4 shows the file as a save writes it (only changed lines change;",
-        "  comments and other keys stay) and its checks: ✖ blocks the save, ⚠ warns",
+        "  comments and other keys stay) and its checks: ✖ blocks the save, ! warns",
         "  (an encoder profile queued jobs or magvault.conf use).",
         "  Encoders: frame rate, aspect and audio channels are always the source's.",
         "",

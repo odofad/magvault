@@ -8,7 +8,7 @@ use crate::keys::reader::{Part, Reads};
 use crate::keys::{self, Key};
 use crate::projects::Request;
 use crate::tui::input::{cycle_in, text_box, Focus, TextInput};
-use crate::tui::widgets::{cut, dim, sel};
+use crate::tui::widgets::{cut, dim, key_words, sel};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::text::Line;
 
@@ -191,7 +191,7 @@ impl Program {
             let hint = "empty: a key pair is made here";
             l.extend(text_box(&shown(&self.key, Row::PublicKey), hint, w, focus(Row::PublicKey)));
         }
-        l.push(Line::styled("  Enter  Done    Esc  Cancel", dim()));
+        l.push(key_words("  Enter  Done    Esc  Cancel"));
         l
     }
 }
@@ -268,7 +268,7 @@ mod tests {
             ] {
                 assert!(t.contains(want), "{size:?} {want}\n{t}");
             }
-            assert!(t.contains("empty: a key pair is made here") && t.contains("Enter  Done"), "{size:?}\n{t}");
+            assert!(t.contains("empty: a key pair is made here") && t.contains("Enter Done"), "{size:?}\n{t}");
         }
         press(&mut a, &[key(KeyCode::Tab)]);
         typed(&mut a, keys::fixtures::ED_B);
@@ -295,7 +295,7 @@ mod tests {
                 "at most 5000 KiB/s, one copy at a time",
                 "label (program)  cuda",
                 "rsync magvaultreader@<server>:<folder>/…",
-                "m program · e change · x revoke",
+                "e change what it may read   x revoke (asks)   n new key",
                 "reader keys cannot log in",
                 "e  Change what it may read",
                 "1 key in client-keys.txt, 1 in reader-keys.txt",
@@ -308,7 +308,7 @@ mod tests {
         let down = vec![key(KeyCode::Down); Part::ALL.len()];
         press(&mut a, &[vec![key(KeyCode::Esc)], down].concat());
         assert!(screen(&a, 120, 36).contains("▶ [x] may ask for cold mags"), "{}", screen(&a, 120, 36));
-        assert!(screen(&a, 120, 36).contains("↑↓ move · Space tick"));
+        assert!(screen(&a, 120, 36).contains("↑↓ move   Space tick"));
         press(&mut a, &vec![key(KeyCode::Up); Part::ALL.len()]);
         press(&mut a, &[ch(' ')]);
         assert!(screen(&a, 120, 36).contains("[ ] catalogue "));

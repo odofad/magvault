@@ -1,6 +1,6 @@
 # Magvault: maintainability audit, 19 December 2026
 
-Date: 2026-12-19. Audited: `main` at `4608680`, the build under the Phase 5 retest on serval. No code was changed for this audit.
+Date: 2026-12-19. Audited: `main` at `4608680`, the build under the Phase 5 retest on the test server. No code was changed for this audit.
 
 **Status, 19 December 2026: batch 1 (section 3) is done**, `6c32dd8` to `5d80a43`, one fix per commit, each with a test that forces the failure (B5 excepted: it only moves a read off the screen thread):
 - C5 `6c32dd8`, D1 `e3cc847`, B1 `44b1a5f`, A1 `04d70e2`, A2 `3a89486`, B2 `2278b32`;
@@ -178,7 +178,7 @@ A new compliance measure belongs with this batch: count `read_to_string|read_dir
 
 **Batch 1: the defects (section 3).** About 2–3 days, one fix per commit, each with a test that injects the failure. It also covers the new measure for read errors and the docs fixes in C18 and B16.
 
-serval is pinned to `4608680` for the retest, so these can go on main now without touching the run. They reach hardware in the build after the retest. The owner may prefer to wait until the retest closes.
+The test server is pinned to `4608680` for the retest, so these can go on main now without touching the run. They reach hardware in the build after the retest. The owner may prefer to wait until the retest closes.
 
 **Batch 2: before Phase 7** (the Logging workflow in the TUI, D37, D39, D40). About 4–6 days.
 1. Move the CLI's domain code out of `tui::`, and add a measure for it (D2, B4: `zmag::view`, `cliplog::view`, `library::gate` wire words, `util::cut`).
@@ -206,7 +206,7 @@ serval is pinned to `4608680` for the retest, so these can go on main now withou
 
 ## 6. For the owner to decide
 
-1. **When batch 1 goes in:** now on main (serval stays on `4608680` for the retest), or after the retest closes.
+1. **When batch 1 goes in:** now on main (the test server stays on `4608680` for the retest), or after the retest closes.
 2. **Profile Editor writes (C15):** make `profile-save` and `profile-delete` requests applied by serve, or record the exception in the rulebook.
 3. **The root helper's verbs (D6):** gate them by a root-owned role file (`/etc/magvault/role: server|client`), or split the sudoers line by verb. This is a Phase 9 packaging decision.
 4. **The catalogue copy (C10, D41):** a change counter bumped by every store write, or a full copy each time.

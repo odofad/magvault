@@ -85,7 +85,7 @@ fn sudo() -> &'static str {
 }
 
 /// sudo's own refusals of the password (with `LC_ALL=C`): classic sudo, then sudo-rs (Ubuntu
-/// 25.10+; rafiki runs sudo-rs 0.2.14, Wave 2 hardware retest).
+/// 25.10+; sudo-rs 0.2.14 among them).
 const SUDO_REFUSALS: &[&str] = &[
     "incorrect password",
     "Sorry, try again",

@@ -1,9 +1,9 @@
-# Test plan: checking the copies on a zmag, and one request per export, on serval
+# Test plan: checking the copies on a zmag, and one request per export, on the test server
 
 Two changes of 25 December on real hardware: `zmags check` (`v` and `V`, schema 14) and
 `exports add --all` as one request. Run by the bot alone. **No drive is wiped.**
 
-- **Server:** serval. **Client:** claude_vm. **Commit under test:** the head of `dev2` on Forgejo (record it).
+- **Server:** The test server. **Client:** The test client. **Commit under test:** the head of `dev2` on Forgejo (record it).
 - **Rules:** those of `fixes-serval-20261225.md`, with these changes:
   - the loop zmag's files are below `/home/magvault/check-test/`;
   - bytes are changed by hand only in the loop zmag's copy of a `P-Full` mag.

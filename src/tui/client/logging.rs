@@ -5,10 +5,11 @@
 
 use super::app::{Action, App, Popup, Screen};
 use super::loglink::{Ask as Link, Heard};
+use super::refused::settle;
 use super::view::{header, server_text};
 use crate::claims::Holder;
 use crate::client::logging::{load, load_clips};
-use crate::client::outbox::{Outbox, State, Turn};
+use crate::client::outbox::{Entry, Outbox, State, Turn};
 use crate::client::state;
 use crate::cliplog::recent::Recent;
 use crate::config::ClientConfig;
@@ -16,7 +17,7 @@ use crate::log::Log;
 use crate::mag::store::LogMag;
 use crate::projects::{Request, RequestAction};
 use crate::tui::logging::{draw, keys_line, title, Do, Fresh, Logbook, Place, SaveState};
-use crate::tui::widgets::{dim, warn};
+use crate::tui::widgets::{dim, show_keys, warn};
 use crate::util::cut;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -33,6 +34,9 @@ pub enum LogAct {
     Keep(Vec<Request>, Option<String>),
     /// The same, and the screen is left.
     Leave(Vec<Request>),
+    /// A refused change: to serve again, or taken away.
+    Again(Box<Entry>),
+    Drop(u64),
 }
 
 pub(super) fn screen(f: &mut Frame, area: Rect, app: &App) {
@@ -41,8 +45,9 @@ pub(super) fn screen(f: &mut Frame, area: Rect, app: &App) {
             .areas(area);
     header(f, head, &title(&app.logbook), app);
     draw(f, body, &app.logbook);
-    f.render_widget(Paragraph::new(Line::styled(keys_line(keys.width), dim())), keys);
+    show_keys(f, keys, &keys_line(&app.logbook, keys.width));
     let line = match &app.log_news {
+        None if !app.refused.changes.is_empty() => Line::styled(app.refused.line(), warn()),
         Some(n) => Line::styled(cut(&format!(" {n}"), foot.width as usize), warn()),
         None => Line::styled(format!(" {}", server_text(&app.snap.server, false)), dim()),
     };
@@ -59,6 +64,10 @@ impl App {
 
     /// A key on the Logging screen (no popup open).
     pub(super) fn logging_key(&mut self, k: KeyEvent) -> Option<Action> {
+        if k.code == KeyCode::Char('f') && self.logbook.at_rest() && !self.refused.changes.is_empty() {
+            self.popup = Some(Popup::Refused);
+            return None;
+        }
         let act = match self.logbook.key(k)? {
             Do::Send(reqs, load) => LogAct::Keep(reqs, load),
             Do::Submit(reqs) => LogAct::Keep(reqs, None),
@@ -97,6 +106,7 @@ impl App {
         if let Some(why) = t.refused.first() {
             l.save = SaveState::Failed(format!("not saved: {why}"));
             l.forget_undo();
+            self.refused.due = true;
             return true;
         }
         match (&l.save, t.waiting) {
@@ -111,9 +121,10 @@ impl App {
 
 /// The mag list, then the selected mag's clips. What the screen sent is in the outbox, so what
 /// is read is never behind it.
-fn read(cc: &ClientConfig, app: &mut App) {
+pub(super) fn read(cc: &ClientConfig, app: &mut App) {
     app.logbook.set_data(load(cc));
     read_clips(cc, app);
+    super::refused::read(cc, app);
 }
 
 fn read_clips(cc: &ClientConfig, app: &mut App) {
@@ -142,6 +153,7 @@ pub(super) fn perform(cc: &ClientConfig, app: &mut App, link: Option<&Sender<Lin
                 crate::log::dbg("logging", e.msg());
                 Recent::default()
             });
+            app.refused.due = true;
             read(cc, app);
             if Outbox::of(cc).entries().is_ok_and(|v| v.iter().any(|e| e.state == State::Waiting)) {
                 app.logbook.save = SaveState::Kept;
@@ -166,6 +178,11 @@ pub(super) fn perform(cc: &ClientConfig, app: &mut App, link: Option<&Sender<Lin
             keep(cc, app, &reqs, &kept);
             tell(Link::Left);
         }
+        LogAct::Again(e) => {
+            settle(cc, app, |o| o.again(&e));
+            tell(Link::Send);
+        }
+        LogAct::Drop(seq) => settle(cc, app, |o| o.drop_entry(seq)),
     }
 }
 
@@ -289,12 +306,12 @@ mod tests {
         let mut a = logging();
         a.logbook.data.mags[0].mag.complete = true;
         assert!(press(&mut a, &[ch('v')]).is_empty());
-        assert!(both(&a)[0].contains("Open the logging of 2026_12_01_ACME_FX6_Mag01 again?"), "{}", both(&a)[0]);
+        assert!(both(&a)[0].contains("Open the logging of 1 Dec 2026 · ACME · FX6 · Mag 01 again?"), "{}", both(&a)[0]);
         assert!(press(&mut a, &[key(KeyCode::Esc)]).is_empty() && a.popup.is_none());
         let acts = press(&mut a, &[ch('v'), key(KeyCode::Enter)]);
         let [Action::Logging(LogAct::Keep(reqs, None))] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!(reqs.last().unwrap().action, RequestAction::LogReopen);
         press(&mut a, &[key(KeyCode::F(1))]);
-        assert!(both(&a)[1].contains("magvault logging outbox"), "{}", both(&a)[1]);
+        assert!(both(&a)[1].contains("f shows it"), "{}", both(&a)[1]);
     }
 }

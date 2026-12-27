@@ -7,7 +7,7 @@ use crate::library::source::MagDetail;
 use crate::library::store::{ExportState, Since};
 use crate::mag::store::MagStatus;
 use crate::tui::input::{text_box, Focus};
-use crate::tui::widgets::{cut, cut_left, dim, good, pane, popup_frame, sel, warn};
+use crate::tui::widgets::{cut, cut_left, dim, good, key_words, pane, popup_frame, sel, warn};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -88,15 +88,15 @@ fn picker(f: &mut Frame, area: Rect, l: &Library, p: &super::Picker) {
     lines.push(Line::raw(""));
     lines.push(Line::styled("  open real projects and Unassigned; temps are approved", dim()));
     lines.push(Line::styled("  or merged in the Project manager", dim()));
-    lines.push(Line::styled("  type to filter · ↑↓ pick · Enter ask · Esc cancel", dim()));
+    lines.push(key_words("  type to filter · ↑↓ pick · Enter ask · Esc cancel"));
     popup_frame(f, area, "Project", lines, 60);
 }
 
-/// A mag's word on this screen: `hot & cold` for a cold mag still on the server, `missing`
+/// A mag's word on this screen: `warm & cold` for a cold mag still on the server, `missing`
 /// for one that should be there and is not (`magvault reconcile` says more).
 fn mag_word(l: &Library, id: &str, s: MagStatus) -> (&'static str, Style) {
     if s == MagStatus::Cold && l.hot.contains(id) {
-        return ("hot & cold", warn());
+        return ("warm & cold", warn());
     }
     if s == MagStatus::Online && l.missing.contains(id) {
         return ("missing", warn());
@@ -204,14 +204,14 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
         let room = w.saturating_sub(word.len() + 3);
         let name = match (detail, l.names.get(&m.id)) {
             (Detail::Tech, _) | (_, None) => cut(&folder_head(&m.folder), room),
-            (Detail::Plain, Some(n)) => crate::util::cut_in_project(n, room),
+            (Detail::Plain, Some(n)) => crate::mag::shown::in_project(n, room),
         };
         let pad = w.saturating_sub(word.len() + 3);
         // Marked (Space): a star beside the cursor.
         let head = match (l.marked.contains(&m.id), i == l.msel) {
-            (true, true) => "▶*",
-            (true, false) => " *",
-            (false, at) => sel(at),
+            (true, true) => format!("{}*", crate::tui::look::SELECTED),
+            (true, false) => " *".into(),
+            (false, at) => sel(at).into(),
         };
         lines.push(Line::from(vec![Span::raw(format!("{head}{name:<pad$} ")), Span::styled(word, style)]));
         lines.push(Line::styled(format!("  {}", cut(&facts_line(l, &m.id), w.saturating_sub(2))), dim()));
@@ -219,7 +219,7 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail) {
     if l.mags.is_empty() {
         lines.push(Line::styled("  no mags", dim()));
     }
-    let legend = ["warm = online on server", "cold = on a zmag only", "hot & cold = both"];
+    let legend = ["warm = on the server", "cold = on a zmag only", "warm & cold = both"];
     let lines = with_legend(lines, &legend, area);
     f.render_widget(Paragraph::new(lines).block(pane("2 Mags", l.pane() == Pane::Mags)), area);
 }
@@ -237,7 +237,7 @@ fn search_pane(f: &mut Frame, area: Rect, l: &Library, s: &super::Search) {
         Line::from(spans).style(line.style)
     }));
     if s.typing {
-        lines.push(Line::styled("  Enter search · Esc close", dim()));
+        lines.push(key_words("  Enter search · Esc close"));
     } else {
         lines.push(Line::styled(format!("  {} mag(s) found", s.hits.len()), dim()));
         let rows = (area.height.saturating_sub(12) / 2) as usize;
@@ -245,7 +245,7 @@ fn search_pane(f: &mut Frame, area: Rect, l: &Library, s: &super::Search) {
             let h = &s.hits[i];
             let (word, style) = state_word(h.status);
             let room = w.saturating_sub(word.len() + 3);
-            let name = crate::util::cut_in_project(&h.name, room);
+            let name = crate::mag::shown::in_project(&h.name, room);
             lines.push(Line::from(vec![
                 Span::raw(format!("{}{name:<room$} ", sel(i == s.sel))),
                 Span::styled(word, style),
@@ -291,7 +291,7 @@ fn details_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail, viewer: 
     let mut lines = vec![Line::raw("")];
     match l.shown() {
         Some((m, name)) => {
-            lines.push(Line::raw(cut(&format!(" {name}"), w)));
+            lines.push(Line::raw(format!(" {}", crate::mag::shown::fitted(&name, w.saturating_sub(1)))));
             lines.push(Line::raw(""));
             let (word, style) = mag_word(l, &m.id, m.status);
             lines.push(Line::from(vec![Span::styled(format!(" {:<10}", "state"), dim()), Span::styled(word, style)]));
@@ -324,9 +324,7 @@ fn details_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail, viewer: 
         lines.push(Line::styled(cut(&format!(" {e}"), w), warn()));
     }
     let legend: &[&str] = match viewer {
-        Viewer::Admin => {
-            &["Space mark · Shift+↑↓ mark on", "e export the mag, or the marked", "E export the project", "/ search"]
-        }
+        Viewer::Admin => &["Space mark · Shift+↑↓ mark on", "e export", "/ search"],
         Viewer::Producer => &["/ search", "exports and sorting: admin only"],
     };
     let lines = with_legend(lines, legend, area);
@@ -347,9 +345,9 @@ fn record_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: u
         } else {
             "project"
         };
-        lines.push(field(label, &format!("{p} (Mag{n:02})"), w));
+        lines.push(field(label, &format!("{p} (Mag {n:02})"), w));
     }
-    lines.push(field("shoot day", &d.mag.shoot_date, w));
+    lines.push(field("shoot day", &crate::time::day_text(&d.mag.shoot_date), w));
     for (label, v) in [("location", &d.mag.facts.location), ("kind", &d.mag.facts.kind)] {
         if !v.is_empty() {
             lines.push(field(label, v, w));
@@ -411,7 +409,7 @@ fn naming(f: &mut Frame, area: Rect, l: &Library, what: &str, typed: &str) {
         lines.push(Line::styled(format!("  {}", cut(n, 54)), warn()));
     }
     lines.push(Line::styled("  A cold mag is pulled back from its zmag first.", dim()));
-    lines.push(Line::styled("  Enter export · Esc cancel", dim()));
+    lines.push(key_words("  Enter export · Esc cancel"));
     popup_frame(f, area, "Export name", lines, 60);
 }
 
@@ -439,11 +437,14 @@ mod tests {
     fn a_mag_shows_its_day_camera_and_number_and_d_its_folder() {
         let mut l = Library::default();
         fill(&mut l);
-        l.names.insert(WARM.into(), "2026_11_27_ServalTest_A7III_Mag13".into());
+        l.names.insert(WARM.into(), "2026_11_27_FieldTests_A7III_Mag13".into());
         l.mags[1].folder = "20261127_Serengeti_CX350_video_0633749d-d09d-4155-b3f4-80f23f86eaa5".into();
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&l, w, h);
-            assert!(s.contains("2026_11_27 A7III Mag13"), "{w}x{h}: the camera whole\n{s}");
+            assert!(
+                s.contains(if w < 150 { "27 Nov 2026 A7III 13" } else { "27 Nov 2026 · A7III · Mag 13" }),
+                "{w}x{h}: the camera whole\n{s}"
+            );
             let t = screen_as(&l, w, h, Detail::Tech);
             assert!(t.contains("20261127_Serengeti_"), "{w}x{h}: a folder keeps its day and location\n{t}");
         }
@@ -461,11 +462,14 @@ mod tests {
             );
             assert!(!t.contains("│0633749d") && !t.contains("│80f23f86"), "{w}x{h}: the margin kept\n{t}");
         }
-        l.names.insert(WARM.into(), "2025_05_17_ServalTest_FX6_Mag03".into());
+        l.names.insert(WARM.into(), "2025_05_17_FieldTests_FX6_Mag03".into());
         l.mags[1].folder = "20250412_55d0aa".into();
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&l, w, h);
-            assert!(s.contains("2025_05_17 FX6 Mag03"), "{w}x{h}\n{s}");
+            assert!(
+                s.contains(if w < 150 { "17 May 2025 FX6 Mag 03" } else { "17 May 2025 · FX6 · Mag 03" }),
+                "{w}x{h}\n{s}"
+            );
             assert!(screen_as(&l, w, h, Detail::Tech).contains("20250517_0cd8e1"), "{w}x{h}: d shows the folder");
         }
     }
@@ -507,10 +511,10 @@ mod tests {
         let s = screen(&l, 120, 36);
         assert!(!s.contains("Proxies") && !s.contains("p pull") && !s.contains("Player"), "no playback (D35)\n{s}");
         assert_eq!(state_word(MagStatus::Pulling).0, "pulling");
-        assert_eq!(screen(&l, 150, 42).matches("hot & cold").count(), 1, "only the legend");
+        assert_eq!(screen(&l, 150, 42).matches("warm & cold").count(), 1, "only the legend");
         l.hot.insert(COLD.into());
         let s = screen(&l, 150, 42);
-        assert_eq!(s.matches("hot & cold").count(), 2, "the mag and the legend\n{s}");
+        assert_eq!(s.matches("warm & cold").count(), 2, "the mag and the legend\n{s}");
         assert!(!s.contains("missing"));
         let warm = l.mags.iter().find(|m| m.status == MagStatus::Online).unwrap().id.clone();
         l.missing.insert(warm);

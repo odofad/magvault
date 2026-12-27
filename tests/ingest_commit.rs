@@ -40,6 +40,7 @@ fn details(s: &Server) -> Details {
         file_format: "XAVC HD".into(),
         gamma: "S-Log2".into(),
         gamut: "S-Gamut".into(),
+        known: [magvault::ingest::picture::Known::Given; 3],
         shoot_date: "2026-12-01".into(),
         shoot_src: "given",
         notes: String::new(),

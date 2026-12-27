@@ -331,6 +331,6 @@ Phase 1 as root) must pass after each step.
 
 **Rules for doing it:**
 - Step B comes before step C, so the refactors have fast tests under them.
-- Do a hardware retest on elever and rafiki after step C, because it touches ingest, sync,
+- Do a hardware retest on the alpha server and the field client after step C, because it touches ingest, sync,
   serve's commit path and the root helper's callers.
 - Keep refactors and features in separate commits.

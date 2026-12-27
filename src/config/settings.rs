@@ -3,7 +3,6 @@
 
 use crate::error::{Error, Result};
 use crate::textfile;
-use crate::zmag::{Auto, AUTO_KEY};
 use std::path::{Path, PathBuf};
 
 /// Every key the server's `magvault.conf` may hold.
@@ -18,7 +17,6 @@ pub const SERVER_SETTINGS_KEYS: &[&str] = &[
     "ffprobe",
     "ffmpeg",
     "producer_keys",
-    "zmag_auto_backup",
     "claim_hours",
 ];
 /// Every key the client's `magvault.conf` may hold.
@@ -26,9 +24,6 @@ pub const CLIENT_SETTINGS_KEYS: &[&str] = &[
     "format",
     "debug",
     "committer_wait",
-    "staging_autoclean",
-    "date_format",
-    "time_format",
     "ffprobe",
     "ffmpeg",
     super::PROXY_FETCH,
@@ -42,13 +37,30 @@ pub const CLIENT_SETTINGS_KEYS: &[&str] = &[
 /// (E3: a misspelled key used to fall back to the default without a word).
 pub fn unknown_keys(file: &Path, text: &str, known: &[&str]) -> Vec<String> {
     let mut seen: Vec<String> = Vec::new();
-    for (k, _) in textfile::parse_config(text) {
-        if !known.contains(&k.as_str()) && !seen.contains(&k) {
-            seen.push(k);
+    let mut said = Vec::new();
+    for (k, v) in textfile::parse_config(text) {
+        if known.contains(&k.as_str()) || seen.contains(&k) {
+            continue;
         }
+        if let Some((.., now)) = GONE.iter().find(|(key, asked, _)| *key == k && *asked == v) {
+            said.push(format!("{}: {k} is not used any more: {now}", file.display()));
+        } else if !GONE.iter().any(|(key, ..)| *key == k) {
+            said.push(format!("{}: unknown key {k:?} ignored (check the spelling)", file.display()));
+        }
+        seen.push(k);
     }
-    seen.into_iter().map(|k| format!("{}: unknown key {k:?} ignored (check the spelling)", file.display())).collect()
+    said
 }
+
+/// The settings of before (PLAN.md D63, D64), still in the files made then: the key, a value
+/// that asked for something else, and what Magvault does now. Said only to who had set that.
+const GONE: &[(&str, &str, &str)] = &[
+    ("staging_autoclean", "no", "staging is cleaned once two backups exist, never when it is the only copy"),
+    ("zmag_auto_backup", "off", "every mounted zmag receives the mags its role still needs"),
+    ("date_format", "YYYY-MM-DD", "every date is shown as 27 Nov 2026"),
+    ("date_format", "MM/DD/YYYY", "every date is shown as 27 Nov 2026"),
+    ("time_format", "12h", "every time is shown as 17:22"),
+];
 
 /// One `key: value` line of a `magvault.conf`, with its line number, for the checks.
 struct Line<'a> {
@@ -130,8 +142,6 @@ pub struct Settings {
     /// `producer_keys: <label>, <label>`: client keys that may edit the Job card (every line
     /// adds). Read fresh where it is used, without a restart: [`read_settings`].
     pub producer_keys: Vec<String>,
-    /// `zmag_auto_backup: on|off` (default off). Read fresh where it is used: [`read_settings`].
-    pub zmag_auto_backup: Auto,
     /// Hours a mag stays claimed after its logger last set a value (default
     /// [`DEFAULT_CLAIM_HOURS`], PLAN.md D41). Read fresh where it is used: [`read_settings`].
     pub claim_hours: Option<u64>,
@@ -172,8 +182,6 @@ impl Settings {
                     self.producer_keys.push(label);
                 }
             }
-            AUTO_KEY if v.is_empty() => self.zmag_auto_backup = Auto::default(),
-            AUTO_KEY => self.zmag_auto_backup = Auto::parse_word(v).ok_or_else(|| l.bad("must be on or off"))?,
             _ => {}
         }
         Ok(())
@@ -189,7 +197,7 @@ pub fn claim_hours(dir: &Path) -> Result<u64> {
 }
 
 /// The server's settings as `<dir>/magvault.conf` has them now, checked as at load: for the
-/// settings read fresh without a restart (`producer_keys`, `zmag_auto_backup`). No file:
+/// settings read fresh without a restart (`producer_keys`). No file:
 /// every default.
 ///
 /// # Errors
@@ -209,10 +217,6 @@ pub struct ClientSettings {
     pub debug: bool,
     /// `committer_wait` seconds (default [`DEFAULT_COMMITTER_WAIT`]).
     pub committer_wait: u64,
-    /// `staging_autoclean: yes|no` (default yes).
-    pub staging_autoclean: bool,
-    /// `date_format` / `time_format` (PLAN.md "Time display").
-    pub display: crate::time::DisplayStyle,
     /// The proxies and the player.
     pub playing: super::Playing,
     /// Where ffprobe is, when it is not on PATH.
@@ -228,27 +232,17 @@ impl ClientSettings {
         let mut s = ClientSettings {
             debug: false,
             committer_wait: DEFAULT_COMMITTER_WAIT,
-            staging_autoclean: true,
-            display: crate::time::DisplayStyle::default(),
             playing: super::Playing::default(),
             ffprobe: None,
             ffmpeg: None,
         };
-        let (mut date, mut clock) = (None, None);
         for l in lines(text, file) {
-            let display = |d: Option<&str>, c: Option<&str>| {
-                crate::time::DisplayStyle::parse(d, c)
-                    .map_err(|e| Error::new(format!("{} line {}: {e}", file.display(), l.n)))
-            };
             match l.key.as_str() {
                 "debug" => s.debug = l.yes_no()?.unwrap_or(false),
                 "committer_wait" if l.value.is_empty() => s.committer_wait = DEFAULT_COMMITTER_WAIT,
                 "committer_wait" => {
                     s.committer_wait = l.value.parse().map_err(|_| l.bad("must be a number of seconds"))?
                 }
-                "staging_autoclean" => s.staging_autoclean = l.yes_no()?.unwrap_or(true),
-                "date_format" => date = display(l.text().as_deref(), None).map(|_| l.text())?,
-                "time_format" => clock = display(None, l.text().as_deref()).map(|_| l.text())?,
                 "ffprobe" => s.ffprobe = l.text(),
                 "ffmpeg" => s.ffmpeg = l.text(),
                 key => {
@@ -257,8 +251,6 @@ impl ClientSettings {
                 }
             }
         }
-        s.display = crate::time::DisplayStyle::parse(date.as_deref(), clock.as_deref())
-            .map_err(|e| Error::new(format!("{}: {e}", file.display())))?;
         Ok(s)
     }
 }
@@ -266,6 +258,20 @@ impl ClientSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_switch_of_before_is_said_only_to_who_had_turned_it_off() {
+        let said = |text: &str| unknown_keys(Path::new("magvault.conf"), text, CLIENT_SETTINGS_KEYS);
+        assert!(said("debug: no\nstaging_autoclean: yes\n").is_empty());
+        let no = said("staging_autoclean: no\n");
+        assert!(no.len() == 1 && no[0].contains("not used any more"), "{no:?}");
+        let server = |text: &str| unknown_keys(Path::new("magvault.conf"), text, SERVER_SETTINGS_KEYS);
+        assert!(server("zmag_auto_backup: on\n").is_empty());
+        assert!(server("zmag_auto_backup: off\n")[0].contains("not used any more: every mounted zmag"));
+        assert!(said("date_format: DD/MM/YYYY\ntime_format: 24h\n").is_empty(), "what the first file had");
+        assert!(said("date_format: MM/DD/YYYY\n")[0].contains("every date is shown as 27 Nov 2026"));
+        assert!(ClientSettings::parse("staging_autoclean: no\n", Path::new("magvault.conf")).is_ok());
+    }
 
     #[test]
     fn unknown_keys_are_reported_once_each_and_known_ones_not() {
@@ -293,7 +299,7 @@ mod tests {
         let f = Path::new("magvault.conf");
         let text = "format: magvault/1\nlog_retention_days: 7\ndefault_profile_320p: a\nencoder: cpu\n\
                     default_profile_320p_gpu: b\nvaapi_device: /dev/dri/renderD129\ndebug: yes\nffprobe: /x/ffprobe\n\
-                    ffmpeg: /x/ffmpeg\nproducer_keys: dit-a, cart-b\nproducer_keys: c3\nzmag_auto_backup: on\n";
+                    ffmpeg: /x/ffmpeg\nproducer_keys: dit-a, cart-b\nproducer_keys: c3\n";
         let s = Settings::parse(text, f).unwrap();
         assert_eq!(s.log_retention_days, Some(7));
         assert_eq!((s.default_profile_320p.as_deref(), s.default_profile_320p_gpu.as_deref()), (Some("a"), Some("b")));
@@ -301,7 +307,6 @@ mod tests {
         assert!(s.debug);
         assert_eq!((s.ffprobe.as_deref(), s.ffmpeg.as_deref()), (Some("/x/ffprobe"), Some("/x/ffmpeg")));
         assert_eq!(s.producer_keys, ["dit-a", "cart-b", "c3"], "every line adds");
-        assert_eq!(s.zmag_auto_backup, Auto::On);
         assert_eq!(Settings::parse("", f).unwrap(), Settings::default());
         assert_eq!(Settings::parse("encoder: cpu\nencoder:\n", f).unwrap().encoder, Encoder::Gpu, "empty: unset");
         assert_eq!(Settings::parse("encoder: gpu\nencoder: cpu\n", f).unwrap().encoder, Encoder::Cpu, "the last");
@@ -320,7 +325,6 @@ mod tests {
             ("vaapi_device: renderD128\n", "vaapi_device must be an absolute path"),
             ("debug: maybe\n", "debug must be yes or no, not \"maybe\""),
             ("producer_keys: dit-a, Bad Key\n", "producer_keys must list client key labels"),
-            ("zmag_auto_backup: sometimes\n", "zmag_auto_backup must be on or off"),
         ] {
             let e = Settings::parse(text, f).unwrap_err();
             assert!(e.msg().starts_with("/srv/magvault/config/magvault.conf line "), "{}", e.msg());
@@ -334,22 +338,19 @@ mod tests {
         for (text, said) in [
             ("debug: maybe\n", "magvault.conf line 1: debug must be yes or no"),
             ("format: magvault/1\ncommitter_wait: soon\n", "line 2: committer_wait must be a number of seconds"),
-            ("staging_autoclean: perhaps\n", "line 1: staging_autoclean must be yes or no"),
-            ("date_format: 20/12\n", "line 1: date_format must be"),
-            ("time_format: noon\n", "line 1: time_format must be"),
             ("proxy_fetch: all\n", "line 1: proxy_fetch must be as-you-play, whole-mag or mirror, not \"all\""),
         ] {
             let e = ClientSettings::parse(text, f).unwrap_err();
             assert!(e.msg().contains(said), "{text:?}: {}", e.msg());
         }
-        let s = ClientSettings::parse("committer_wait: 0\nstaging_autoclean: no\ndebug: yes\n", f).unwrap();
-        assert_eq!((s.committer_wait, s.staging_autoclean, s.debug), (0, false, true));
+        let s = ClientSettings::parse("committer_wait: 0\ndebug: yes\n", f).unwrap();
+        assert_eq!((s.committer_wait, s.debug), (0, true));
     }
 
     #[test]
     fn a_client_without_settings_has_every_default() {
         let s = ClientSettings::parse("", Path::new("magvault.conf")).unwrap();
-        assert_eq!((s.debug, s.committer_wait, s.staging_autoclean), (false, DEFAULT_COMMITTER_WAIT, true));
+        assert_eq!((s.debug, s.committer_wait), (false, DEFAULT_COMMITTER_WAIT));
         assert_eq!((s.ffprobe, s.ffmpeg), (None, None));
     }
 }

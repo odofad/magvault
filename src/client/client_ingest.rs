@@ -17,8 +17,8 @@
 //! is verified against them. If the server has not confirmed and no field-set copy exists,
 //! a warning says so: the card is still the only other copy.
 
-use crate::client::sync;
-use crate::client::{self, Transport};
+use crate::client::lately::{note, What};
+use crate::client::{self, sync, Transport};
 use crate::config::{self, ClientConfig};
 use crate::error::{Context, Error, Result};
 use crate::fieldset::{self, FieldSet};
@@ -77,12 +77,12 @@ pub fn confirm_not_dumped(
     use crate::client::staging::{self, DumpStatus};
     let ledger = staging::dumps(cc);
     let sets = fieldset::sets(&fieldset::drives(roots));
-    let status = staging::card_status(&ledger, Some(fingerprint), Some(identity), &cc.staging, &sets);
+    let status = staging::card_status(&ledger, Some(fingerprint), Some(identity), &sets);
     let Some(earlier) = staging::matched_folder(&ledger, fingerprint, identity) else { return Ok(None) };
     let (msg, hint) = match &status {
         DumpStatus::NotDumped => return Ok(None),
-        DumpStatus::Safe { .. } => (format!("already dumped: this card was ingested here as mag {earlier} ({})", status.text()), String::new()),
-        DumpStatus::Dumped { .. } => (
+        DumpStatus::Safe { server: true } => (format!("already dumped: this card was ingested here as mag {earlier} ({})", status.text()), String::new()),
+        DumpStatus::Dumped | DumpStatus::Safe { server: false } => (
             format!("already dumped: this card was ingested here as mag {earlier} ({})", status.text()),
             " To finish the first copy, run `magvault sync` instead.".to_string(),
         ),
@@ -354,6 +354,7 @@ impl Ingest<'_> {
             let msg =
                 format!("project {}: {} Mag {folder}: {}", project.name(), crate::cardinfo::WARNING, self.check.line());
             log.warn("project", &msg);
+            note(cc, What::NotAsAsked, folder, &self.check.line());
             crate::client::queue_issue(cc, Level::Warn, &msg);
         }
         if !d.mixed.is_empty() {
@@ -394,11 +395,13 @@ impl Ingest<'_> {
                     "ingest",
                     &format!("Mag {folder} copied to local staging ({})", human(self.probe.total_bytes)),
                 );
+                note(cc, What::Dumped, folder, "");
                 if let Some(s) = set.as_mut() {
                     put_on_set(s, folder, &m.entries, ui, |set_dir, list| {
                         copy_whole_mag(&dir, set_dir, list, &m.entries, ui)
                     })?;
                     log.info("fieldset", &format!("Mag {folder} mirrored to field set {} (pending)", s.label));
+                    note(cc, What::OnSet, folder, "");
                 }
                 local = Some(dir);
             }
@@ -409,6 +412,7 @@ impl Ingest<'_> {
                     "fieldset",
                     &format!("Mag {folder} copied to field set {} master and slave (pending)", s.label),
                 );
+                note(cc, What::DumpedToSet, folder, "");
                 local = Some(s.roots()?.0.join(folder));
             }
             Via::Direct => {}
@@ -423,7 +427,15 @@ impl Ingest<'_> {
         let (cc, log, ui, folder) = (self.cc, self.log, self.ui, &m.folder);
         let mut synced = false;
         if let Some(t) = self.server {
+            // Held until the mag is recorded as sent; the direct route has nothing in staging.
+            let turn = if local.is_some() { sync::turn(cc)? } else { None };
+            if local.is_some() && turn.is_none() {
+                ui.say("another Magvault on this computer is sending mags now: this one waits and goes with the next");
+                return Ok(false);
+            }
             let sent = match local {
+                // Sent by the other one between the copy and our turn.
+                Some(_) if crate::client::staging::synced(&cc.staging).contains(folder) => Ok(()),
                 Some(dir) => sync::send(t, cc, dir, folder, ui),
                 None => send_direct(t, cc, self.probe, m, &self.d.cam, self.extras, ui),
             };
@@ -431,6 +443,7 @@ impl Ingest<'_> {
                 Ok(()) => {
                     synced = true;
                     log.info("sync", &format!("Mag {folder} committed on the server ({})", t.describe()));
+                    note(cc, What::OnServer, folder, "");
                     self.committed(folder, set, local)?;
                 }
                 Err(e) if self.a.via == Via::Direct => return Err(e),
@@ -445,6 +458,7 @@ impl Ingest<'_> {
                             e.msg().lines().next().unwrap_or("")
                         ),
                     );
+                    note(cc, What::Waits, folder, "");
                     log.write(
                         Level::Warn,
                         "sync",
@@ -514,6 +528,7 @@ impl Ingest<'_> {
             Err(e) => {
                 ingest::log_failure(log, self.src, &e);
                 if !interrupt::requested() {
+                    crate::client::lately::card_not_dumped(cc, self.src);
                     crate::client::queue_issue(
                         cc,
                         Level::Error,

@@ -28,11 +28,10 @@ fn staging_list(cc: &config::ClientConfig, roots: &[PathBuf]) {
     let all = staging::mags(&cc.staging);
     let (used, free) = staging::usage(&cc.staging);
     println!(
-        "local staging {}  ·  {} used / {} free  ·  autoclean {}",
+        "local staging {}  ·  {} used / {} free  ·  cleaned once two backups exist",
         cc.staging.display(),
         util::human(used),
-        util::human(free),
-        if cc.staging_autoclean { "on (two backups)" } else { "off" }
+        util::human(free)
     );
     if all.is_empty() {
         println!("  empty");
@@ -44,7 +43,7 @@ fn staging_list(cc: &config::ClientConfig, roots: &[PathBuf]) {
         };
         let state = match staging::clean_rule(&b) {
             _ if staging::gone_from_server(&f, &synced, on_server.as_ref()) => staging::GONE_FROM_SERVER.to_string(),
-            Ok(()) => "two backups (server + field set); cleaned by autoclean or `staging clean`".to_string(),
+            Ok(()) => "two backups (server + field set); cleaned by the next sync or `staging clean`".to_string(),
             Err(why) => why,
         };
         println!("  {f}  {state}");

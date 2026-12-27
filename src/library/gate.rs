@@ -118,7 +118,7 @@ pub fn parse_projects(text: &str) -> Vec<LibProject> {
 }
 
 /// A mag as the client's Library sees it: its state, and whether its folder is on the
-/// server (a cold one that is is "hot & cold").
+/// server (a cold one that is is "warm & cold").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LibMag {
     pub mag: MagState,
@@ -386,7 +386,7 @@ mod tests {
         assert_eq!(parse_mags(&old)[0].name, ms[0].mag.folder);
         let folder = mags::get(&s.db, M).unwrap().unwrap().folder;
         std::fs::create_dir_all(s.cfg.paths.mags.join(&folder)).unwrap();
-        assert!(parse_mags(&mags_text(&s.db, &s.cfg, P).unwrap())[0].on_server, "hot & cold");
+        assert!(parse_mags(&mags_text(&s.db, &s.cfg, P).unwrap())[0].on_server, "warm & cold");
         let px = s.cfg.paths.proxies.join("db").join(&folder).join("A");
         std::fs::create_dir_all(&px).unwrap();
         std::fs::write(px.join("C1.MP4.mp4"), b"p").unwrap();

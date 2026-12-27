@@ -1,14 +1,14 @@
-# Video encoding benchmark on courage (12 Dec 2026)
+# Video encoding benchmark on the second server (12 Dec 2026)
 
 Benchmark of the AMD Radeon Pro WX 2100 hardware encoder/decoder (VA-API) against CPU
-encoding on courage, done to choose how magvault generates proxies from camera-card
+encoding on the second server, done to choose how magvault generates proxies from camera-card
 footage (Sony XAVC / Panasonic, H.264 and HEVC, including 10-bit HEVC).
 
 All runs finished between 20:12 and 22:05 SAST on 12 December 2026.
 
 ## Hardware and software
 
-- HP ProLiant DL385p Gen8 (courage)
+- HP ProLiant DL385p Gen8 (the second server)
 - 1x AMD Opteron 6320, 8 cores (no integrated GPU or video encoder)
 - AMD Radeon Pro WX 2100, Polaris12, 2 GB, PCI 05:00.0, PCIe x8 at 5 GT/s (PCIe 2.0)
 - Ubuntu 26.04.1, kernel 7.0.0-48
@@ -92,7 +92,7 @@ Key points:
 - vainfo listed no VP9 decode on this driver.
 - ROCm does not run on this card/board combination; OpenCL (Mesa) and Vulkan work.
 - `/dev/dri/renderD128` (the AMD card) is owned by group `render`. A user must be in the
-  `render` group to use VA-API without root; the courage user was not, so the tests ran as root.
+  `render` group to use VA-API without root; the second server user was not, so the tests ran as root.
 - Software decoding of very high bitrate 4K (the 757 Mb/s crf10 master) limits the
   hwupload paths to about 12-15 fps.
 - Bogus GPU sensor samples: some sysfs reads returned garbled values.
@@ -102,7 +102,7 @@ Key points:
   28-40 C and about 6-17 W. `gpu_busy_percent` tracks the graphics engine, not the
   video encode/decode blocks, so it reads low during video-only work.
 - The kernel log check for amdgpu/VCE errors after the runs was not completed because
-  courage went offline on the LAN afterwards. All 23 runs exited with rc=0.
+  The second server went offline on the LAN afterwards. All 23 runs exited with rc=0.
 
 ## Recommendation for magvault proxies
 

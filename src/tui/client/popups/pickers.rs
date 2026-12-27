@@ -1,10 +1,11 @@
 //! The pickers and the text inputs of Ingest: a list of values from the camera profile
-//! (or the projects, with e edit and Del delete), and a line to type (card path, shoot day,
+//! (or the projects, with e edit and x delete), and a line to type (card path, shoot day,
 //! notes, set label, camera model). Enter takes the value, Esc leaves it unchanged.
 
 use super::*;
 use crate::fieldset;
 use crate::tui::nav;
+use crate::tui::widgets::{dim, key_words};
 use std::path::PathBuf;
 
 impl App {
@@ -55,7 +56,7 @@ impl App {
                     None => self.popup = Some(Popup::Picker { field, items, sel }),
                 }
             }
-            KeyCode::Delete if field == Field::Project => {
+            KeyCode::Char('x') if field == Field::Project => {
                 let p = self.projects().get(sel).cloned();
                 match p {
                     Some(p) => self.delete_project(Some(p)),
@@ -66,9 +67,7 @@ impl App {
                 let v = items[sel].clone();
                 match field {
                     Field::Camera => self.set_camera(&v),
-                    Field::Format => self.details.format = v,
-                    Field::Gamma => self.details.gamma = v,
-                    Field::Gamut => self.details.gamut = v,
+                    Field::Format | Field::Gamma | Field::Gamut => self.details.give(field, v),
                     Field::Location => self.details.location = Some(v),
                     // The last choice is "not on the list": no operator.
                     Field::Operator => {
@@ -96,8 +95,8 @@ impl App {
                 return self.choose_source(p);
             }
             InputKind::ShootDate => {
-                let Some(iso) = self.snap.display.read_date(&text) else {
-                    let example = self.snap.display.date(2026, 11, 27);
+                let Some(iso) = crate::time::read_date(&text) else {
+                    let example = crate::time::date_text(2026, 11, 27);
                     self.popup = Some(Popup::Message(vec![format!("{text:?} is not a date (e.g. {example})")]));
                     return None;
                 };
@@ -152,7 +151,7 @@ pub(super) fn input_panel(kind: InputKind, text: &str) -> Panel {
         Line::raw(""),
         Line::raw(format!("  > {text}▏")),
         Line::raw(""),
-        Line::styled("  Enter accept · Esc cancel", dim()),
+        key_words("  Enter accept · Esc cancel"),
     ];
     ("Input".into(), l, 80)
 }
@@ -176,7 +175,7 @@ pub(super) fn picker_panel(field: Field, items: &[String], s: usize, lists_from:
     }
     l.push(Line::raw(""));
     let foot = match field {
-        Field::Project => "  open projects only · (T) temp · Enter pick · e edit · Del delete · Esc cancel".to_string(),
+        Field::Project => "  open projects only · (T) temp · Enter pick · e edit · x delete · Esc cancel".to_string(),
         // Offline: the copy this client keeps, with its time.
         Field::Location | Field::Operator if !lists_from.is_empty() => {
             format!("  {lists_from} · Enter pick · Esc cancel")
@@ -203,14 +202,14 @@ mod tests {
             press(&mut app, &[key(KeyCode::Tab)]);
         }
         let to = |app: &mut App, f: Field| {
-            let want = FIELDS.iter().position(|x| *x == f).unwrap();
-            for _ in 0..FIELDS.len() {
+            let want = app.fields().iter().position(|x| *x == f).unwrap();
+            for _ in 0..app.fields().len() {
                 let k = if app.detail_sel < want { KeyCode::Down } else { KeyCode::Up };
                 if app.detail_sel != want {
                     press(app, &[key(k)]);
                 }
             }
-            assert_eq!(FIELDS[app.detail_sel], f);
+            assert_eq!(app.field(), f);
         };
         to(&mut app, Field::Location);
         press(&mut app, &[key(KeyCode::Enter)]);
@@ -236,12 +235,12 @@ mod tests {
         assert_eq!((a.base.location.as_deref(), a.base.operator.as_deref()), (Some("Maasai-Mara"), Some(anna)));
         // Offline: the footer says it is this client's copy, with its time.
         app.snap.lists.why_short =
-            "this client's list, synced 21/12/2026 16:21: connect and sync for the server's".into();
+            "this client's list, synced 21 Dec 2026 16:21: connect and sync for the server's".into();
         to(&mut app, Field::Location);
         press(&mut app, &[key(KeyCode::Enter)]);
         let s = screen(&app, 150, 42, "location-offline");
         assert!(
-            s.contains("this client's list, synced 21/12/2026 16:21") && !s.contains("the server's list only"),
+            s.contains("this client's list, synced 21 Dec 2026 16:21") && !s.contains("the server's list only"),
             "{s}"
         );
         press(&mut app, &[key(KeyCode::Esc)]);
@@ -267,8 +266,11 @@ mod tests {
         press(&mut app, &[key(KeyCode::Down), key(KeyCode::Enter)]);
         assert_eq!(app.details.format, "ProRes RAW");
         // Shoot day typed: passed as --shoot-date.
-        press(&mut app, &[key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Enter)]);
-        for _ in 0..10 {
+        while app.field() != Field::ShootDate {
+            press(&mut app, &[key(KeyCode::Down)]);
+        }
+        press(&mut app, &[key(KeyCode::Enter)]);
+        for _ in 0.."30 Apr 2011".len() {
             press(&mut app, &[key(KeyCode::Backspace)]);
         }
         for c in "2026-11-20".chars() {

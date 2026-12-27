@@ -1,26 +1,26 @@
-# Test plan: a gap in a clip, filled by the fps filter, on serval's card
+# Test plan: a gap in a clip, filled by the fps filter, on the test server's card
 
 A short retest. The proxy test at `aca7d76` had one FAIL (S03.4): 5 missing frames gave 10
 repeated and 3 left out, and the picture ended 80 ms late. The rate is now set by the `fps`
 filter, before the scale (PLAN.md D58). `tests/proxies.rs` checks the CPU's line. This test
 checks the card's: the filter has not yet run on frames that stay on the card.
 
-- **Server:** serval (`ssh serval`). **Client:** claude_vm. `/home/ubuntu/MAGVAULT_SERVAL_BRIEF.md` holds; where it and this plan differ, this plan wins.
-- **Tester:** a Claude bot on claude_vm that runs and checks every step itself.
+- **Server:** The test server (`ssh <test-server>`). **Client:** The test client. `the test server's brief` holds; where it and this plan differ, this plan wins.
+- **Tester:** a Claude bot on the test client that runs and checks every step itself.
 - **Commit under test:** the head of `dev2` on Forgejo (record it). **Before:** `aca7d76`.
 - **Report:** `proxies-gap-serval-<commit>-<YYYYMMDD>` with its evidence, in `odofad/test-evidence` on Forgejo. A failed step becomes an issue labelled `test-failure`.
 - **Rules:** `docs/testing-guidelines.md` §9–§11. No commits to `dev2` while the test is open.
 
 ## What has to be ready
 
-- **The password buffer** on claude_vm: tmux server `pw`, buffer `mvpw`, as in `docs/tests/plans/proxies-serval-20261224.md`, "The password". It was deleted after the last test. If it is missing at T00, stop and ask.
+- **The password buffer** on the test client: tmux server `pw`, buffer `mvpw`, as in `docs/tests/plans/proxies-serval-20261224.md`, "The password". It was deleted after the last test. If it is missing at T00, stop and ask.
 - No test account and no second zmag are needed.
 
 ## Allowed, and not
 
 As in `docs/tests/plans/proxies-serval-20261224.md`, but less:
 
-- **Allowed on serval:** installing the two binaries, restarting serve, `debug` in `magvault.conf`, re-queueing the 320p jobs named here, the change and its undoing in `hevc-hq` (T04.1), and reading mags and proxies with `ffprobe` and `ffmpeg` (output on claude_vm).
+- **Allowed on the test server:** installing the two binaries, restarting serve, `debug` in `magvault.conf`, re-queueing the 320p jobs named here, the change and its undoing in `hevc-hq` (T04.1), and reading mags and proxies with `ffprobe` and `ffmpeg` (output on the test client).
 - **Not allowed:** any `zpool` command, any `zfs` command that writes, any action on a zmag, `U` (every proxy again), and everything under "Not touched" there. `/etc/ssh` stays as it is.
 
 **Stop at once if** a mag is lost or changed, a proxy is gone or not whole while its new one is made, or the card or its driver hangs.
@@ -32,7 +32,7 @@ As in `docs/tests/plans/proxies-serval-20261224.md`, but less:
 2. Record the build, `magvault mags`, `zmags`, `encoder status --all`, `status --check`, every file below `mags/` and `proxies/` with its size and mtime, and the sha256 of every proxy.
 
 ### T01 Build and install
-1. Build; install `magvault` and `magvault-helper` on serval and `magvault` on claude_vm, the same build. Restart serve. Record the sha256s. No new WARN or ERROR; the health file is `ok` after two minutes.
+1. Build; install `magvault` and `magvault-helper` on the test server and `magvault` on the test client, the same build. Restart serve. Record the sha256s. No new WARN or ERROR; the health file is `ok` after two minutes.
 2. `debug: yes` in `magvault.conf`, then a restart of serve.
 
 ### T02 The made-up clips

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The quick checks before a push (coding rulebook §1): formatting, Clippy, the Rust tests and
 # the compliance ratchet with its Owners table check. About two minutes; the full suite
-# (tests/run.sh full) still runs before a push to main.
+# (tests/run.sh full) still runs before a push of code.
 #
 # Install once per clone:  git config core.hooksPath tests/hooks
 # Skip once, knowingly:    git push --no-verify

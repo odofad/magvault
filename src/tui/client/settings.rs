@@ -45,7 +45,8 @@ impl App {
     /// `s` on the dashboard: read the client's settings.
     pub fn open_settings(&mut self) -> Option<Action> {
         self.screen = Screen::Settings;
-        self.settings = Default::default();
+        let saved = self.settings.saved.take();
+        self.settings = crate::tui::settings::Settings { saved, ..Default::default() };
         Some(Action::SetLoad)
     }
 
@@ -85,9 +86,26 @@ impl App {
     /// A save ended: say so (the rows are read again by the caller).
     pub fn settings_saved(&mut self, r: Result<Vec<String>, String>) {
         self.settings.note = Some(match r {
-            Ok(said) => Note::good(format!("saved ({}); restart magvault ui to use it", said.join("; "))),
+            Ok(said) => {
+                let said = said.join("; ");
+                let note = Note::good(format!("saved ({said}); used once the step that runs now is done"));
+                self.settings.saved = Some(said);
+                note
+            }
             Err(e) => Note::warn(e),
         });
+    }
+
+    /// Settings were saved and nothing runs or is asked: the screens can start again on them.
+    pub(super) fn settings_due(&mut self) -> Option<String> {
+        let typing = self.screen == Screen::Settings && (self.settings.dirty() || self.settings.editing.is_some());
+        let at_rest = matches!(self.screen, Screen::Settings | Screen::Dashboard) && !typing;
+        let free = self.job.is_none() && self.popup.is_none();
+        (free && at_rest).then(|| self.settings.saved.take()).flatten()
+    }
+
+    pub(super) fn settings_in_use(&mut self, said: &str) {
+        self.settings.note = Some(Note::good(format!("saved and in use ({said})")));
     }
 }
 
@@ -100,7 +118,7 @@ mod tests {
     fn client(name: &str) -> ClientConfig {
         let dir = crate::testkit::scratch(name).join("config");
         std::fs::create_dir_all(&dir).unwrap();
-        let conf = "format: magvault-client-path/1\nmode: client\n# kept\nstaging: ../staging\nlogs: ../logs\ncameras: cameras\nserver_host: courage\n";
+        let conf = "format: magvault-client-path/1\nmode: client\n# kept\nstaging: ../staging\nlogs: ../logs\ncameras: cameras\nserver_host: archive\n";
         std::fs::write(dir.join("path.conf"), conf).unwrap();
         config::load_client(&dir).unwrap()
     }
@@ -113,7 +131,7 @@ mod tests {
         load(&cc, &mut a.settings);
         let rows: Vec<(&str, Edit)> = a.settings.rows.iter().map(|r| (r.key.as_str(), r.edit)).collect();
         assert_eq!((rows[0], rows[5]), ((PROXY_CACHE, Edit::Free), (SERVER_HOST, Edit::Limited)));
-        assert_eq!((a.settings.rows[5].value.as_str(), rows.len()), ("courage", 7));
+        assert_eq!((a.settings.rows[5].value.as_str(), rows.len()), ("archive", 7));
         // The path is cut on screen when the test's folder path is long: read it from the row.
         assert!(a.settings.rows[0].value.ends_with("client-proxies"), "{}", a.settings.rows[0].value);
         for want in [
@@ -122,7 +140,7 @@ mod tests {
             "proxy cache",
             "fetch        as-you-play",
             "cache size   50",
-            "server host  courage",
+            "server host  archive",
             "server user  magvaultclient",
             "limited edit",
             "Not shown on the client",
@@ -145,7 +163,7 @@ mod tests {
         press(&mut a, &[key(KeyCode::Enter)]);
         assert!(!a.settings.rows[5].check.ok(), "never an ssh option");
         press(&mut a, &[key(KeyCode::Enter)]);
-        a.settings.editing.as_mut().unwrap().set("elever.local");
+        a.settings.editing.as_mut().unwrap().set("archive.local");
         press(&mut a, &[key(KeyCode::Enter)]);
         let acts = press(&mut a, &[KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL)]);
         let [Action::SetSave(changes)] = acts.as_slice() else { panic!("{acts:?}") };
@@ -153,12 +171,24 @@ mod tests {
         a.settings_saved(said);
         load(&cc, &mut a.settings);
         let link = config::load_client(&cc.dir).unwrap().server.map(|l| format!("{l:?}")).unwrap_or_default();
-        assert!(link.contains("elever.local"), "{link}");
+        assert!(link.contains("archive.local"), "{link}");
         assert_eq!(config::load_client(&cc.dir).unwrap().playing.fetch, config::Fetch::WholeMag);
         assert!(std::fs::read_to_string(cc.dir.join("path.conf")).unwrap().contains("# kept\n"), "the rest kept");
         assert!(!a.settings.dirty(), "read again after the save");
         let s = screen(&a, 120, 36, "client-settings-saved");
         assert!(s.contains("saved (proxy_fetch:") && s.contains("✓ a valid name"), "{s}");
+        // In use at once, but never under a step that runs.
+        a.start_job("Sync pending mags");
+        assert_eq!(a.settings_due(), None);
+        a.job = None;
+        a.screen = Screen::Ingest;
+        assert_eq!(a.settings_due(), None, "a card may be chosen there");
+        a.screen = Screen::Dashboard;
+        press(&mut a, &[ch('s')]);
+        let said = a.settings_due().expect("free now, and not forgotten on the way");
+        assert_eq!(a.settings_due(), None, "once");
+        a.settings_in_use(&said);
+        assert!(screen(&a, 120, 36, "client-settings-in-use").contains("saved and in use (proxy_fetch:"));
         let _ = std::fs::remove_dir_all(cc.dir.parent().unwrap());
     }
 }

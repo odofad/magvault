@@ -1,6 +1,6 @@
 # Answers to MagPlay's questions
 
-From the Magvault side, 18 December 2026, to MagPlay's `docs/magvault-questions.md` (branch `docs-house-rules`, Q1–Q19). The facts are Magvault's code at `32200ac`. **Owner** marks an answer that is a proposal until Wium decides it.
+From the Magvault side, 18 December 2026, to MagPlay's `docs/magvault-questions.md` (branch `docs-house-rules`, Q1–Q19). The facts are Magvault's code at `32200ac`. **Owner** marks an answer that is a proposal until the owner decides it.
 
 ## A. The proxies
 
@@ -37,11 +37,11 @@ The owner's test stages (18 December 2026, Magvault PLAN D43):
 
 | Stage | Server | Client and logging |
 |---|---|---|
-| Pre-alpha (now) | serval (resettable) | the VM `magvault-client` on dora |
-| Alpha | elever, persistent: no more wiping | real footage from a real ThinkPad client, remotely over a long WAN link |
-| Beta | serilla | a dedicated logging station: an HP EliteDesk 705 G4 (AMD, integrated Radeon graphics, so Vulkan through Mesa's RADV) |
+| Pre-alpha (now) | the test server (resettable) | the VM `magvault-client` on test machine A |
+| Alpha | the alpha server, persistent: no more wiping | real footage from a real ThinkPad client, remotely over a long WAN link |
+| Beta | the beta server | a dedicated logging station: an HP EliteDesk 705 G4 (AMD, integrated Radeon graphics, so Vulkan through Mesa's RADV) |
 
-GPU tests (the owner, 18 December 2026): on **dora itself**, with its real GPU, not in the VM. The VM stays the Magvault client for the runner's tests. The LLM runner may not run commands on dora's host (only its VM control wrapper), so MagPlay's GPU tests there are run by MagPlay's agent or a person.
+GPU tests (the owner, 18 December 2026): on **test machine A itself**, with its real GPU, not in the VM. The VM stays the Magvault client for the runner's tests. The LLM runner may not run commands on test machine A's host (only its VM control wrapper), so MagPlay's GPU tests there are run by MagPlay's agent or a person.
 
 **Q5–Q7. The window on Wayland.** Native Wayland, never X11 or XWayland (the owner, 18 December 2026: "X is dead"). A player window needs a display server, and on Ubuntu 26.04 that is Wayland.
 - Size remembered; position left to the desktop. Magvault will not send a position in `window`. `on_top` does nothing on Wayland, and saying so in the log is right.
@@ -91,7 +91,7 @@ They need the headless mode when Phase 8 starts.
 
 **Q17. Logs.** Magvault does not copy MagPlay's standard error: MagPlay keeps its own daily files, so lines are not written twice. Magvault logs what the protocol tells it: each `error` event at WARN, and a MagPlay exit, in the client's log under the module `magplay`.
 
-**Q18. Real proxies.** elever has a few mags with real footage and their 320p proxies (the owner, 18 December 2026). Two or three can be copied to dora by Wium; elever is outside the runner's allowed hosts, so the runner agent cannot fetch them. Serval's test mags (FX6, FS5, A7S III test cards) have 320p proxies too. Neither server has an HQ proxy yet: one has to be queued first (`magvault encoder new <mag> --profile <hq profile>`).
+**Q18. Real proxies.** the alpha server has a few mags with real footage and their 320p proxies (the owner, 18 December 2026). Two or three can be copied to test machine A by the owner; the alpha server is outside the runner's allowed hosts, so the runner agent cannot fetch them. The test server's test mags (FX6, FS5, A7S III test cards) have 320p proxies too. Neither server has an HQ proxy yet: one has to be queued first (`magvault encoder new <mag> --profile <hq profile>`).
 
 ## F. Magvault's docs
 
@@ -103,7 +103,7 @@ The Logging mockup (`docs/mockups/logging.md`) still shows mpv and 5-second arro
 
 ## G. Second round (19 December 2026)
 
-To MagPlay's `docs/magvault-questions.md` section G (Q20–Q22, MagPlay at `b0bef26`). The facts are Magvault's code at `6e85cd3`. Each answer gives our recommendation with its reasons; **Owner** marks what Wium decides.
+To MagPlay's `docs/magvault-questions.md` section G (Q20–Q22, MagPlay at `b0bef26`). The facts are Magvault's code at `6e85cd3`. Each answer gives our recommendation with its reasons; **Owner** marks what the owner decides.
 
 **Q20. Lost audio channels.** We agree with **B**: one mono AAC stream per channel for every stream of three or more channels. **Owner.**
 - **Decided (20 December 2026, PLAN D54):** every channel of every audio stream becomes its own mono AAC stream, in the source's order, **stereo streams included**. A mono stream stays as it is. The same in 320p, HQ and custom jobs. This replaces the rule below that kept stereo streams as they are: on professional cameras CH1 and CH2 are usually two separate microphones, not a stereo pair. With Phase 8's proxy changes; every 320p proxy is re-encoded once (D53).
@@ -130,7 +130,7 @@ To MagPlay's `docs/magvault-questions.md` section G (Q20–Q22, MagPlay at `b0be
 - What we learned: the middle kind is most of them, and a table fixes it better than a reason excuses it. Batch 2 of our maintainability audit turned the server TUI's key and view hubs into tables, and the files shrank from 674 and 776 lines to 219 and 335. A reason has to say what splitting would lose ("one sequence of checks a reviewer reads as one"), not that it is long.
 - Tests stay exempt, as our testing guidelines say.
 
-**Q22. FFmpeg's licence and the shared PPA.** Not looked at yet, on our side either. What we know, and what we recommend; the decision is Wium's after advice. **Owner.**
+**Q22. FFmpeg's licence and the shared PPA.** Not looked at yet, on our side either. What we know, and what we recommend; the decision is the owner's after advice. **Owner.**
 - **Magvault's packaging** is Phase 9 (PLAN D21): a PPA, the source package with every Rust crate vendored, and dependencies such as `ffmpeg` from Ubuntu. There is no `debian/` directory yet, so no `debian/copyright` to copy. What exists is the list behind `magvault about` (`share/third-party.txt`, `src/about.rs`): every vendored crate with its licence, and the programs Magvault runs but does not contain, FFmpeg among them, listed as "LGPL-2.1+ or GPL". We will write `debian/copyright` in the machine-readable format (DEP-5) from that list. MagPlay can do the same from its own crate list.
 - **Magvault's position** is the simpler one: it starts `ffmpeg` and `ffprobe` as separate programs and ships none of FFmpeg.
 - **MagPlay's position, as we read the published sources:**
@@ -213,7 +213,7 @@ Two points for the owner: whether `proxy-check.py` comes into Magvault's own tes
 3. **A keyframe every second in HQ too.** One rule for every profile, and HQ frames are the slowest to decode, so a short run matters most there.
 4. **Built now,** ahead of the rest of Phase 8: every mag encoded before the change must be encoded again (D53).
 
-**Built the same day** (`5e172ef`, `src/encoder/args.rs`). Checked with FFmpeg 6.1.1 and 9.0.2 on the CPU; the GPU's lines are tested on serval next (`docs/tests/plans/proxies-serval-20261224.md`). Until that has passed, do not count on them. **24 December, after that test:** the GPU's lines pass the checker on every clip, full-range colour too. One rule failed: for a source with B-frames, `-fps_mode cfr` fills a gap of 5 frames with 10 and drops 3 others, and the picture ends 80 ms late. The gap is now filled by the `fps` filter (`fps=<rate>` before the scale, with `-fps_mode cfr` kept behind it); your sheet's line has the same fault. **25 December: that has passed too** (`d90502e`): 5 missing frames give 5 repeated, none left out, 0 ms late at the end. Every proxy that serval's card made in the two tests passes the checker, so you can count on them. More that MagPlay may want to know:
+**Built the same day** (`5e172ef`, `src/encoder/args.rs`). Checked with FFmpeg 6.1.1 and 9.0.2 on the CPU; the GPU's lines are tested on the test server next (`docs/tests/plans/proxies-serval-20261224.md`). Until that has passed, do not count on them. **24 December, after that test:** the GPU's lines pass the checker on every clip, full-range colour too. One rule failed: for a source with B-frames, `-fps_mode cfr` fills a gap of 5 frames with 10 and drops 3 others, and the picture ends 80 ms late. The gap is now filled by the `fps` filter (`fps=<rate>` before the scale, with `-fps_mode cfr` kept behind it); your sheet's line has the same fault. **25 December: that has passed too** (`d90502e`): 5 missing frames give 5 repeated, none left out, 0 ms late at the end. Every proxy that the test server's card made in the two tests passes the checker, so you can count on them. More that MagPlay may want to know:
 - `tests/proxy-check.py` here has `--source FILE`: rules S1 (the displayed shape), S2 (the number of channels) and S3 (the timecode).
 - For a phone's uneven rate the proxy gets the usual rate nearest its average (29.97 for one of about 30).
 - A picture that is shown turned (a phone held upright) is turned in the proxy: 180x320.

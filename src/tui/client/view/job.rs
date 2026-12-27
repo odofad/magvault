@@ -3,11 +3,12 @@
 //! Ingest instead.
 
 use super::*;
+use crate::tui::widgets::{centered, dim, progress};
 
 /// The running step: stage, progress bar (bytes and percent), the latest lines.
 pub(super) fn draw(f: &mut Frame, area: Rect, app: &App, j: &Job) {
     let r = centered(area, 96, 20);
-    f.render_widget(Clear, r);
+    crate::tui::look::clear(f, r);
     let block = pane(&j.title, true);
     let inner = block.inner(r);
     f.render_widget(block, r);
@@ -22,9 +23,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App, j: &Job) {
     let stage_text = if j.cancelling { "cancelling…".to_string() } else { j.stage.clone() };
     f.render_widget(Paragraph::new(format!(" {stage_text}")), stage);
     if j.total > 0 {
-        let ratio = (j.done as f64 / j.total as f64).clamp(0.0, 1.0);
-        let label = format!("{} / {}  ({:.0} %)", human(j.done), human(j.total), ratio * 100.0);
-        f.render_widget(Gauge::default().gauge_style(good()).ratio(ratio).label(label), gauge);
+        f.render_widget(progress_of(j, gauge), gauge);
     } else {
         f.render_widget(Paragraph::new(" working…").style(dim()), gauge);
     }
@@ -37,6 +36,13 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App, j: &Job) {
             .style(dim()),
         foot,
     );
+}
+
+/// How far a step is: the progress line, the bytes and the percent.
+pub(super) fn progress_of(j: &Job, area: Rect) -> Line<'static> {
+    let pct = ((j.done as f64 / j.total.max(1) as f64) * 100.0).round().min(100.0) as i64;
+    let says = format!("{} / {}  ({pct} %)", human(j.done), human(j.total));
+    progress(pct, usize::from(area.width), &says)
 }
 
 #[cfg(test)]
@@ -61,7 +67,7 @@ mod tests {
             "Pull A7SIII_128",
             " copying",
             "25.0 MB / 50.0 MB  (50 %)",
-            "copying with rsync → mag 2026-11-26",
+            "copying with rsync → mag 26 Nov 2026",
             "Ctrl-C cancels",
         ] {
             assert!(s.contains(want), "job popup misses {want:?}\n{s}");

@@ -2,6 +2,22 @@
 
 Definitions of the terms used in the program, the code and the documents.
 
+## The word on the screen and the word stored
+
+Some things have one word on the screen and another in files, folders, settings and commands. The manuals use the word on the screen. This table says what the program shows today; when a screen's word changes, change its row.
+
+| Thing | On the screen | Stored or typed |
+|---|---|---|
+| A mag's name | `2026_11_27_Lions_At_Home_FX6_Mag03` | the folder keeps `<YYYYMMDD>_<Location>_<Camera>_<Kind>_<uuid>` |
+| The project for mags not sorted yet | Unassigned | `unassigned` (a project's kind) |
+| A project made in the field | the name with `(T)` | `temp` (a project's kind) |
+| A shooting place | Location; the client dashboard says place | `location` |
+| A mag on the server / only on a zmag | warm / cold | `online` / `cold` |
+| Where projects are managed (server) | Project manager | `magvault projects` |
+| Where client keys are managed (server) | Key module | `magvault keys` |
+| The master and slave USB drives | field set, field drives | field backup set, `magvault usb` |
+| Who filmed the card | Camera operator | `operator` |
+
 ## Core concepts
 
 **Mag**  
@@ -34,7 +50,7 @@ Temporary area used during ingest. Must be on the same filesystem as `mags/` so 
 A ZFS pool of 2 to 12 drives in one parity group (a mirror, raidz1, raidz2 or raidz3, allowed by drive count; it survives the loss of any one drive) used for cold storage, named `zmag-NN` and marked with the pool property `magvault:type=zmag` (no other pool is ever touched). Role (primary or backup) is chosen at creation. Mounted under `/mnt/zmags/`; holds mags under `mags/` and its own manifest `magvault-zmag.txt`.
 
 **Auto-backup**  
-The Zmag manager's switch (`zmag_auto_backup` in magvault.conf): each mounted zmag receives the online mags that have no copy on a zmag of its role yet.
+Always on (PLAN.md D63): each mounted zmag receives the online mags that have no copy on a zmag of its role yet.
 
 **Placement**  
 A record that a specific mag has been copied onto a specific zmag. Verified against the stored SHA-256 after the rsync.
@@ -93,25 +109,19 @@ Output path for manual/ad-hoc encodes. Not part of the normal library proxy flow
 ## Outside tools
 
 **Catalogue**  
-The copy of Magvault's database that other programs read (`magvault-catalogue/1`), published by serve in the event folder: the general one in `readers/`, the one with the names of people in `library/`.
+The copy of Magvault's database that other programs read (`magvault-catalogue/1`), published by serve in the event folder: the general one in `readers/`, the one with the names of people in `library/`. It is rebuilt within seconds of a change and replaced whole; readers open it read-only and never touch the live database.
 
 **Event file**  
 A small `magvault-event/1` file serve writes into `event_folder/events/` when a step is done (a mag committed, proxies done, a problem). Outside scripts watch the folder; Magvault never runs them and never reads the folder back.
 
 **Event folder**  
-The one folder for messages to and from Magvault (`event_folder:` in path.conf): `events/`, an `inbox/<sender>/` for each sender's requests, `answers/<sender>/` for serve's answers.
+The one folder for messages to and from Magvault (`event_folder:` in path.conf): `events/`, an `inbox/<sender>/` for each sender's requests, `answers/<sender>/` for serve's answers, `imports/`, `claims/` and the published catalogue copies.
 
 **Import file**  
 A strict `magvault-import/1` file an outside tool writes into `event_folder/imports/` to offer values for a mag's Logging (animals). A person applies it; it is then deleted.
 
 **Health file**  
 `/run/magvault/health` (`app-health/1`, Vitalstatistix's format): what is wrong in Magvault right now, at most five lines, rewritten by serve every 60 s. Read by `magvault status --check`, the gate's `health`, the dashboard and Vitalstatistix (built).
-
-**Event folder**  
-The one folder for every message to and from Magvault: `events/`, `inbox/<sender>/`, `answers/<sender>/`, `imports/`, `claims/`, and the published catalogue copies (MagStudio `docs/event-folder.md`).
-
-**Catalogue**  
-A copy of the database Magvault publishes for other programs and its own clients, rebuilt within seconds of a change and replaced whole; readers open it read-only and never touch the live database.
 
 **Pull request (cold mag)**  
 A program's request for a mag that is only on a zmag to be brought back (`mag-pull`). The program needs the right (off by default). It waits with the exports' cold pulls until the zmag is docked, at most 7 days.

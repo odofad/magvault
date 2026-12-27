@@ -1,7 +1,7 @@
 //! `magvault zmags …` on the server (PLAN.md "Zmag manager"; parity gap G13): what the Zmag
 //! manager shows (each zmag with its copies, the online mags with theirs, the copies and
 //! pulls under way, the recycle bin) and its requests to serve (copy, evict, back online,
-//! clear, forget, auto-backup), each checked first as the screen checks it; and the Project
+//! clear, forget), each checked first as the screen checks it; and the Project
 //! manager's `z`, a project sent to a zmag (`zmags project`, PLAN.md D6). The root actions
 //! (import, eject, scrub, …) are in `zmags_root`. Admin only: serve refuses another account.
 
@@ -23,7 +23,7 @@ by its name.
 
 USAGE
   magvault zmags [list]               each zmag: role, where, health, used / size, copies;
-                                      auto-backup, copies under way, open pulls, the bin
+                                      the copies under way, open pulls, the bin
   magvault zmags mags [--project <p>] online mags with the zmags that hold a copy
   magvault zmags show <zmag>          the mags on a zmag, each copy's state
   magvault zmags copy <mag> <zmag>    copy a mag to a zmag plugged in here, then check it
@@ -37,7 +37,7 @@ USAGE
                                       mags are there); with a zmag, copy the missing ones
                                       there once the whole set fits (cold mags skipped)
   magvault zmags evict <mag>          to cold: needs copies on two different zmags; the folder
-                                      stays (hot & cold) in the recycle bin until cleared
+                                      stays (warm & cold) in the recycle bin until cleared
   magvault zmags bin                  the recycle bin, and cleared mags waiting to be deleted
   magvault zmags unevict <mag>...     back online from the recycle bin
   magvault zmags purge <mag>...       clear from the recycle bin (the zmag copies stay)
@@ -45,7 +45,6 @@ USAGE
   magvault zmags pulls                mags asked back from a zmag: by which export or program,
                                       and the zmag to dock (serve then copies it back)
   magvault zmags cancel <mag>         cancel what is asked for this mag
-  magvault zmags auto on|off          auto-backup of new mags to the zmags plugged in
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 ROOT ACTIONS (magvault-helper through sudo; the password is asked every time, on the
@@ -133,12 +132,9 @@ fn requests(d: &ZData, sub: &str, args: &[String], yes: Yes) -> Result<Vec<Reque
             confirmed(yes, "forget means its copies no longer count")?;
             vec![r]
         }
-        ("auto", [w]) if w == "on" || w == "off" => {
-            vec![Request::zmag_auto(if w == "on" { crate::zmag::Auto::On } else { crate::zmag::Auto::Off })?]
-        }
         (
             "list" | "mags" | "show" | "bin" | "pulls" | "cancel" | "check" | "copy" | "evict" | "unevict" | "purge"
-            | "forget" | "auto",
+            | "forget",
             _,
         ) => {
             bail!("zmags {sub}: wrong arguments (see `magvault zmags --help`)")
@@ -348,7 +344,7 @@ fn copies_on(d: &ZData, zmag: &str) -> usize {
     d.placements.iter().filter(|p| p.zmag_id == zmag && p.status == PlacementStatus::Complete).count()
 }
 
-/// The main view as text: each zmag, then auto-backup, copies, pulls and the bin.
+/// The main view as text: each zmag, then copies, pulls and the bin.
 fn list_lines(d: &ZData) -> Vec<String> {
     let wide = d.tabs.iter().map(|t| place(t).chars().count()).max().unwrap_or(0).max(15) + 2;
     let mut out =
@@ -366,7 +362,6 @@ fn list_lines(d: &ZData) -> Vec<String> {
         out.push("no zmags yet (`magvault zmags drives`, then `zmags new`)".into());
     }
     out.push(String::new());
-    out.push(format!("auto-backup  {}", d.auto.word()));
     out.extend(job_lines(d));
     let checks: Vec<String> = d
         .tabs
@@ -382,19 +377,20 @@ fn list_lines(d: &ZData) -> Vec<String> {
         d.pulls.iter().map(|p| format!("{} {}: {}", d.name(&p.folder), p.asked(), p.waits_for())).collect();
     out.push(format!("pulls        {}", if pulls.is_empty() { "none open".into() } else { pulls.join("; ") }));
     out.push(format!(
-        "bin          {} hot & cold mag(s); {} cleared mag(s) wait to be deleted",
+        "bin          {} warm & cold mag(s); {} cleared mag(s) wait to be deleted",
         d.bin.len(),
         d.waiting.len()
     ));
     out
 }
 
-/// The copies running and queued, then the last one finished.
+/// The copy running, how many wait, then the last one finished.
 fn job_lines(d: &ZData) -> Vec<String> {
-    let open: Vec<String> = d
+    let waiting = d.jobs.iter().filter(|j| j.status == CopyJobStatus::Queued).count();
+    let mut open: Vec<String> = d
         .jobs
         .iter()
-        .filter(|j| matches!(j.status, CopyJobStatus::Queued | CopyJobStatus::Running))
+        .filter(|j| j.status == CopyJobStatus::Running)
         .map(|j| {
             let doing = match j.step() {
                 CopyStep::Copying(_) => j.status.as_str(),
@@ -403,6 +399,9 @@ fn job_lines(d: &ZData) -> Vec<String> {
             format!("{} → {} {doing} {}%", d.name(&j.folder), j.zmag_id, j.step().percent(j.bytes_total))
         })
         .collect();
+    if waiting > 0 {
+        open.push(format!("{waiting} waiting"));
+    }
     let mut out =
         vec![format!("copies       {}", if open.is_empty() { "none under way".into() } else { open.join("; ") })];
     if let Some(j) = d.jobs.iter().find(|j| !matches!(j.status, CopyJobStatus::Queued | CopyJobStatus::Running)) {
@@ -464,7 +463,7 @@ fn show_lines(d: &ZData, t: &Tab) -> Vec<String> {
 
 /// The recycle bin, and the cleared mags whose files wait for the helper.
 fn bin_lines(d: &ZData) -> Vec<String> {
-    let mut out = vec!["recycle bin (hot & cold: cold, the folder still on the server)".to_string()];
+    let mut out = vec!["recycle bin (warm & cold: cold, the folder still on the server)".to_string()];
     out.extend(
         d.bin
             .iter()
@@ -556,6 +555,29 @@ mod tests {
     }
 
     #[test]
+    fn the_running_copy_is_named_and_those_waiting_are_counted() {
+        let mut d = fixture();
+        assert_eq!(job_lines(&d), ["copies       none under way"]);
+        let job = |status, done| crate::zmag::store::CopyJob {
+            id: "j".into(),
+            mag_id: A.into(),
+            folder: "20261201_a".into(),
+            zmag_id: "zmag-01".into(),
+            status,
+            bytes_total: 1000,
+            bytes_done: done,
+            requested_by: "auto-backup".into(),
+            created_at: String::new(),
+            error: String::new(),
+        };
+        d.jobs = vec![job(CopyJobStatus::Queued, 0), job(CopyJobStatus::Queued, 0)];
+        assert_eq!(job_lines(&d), ["copies       2 waiting"]);
+        d.jobs.push(job(CopyJobStatus::Running, 410));
+        let line = job_lines(&d).remove(0);
+        assert!(line.ends_with("→ zmag-01 running 41%; 2 waiting"), "{line}");
+    }
+
+    #[test]
     fn a_zmag_is_checked_whole_or_by_mag_and_the_views_say_so() {
         let mut d = fixture();
         let all = check_request(&d, "zmag-01", &[]).unwrap();
@@ -572,7 +594,7 @@ mod tests {
         let said = "checks       zmag-01: 1 to go; zmag-02: 1 to go (waits until it is mounted)";
         assert!(list_lines(&d).contains(&said.to_string()), "{:?}", list_lines(&d));
         let s = show_lines(&d, &d.tabs[0]).join("\n");
-        assert!(s.contains("complete    check waits") && s.contains("hot & cold  checked 2026-12-24"), "{s}");
+        assert!(s.contains("complete    check waits") && s.contains("warm & cold  checked 2026-12-24"), "{s}");
         assert_eq!(check_stop_request(&d, "zmag-01").unwrap().action, RequestAction::ZmagCheckStop);
         assert!(d.in_use("zmag-01").unwrap().contains("being checked (1 to go)"));
         assert_eq!(d.in_use("zmag-03"), None);
@@ -611,12 +633,12 @@ mod tests {
         let l = list_lines(&d);
         assert!(l[1].starts_with("zmag-01   primary  here, mounted") && l[1].ends_with("2"), "{l:?}");
         assert!(l[2].contains("not plugged in (last seen 2026-12-01)") && l[2].ends_with("1"), "{l:?}");
-        assert!(l.contains(&"bin          1 hot & cold mag(s); 0 cleared mag(s) wait to be deleted".to_string()));
+        assert!(l.contains(&"bin          1 warm & cold mag(s); 0 cleared mag(s) wait to be deleted".to_string()));
         let m = mag_lines(&d, Some("Bamba"));
         assert!(m[1].starts_with("20261201_a") && m[1].contains("Bamba") && m[1].ends_with("zmag-01"), "{m:?}");
         assert_eq!(mag_lines(&d, Some("Nope")).len(), 1);
         let s = show_lines(&d, &d.tabs[0]).join("\n");
-        assert!(s.contains("mags (2)") && s.contains("20261202_b") && s.contains("hot & cold"), "{s}");
+        assert!(s.contains("mags (2)") && s.contains("20261202_b") && s.contains("warm & cold"), "{s}");
         assert!(bin_lines(&d).join("\n").contains("20261202_b"));
     }
 

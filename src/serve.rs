@@ -110,7 +110,7 @@ struct ClientRate {
 }
 
 /// Move queued client lines (gate `log` verb and gate verbs) into the server log:
-/// `WARN  client  rafiki  server committer down; ingest waiting`. DEBUG lines only when
+/// `WARN  client  field1  server committer down; ingest waiting`. DEBUG lines only when
 /// debug is on. At most CLIENT_LINES_PER_MINUTE (CLIENT_DEBUG_PER_MINUTE for DEBUG) per
 /// client; the rest is counted and reported. `module`: `client`, or `reader` for the reader
 /// keys' mailbox (D36).
@@ -744,12 +744,12 @@ mod tests {
         let base = std::env::temp_dir().join(format!("mv-drain-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let (spool, logs) = (base.join("spool"), base.join("logs"));
-        std::fs::create_dir_all(spool.join("rafiki")).unwrap();
+        std::fs::create_dir_all(spool.join("field1")).unwrap();
         let mut text = String::from("1 DEBUG gate ping\n1 BOGUS not a level\n");
         for i in 0..50 {
             text.push_str(&format!("1 WARN [2026-11-27T08:00:00Z] server up, committer down #{i}\n"));
         }
-        std::fs::write(spool.join("rafiki").join(crate::layout::CLIENT_LOG), text).unwrap();
+        std::fs::write(spool.join("field1").join(crate::layout::CLIENT_LOG), text).unwrap();
         let log = Log::new(&logs);
         let mut rates = BTreeMap::new();
         drain_client_logs("client", &spool, &log, &mut rates);
@@ -758,13 +758,13 @@ mod tests {
         let lines: Vec<&str> = all.lines().collect();
         assert_eq!(lines.len(), CLIENT_LINES_PER_MINUTE, "{all}");
         assert!(
-            lines[0].contains("WARN   client    rafiki  [2026-11-27T08:00:00Z] server up, committer down #0"),
+            lines[0].contains("WARN   client    field1  [2026-11-27T08:00:00Z] server up, committer down #0"),
             "{}",
             lines[0]
         );
         assert!(!all.contains("DEBUG") && !all.contains("BOGUS"), "DEBUG only with debug on; unknown levels dropped");
-        assert_eq!(rates["rafiki"].dropped, 20);
-        assert!(!spool.join("rafiki").join(crate::layout::CLIENT_LOG).exists(), "drained");
+        assert_eq!(rates["field1"].dropped, 20);
+        assert!(!spool.join("field1").join(crate::layout::CLIENT_LOG).exists(), "drained");
         let _ = std::fs::remove_dir_all(&base);
     }
 

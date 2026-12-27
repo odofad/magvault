@@ -1,12 +1,12 @@
-# Test plan: the catalogue and sealed mags on serval (D36, steps 1 and 2)
+# Test plan: the catalogue and sealed mags on the test server (D36, steps 1 and 2)
 
 serve publishes a catalogue for other programs, and closes every mag folder to the upload
-account. Its first start seals the mags already on serval. The fixes of the event folder test
+account. Its first start seals the mags already on the test server. The fixes of the event folder test
 (`docs/tests/phase8a-eventfolder-serval-1c9fc63-20261223.md`, on its branch) are checked where
-serval still can: it is on the event folder already, so the move itself is not run again.
+The test server still can: it is on the event folder already, so the move itself is not run again.
 
-- **Server:** serval (`ssh serval`). **Client:** claude_vm. Read `/home/ubuntu/MAGVAULT_SERVAL_BRIEF.md` on claude_vm first.
-- **Tester:** a Claude bot on claude_vm that runs and checks every step itself.
+- **Server:** The test server (`ssh <test-server>`). **Client:** The test client. Read `the test server's brief` on the test client first.
+- **Tester:** a Claude bot on the test client that runs and checks every step itself.
 - **Commit under test:** the head of `main` (record it; it must include `e46e12f`). **Before:** `1c9fc63`.
 - **Report:** `docs/tests/phase8a-readaccess1-serval-<commit>-<YYYYMMDD>.md`, captures in `docs/tests/assets/<same name>/` (testing guidelines §10, §11), committed to its own branch, `claude/phase8a-readaccess1-serval-<commit>-<YYYYMMDD>`, not to `main`.
 - **Rules:** every rule in `docs/testing-guidelines.md` §9–§11. No commits to `main` while the test is open.
@@ -47,40 +47,40 @@ Record the log and `sudo ls -la` of `mags/`, and report.
 5. Modes and groups two levels below `event_folder`. dmesg's SATA and amdgpu lines.
 
 ### R01 Build, install, the events' group
-1. Build; install `magvault` and `magvault-helper` on serval and `magvault` on claude_vm, the same build on both. Do not start the new serve yet. Record the sha256s.
-2. Close every Magvault screen on serval, then stop serve.
+1. Build; install `magvault` and `magvault-helper` on the test server and `magvault` on the test client, the same build on both. Do not start the new serve yet. Record the sha256s.
+2. Close every Magvault screen on the test server, then stop serve.
 3. The repair the last test left open, as root: `chgrp -R magvault-scripts /srv/magvault/event_folder/events`. If the owner has done it already, only record it. Then `ls -ld` of the folder and two files; the folder is still setgid (2750). `llmtest` can read an event file.
 
 ### R02 The first start seals the mags
-1. Start serve; record how long it takes until `serve.alive` is fresh. The log: one line `N mag folder(s) sealed: the upload account cannot reach them any more`. No `is not sealed`, no `has a second name`. N is the number of committed mags on serval whose folder was not serve's own at R00.
+1. Start serve; record how long it takes until `serve.alive` is fresh. The log: one line `N mag folder(s) sealed: the upload account cannot reach them any more`. No `is not sealed`, no `has a second name`. N is the number of committed mags on the test server whose folder was not serve's own at R00.
 2. Every committed mag folder: `750 magvault:magvault`. No `mags/.sealing-…` is left. The orphan folders have the owner, group, mode and inode of R00.
 3. The files of every mag, compared with R00.3: the same inodes, sizes, times, owners and modes (nothing was copied or written). A `magcard.txt` that serve rewrote may differ; say which.
 4. `magvault reconcile --all --verify-hashes`: the same findings as R00.4, no new one. (Record how long it takes.)
 5. Restart serve: no `sealed` line, nothing changes.
 
 ### R03 The upload account is locked out
-Pick one mag uploaded from claude_vm. `sudo -n -u magvaultclient` is allowed without a password on serval; if it is not, SKIPPED.
+Pick one mag uploaded from the test client. `sudo -n -u magvaultclient` is allowed without a password on the test server; if it is not, SKIPPED.
 1. As `magvaultclient`: `ls` of the mag folder, `stat` of a media file in it by its full path, reading that file (`head -c 1 … >/dev/null`): all `Permission denied`.
 2. `stat` of the mag folder itself works (the gate asks whether a mag is there).
-3. claude_vm: `magvault status`, `magvault mags`, `magvault mags show <that mag>`, `magvault projects`: answered as before.
-4. As `magvaultclient`, each refused: `touch -c -a` on a media file; `chmod u+r` on it; `ln` of it into `.incoming/.clients/claude-vm/`; `mv` of the mag folder to a new name beside it. If one works, record it, undo it, and mark the step FAIL.
+3. The test client: `magvault status`, `magvault mags`, `magvault mags show <that mag>`, `magvault projects`: answered as before.
+4. As `magvaultclient`, each refused: `touch -c -a` on a media file; `chmod u+r` on it; `ln` of it into `.incoming/.clients/test-client/`; `mv` of the mag folder to a new name beside it. If one works, record it, undo it, and mark the step FAIL.
 5. As `magvault-producer`: `magvault ui` and `magvault projects --all` work as before.
 
 ### R04 A new upload
-1. Ingest one small test card on claude_vm (`--force` if it was ingested before) and sync: uploaded, verified, committed; the client marks it synced.
-2. While it commits, or right after: the mag folder is `750 magvault:magvault`; the files in it belong to `magvaultclient`; the upload folder in `.clients/claude-vm/` is gone; no `.sealing-…` is left.
+1. Ingest one small test card on the test client (`--force` if it was ingested before) and sync: uploaded, verified, committed; the client marks it synced.
+2. While it commits, or right after: the mag folder is `750 magvault:magvault`; the files in it belong to `magvaultclient`; the upload folder in `.clients/test-client/` is gone; no `.sealing-…` is left.
 3. Its 320p proxies are made, and `mag-committed` and `proxies-done` appear in `events/` with the group `magvault-scripts`, readable by `llmtest`.
 4. `magvault reconcile <the new mag> --verify-hashes` is clean.
 
 ### R05 An upload with a second name is refused
-1. Ingest another small card on claude_vm with `--no-sync`. Do not sync it. On serval, as `magvaultclient` (umask 007), copy that staged mag folder into `.incoming/.clients/claude-vm/` by hand (through `scp` to a temporary folder of the tester's, then `cp -r`), folders 2770 and files 0660. Make one hard link from a media file in it to `.incoming/.clients/claude-vm/second-name`. Then make `.incoming/.clients/claude-vm/.<folder>.ready` (an empty file).
-2. serve refuses it: `answers/claude-vm/<folder>.result` says `has a second name (a hard link)`, the log has the ERROR, nothing is in `mags/`, no `.sealing-…` is left, the upload folder is gone.
-3. Remove `second-name` and the temporary folder. Sync from claude_vm: the same mag is now committed as usual.
+1. Ingest another small card on the test client with `--no-sync`. Do not sync it. On the test server, as `magvaultclient` (umask 007), copy that staged mag folder into `.incoming/.clients/test-client/` by hand (through `scp` to a temporary folder of the tester's, then `cp -r`), folders 2770 and files 0660. Make one hard link from a media file in it to `.incoming/.clients/test-client/second-name`. Then make `.incoming/.clients/test-client/.<folder>.ready` (an empty file).
+2. serve refuses it: `answers/test-client/<folder>.result` says `has a second name (a hard link)`, the log has the ERROR, nothing is in `mags/`, no `.sealing-…` is left, the upload folder is gone.
+3. Remove `second-name` and the temporary folder. Sync from the test client: the same mag is now committed as usual.
 
 ### R06 The export and a zmag copy of a sealed mag
 1. Library, the mag of R03, `e`, a new export `P8a-Sealed`: `done`, every file checked.
 2. Push the mag of R04 to zmag-02 (`z` in the Library, or `magvault zmags`), if that needs no sudo password: `complete`, verified. Else SKIPPED.
-3. If a mag is cold with its copy on zmag-02 and no folder on serval, ask for its pull (add it to `P8a-Sealed`): it comes back `750 magvault:magvault`. If there is none, SKIPPED: do not clear a mag to make one.
+3. If a mag is cold with its copy on zmag-02 and no folder on the test server, ask for its pull (add it to `P8a-Sealed`): it comes back `750 magvault:magvault`. If there is none, SKIPPED: do not clear a mag to make one.
 
 ### R07 The catalogue
 1. `event_folder/readers/` and `library/`: 2750, with `catalogue-1.sqlite` and `share.txt`, both 0640. `/run/magvault/share.txt` is there, 0644, and names the general catalogue. Each path in it exists.
@@ -93,9 +93,9 @@ Pick one mag uploaded from claude_vm. `sudo -n -u magvaultclient` is allowed wit
 
 ### R08 The event folder's fixes
 1. `answers/admin/` is `700`. As `magvault-producer`, listing it is `Permission denied`; `magvault encoder pause` and `resume` as `magvault` are answered.
-2. **Clients during a restart:** stop serve. On claude_vm `magvault status` says the committer is down, and `magvault projects` still lists the server's projects from its cache. Start serve.
+2. **Clients during a restart:** stop serve. On the test client `magvault status` says the committer is down, and `magvault projects` still lists the server's projects from its cache. Start serve.
 3. Settings at 120x36 and 150x42: Enter on `event_folder`, type `x` at the end: the check changes while typing (`+ will be created`). Esc: the old value and `✓ exists`. The right pane's key hint is whole. Do not save.
-4. Client TUI at both sizes: Local media is whole; in the Job card, the wrapped line keeps its indent, and `e change` is not on the key line (claude_vm's key is an operator key).
+4. Client TUI at both sizes: Local media is whole; in the Job card, the wrapped line keeps its indent, and `e change` is not on the key line (the test client's key is an operator key).
 
 ### R09 End state
 1. Recorded as in R00.2 and R00.5. zmag-02 imported, ONLINE, mounted, auto-backup off, no snapshot added.

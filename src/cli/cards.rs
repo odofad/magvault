@@ -6,7 +6,7 @@
 use super::args::{scan_roots, Cli};
 use crate::client::staging;
 use crate::error::Result;
-use crate::{camera_meta, cardinfo, config, discover, fieldset, probe, profiles, time, util};
+use crate::{camera_meta, cardinfo, config, discover, fieldset, probe, profiles, util};
 
 /// `magvault cards [--details] [--scan-root <dir>]`.
 pub(super) fn run(cli: &mut Cli) -> Result<()> {
@@ -36,7 +36,7 @@ pub(super) fn run(cli: &mut Cli) -> Result<()> {
         let sets = fieldset::sets(&fieldset::drives(&roots));
         cards
             .iter()
-            .map(|c| staging::card_status(&ledger, c.fingerprint.as_deref(), c.identity.as_deref(), &cc.staging, &sets))
+            .map(|c| staging::card_status(&ledger, c.fingerprint.as_deref(), c.identity.as_deref(), &sets))
             .collect::<Vec<_>>()
     });
     for (i, c) in cards.iter().enumerate() {
@@ -52,8 +52,7 @@ pub(super) fn run(cli: &mut Cli) -> Result<()> {
             println!("    dump: {}{note}", d.text());
         }
         if details {
-            let display = client_cfg.as_ref().map(|cc| cc.display).unwrap_or_default();
-            for line in detail_lines(&c.volume.mount, &display) {
+            for line in detail_lines(&c.volume.mount) {
                 println!("    {line}");
             }
         }
@@ -62,7 +61,7 @@ pub(super) fn run(cli: &mut Cli) -> Result<()> {
 }
 
 /// A card's summary, as Ingest's card pane shows it (the card is probed, nothing copied).
-fn detail_lines(mount: &std::path::Path, display: &time::DisplayStyle) -> Vec<String> {
+fn detail_lines(mount: &std::path::Path) -> Vec<String> {
     let ffprobe = probe::ffprobe_available();
     let p = match probe::probe(mount, ffprobe) {
         Ok(p) => p,
@@ -70,7 +69,7 @@ fn detail_lines(mount: &std::path::Path, display: &time::DisplayStyle) -> Vec<St
     };
     let sm = cardinfo::summarize(&p);
     let mut l = vec![
-        format!("shoot date  {}", sm.shoot_range(display).unwrap_or_else(|| "unknown".into())),
+        format!("shoot date  {}", sm.shoot_range().unwrap_or_else(|| "unknown".into())),
         format!("clips       {}", sm.clips),
         format!("total size  {}", util::human(sm.bytes)),
         format!("frame rate  {}", sm.fps_label()),
@@ -102,13 +101,13 @@ mod tests {
         std::fs::create_dir_all(&clips).unwrap();
         std::fs::write(clips.join("C0001.MP4"), vec![0u8; 1000]).unwrap();
         std::fs::write(clips.join("C0002.MP4"), vec![0u8; 500]).unwrap();
-        let l = detail_lines(&dir.join("CARD"), &time::DisplayStyle::default());
+        let l = detail_lines(&dir.join("CARD"));
         assert!(l[0].starts_with("shoot date  "), "{l:?}");
         assert_eq!(l[1..3], ["clips       2".to_string(), format!("total size  {}", util::human(1500))]);
         for (i, label) in [(3, "frame rate  "), (4, "resolution  "), (5, "GOP         ")] {
             assert!(l[i].starts_with(label), "{l:?}");
         }
-        let gone = detail_lines(&dir.join("NO-CARD"), &time::DisplayStyle::default());
+        let gone = detail_lines(&dir.join("NO-CARD"));
         assert_eq!(gone.len(), 1);
         assert!(gone[0].starts_with("cannot read the card: "), "{gone:?}");
         let _ = std::fs::remove_dir_all(&dir);

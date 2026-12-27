@@ -2,11 +2,12 @@
 //! export or a program), and which zmag to dock. serve copies a mag back by itself once its
 //! zmag is there; `x` cancels a request (asks).
 
+use super::view::LIST_W;
 use super::{Action, App, Sub, ZAct, ZData};
 use crate::library::store::OpenPull;
 use crate::projects::Request;
 use crate::tui::nav;
-use crate::tui::widgets::{cut, dim, pane, sel, warn, Note};
+use crate::tui::widgets::{cut, dim, key_words, next_keys, pane, sel, warn, Note};
 use crate::zmag::asks::WAIT_DAYS;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -35,14 +36,13 @@ pub const HELP: &[&str] = &[
     "  x cancels the selected request (asks). An export's mag is then marked failed:",
     "  add it to the export again to retry. One being copied back now goes on.",
     "",
-    "  Esc back to the zmag manager",
+    "  r read again · Esc back to the zmag manager",
 ];
 
-pub fn keys_line(d: &ZData) -> &'static str {
-    if d.pulls.is_empty() {
-        return " r read again · F1 · Esc back";
-    }
-    " ↑↓ move · x cancel the request (asks) · r read again · F1 · Esc back"
+pub fn keys_line(d: &ZData) -> String {
+    let now: &[&str] =
+        if d.pulls.is_empty() { &["r read again"] } else { &["↑↓ move", "x cancel the request (asks)"] };
+    next_keys(now, "Esc back")
 }
 
 impl Pulls {
@@ -104,30 +104,37 @@ fn count(pulls: &[OpenPull]) -> String {
 /// `at` (as stored, UTC) and `days` later, in local time to the minute.
 fn minute(at: &str, days: i64) -> String {
     let Some(secs) = crate::time::parse_iso(at) else { return at.to_string() };
-    let (y, m, d, h, min, _) = crate::time::local(secs + days * 86_400);
-    format!("{y:04}-{m:02}-{d:02} {h:02}:{min:02}")
+    crate::time::when(secs + days * 86_400)
 }
 
 pub fn draw(f: &mut Frame, area: Rect, p: &Pulls, d: &ZData) {
     let w = area.width.saturating_sub(2) as usize;
     let mag = |x: &OpenPull| super::view::short(&d.names, &x.folder);
     // Each column is cut, with a gap after it; a wider screen shows more of who asked.
-    let asked = (w.saturating_sub(3 + 26 + 28 + 16)).clamp(36, 70);
-    let row = |a: &str, b: &str, c: &str, e: &str| {
-        format!("{:<26}{:<asked$}{:<28}{e}", cut(a, 24), cut(b, asked - 2), cut(c, 26))
-    };
+    let asked = (w.saturating_sub(3 + LIST_W + 2 + 24 + 17)).clamp(30, 70);
+    let row = |a: &str, b: &str, c: &str, e: &str| format!("{a}  {:<asked$}{:<24}{e}", cut(b, asked - 2), cut(c, 22));
     let mut l = vec![
         Line::raw(""),
         Line::raw(count(&d.pulls)),
         Line::raw(""),
-        Line::styled(cut(&format!("   {}", row("mag", "asked", "what it waits for", "since")), w), dim()),
+        Line::styled(
+            cut(&format!("   {}", row(&crate::mag::shown::heads(LIST_W), "ASKED", "WHAT IT WAITS FOR", "SINCE")), w),
+            dim(),
+        ),
     ];
     let at = p.index(&d.pulls);
     // Above the rows: the head; below them: the selected one's lines.
     let room = (area.height as usize).saturating_sub(2 + l.len() + 5).max(1);
     for (i, x) in d.pulls.iter().enumerate().skip((at + 1).saturating_sub(room)).take(room) {
         let since = minute(&x.asked_at, 0);
-        l.push(Line::raw(cut(&format!(" {}{}", sel(i == at), row(&mag(x), &x.asked(), &x.waits_for(), &since)), w)));
+        l.push(Line::raw(cut(
+            &format!(
+                " {}{}",
+                sel(i == at),
+                row(&super::view::listed(d, &x.folder, LIST_W), &x.asked(), &x.waits_for(), &since)
+            ),
+            w,
+        )));
     }
     if d.pulls.is_empty() {
         l.push(Line::styled("   none: no mag is asked for", dim()));
@@ -142,7 +149,7 @@ pub fn draw(f: &mut Frame, area: Rect, p: &Pulls, d: &ZData) {
         }
         if p.sure.as_ref() == Some(&x.id) {
             l.push(Line::styled(cut(&format!(" Cancel the pull of {} {}?", mag(x), x.asked()), w), warn()));
-            l.push(Line::styled(" y cancel it · n / Esc it stays", dim()));
+            l.push(key_words(" y cancel it · n / Esc it stays"));
         }
     }
     f.render_widget(Paragraph::new(l).block(pane("Cold pulls", true)), area);
@@ -188,13 +195,13 @@ mod tests {
                 "dock zmag-03",
                 "asked by program speciesnet",
                 "back from zmag-02",
-                "2026-12-20",
+                "20 Dec 2026",
             ] {
                 assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
             }
         }
         press(&mut a, &[key(KeyCode::Down)]);
-        assert!(screen(&a, 120, 36).contains("ends 2026-12-27 ") && screen(&a, 120, 36).contains(" · species run"));
+        assert!(screen(&a, 120, 36).contains("ends 27 Dec 2026 ") && screen(&a, 120, 36).contains(" · species run"));
         press(&mut a, &[ch('x')]);
         assert!(screen(&a, 120, 36).contains("asked by program speciesnet?"));
         assert!(press(&mut a, &[ch('n')]).is_empty());
@@ -217,7 +224,7 @@ mod tests {
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&a, w, h);
             assert!(s.contains("  dock zmag-03 ") && s.contains("for the export S05-Exp-with-a-l"), "{w}x{h}\n{s}");
-            assert!(s.contains("2026-12-20"), "the time is whole\n{s}");
+            assert!(s.contains("20 Dec 2026 "), "the time is whole\n{s}");
         }
     }
 
@@ -231,7 +238,7 @@ mod tests {
         d.pulls.remove(0);
         a.zmag.set_data(d.clone());
         press(&mut a, &[ch('x')]);
-        assert!(screen(&a, 120, 36).contains("Cancel the pull of Bamba_FX6_Mag06"));
+        assert!(screen(&a, 120, 36).contains("Cancel the pull of Bamba · FX6 · Mag 06"));
         press(&mut a, &[ch('n')]);
         settle(&mut a);
         assert!(screen(&a, 120, 36).contains(STAYS));

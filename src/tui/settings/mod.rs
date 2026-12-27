@@ -96,6 +96,8 @@ pub struct Settings {
     pub error: Option<String>,
     /// The client's answer to a key or a save: (fine, text).
     pub note: Option<Note>,
+    /// What was saved and is not in use yet (a client).
+    pub saved: Option<String>,
 }
 
 impl Settings {

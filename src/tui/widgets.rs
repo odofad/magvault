@@ -2,10 +2,11 @@
 //! widgets). Popups are sized from their wrapped lines, so a long line never pushes the
 //! last one (the key hint) out of the box.
 
+use super::look::{self, Depth, Role};
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
+use ratatui::widgets::{Block, BorderType, Borders, Paragraph};
 use ratatui::Frame;
 
 /// The last line of every popup that any key closes.
@@ -36,15 +37,25 @@ pub fn about_panel() -> (String, Vec<Line<'static>>, u16) {
     ("About Magvault".into(), l, 100)
 }
 
-/// A bordered pane; the focused one has a double border.
+/// A bordered pane; the one in use has its border and title in the accent (without colour, a
+/// double border).
 pub fn pane(title: &str, focused: bool) -> Block<'static> {
+    let (border, name) = match focused {
+        true => (look::ink(Role::Accent), look::ink(Role::Accent).add_modifier(Modifier::BOLD)),
+        false => (look::ink(Role::Line), dim()),
+    };
+    let double = focused && look::depth() == Depth::Plain;
     Block::default()
         .borders(Borders::ALL)
-        .border_type(if focused { BorderType::Double } else { BorderType::Plain })
-        .title(format!(" {title} "))
+        .border_type(if double { BorderType::Double } else { BorderType::Rounded })
+        .border_style(border)
+        .title(Line::from(vec![
+            Span::styled(if double { "═" } else { "─" }, border),
+            Span::styled(format!(" {title} "), name),
+        ]))
 }
 
-/// The selection marker in front of a row.
+/// The selection marker in front of a row; `look::frame` draws the bar under it.
 pub fn sel(on: bool) -> &'static str {
     if on {
         "▶ "
@@ -53,17 +64,98 @@ pub fn sel(on: bool) -> &'static str {
     }
 }
 
+/// Labels, hints, times and units: quieter than what a person came to read.
 pub fn dim() -> Style {
-    Style::default().fg(Color::DarkGray)
+    look::ink(Role::Quiet)
+}
+
+/// A name or a value that stands out.
+pub fn bold() -> Style {
+    Style::default().add_modifier(Modifier::BOLD)
+}
+
+/// The chosen one of a few that stand in a row: a tab, a filter, a field of a form.
+pub fn chosen() -> Style {
+    match look::depth() {
+        Depth::Plain => bold().add_modifier(Modifier::REVERSED),
+        _ => accent().add_modifier(Modifier::BOLD),
+    }
+}
+
+/// Where you are, and the progress of what runs.
+pub fn accent() -> Style {
+    look::ink(Role::Accent)
 }
 
 pub fn warn() -> Style {
-    Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)
+    look::ink(Role::Look).add_modifier(Modifier::BOLD)
 }
 
-/// Something that must not be used (a drive SMART calls failing).
+/// Something that failed, or must not be used (a drive SMART calls failing).
 pub fn bad() -> Style {
-    Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
+    look::ink(Role::Stop).add_modifier(Modifier::BOLD)
+}
+
+/// The first line of a screen: whose it is, where you are, and `state` at the right edge.
+pub fn header(f: &mut Frame, area: Rect, at: &str, (state, style): (&str, Style)) {
+    let name = " MAGVAULT ";
+    let used = name.len() + 2 + Span::raw(at).width() + Span::raw(state).width() + 1;
+    let line = Line::from(vec![
+        Span::styled(name, look::block()),
+        Span::styled(format!("  {at}"), bold()),
+        Span::raw(" ".repeat(usize::from(area.width).saturating_sub(used))),
+        Span::styled(state.to_string(), style),
+    ]);
+    f.render_widget(Paragraph::new(line), area);
+}
+
+/// Is this word of a keys line a key to press?
+fn is_key(word: &str) -> bool {
+    let named = ["Enter", "Esc", "Tab", "Space", "PgUp", "PgDn", "Home", "End"];
+    let one = |w: &str| {
+        let f_key = w.len() <= 3 && w.starts_with('F') && w[1..].parse::<u8>().is_ok();
+        w.chars().count() == 1
+            || named.contains(&w)
+            || f_key
+            || w.starts_with("Ctrl+")
+            || w.starts_with("Ctrl-")
+            || w.starts_with('^')
+    };
+    !word.is_empty() && (word == "/" || word.split('/').all(one) || word.chars().all(|c| "↑↓←→".contains(c)))
+}
+
+/// A screen's last line (PLAN.md D65): what matters `now`, the most useful first and empty
+/// ones left out, then F1 for all the keys and the way out. Three to six in all.
+pub fn next_keys(now: &[&str], leave: &str) -> String {
+    let now = now.iter().filter(|k| !k.is_empty()).take(4);
+    let all: Vec<&str> = now.copied().chain(["F1 all keys", leave]).collect();
+    format!(" {}", all.join(" · "))
+}
+
+/// The keys line of a screen, on its own row.
+pub fn show_keys(f: &mut Frame, area: Rect, text: &str) {
+    f.render_widget(Paragraph::new(key_words(text)), area);
+}
+
+/// Keys with their words, ` Enter open · i ingest`: each key bold, its word quiet, a gap
+/// between them. The spaces in front stay.
+pub fn key_words(text: &str) -> Line<'static> {
+    let key = look::ink(Role::Text).add_modifier(Modifier::BOLD);
+    let mut spans = vec![Span::raw(" ".repeat(text.len() - text.trim_start().len()))];
+    let parts = text.split('·').flat_map(|p| p.split("   ")).map(str::trim).filter(|p| !p.is_empty());
+    for (i, part) in parts.enumerate() {
+        if i > 0 {
+            spans.push(Span::raw("   "));
+        }
+        let mut words = part.split_whitespace().peekable();
+        let mut at_keys = true;
+        while let Some(w) = words.next() {
+            at_keys = at_keys && is_key(w);
+            let gap = if words.peek().is_some() { " " } else { "" };
+            spans.push(Span::styled(format!("{w}{gap}"), if at_keys { key } else { dim() }));
+        }
+    }
+    Line::from(spans)
 }
 
 /// How a note under a screen reads: good news, or something to look at.
@@ -103,7 +195,7 @@ impl Note {
 }
 
 pub fn good() -> Style {
-    Style::default().fg(Color::Green)
+    look::ink(Role::Good)
 }
 
 /// A `w`×`h` rectangle in the middle of `area` (clipped to it).
@@ -113,10 +205,19 @@ pub fn centered(area: Rect, w: u16, h: u16) -> Rect {
     Rect { x: area.x + (area.width - w) / 2, y: area.y + (area.height - h) / 2, width: w, height: h }
 }
 
-/// A text progress bar `w` cells wide, filled to `pct` percent.
-pub fn bar(pct: i64, w: usize) -> String {
+/// A thin progress line `w` cells wide, in the accent up to `pct` percent.
+pub fn bar(pct: i64, w: usize) -> [Span<'static>; 2] {
     let n = ((pct.clamp(0, 100) as usize) * w) / 100;
-    format!("{}{}", "█".repeat(n), "░".repeat(w - n))
+    // Without colour the part still to do is left thinner.
+    [Span::styled("━".repeat(n), accent()), Span::styled("─".repeat(w - n), look::ink(Role::Line))]
+}
+
+/// A row `w` cells wide with the progress line and what it stands for after it.
+pub fn progress(pct: i64, w: usize, says: &str) -> Line<'static> {
+    let mut spans = vec![Span::raw(" ")];
+    spans.extend(bar(pct, w.saturating_sub(Span::raw(says).width() + 4)));
+    spans.push(Span::raw(format!("  {says}")));
+    Line::from(spans)
 }
 
 /// The rows `lines` take inside a box `w` wide (border included), once wrapped at words.
@@ -135,7 +236,7 @@ pub fn popup_frame(f: &mut Frame, area: Rect, title: &str, lines: Vec<Line>, wid
     let inner = (w as usize).saturating_sub(2);
     let lines: Vec<Line> = lines.iter().flat_map(|l| wrap_line(l, inner)).collect();
     let r = centered(area, w, lines.len() as u16 + 2);
-    f.render_widget(Clear, r);
+    look::clear(f, r);
     f.render_widget(Paragraph::new(lines).block(pane(title, true)), r);
 }
 
@@ -245,7 +346,7 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
 
 // The text helpers `cut` and `cut_left` live in `util`, so the command line uses them without
 // the TUI; the screens keep reaching them here.
-pub use crate::util::{cut, cut_left, cut_name};
+pub use crate::util::{cut, cut_left};
 
 #[cfg(test)]
 mod tests {
@@ -271,6 +372,19 @@ mod tests {
         let shown: String = t.backend().buffer().content().iter().map(|c| c.symbol()).collect();
         assert!(shown.contains("[ y  Send to serve ]") && shown.contains("Esc / n cancels"), "cut off");
         assert_eq!(wrapped_height(&lines, 60), 6 + 6 + 1 + 1 + 1, "two words a row: 3 rows a line");
+    }
+
+    #[test]
+    fn a_key_is_bold_and_its_word_is_quiet() {
+        let l = key_words(" ↑↓ Enter open · v/V check · Ctrl+S save · a module's letter opens it · F1 help");
+        assert_eq!(l.to_string(), " ↑↓ Enter open   v/V check   Ctrl+S save   a module's letter opens it   F1 help");
+        let bold: Vec<&str> = l
+            .spans
+            .iter()
+            .filter(|s| s.style.add_modifier.contains(Modifier::BOLD))
+            .map(|s| s.content.trim())
+            .collect();
+        assert_eq!(bold, ["↑↓", "Enter", "v/V", "Ctrl+S", "a", "F1"]);
     }
 
     #[test]
@@ -308,7 +422,7 @@ mod tests {
     fn centered_stays_inside_the_area_and_bar_fills_by_percent() {
         let r = centered(Rect::new(0, 0, 40, 10), 100, 4);
         assert_eq!((r.x, r.width, r.y, r.height), (0, 40, 3, 4));
-        assert_eq!(bar(50, 4), "██░░");
-        assert_eq!(bar(150, 2), "██");
+        assert_eq!(bar(50, 4).map(|s| s.content.into_owned()), ["━━", "──"]);
+        assert_eq!(bar(150, 2).map(|s| s.content.into_owned()), ["━━", ""]);
     }
 }

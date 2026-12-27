@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::fieldset;
+use crate::tui::widgets::key_words;
 
 impl App {
     pub(super) fn clean_key(&mut self, label: String, mags: usize, k: KeyEvent) -> Option<Action> {
@@ -30,7 +31,12 @@ impl App {
                 Some(Popup::Message(vec!["Select a field set row in Targets (Tab to Targets, ↑↓), then c.".into()]));
             return None;
         };
-        match fieldset::clean_allowed(&set) {
+        self.ask_clean(&set)
+    }
+
+    /// The question before `set` is emptied, or why it may not be.
+    pub(in crate::tui::client) fn ask_clean(&mut self, set: &fieldset::FieldSet) -> Option<Action> {
+        match fieldset::clean_allowed(set) {
             Ok(()) => {
                 self.popup = Some(Popup::Clean { label: set.label.clone(), mags: set.mags.len() });
                 None
@@ -56,7 +62,7 @@ pub(super) fn panel(label: &str, mags: usize) -> Panel {
         Line::raw(""),
         Line::raw("  [ Enter  Wipe master and slave ]   then the sudo password"),
         Line::raw(""),
-        Line::styled("  Esc  Cancel · nothing is deleted until sudo is accepted", dim()),
+        key_words("  Esc  Cancel · nothing is deleted until sudo is accepted"),
     ];
     (format!("Clean field backup set · {label}"), l, 78)
 }
@@ -103,7 +109,7 @@ mod tests {
             "{acts:?}"
         );
         assert!(
-            matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("Prepare is blocked until every mag is synced"))
+            matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("Prepare waits until every mag is on the server"))
         );
         press(&mut app, &[key(KeyCode::Esc)]);
 

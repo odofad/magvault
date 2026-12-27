@@ -1,4 +1,4 @@
-# Test plan: the sudo test on serval (Wednesday 23 December 2026)
+# Test plan: the sudo test on the test server (Wednesday 23 December 2026)
 
 The steps that need the `magvault` account's sudo password, deferred from the Claude bot's
 runs as **sudo: Wednesday** (testing guidelines §9), and the password popup itself. Run by
@@ -7,9 +7,9 @@ the Grok bot.
 - **From the Phase 5 closing run** (`docs/tests/phase5-close-serval-827ecb7-20261221.md`, C08.2, C09.2, C11): the Phase 5 plan's P21.3–P21.6 (SMART, self-test, scrub, a wrong password), P22.1–P22.2 (eject and import with the password on stdin) and P24 (snapshots).
 - **The popup** (§9): a wrong password refused, Esc cancels, nothing runs before sudo accepts; the same actions from the Zmag manager's popups.
 
-- **Server:** serval (`ssh serval`; passwordless sudo for the user `serval`, not for `magvault`). Work from claude_vm and serval only. Read `/home/ubuntu/MAGVAULT_SERVAL_BRIEF.md` on claude_vm first.
+- **Server:** The test server (`ssh <test-server>`; passwordless sudo for the user the test server, not for `magvault`). Work from the test client and the test server only. Read `the test server's brief` on the test client first.
 - **Tester:** the Grok bot.
-- **Commit under test:** the head of `main` (record it; it must include `5f715e4`). If the build installed on serval is already that commit, it is not rebuilt.
+- **Commit under test:** the head of `main` (record it; it must include `5f715e4`). If the build installed on the test server is already that commit, it is not rebuilt.
 - **Report:** `docs/tests/sudo-serval-<commit>-<YYYYMMDD>.md`, captures in `docs/tests/assets/<same name>/` (testing guidelines §10, §11), committed to its own branch, `grok/sudo-serval-<commit>-<YYYYMMDD>`, not to `main`.
 - **The Phase 5 plan** is `docs/tests/plans/phase5-serval-20261216.md`. Where this plan differs, this plan wins.
 - **Rules:** every rule in `docs/testing-guidelines.md` §9–§11. No commits to `main` while the test is open.
@@ -26,22 +26,22 @@ the Grok bot.
 - wildraid and its drives (YGJ84SWA, YGK4DNBA), the old pool `zmag`, the OS disks, orphan mag folders, the mag folders on zmag-02 from before the wipe of 21 December. No scrub of wildraid.
 - sshd configuration, `~magvaultclient/.ssh/authorized_keys`, WireGuard.
 - `/etc/multipath.conf`; do not flush mpatha; sdm, sdo, the failing Seagate Z1Z91EMK (mpathb). No SMART read or self-test of any drive but zmag-02's two.
-- elever, dora and the production hosts.
+- The alpha server, test machine A and the production hosts.
 - No `zpool` command typed by hand, read-only ones included: magvault runs them. One `zfs` command is typed, S06.1's `zfs snapshot`, and no other. Nothing is destroyed but S06's own snapshot, through magvault.
 - `zmags new`, `zmags replace` and `zmags clear` are not run.
-- Nothing is deleted on serval otherwise. The empty folder `/home/magvault/config/""` from an earlier run stays.
+- Nothing is deleted on the test server otherwise. The empty folder `/home/magvault/config/""` from an earlier run stays.
 
 ## Steps
 
 ### S00 No password-free sudo for magvault (stop if there is one)
-1. `sudo -l -U magvault` (as `serval`) and `ls -l /etc/sudoers.d/`: record both. If any rule lets `magvault` run anything with `NOPASSWD` (for example `/etc/sudoers.d/magvault-test`), **stop**: the test cannot show what it is for. Tell the owner; do not remove the file yourself.
+1. `sudo -l -U magvault` (as the test server) and `ls -l /etc/sudoers.d/`: record both. If any rule lets `magvault` run anything with `NOPASSWD` (for example `/etc/sudoers.d/magvault-test`), **stop**: the test cannot show what it is for. Tell the owner; do not remove the file yourself.
 2. `sudo -k -S true` as `magvault` with `MV_SUDO_PW` on stdin, once: accepted. This is the check of §10; it counts as no failure.
 
 ### S01 Backup and start state
 Back up the binaries, the config folder, `/etc/magvault` and the database (`sqlite3 .backup`) into `/home/magvault/backup-<date>-pre<commit>/`. No ZFS snapshot of the database dataset (no typed `zfs` but S06.1). Record: the build, `magvault zmags`, `magvault zmags status zmag-02` (its drives with their serials and WWNs, finding 15 of the closing run), `lsblk -o NAME,SERIAL,WWN,SIZE,MODEL` for zmag-02's two drives, the mags and their copies, `magvault zmags snapshots zmag-02`, the log's last line, `faillock --user magvault` (or `pam_tally2`, if either is there), dmesg's SATA and amdgpu lines.
 
 ### S02 Build and install (if needed)
-Build the commit; install `magvault` and `magvault-helper` on serval and `magvault` on claude_vm; restart serve. Record the sha256s (both binaries, `/proc/<serve pid>/exe`).
+Build the commit; install `magvault` and `magvault-helper` on the test server and `magvault` on the test client; restart serve. Record the sha256s (both binaries, `/proc/<serve pid>/exe`).
 
 ### S03 The hidden prompt: SMART, self-test, scrub, a wrong password (P21.3–P21.6)
 As `magvault`, in a tmux pane. Check zmag-02's drive serial and WWN by `lsblk` just before each step that names a drive.
@@ -65,7 +65,7 @@ No copy or pull running. zmag-02 holds its copies (S01).
 3. `magvault zmags eject zmag-02 </dev/null`: refused before sudo, `needs the sudo password …; nothing was run`; zmag-02 still here.
 
 ### S06 Snapshots (P24)
-1. `sudo zfs snapshot zmag-02@sudo-test` (as `serval`): the one typed `zfs` command.
+1. `sudo zfs snapshot zmag-02@sudo-test` (as the test server): the one typed `zfs` command.
 2. `magvault zmags snapshots zmag-02` lists it.
 3. `magvault zmags hold zmag-02@sudo-test` (password at the prompt): held. `magvault zmags destroy zmag-02@sudo-test --yes`: refused by zfs because it is held, with the reason.
 4. `magvault zmags release zmag-02@sudo-test`, then `magvault zmags destroy zmag-02@sudo-test --yes`: destroyed and logged. `snapshots` no longer lists it. Destroy nothing else.

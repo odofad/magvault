@@ -6,6 +6,7 @@
 use crate::cliplog::Lists;
 use crate::db::Db;
 use crate::error::Result;
+use crate::mag::shown::on_screen;
 use crate::mag::store::{self, MagStatus};
 use std::collections::BTreeMap;
 
@@ -26,7 +27,7 @@ pub struct Hit {
 
 /// The words of a query, lower case; none for a blank one.
 pub fn words(query: &str) -> Vec<String> {
-    query.split_whitespace().map(str::to_lowercase).collect()
+    query.split_whitespace().filter(|w| *w != "·").map(str::to_lowercase).collect()
 }
 
 /// Search every mag. A mag is found when each word is in its own words or in one clip's
@@ -48,7 +49,7 @@ pub fn run(db: &Db, cams: &[crate::profiles::CameraProfile], lists: &Lists, quer
     }
     let mut hits = Vec::new();
     for m in store::search_mags(db)? {
-        let own: Vec<&str> = names.all(&m.id).collect();
+        let own: Vec<String> = names.all(&m.id).flat_map(|n| [n.to_string(), on_screen(n)]).collect();
         let mine = format!("{}\n{}\n{}\n{}\n{}", own.join("\n"), m.folder, m.location, m.camera_profile_id, m.projects)
             .to_lowercase();
         let theirs = clips.get(&m.id).map(Vec::as_slice).unwrap_or_default();
@@ -124,6 +125,8 @@ mod tests {
         assert_eq!(found(&s, "maasai cubs"), [(LIONS.into(), 1, 3)], "a mag word and a clip word together");
         assert_eq!(found(&s, "bamba"), [(LIONS.into(), 3, 3)], "the project: every clip");
         assert_eq!(found(&s, "fs5 karoo"), [(BIRDS.into(), 1, 1)], "the camera in its name");
+        let shown = on_screen(crate::mag::names::Names::load(&s.db, &[]).unwrap().get(LIONS, None).unwrap());
+        assert_eq!(found(&s, &shown), [(LIONS.into(), 3, 3)], "its name as a screen shows it: {shown}");
         assert_eq!(found(&s, "   "), []);
         let _ = std::fs::remove_dir_all(&s.root);
     }

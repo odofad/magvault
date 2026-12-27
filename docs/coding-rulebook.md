@@ -6,8 +6,7 @@ Priority: **readable, predictable, and easy to modify**. Behaviour and safety ru
 
 ## 1. Tooling & Enforcement
 
-- The formatting and Clippy rules start after one formatting-only commit. Until then, `cargo fmt` would change hundreds of places.
-- After that commit, run `cargo fmt` and `cargo clippy --all-targets -- -D warnings` before every commit.
+- Run `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` before every commit.
 - CI (when present) must fail on formatting or Clippy warnings.
 - `tests/hooks/pre-push` runs the quick checks (formatting, Clippy, the unit tests, `tests/compliance.sh`) before every push. Install it once per clone: `git config core.hooksPath tests/hooks`.
 - Prefer `#[expect(...)]` with a short comment over `#[allow(...)]` when suppressing a lint. `#[expect]` needs Rust 1.81.
@@ -21,7 +20,7 @@ Prefer **vertical slices** (by domain) while the project is still evolving. Modu
 ```
 src/
   main.rs          # thin entry point only
-  lib.rs           # re-exports + module declarations (add when useful for tests)
+  lib.rs           # re-exports + module declarations
   error.rs         # shared error types
   config.rs        # path and config loading
   log.rs           # logging helpers
@@ -65,7 +64,7 @@ Use the standard library. Do not add `thiserror` or `anyhow`; ratatui is the onl
 - Prefer `?` for propagation.
 - Avoid `unwrap()` and `expect()` outside tests and true invariants. When using `expect`, the message must state the invariant.
 - Add context at boundaries (file I/O, external commands, database) so logs are useful.
-- Document error conditions (`# Errors`) on the domain modules' public API, or on what `lib.rs` exports once it exists. In this binary crate, `pub` mostly means visible to other modules; do not require docs on every `pub` item.
+- Document error conditions (`# Errors`) on the domain modules' public API, or on what `lib.rs` exports. `pub` mostly means visible to other modules; do not require docs on every `pub` item.
 - Never panic on operator error, missing files, permission problems, or external tool failures.
 - Never match errors by their message text.
 - Never decide by our own words either: a status line, a refusal, a title or a progress label is for people. What the code needs to know travels as a type (an enum, an id, a field). `text_decisions` counts the comparisons that remain, and may only go down.
@@ -91,7 +90,7 @@ Use the standard library. Do not add `thiserror` or `anyhow`; ratatui is the onl
 ## 7. Testing
 
 - Unit tests live next to the code (`#[cfg(test)]`).
-- Integration tests live in `tests/`. This only works after `lib.rs` exists; until then, keep the existing e2e structure.
+- Integration tests live in `tests/` and use the library; the e2e scripts cover the command line.
 - Prefer testing invariants and contracts over implementation details.
 - One focused test that would have caught a recent real bug is more valuable than broad coverage of happy paths.
 - A regression test for every bug found in a hardware test.
@@ -99,7 +98,7 @@ Use the standard library. Do not add `thiserror` or `anyhow`; ratatui is the onl
 - Poll instead of fixed sleeps.
 - Test doubles are labelled as such.
 - Test helpers should not hide important setup (paths, config, temporary directories).
-- The full suite (unit, Phase 0, Phase 1 as root) runs before each commit.
+- The fast suite (`tests/run.sh fast`) runs before each commit, the full suite (`tests/run.sh full`, as root) before each push of code.
 - A hardware retest after touching ingest, serve, the encoder or the root helper.
 
 ## 8. Change & Extensibility
@@ -198,8 +197,8 @@ Use the standard library. Do not add `thiserror` or `anyhow`; ratatui is the onl
 
 ## 21. Checklist Before Merging
 
-- [ ] Full test suite run (unit, Phase 0, Phase 1 as root)
-- [ ] `cargo fmt` and `cargo clippy` clean (after the formatting-only commit)
+- [ ] `tests/run.sh fast` passed for every commit; `tests/run.sh full` before the push of code
+- [ ] `cargo fmt` and `cargo clippy` clean
 - [ ] No new string literals for states, kinds or actions
 - [ ] Log or format wording changes are reflected in the docs and tests
 - [ ] New domain public items have short docs and error notes where relevant

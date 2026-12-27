@@ -163,13 +163,13 @@ mod tests {
     fn a_client_shows_its_settings_and_saves_and_logs_a_change() {
         let dir = crate::testkit::scratch("cli-settings-client").join("config");
         std::fs::create_dir_all(&dir).unwrap();
-        let conf = "format: magvault-client-path/1\nmode: client\nstaging: ../staging\nlogs: ../logs\ncameras: cameras\nserver_host: courage\n";
+        let conf = "format: magvault-client-path/1\nmode: client\nstaging: ../staging\nlogs: ../logs\ncameras: cameras\nserver_host: archive\n";
         std::fs::write(dir.join("path.conf"), conf).unwrap();
         let cc = config::load_client(&dir).unwrap();
         let rows = client_rows(&cc).join("\n");
         assert!(rows.starts_with("proxy_cache "), "{rows}");
         let mut cli =
-            super::super::args::parse_args(s(&["settings", "set", "server_host", "elever"]).into_iter()).unwrap();
+            super::super::args::parse_args(s(&["settings", "set", "server_host", "server"]).into_iter()).unwrap();
         client_settings(&cc, &mut cli).unwrap();
         assert!(crate::testkit::log_text(&cc.logs).contains("INFO   settings  saved: server_host: "));
         let mut cli =

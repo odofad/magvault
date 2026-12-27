@@ -34,6 +34,7 @@ RULES = [
     # Times.
     (re.compile(r"\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:?\d\d)?"), "<TIME>"),
     (re.compile(r"\b\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?\b"), "<TIME>"),
+    (re.compile(r"\b\d{1,2} [A-Z][a-z]{2} \d{4} \d\d:\d\d\b"), "<TIME>"),
     (re.compile(r"\b1[6-9]\d{8}\b"), "<EPOCH>"),
     (re.compile(r"\b\d\d:\d\d:\d\d\b"), "<CLOCK>"),
     # ASC MHL: manifest names carry their creation time (`_<date>_<hhmmss>Z.mhl`), and the

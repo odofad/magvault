@@ -90,10 +90,10 @@ impl Claim {
         self.released || parse_iso(&self.until).is_none_or(|t| t <= now)
     }
 
-    /// For another logger: `being logged by dit-a, until 2026-12-25 16:00 UTC at the latest`.
+    /// For another logger: `being logged by dit-a, until 25 Dec 2026 18:00 at the latest`.
     pub fn said(&self) -> String {
-        let until = self.until.get(..16).unwrap_or(&self.until).replace('T', " ");
-        format!("being logged by {}, until {until} UTC at the latest", self.holder.name)
+        let until = crate::time::stored_when(&self.until);
+        format!("being logged by {}, until {until} at the latest", self.holder.name)
     }
 
     fn render(&self) -> String {
@@ -411,7 +411,11 @@ mod tests {
         assert_eq!((a.since.clone(), a.until.clone()), (iso_utc(T), iso_utc(T + 4 * 3600)));
         let held = take(&d, MAG, &who("dit-b"), 4, T + 60).unwrap();
         assert_eq!(held, Taken::Held(a.clone()));
-        assert!(a.said().starts_with("being logged by dit-a, until 20"), "{}", a.said());
+        assert!(
+            a.said().starts_with("being logged by dit-a, until ") && a.said().ends_with(" at the latest"),
+            "{}",
+            a.said()
+        );
         // Its holder renews it, but not at every value.
         assert_eq!(take(&d, MAG, &who("dit-a"), 4, T + 60).unwrap(), Taken::Yes(a.clone()));
         let Taken::Yes(more) = take(&d, MAG, &who("dit-a"), 4, T + RENEW_EVERY).unwrap() else { panic!("its own") };
@@ -432,8 +436,8 @@ mod tests {
         assert!(!end(&d, MAG, Whose::Id("key:dit-b"), T).unwrap());
         assert!(end(&d, MAG, Whose::Id("key:dit-a"), T).unwrap() && current(&d, T).is_empty());
         assert!(!end(&d, MAG, Whose::Any, T).unwrap(), "it has ended already");
-        take(&d, MAG, &Holder::sender("uid:1000", "wium"), 4, T).unwrap();
-        assert_eq!(current(&d, T)[0].holder.name, "wium");
+        take(&d, MAG, &Holder::sender("uid:1000", "anna"), 4, T).unwrap();
+        assert_eq!(current(&d, T)[0].holder.name, "anna");
         assert!(end(&d, MAG, Whose::Any, T).unwrap());
         let _ = std::fs::remove_dir_all(d);
     }

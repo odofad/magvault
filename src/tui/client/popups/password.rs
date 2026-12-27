@@ -2,6 +2,7 @@
 //! handed to the step once; never logged. Esc or Ctrl-C cancels before anything is written.
 
 use super::*;
+use crate::tui::widgets::{dim, key_words};
 
 pub(super) fn panel(op: &SudoOp, text: &str) -> Panel {
     let what = match op {
@@ -15,7 +16,7 @@ pub(super) fn panel(op: &SudoOp, text: &str) -> Panel {
         Line::raw(""),
         Line::raw(format!("  Password  {}▏", "•".repeat(text.chars().count()))),
         Line::raw(""),
-        Line::styled("  Enter run · Esc or Ctrl-C cancel (nothing is written)", dim()),
+        key_words("  Enter run · Esc or Ctrl-C cancel (nothing is written)"),
         Line::styled("  The password goes to sudo only; it is never logged.", dim()),
     ];
     ("sudo".into(), l, 70)

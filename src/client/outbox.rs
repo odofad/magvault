@@ -176,7 +176,7 @@ impl Outbox {
         })
     }
 
-    pub(super) fn put(&self, e: &Entry) -> Result<()> {
+    pub(crate) fn put(&self, e: &Entry) -> Result<()> {
         atomic_write(&self.file(e.seq), e.render().as_bytes())
     }
 

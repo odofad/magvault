@@ -64,7 +64,7 @@ fn list(cfg: &config::Config) {
             db::backups::Why::Daily => "daily".to_string(),
             db::backups::Why::Upgrade(v) => format!("before the upgrade from schema {v}"),
         };
-        println!("copy      {}  {}  {why}", time::iso_utc(c.taken), util::esc(&c.path.display().to_string()));
+        println!("copy      {}  {}  {why}", taken(c), util::esc(&c.path.display().to_string()));
     }
     if copies.is_empty() {
         println!("no copies yet: serve makes one when it starts, then one a day");
@@ -72,9 +72,17 @@ fn list(cfg: &config::Config) {
     problems.iter().for_each(|p| println!("note      {}", util::esc(p)));
 }
 
+fn taken(c: &db::backups::Copy) -> String {
+    c.taken.map(time::iso_utc).unwrap_or_default()
+}
+
 fn report(r: &restore::Restored) -> Vec<String> {
     let mut out = vec![match &r.from {
-        Some(c) => format!("restored from the copy of {} ({})", time::iso_utc(c.taken), c.path.display()),
+        Some(c) if c.taken.is_some() => format!("restored from the copy of {} ({})", taken(c), c.path.display()),
+        Some(c) => format!(
+            "restored from {}: its name does not say when it was made, so what the mag cards say was put over it",
+            c.path.display()
+        ),
         None => "restored from the mag cards alone: there was no good copy".to_string(),
     }];
     out.push(format!("  {} mags added and {} updated from their cards", r.adopted.len(), r.updated.len()));

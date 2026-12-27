@@ -1,31 +1,31 @@
-# Test plan: the new proxies on serval's card, and the fixes of the sshd test
+# Test plan: the new proxies on the test server's card, and the fixes of the sshd test
 
 Every encode changed on 24 December 2026 (PLAN.md D53, D54, D58): a keyframe every second,
 closed groups, a constant frame rate, square pixels, colour tags, the timecode, and one mono
 stream for each audio channel. The CPU's line is checked by `tests/proxies.rs`. **The card's
-line has never run.** This test runs it, encodes every 320p proxy on serval again, and checks
+line has never run.** This test runs it, encodes every 320p proxy on the test server again, and checks
 the fixes of the sshd test (`b995a0a`).
 
-- **Server:** serval (`ssh serval`), with its Radeon card on `/dev/dri/renderD128`. **Client:** claude_vm. Read `/home/ubuntu/MAGVAULT_SERVAL_BRIEF.md` on claude_vm first; where it and this plan differ, this plan wins.
-- **Tester:** a Claude bot on claude_vm that runs and checks every step itself.
+- **Server:** The test server (`ssh <test-server>`), with its Radeon card on `/dev/dri/renderD128`. **Client:** The test client. Read `the test server's brief` on the test client first; where it and this plan differ, this plan wins.
+- **Tester:** a Claude bot on the test client that runs and checks every step itself.
 - **Commit under test:** the head of `main` (record it; it must include `6b1fd06`). **Before:** `61c51dd`.
 - **Report:** `docs/tests/proxies-serval-<commit>-<YYYYMMDD>.md`, captures in `docs/tests/assets/<same name>/` (testing guidelines §10, §11), committed to its own branch, `claude/proxies-serval-<commit>-<YYYYMMDD>`, not to `main`.
 - **Rules:** every rule in `docs/testing-guidelines.md` §9–§11. No commits to `main` while the test is open.
 
-## What Courage makes ready
+## What the second server makes ready
 
 - The account `mvtestask`, as in the last test (a system account, no home, `/usr/sbin/nologin`, in no group but its own). It is there still, unless it was removed.
-- The password buffer on claude_vm.
+- The password buffer on the test client.
 
 If one of these is missing at S00, stop and say so.
 
 ## The password
 
-As in `docs/tests/plans/sudo-serval-20261223.md`, "The password", with no wrong password on purpose. It is `magvault`'s, in the tmux server `pw` on claude_vm (`tmux -L pw`), buffer `mvpw`. List buffers only with `-F '#{buffer_name} #{buffer_size}'`. If there is none, stop and ask.
+As in `docs/tests/plans/sudo-serval-20261223.md`, "The password", with no wrong password on purpose. It is `magvault`'s, in the tmux server `pw` on the test client (`tmux -L pw`), buffer `mvpw`. List buffers only with `-F '#{buffer_name} #{buffer_size}'`. If there is none, stop and ask.
 
 ## Allowed, and not
 
-**Allowed on serval:**
+**Allowed on the test server:**
 - Magvault's own actions; stopping, starting and restarting serve; `kill -9` of serve in S04.4 only.
 - What the steps name below `/srv/magvault`, on test mags only.
 - zmag-02 through Magvault: copy, eject, import.
@@ -34,7 +34,7 @@ As in `docs/tests/plans/sudo-serval-20261223.md`, "The password", with no wrong 
 
 **No `zpool` command at all, not even one that only reads.** No `zfs` command that writes. No change to the database by hand.
 
-**Not touched:** `/etc/ssh/`, `ssh.service` and `~magvaultclient/.ssh/authorized_keys` (the block for `magvaultreader` stays as it is); the rest of the host OS (packages, the driver, network, firewall, `/etc/sudoers.d/`, `/etc/multipath.conf`, other services and accounts); `wildraid`, its drives and its datasets outside `wildraid/magvault`; every real drive but zmag-02's, and those only through Magvault; the snapshots `golden`, `before-destructive` and `db@pre-…`; `/home/magvault/backup-*`; elever, dora and the production hosts. Nothing is installed but the two binaries.
+**Not touched:** `/etc/ssh/`, `ssh.service` and `~magvaultclient/.ssh/authorized_keys` (the block for `magvaultreader` stays as it is); the rest of the host OS (packages, the driver, network, firewall, `/etc/sudoers.d/`, `/etc/multipath.conf`, other services and accounts); `wildraid`, its drives and its datasets outside `wildraid/magvault`; every real drive but zmag-02's, and those only through Magvault; the snapshots `golden`, `before-destructive` and `db@pre-…`; `/home/magvault/backup-*`; the alpha server, test machine A and the production hosts. Nothing is installed but the two binaries.
 
 ## Stop at once if
 
@@ -49,12 +49,12 @@ Record the state and report. Do not repair by hand. Any other FAIL is recorded a
 
 ### S00 Backup and start state
 1. Back up the binaries, the config folder (with `encoders/`), `/etc/magvault` and the database (`sqlite3 .backup`) into `/home/magvault/backup-<date>-pre<commit>/`.
-2. Record: the build, `magvault mags`, `zmags`, `readers`, `encoder status --all`, `status --check`; every file below `mags/` and `proxies/` with size, mtime, owner and mode; the sha256 of ten proxies; `ffmpeg -version` and `vainfo` on serval; the free space.
+2. Record: the build, `magvault mags`, `zmags`, `readers`, `encoder status --all`, `status --check`; every file below `mags/` and `proxies/` with size, mtime, owner and mode; the sha256 of ten proxies; `ffmpeg -version` and `vainfo` on the test server; the free space.
 3. Copy one proxy of each camera to the scratch folder: the **old** ones, for S02 and S03.
 
 ### S01 Build and install
-1. Build; install `magvault` and `magvault-helper` on serval, `magvault` on claude_vm, the same build, owned by root and 0755. Restart serve. Record the sha256s. No new WARN or ERROR; the health file is `ok` after two minutes.
-2. **The profiles:** serval keeps its own files. In the Profile Editor set `audio_bitrate` to `48k` in `default-320p` and `default-320p-gpu`. The audio channels row stays locked. `magvault encoder status` still says GPU.
+1. Build; install `magvault` and `magvault-helper` on the test server, `magvault` on the test client, the same build, owned by root and 0755. Restart serve. Record the sha256s. No new WARN or ERROR; the health file is `ok` after two minutes.
+2. **The profiles:** The test server keeps its own files. In the Profile Editor set `audio_bitrate` to `48k` in `default-320p` and `default-320p-gpu`. The audio channels row stays locked. `magvault encoder status` still says GPU.
 3. `debug: on` in Settings, so that each ffmpeg line is in the log.
 
 ### S02 The card's line, camera by camera
@@ -67,7 +67,7 @@ Take one mag of each camera on the server (FS5, FS7, FX6, A7III, VG20). Re-queue
 6. Speed and size: the time of each job and the size of its proxies, before and after. The card's video engines are busy (testing guidelines §10).
 
 ### S03 Clips no camera here makes
-Make them on claude_vm with ffmpeg (each 5 s, moving picture, a tone), put them on one card folder, ingest it as a client into a test project.
+Make them on the test client with ffmpeg (each 5 s, moving picture, a tone), put them on one card folder, ingest it as a client into a test project.
 1. The clips: 1440x1080 with `setsar=4/3`; 1440x1080 interlaced with `setsar=4/3`; white and black bars in **full range** (`yuvj420p`, `-color_range pc`), 8-bit 4:2:0; the same in 10-bit HEVC; HLG (`bt2020nc`, `bt2020`, `arib-std-b67`) in 10-bit HEVC; one with 5 frames taken out of the middle; one with `-display_rotation 90`; one at an uneven rate, as a phone writes; one with 13 channels of sound; one with no sound; 59.94 with a drop-frame timecode.
 2. The checker with `--source` on each proxy. The uneven one may fail nothing but S3.
 3. **Full range:** the white of the two proxies is 235 and the black 16, within 2 (`ffmpeg -frames:v 1 -f rawvideo -pix_fmt yuv420p`), and the tag is `tv`. **This is the step most likely to fail on the card.** Say which of the two failed, and what the card gave.
@@ -80,7 +80,7 @@ Make them on claude_vm with ffmpeg (each 5 s, moving picture, a tone), put them 
 2. `U`, `y`. While they run: the library and the catalogue still say that the proxies are there, and an old proxy can be copied and played until its new one is in place.
 3. Ingest a small card meanwhile: its job runs next, before the rest.
 4. `kill -9` serve in the middle of a clip. After the restart the jobs go on, no `.partial` file is left behind at the end, and no proxy is missing or broken.
-5. At the end: no failed job. The checker on **every** proxy on serval, without `--source`: the number of files and of `FAIL` lines, by rule. A mag that is cold keeps its old proxies, sha256 as in S00.
+5. At the end: no failed job. The checker on **every** proxy on the test server, without `--source`: the number of files and of `FAIL` lines, by rule. A mag that is cold keeps its old proxies, sha256 as in S00.
 6. How long it took, for how many clips and hours of footage. `proxies/` before and after. How much the snapshots hold now (the Dashboard, `f`).
 
 ### S05 The fixes of the sshd test

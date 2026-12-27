@@ -6,8 +6,8 @@
 
 use super::{Action, App, Sub, Tab, ZAct};
 use crate::tui::nav;
-use crate::tui::widgets::Note;
-use crate::tui::widgets::{bad, cut, dim, pane, sel, warn, wrap};
+use crate::tui::widgets::{bad, next_keys, sel, Note};
+use crate::tui::widgets::{cut, dim, pane, warn, wrap};
 use crate::util::human;
 use crate::zmag::drives::RawDrive;
 use crate::zmag::helper::Op;
@@ -63,11 +63,16 @@ pub const HELP: &[&str] = &[
     "  by the helper. A drive with an empty partition table is not listed (named below the",
     "  list): wipe it first. The serial tells two drives of one model apart.",
     "",
-    "  Tab pane · Esc back to the zmag manager",
+    "  Tab pane · r read again · Esc back to the zmag manager",
 ];
 
-pub fn keys_line() -> &'static str {
-    " ↑↓ move · Space mark · l layout · ←→ role · Tab pane · Enter create (sudo password) · F1 · Esc back"
+pub fn keys_line(c: &Create) -> String {
+    let now: &[&str] = if c.marked.is_empty() {
+        &["↑↓ move", "Space mark a drive"]
+    } else {
+        &["Enter create (sudo password)", "Space mark", "l layout", "←→ role"]
+    };
+    next_keys(now, "Esc back")
 }
 
 impl Create {
@@ -264,7 +269,7 @@ fn confirm(f: &mut Frame, area: Rect, c: &Create) {
     l.push(Line::raw(format!("   magvault:role={}", c.role)));
     l.push(Line::raw(""));
     if crate::zmag::layout_allowed(c.layout, picked.len()) {
-        // By serial first, as the drives are picked (serval close-out a6e31e8, finding 7).
+        // By serial first, as the drives are picked.
         let named: Vec<String> = c
             .drives
             .iter()

@@ -19,7 +19,7 @@ export folder as it is: `exportcard.txt`, its backup, and the mag folders with t
 ║   ACME-Teaser-v2    ACME_Campaign_2025  2026-11-18 done          ║│ created       2026-11-22T14:30:00 by odofad                                    │
 ║   Loose             —                              no card       ║│ updated       2026-11-22T16:15:00                                              │
 ║                                                                  ║│ notes         rough cut cutaways                                               │
-║ status: warm · cold · copying · done · failed                    ║│                                                                                │
+║ status: waiting · cold · copying · done · failed                 ║│                                                                                │
 ║ dim: being built, hidden from the share                          ║│ Mags (whole, as ingested)                                                      │
 ║                                                                  ║│   mag                                                                status    │
 ║                                                                  ║│   2025_11_18_Bamba_Cutaways_FX6_Mag01                                done      │
@@ -49,9 +49,9 @@ export folder as it is: `exportcard.txt`, its backup, and the mag folders with t
 ║ Read-only. No editing and no delete here.                        ║│                                                                                │
 ║ Exports are found by walking bins/ and                           ║│                                                                                │
 ║ reading each exportcard.txt.                                     ║│                                                                                │
-║                                                                  ║│ e / l  open in Library for editing                                             │
+║                                                                  ║│ Enter  its project in the Library                                              │
 ╚══════════════════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────┘
- Tab pane · ↑↓ move · Enter open · e / l its project in the Library · r refresh · F1 · Esc dashboard                                                  
+ Tab pane · ↑↓ move · Enter its project in the Library · v full check · r refresh · F1 · Esc                                                          
                                                                                                                                                       
 ```
 
@@ -66,7 +66,7 @@ export folder as it is: `exportcard.txt`, its backup, and the mag folders with t
 ║   ACME-Teaser-v2   ACME_Campai… 2026-11-18 done    ║│ created       2026-11-22T14:30:00 by odofad                    │
 ║   Loose            —                       no card ║│ updated       2026-11-22T16:15:00                              │
 ║                                                    ║│ notes         rough cut cutaways                               │
-║ status: warm · cold · copying · done · failed      ║│                                                                │
+║ status: waiting · cold · copying · done · failed   ║│                                                                │
 ║ dim: being built, hidden from the share            ║│ Mags (whole, as ingested)                                      │
 ║                                                    ║│   mag                                                status    │
 ║                                                    ║│   2025_11_18_Bamba_Cutaways_FX6_Mag01                done      │
@@ -90,9 +90,9 @@ export folder as it is: `exportcard.txt`, its backup, and the mag folders with t
 ║ Read-only. No editing and no delete here.          ║│   20261120_f4e219/  (no files yet)                             │
 ║ Exports are found by walking bins/ and             ║│   20261121_9c0d11/  (copying)                                  │
 ║ reading each exportcard.txt.                       ║│                                                                │
-║                                                    ║│ e / l  open in Library for editing                             │
+║                                                    ║│ Enter  its project in the Library                              │
 ╚════════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────┘
- Tab pane · ↑↓ move · Enter open · e / l its project in the Library · r refresh · F1 · Esc dashboard                    
+ Tab pane · ↑↓ move · Enter its project in the Library · v full check · r refresh · F1 · Esc                            
                                                                                                                         
 ```
 
@@ -100,16 +100,16 @@ export folder as it is: `exportcard.txt`, its backup, and the mag folders with t
 
 - **A mag's status:** `done` once copied and every file checked against its stored SHA-256;
   `copying` while it is; `failed` when its copy failed; otherwise `cold` when it is not online
-  (cold, or being pulled back) and `warm` when it is.
+  (cold, or being pulled back) and `waiting` when it is.
 - **What people did in the bins (D38):** a copied mag is `changed` when it is missing or a file
   has another size or date (`v` checks the hashes too); an export whose folder is gone is
   `removed`, dim, and stays listed.
 - **An export's status:** `removed`, then `failed` if any mag failed, `changed` if any is
   changed, then `cold` if any is cold, `done` when
-  every mag is copied, `copying` while some are, `warm` otherwise (an empty card too).
+  every mag is copied, `copying` while some are, `waiting` otherwise (an empty card too).
 - **Being built:** an export is hidden from the share (`bins/.exporting-<name>/`) until every
   mag on it is in. The list shows it dim; its card's title says `(hidden: being built)`.
-- **Keys:** Tab pane · ↑↓ export · Enter open its card · `e` / `l` its project in the Library
+- **Keys:** Tab pane · ↑↓ export · Enter its project in the Library
   (where mags are exported) · `r` read again · `d` details · F1 · Esc dashboard.
 - `magvault bins`, `bins show <export>` print the same; `magvault bins grant` sets the bins
   folder's ACL for the group `magvault-bins` (docs/sop/samba-exports.md).

@@ -103,7 +103,8 @@ pub(super) fn saved(name: &str, req: Requirements, notes: &str) -> Temp {
 
 pub(super) fn snapshot() -> Snapshot {
     let mut s = Snapshot::empty(PathBuf::from("/home/op/mvclient/staging"));
-    s.server = ServerState::Ready("magvaultclient@courage".into());
+    s.server = ServerState::Ready("magvaultclient@archive".into());
+    s.staging_usage = (0, 258 * GB);
     s.cards = vec![card("A7SIII_128")];
     s.dump = vec![crate::client::staging::DumpStatus::NotDumped];
     s.cameras = vec![camera()];
@@ -122,6 +123,7 @@ pub(super) fn snapshot() -> Snapshot {
             added_by: "w".into(),
         }],
         why_short: String::new(),
+        synced: None,
     };
     s.drives = vec![
         disk("/dev/sdb", 64 * GB, "NEW_64"),
@@ -183,6 +185,7 @@ pub(super) fn preview(path: &Path) -> Preview {
         mixed: Vec::new(),
         ffprobe: true,
         kind: "video".into(),
+        says: Default::default(),
         dump: None,
         fingerprint: String::new(),
     }
@@ -243,5 +246,20 @@ fn the_question_mark_is_the_help_unless_a_text_is_typed() {
         a.screen = s;
         press(&mut a, &[ch('?')]);
         assert!(matches!(a.popup, Some(Popup::Help(on)) if on == s), "{s:?}");
+    }
+}
+
+/// Ingest and the job card; the Dashboard's letters are its modules' own.
+#[test]
+fn the_clients_keys_lines_are_in_the_table_of_letters() {
+    for s in [super::app::Screen::Ingest, super::app::Screen::JobCard] {
+        let mut a = App::new(snapshot(), Vec::new());
+        a.screen = s;
+        for (w, h) in [(150, 42), (120, 36)] {
+            let shot = screen(&a, w, h, "letters");
+            for keys in shot.lines().rev().take(2) {
+                assert_eq!(crate::tui::testing::unlisted_letters(keys), Vec::<String>::new(), "{s:?} {w}x{h}");
+            }
+        }
     }
 }

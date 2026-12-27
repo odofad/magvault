@@ -78,6 +78,12 @@ pub fn scan_roots(args: &[PathBuf]) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
+/// The mounted volumes as the system lists them, to see that a card came or went. `None`:
+/// not readable, so no change is seen; `r` reads everything again.
+pub fn mounts_stamp() -> Option<Vec<u8>> {
+    std::fs::read("/proc/self/mountinfo").ok()
+}
+
 pub fn volumes(roots: &[PathBuf]) -> Vec<Volume> {
     if roots.is_empty() {
         return std::fs::read_to_string("/proc/self/mountinfo").map(|t| parse_mountinfo(&t)).unwrap_or_default();

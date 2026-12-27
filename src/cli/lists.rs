@@ -70,7 +70,7 @@ pub(super) fn client_locations(cc: &config::ClientConfig, cli: &mut Cli) -> Resu
     only_list(cli, "locations are added and retired")?;
     let have: Locations = client::locations(cc, client::Transport::new(cc).as_ref())?;
     let names: Vec<&str> = have.in_use().collect();
-    print(&client_lines(&have, &names, ("locations", "location(s)"), |s| cc.display.when(s)))
+    print(&client_lines(&have, &names, ("locations", "location(s)"), crate::time::when))
 }
 
 /// Client `magvault people`, as `locations`.
@@ -78,7 +78,7 @@ pub(super) fn client_people(cc: &config::ClientConfig, cli: &mut Cli) -> Result<
     only_list(cli, "people are added and corrected")?;
     let have: People = client::people(cc, client::Transport::new(cc).as_ref())?;
     let names: Vec<&str> = have.list.iter().map(|p| p.name.as_str()).collect();
-    print(&client_lines(&have, &names, ("people", "people"), |s| cc.display.when(s)))
+    print(&client_lines(&have, &names, ("people", "people"), crate::time::when))
 }
 
 /// A client only lists: the lists change on the server.

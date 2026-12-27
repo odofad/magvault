@@ -3,7 +3,7 @@
 //!
 //! Each pass looks at the open cold-pull requests, oldest first:
 //! - the mag is online already: the request is complete;
-//! - the mag is cold but still on the server (hot & cold): it goes back online at once;
+//! - the mag is cold but still on the server (warm & cold): it goes back online at once;
 //! - a mounted zmag holds a complete copy: the mag is copied back (one per pass);
 //! - none is mounted: the request waits as "dock needed", naming the zmag holding it that
 //!   was seen most recently.
@@ -351,8 +351,6 @@ mod tests {
             mountpoint: Some(mount.clone()),
         };
         std::fs::create_dir_all(&mount).unwrap();
-        super::super::copy::tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool)).unwrap();
-        super::super::apply::queue_copy(&s.cfg, &s.db, M, "zmag-01", "magvault", "t1").unwrap();
         super::super::copy::tick(&s.cfg, &s.db, &log, std::slice::from_ref(&pool)).unwrap();
         // Evicted and cleared: cold, not on the server. An export asks for it.
         crate::mag::store::set_status(&s.db, M, MagStatus::Cold, "t2").unwrap();

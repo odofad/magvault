@@ -5,15 +5,14 @@
 //! until the server confirms it; then it is *on the server* and listed in
 //! `<staging>/.magvault/synced`. It is removed (autoclean) only once two backups exist
 //! besides staging: the server and a field backup set. With one backup (server only) it
-//! stays. If staging is the only copy (pending, no set) it is never cleaned. Autoclean can
-//! be switched off (`staging_autoclean: no`); then `magvault staging clean` clears mags by
-//! hand, with the same rule unless one mag is named.
+//! stays. If staging is the only copy (pending, no set) it is never cleaned.
+//! `magvault staging clean` clears mags by hand, with the same rule unless one mag is named.
 //!
 //! Dump status: every mag ingested on this client is recorded in `<config>/dumps.txt` with
 //! a fingerprint of the card it came from (relative path, size and mtime of every file)
 //! and the identity of that volume (`discover::volume_identity`). A detected card is
 //! "dumped" only when both match a recorded mag: this client ingested this card. It is
-//! "safe" (green) when that mag has two copies and one of them is the server. Files that
+//! "safe to format" (green) when that mag is on the server or on both field drives. Files that
 //! match a mag ingested from another volume (a card image and its card, a copied folder)
 //! are shown yellow with a note, never green.
 
@@ -203,13 +202,10 @@ pub fn clean_rule(b: &Backups) -> std::result::Result<(), String> {
     }
 }
 
-/// Autoclean one staged mag (when `staging_autoclean` is on and two backups exist).
+/// Autoclean one staged mag (once two backups exist).
 pub fn autoclean(cc: &ClientConfig, folder: &str, b: &Backups, log: &Log) -> Result<Clean> {
     if let Err(why) = clean_rule(b) {
         return Ok(Clean::Kept(why));
-    }
-    if !cc.staging_autoclean {
-        return Ok(Clean::Kept("two backups exist; staging autoclean is off (staging_autoclean: no)".into()));
     }
     remove(&cc.staging, folder)?;
     log.info(
@@ -219,6 +215,7 @@ pub fn autoclean(cc: &ClientConfig, folder: &str, b: &Backups, log: &Log) -> Res
             b.field_set.as_deref().unwrap_or("")
         ),
     );
+    super::lately::note(cc, super::lately::What::Left, folder, "");
     Ok(Clean::Removed)
 }
 
@@ -347,43 +344,53 @@ pub fn record_set_cleaned(cc: &ClientConfig, label: &str) {
 pub enum DumpStatus {
     /// Red: no Magvault copy of this card.
     NotDumped,
-    /// Yellow: dumped, but not yet two copies with one on the server.
-    Dumped { copies: usize, server: bool },
-    /// Green: two copies and on the server.
-    Safe { copies: usize },
+    /// Yellow: dumped, but neither on the server nor on both drives of a field set.
+    Dumped,
+    /// Green: the card may be formatted. The mag is on the server, or on both field drives.
+    Safe { server: bool },
     /// Yellow at most: the files match a mag this client ingested from another volume
     /// (e.g. an image of this card); this card itself was not ingested here.
     Matches { folder: String },
 }
 
+const SAFE: &str = "safe to format";
+
 impl DumpStatus {
+    /// For a narrow list: without where the mag is.
+    pub fn short(&self) -> String {
+        match self {
+            DumpStatus::Safe { .. } => SAFE.into(),
+            other => other.text(),
+        }
+    }
+
     pub fn text(&self) -> String {
         match self {
             DumpStatus::NotDumped => "not dumped".into(),
-            DumpStatus::Dumped { server: false, .. } => "dumped · not yet safe".into(),
-            DumpStatus::Dumped { server: true, .. } => "on server · 1 copy only".into(),
-            DumpStatus::Safe { copies } => format!("{copies} copies · on server"),
+            DumpStatus::Dumped => "dumped · keep the card".into(),
+            DumpStatus::Safe { server: true } => format!("{SAFE} · on the server"),
+            DumpStatus::Safe { server: false } => format!("{SAFE} · on both field drives"),
             DumpStatus::Matches { .. } => "files match an ingested mag".into(),
         }
     }
 }
 
-/// Copies of a recorded mag now: server, staging, field set (a mounted set is checked;
-/// an unmounted one is trusted from the ledger).
-pub fn status_of(d: &Dump, staging: &Path, sets: &[FieldSet]) -> DumpStatus {
-    let on_set = match &d.set {
+/// Whether the card of a recorded mag may be formatted now (PLAN.md D64): the mag is on the
+/// server or on both drives of a field set. A mounted set is checked; one that is not
+/// connected is trusted from the ledger.
+pub fn status_of(d: &Dump, sets: &[FieldSet]) -> DumpStatus {
+    use crate::fieldset::SetStatus;
+    let on_both = match &d.set {
         Some(label) => match sets.iter().find(|s| &s.label == label) {
-            Some(s) => s.mags.iter().any(|m| m.folder == d.folder),
+            Some(s) => !matches!(s.status, SetStatus::Inconsistent(_)) && s.mags.iter().any(|m| m.folder == d.folder),
             None => true,
         },
         None => set_holding(sets, &d.folder).is_some(),
     };
-    let in_staging = staging.join(&d.folder).is_dir();
-    let copies = d.server as usize + in_staging as usize + on_set as usize;
-    if d.server && copies >= 2 {
-        DumpStatus::Safe { copies }
-    } else {
-        DumpStatus::Dumped { copies, server: d.server }
+    match (d.server, on_both) {
+        (true, _) => DumpStatus::Safe { server: true },
+        (false, true) => DumpStatus::Safe { server: false },
+        (false, false) => DumpStatus::Dumped,
     }
 }
 
@@ -393,13 +400,12 @@ pub fn card_status(
     ledger: &[Dump],
     fingerprint: Option<&str>,
     identity: Option<&str>,
-    staging: &Path,
     sets: &[FieldSet],
 ) -> DumpStatus {
     let Some(fp) = fingerprint else { return DumpStatus::NotDumped };
     let same = ledger.iter().rev().filter(|d| d.fingerprint == fp);
     if let Some(d) = same.clone().find(|d| identity.is_some() && d.identity.as_deref() == identity) {
-        return status_of(d, staging, sets);
+        return status_of(d, sets);
     }
     match same.into_iter().next() {
         Some(d) => DumpStatus::Matches { folder: d.folder.clone() },
@@ -509,10 +515,7 @@ mod tests {
     }
 
     #[test]
-    fn dump_colours() {
-        let staging = std::env::temp_dir().join(format!("mv-dump-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&staging);
-        std::fs::create_dir_all(staging.join(F1)).unwrap();
+    fn a_card_is_safe_to_format_with_its_mag_on_the_server_or_on_both_field_drives() {
         let d = |server, set: Option<&str>, folder: &str| Dump {
             fingerprint: "f".repeat(64),
             folder: folder.into(),
@@ -520,37 +523,51 @@ mod tests {
             set: set.map(String::from),
             identity: Some("disk:AAAA-1111:64000".into()),
         };
-        // Staging only: yellow, not on the server.
-        assert_eq!(status_of(&d(false, None, F1), &staging, &[]), DumpStatus::Dumped { copies: 1, server: false });
-        // Staging + server: two copies, one on the server → green.
-        assert_eq!(status_of(&d(true, None, F1), &staging, &[]), DumpStatus::Safe { copies: 2 });
-        // Server only (staging cleaned by hand): yellow.
-        assert_eq!(status_of(&d(true, None, F2), &staging, &[]), DumpStatus::Dumped { copies: 1, server: true });
-        // Server + set not mounted (trusted from the ledger): green.
-        assert_eq!(status_of(&d(true, Some("FIELD-A"), F2), &staging, &[]), DumpStatus::Safe { copies: 2 });
-        assert_eq!(card_status(&[], Some("x"), Some("disk:AAAA-1111:64000"), &staging, &[]), DumpStatus::NotDumped);
+        assert_eq!(status_of(&d(false, None, F1), &[]), DumpStatus::Dumped, "only on this computer");
+        assert_eq!(status_of(&d(true, None, F1), &[]), DumpStatus::Safe { server: true });
+        // On a set that is not connected: trusted from the ledger.
+        assert_eq!(status_of(&d(false, Some("FIELD-A"), F1), &[]), DumpStatus::Safe { server: false });
+        // A connected set is asked: it holds the mag, it does not, its drives do not agree.
+        let set = |mag: &str, status| FieldSet {
+            set_id: String::new(),
+            label: "FIELD-A".into(),
+            set_size: 0,
+            master: None,
+            slave: None,
+            mags: vec![crate::fieldset::MagEntry {
+                folder: mag.into(),
+                state: crate::fieldset::MagState::Pending,
+                updated: String::new(),
+            }],
+            status,
+        };
+        use crate::fieldset::SetStatus::{Inconsistent, Valid};
+        let on_a = d(false, Some("FIELD-A"), F1);
+        assert_eq!(status_of(&on_a, &[set(F1, Valid)]), DumpStatus::Safe { server: false });
+        assert_eq!(status_of(&on_a, &[set(F2, Valid)]), DumpStatus::Dumped);
+        assert_eq!(status_of(&on_a, &[set(F1, Inconsistent("x".into()))]), DumpStatus::Dumped);
+        assert_eq!(card_status(&[], Some("x"), Some("disk:AAAA-1111:64000"), &[]), DumpStatus::NotDumped);
         // Same files, same volume: this card was ingested here → its real status.
         let ledger = vec![d(true, None, F1)];
         let fp = "f".repeat(64);
         assert_eq!(
-            card_status(&ledger, Some(&fp), Some("disk:AAAA-1111:64000"), &staging, &[]),
-            DumpStatus::Safe { copies: 2 }
+            card_status(&ledger, Some(&fp), Some("disk:AAAA-1111:64000"), &[]),
+            DumpStatus::Safe { server: true }
         );
         // Same files from another volume (an image of the card, a copy): yellow at most.
         assert_eq!(
-            card_status(&ledger, Some(&fp), Some("image:AAAA-1111:64000"), &staging, &[]),
+            card_status(&ledger, Some(&fp), Some("image:AAAA-1111:64000"), &[]),
             DumpStatus::Matches { folder: F1.into() }
         );
-        assert_eq!(card_status(&ledger, Some(&fp), None, &staging, &[]), DumpStatus::Matches { folder: F1.into() });
+        assert_eq!(card_status(&ledger, Some(&fp), None, &[]), DumpStatus::Matches { folder: F1.into() });
         // An old ledger line without an identity never gives green.
         let mut old = d(true, None, F1);
         old.identity = None;
         assert_eq!(
-            card_status(&[old], Some(&fp), Some("disk:AAAA-1111:64000"), &staging, &[]),
+            card_status(&[old], Some(&fp), Some("disk:AAAA-1111:64000"), &[]),
             DumpStatus::Matches { folder: F1.into() }
         );
         assert_eq!(matched_folder(&ledger, &fp, "image:x"), Some(F1.to_string()));
-        let _ = std::fs::remove_dir_all(&staging);
     }
 
     fn client(name: &str) -> ClientConfig {
@@ -560,7 +577,7 @@ mod tests {
     }
 
     #[test]
-    fn autoclean_removes_a_staged_mag_only_with_two_backups_and_autoclean_on() {
+    fn autoclean_removes_a_staged_mag_only_with_two_backups() {
         let cc = client("staging-autoclean");
         std::fs::create_dir_all(cc.staging.join(F1)).unwrap();
         mark_synced(&cc.staging, F1).unwrap();
@@ -568,8 +585,6 @@ mod tests {
         let server_only = Backups { server: true, field_set: None };
         assert!(matches!(autoclean(&cc, F1, &server_only, &log).unwrap(), Clean::Kept(_)));
         let two = Backups { server: true, field_set: Some("FIELD-A".into()) };
-        let off = ClientConfig { staging_autoclean: false, ..cc.clone() };
-        assert!(matches!(autoclean(&off, F1, &two, &log).unwrap(), Clean::Kept(_)), "autoclean off");
         assert!(cc.staging.join(F1).is_dir());
         assert_eq!(crate::testkit::log_text(&cc.logs), "", "keeping is not logged");
         assert_eq!(autoclean(&cc, F1, &two, &log).unwrap(), Clean::Removed);

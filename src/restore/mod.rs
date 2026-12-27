@@ -12,6 +12,7 @@ mod placements;
 use crate::config::Config;
 use crate::db::{self, backups, Db};
 use crate::error::{Context, Result};
+use crate::gate::ServeState;
 use crate::log::Log;
 use crate::time;
 use crate::zmag::zfs::Pool;
@@ -44,8 +45,8 @@ pub fn copies(cfg: &Config, zmags: &[Pool], problems: &mut Vec<String>) -> Vec<b
             Err(e) => problems.push(e.into_msg()),
         }
     }
-    // Stable: of two copies of one time, the one beside the database is first.
-    all.sort_by_key(|c| std::cmp::Reverse(c.taken));
+    // Of two copies of one time the daily one is first, and beside the database before a zmag's.
+    all.sort_by_key(|c| (std::cmp::Reverse(c.taken), c.why != backups::Why::Daily));
     all
 }
 
@@ -89,18 +90,22 @@ pub fn run(cfg: &Config, from: Option<&Path>, log: &Log) -> Result<Restored> {
 }
 
 fn restore(cfg: &Config, from: Option<&Path>, zmags: &[Pool], mut done: Restored) -> Result<Restored> {
-    if crate::gate::serve_state(&crate::layout::client_answers_now(cfg)).is_alive() {
-        crate::bail!(
+    match crate::gate::serve_state(&crate::layout::client_answers_now(cfg)) {
+        ServeState::Down(_) => {}
+        ServeState::Alive => crate::bail!(
             "serve is running; stop it first (sudo systemctl stop magvault-serve), so nothing writes to the database"
-        );
+        ),
+        ServeState::Unknown(why) => crate::bail!(
+            "it is not known whether serve is running ({why}); nothing may write to the database during a restore"
+        ),
     }
     let file = cfg.paths.db_file();
     let new = crate::textfile::temp_name(&file)?;
     let made = (|| {
         done.from = start(cfg, from, zmags, &new, &mut done.problems)?;
         let db = Db::open(&new)?;
-        db::ensure_schema(&db)?;
-        let since = done.from.as_ref().map_or(0, |c| c.taken);
+        db::ensure_schema_of_copy(&db)?;
+        let since = done.from.as_ref().and_then(|c| c.taken).min(cards::newest_change(&db)?);
         let read = cards::read_all(cfg, &db, zmags, since, &mut done)?;
         if done.from.is_none() && read == 0 {
             crate::bail!("there is no good copy and no mag card to restore from; is everything mounted?");
@@ -133,7 +138,7 @@ fn start(
     };
     if let Some(path) = from {
         backups::check(path)?;
-        return take(backups::Copy::named(path)?);
+        return take(backups::Copy::named(path));
     }
     for c in copies(cfg, zmags, problems) {
         match backups::check(&c.path) {
@@ -149,7 +154,11 @@ fn start(
 fn put_in_place(new: &Path, file: &Path) -> Result<Option<PathBuf>> {
     use std::os::unix::fs::{chown, MetadataExt, PermissionsExt};
     let dir = file.parent().unwrap_or(Path::new("."));
-    let old = std::fs::metadata(file).ok();
+    let old = match std::fs::metadata(file) {
+        Ok(m) => Some(m),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e).ctx(format!("cannot look at {}", file.display())),
+    };
     let mode = old.as_ref().map_or(crate::layout::SHARED_FILE, |m| m.permissions().mode() & 0o777);
     std::fs::set_permissions(new, std::fs::Permissions::from_mode(mode))?;
     if crate::sys::is_root() {
@@ -162,7 +171,10 @@ fn put_in_place(new: &Path, file: &Path) -> Result<Option<PathBuf>> {
     let with = |p: &Path, end: &str| PathBuf::from(format!("{}{end}", p.display()));
     let ends = ["-journal", "-wal", "-shm", ""];
     let moved = || -> Result<()> {
-        for end in ends.iter().filter(|e| with(file, e).exists()) {
+        for end in ends {
+            if !with(file, end).try_exists().ctx(format!("cannot look at {}", with(file, end).display()))? {
+                continue;
+            }
             std::fs::rename(with(file, end), with(&aside, end))
                 .ctx(format!("cannot set {} aside", with(file, end).display()))?;
         }
@@ -288,12 +300,55 @@ mod tests {
         let (r, db) = restored(&s, &[]);
         assert_eq!(r.problems, Vec::<String>::new());
         assert_eq!((r.adopted.clone(), r.aside), (vec![testkit::folder(C)], None));
-        assert_eq!(r.from.unwrap().taken, copied_at());
+        assert_eq!(r.from.unwrap().taken, Some(copied_at()));
         let got: Vec<String> = [A, B, C].iter().map(|m| as_card(&s, &db, m)).collect();
         assert_eq!(got, want);
         assert_ne!(got[1], b_before, "the project's new name");
         let p = projects::by_id(&db, P).unwrap().unwrap();
         assert_eq!((p.name.as_str(), p.requirements.fps), ("Field 2026", Some(25)), "the copy has the requirements");
+    }
+
+    /// A restore had left a copy with its own time in the name and what an
+    /// older copy held in it. The next restore took it, and every newer card was passed over.
+    #[test]
+    fn a_copy_older_than_its_name_does_not_hide_newer_cards() {
+        let s = install("restore-misdated");
+        let dir = s.cfg.paths.db_dir.join(backups::DIR);
+        backups::make(&s.db, &dir, Why::Upgrade(16), time::now_secs() + 86_400).unwrap();
+        work_on(&s, A);
+        let want = as_card(&s, &s.db, A);
+        let (r, db) = restored(&s, &[]);
+        assert_eq!((r.problems, as_card(&s, &db, A)), (vec![], want));
+        assert_eq!(backups::list(&dir).unwrap().len(), 1, "a restore makes no copy");
+    }
+
+    /// A file copied by hand is as new as the copying, not as what is in it.
+    #[test]
+    fn a_copy_under_another_name_lets_every_card_win() {
+        let s = install("restore-renamed");
+        copy(&s);
+        let made = backups::list(&s.cfg.paths.db_dir.join(backups::DIR)).unwrap();
+        let named = s.root.join("rescued.sqlite");
+        std::fs::copy(&made[0].path, &named).unwrap();
+        work_on(&s, A);
+        write_card(&s, A);
+        let want = as_card(&s, &s.db, A);
+        let r = restore(&s.cfg, Some(&named), &[], Restored::default()).unwrap();
+        assert_eq!((r.from.unwrap().taken, r.updated.len()), (None, 2));
+        assert_eq!(as_card(&s, &Db::open(&s.cfg.paths.db_file()).unwrap(), A), want);
+    }
+
+    #[test]
+    fn a_card_that_does_not_say_when_it_was_written_is_named() {
+        let s = install("restore-undated");
+        copy(&s);
+        let card = s.cfg.paths.mags.join(testkit::folder(A)).join(crate::magcard::FILE_NAME);
+        let text = std::fs::read_to_string(&card).unwrap();
+        let undated = |l: &&str| !l.starts_with("updated_at:");
+        std::fs::write(&card, text.lines().filter(undated).map(|l| format!("{l}\n")).collect::<String>()).unwrap();
+        let (r, _) = restored(&s, &[]);
+        assert!(!r.updated.contains(&testkit::folder(A)));
+        assert!(r.problems.len() == 1 && r.problems[0].contains("does not say when"), "{:?}", r.problems);
     }
 
     #[test]
@@ -357,7 +412,7 @@ mod tests {
         let journal = s.cfg.paths.db_dir.join("magvault.sqlite-journal");
         std::fs::write(&journal, b"left by a crash").unwrap();
         let (r, db) = restored(&s, &[]);
-        assert_eq!(r.from.unwrap().taken, copied_at());
+        assert_eq!(r.from.unwrap().taken, Some(copied_at()));
         assert!(r.problems.len() == 1 && r.problems[0].contains("passed over"), "{:?}", r.problems);
         assert!(!journal.exists() && r.aside.unwrap().exists());
         assert_eq!(mags::all(&db).unwrap().len(), 2);
@@ -370,11 +425,9 @@ mod tests {
         let log = Log::new(&s.cfg.paths.logs);
         let pass = || crate::zmag::copy::tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z)).unwrap();
         copy(&s);
+        // Auto-backup: each pass copies one mag.
         pass();
-        for m in [A, B] {
-            crate::zmag::apply::queue_copy(&s.cfg, &s.db, m, "zmag-01", "op", "t").unwrap();
-            pass();
-        }
+        pass();
         // The server's disks are lost: nothing but the zmag is left.
         std::fs::remove_dir_all(&s.cfg.paths.db_dir).unwrap();
         std::fs::create_dir(&s.cfg.paths.db_dir).unwrap();

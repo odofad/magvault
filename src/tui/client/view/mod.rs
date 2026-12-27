@@ -12,17 +12,18 @@ mod job;
 mod jobcard;
 mod settings;
 
-use super::app::{set_state, App, Job, Pane, Screen, Stub, TargetRow, FIELDS, MENU};
+use super::app::{set_state, App, Job, Pane, Screen, Stub, TargetRow, MENU};
 use super::data::{DriveRow, LogEntry, ServerState};
 use crate::client::staging::DumpStatus;
 use crate::fieldset::Disk;
 use crate::ingest::is_mag_folder;
-use crate::tui::widgets::{centered, dim, good, pane, sel, warn};
+use crate::tui::look;
+use crate::tui::widgets::{good, pane, show_keys, warn};
 use crate::util::{human, uuid_ok};
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Borders, Clear, Gauge, Paragraph, Wrap};
+use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 use std::path::Path;
 
@@ -31,18 +32,28 @@ pub const MIN_H: u16 = 36;
 
 // ---- plain wording ----------------------------------------------------------------------
 
-/// "mag 2025-05-20", with its location and camera when the name has them (D37).
-fn mag_day(folder: &str) -> String {
+/// A mag by its folder, where its name is not known (serve has not numbered it yet):
+/// `20 May 2025 · Karoo · FX6`, the day alone for an old folder (D37, D65).
+pub fn folder_name(folder: &str) -> String {
     let Some(f) = crate::shared::rules::mag_folder(folder) else { return folder.to_string() };
     let d = f.date;
-    let day = format!("mag {}-{}-{}", &d[0..4], &d[4..6], &d[6..8]);
+    let day = crate::time::day_text(&format!("{}-{}-{}", &d[0..4], &d[4..6], &d[6..8]));
     match (f.location, f.camera) {
-        (Some(l), Some(c)) => format!("{day} {l} {c}"),
+        (Some(l), Some(c)) => format!("{day} · {l} · {c}"),
         _ => day,
     }
 }
 
-/// Hide technical tokens unless details are on: a mag folder becomes "mag 2026-11-20",
+fn mag_day(folder: &str) -> String {
+    let name = folder_name(folder);
+    if name == folder {
+        name
+    } else {
+        format!("mag {name}")
+    }
+}
+
+/// Hide technical tokens unless details are on: a mag folder becomes "mag 20 Nov 2026",
 /// a UUID "…", a device node "drive", an absolute path its last part.
 pub fn scrub(s: &str, tech: bool) -> String {
     if tech {
@@ -90,9 +101,9 @@ fn server_style(s: &ServerState) -> Style {
 
 pub(in crate::tui::client) fn server_text(s: &ServerState, tech: bool) -> String {
     let dot = match s {
-        ServerState::Ready(_) => "●",
-        ServerState::CommitterDown(..) => "◐",
-        _ => "○",
+        ServerState::Ready(_) => look::NOW,
+        ServerState::CommitterDown(..) => look::PARTLY,
+        _ => look::NOT_YET,
     };
     let host = s.host();
     if tech && !host.is_empty() {
@@ -145,18 +156,15 @@ fn card_label(p: &Path) -> String {
 }
 
 pub(in crate::tui::client) fn header(f: &mut Frame, area: Rect, title: &str, app: &App) {
-    let s = server_text(&app.snap.server, app.show_tech);
+    let server = server_text(&app.snap.server, app.show_tech);
+    let s = app.quiet_text().map_or(server.clone(), |q| format!("{q}  ·  {server}"));
     let refreshing = if app.refreshing { "  · refreshing…" } else { "" };
-    let left = format!(" MAGVAULT  ·  {title}{refreshing}");
-    let pad = (area.width as usize).saturating_sub(left.chars().count() + s.chars().count() + 1);
-    f.render_widget(
-        Paragraph::new(Line::from(vec![
-            Span::styled(left, Style::default().add_modifier(Modifier::BOLD)),
-            Span::raw(" ".repeat(pad)),
-            Span::styled(s, server_style(&app.snap.server)),
-        ])),
-        area,
-    );
+    // The shoot day is guessed from it, so it is there on Ingest.
+    let clock = match app.screen {
+        Screen::Ingest => format!("  ·  {}", crate::time::now_line(app.now())),
+        _ => String::new(),
+    };
+    crate::tui::widgets::header(f, area, &format!("{title}{clock}{refreshing}"), (&s, server_style(&app.snap.server)));
 }
 
 pub fn draw(f: &mut Frame, app: &App) {
@@ -181,9 +189,9 @@ pub fn draw(f: &mut Frame, app: &App) {
         Screen::Stub(s) => stub(f, area, app, s),
     }
     match &app.job {
-        Some(j) if !j.inline => job::draw(f, area, app, j),
-        Some(_) => {}
-        None => {
+        Some(j) if !j.inline && !j.quiet => job::draw(f, area, app, j),
+        Some(j) if j.inline => {}
+        _ => {
             if let Some(p) = &app.popup {
                 super::popups::draw(f, area, app, p);
             }
@@ -201,7 +209,7 @@ fn stub(f: &mut Frame, area: Rect, app: &App, s: Stub) {
     };
     header(f, head, title, app);
     f.render_widget(Paragraph::new(format!("\n  {text}")).block(pane(title, true)), body);
-    f.render_widget(Paragraph::new(" Esc dashboard").style(dim()), foot);
+    show_keys(f, foot, " Esc dashboard");
 }
 
 /// Word-wrap `text` to `width` columns, every line starting with `indent`.
@@ -224,11 +232,11 @@ pub(in crate::tui::client) fn wrap_indent(text: &str, width: usize, indent: &str
     out
 }
 
-/// `██████░░░░░░` for a used / total ratio.
+/// `━━━━━━──────` for a used / total ratio.
 fn space_bar(used: u64, free: u64, w: usize) -> String {
     let total = used + free;
     let n = if total == 0 { 0 } else { ((used as f64 / total as f64) * w as f64).round() as usize }.min(w);
-    format!("{}{}", "█".repeat(n), "░".repeat(w - n))
+    format!("{}{}", "━".repeat(n), "─".repeat(w - n))
 }
 
 #[cfg(test)]
@@ -245,11 +253,11 @@ mod tests {
     #[test]
     fn plain_wording_hides_paths_uuids_devices() {
         let raw = format!("Mag {F1} copied to /home/op/mvclient/staging/{F1} from /dev/sdd1 (project cce28b9f-0000-4000-8000-000000000001).");
-        assert_eq!(scrub(&raw, false), "Mag 2026-11-26 copied to mag 2026-11-26 from drive (project …).");
+        assert_eq!(scrub(&raw, false), "Mag 26 Nov 2026 copied to mag 26 Nov 2026 from drive (project …).");
         assert_eq!(scrub(&raw, true), raw);
         let named = "20250520_Maasai-Mara_FX6_video_cce28b9f-0000-4000-8000-000000000002";
-        assert_eq!(scrub(&format!("Mag {named} synced."), false), "Mag 2025-05-20 Maasai-Mara FX6 synced.");
-        assert_eq!(scrub(&format!("(earlier mag {named})"), false), "(earlier mag 2025-05-20 Maasai-Mara FX6)");
-        assert_eq!(scrub(&format!("copied {named}"), false), "copied mag 2025-05-20 Maasai-Mara FX6");
+        assert_eq!(scrub(&format!("Mag {named} synced."), false), "Mag 20 May 2025 · Maasai-Mara · FX6 synced.");
+        assert_eq!(scrub(&format!("(earlier mag {named})"), false), "(earlier mag 20 May 2025 · Maasai-Mara · FX6)");
+        assert_eq!(scrub(&format!("copied {named}"), false), "copied mag 20 May 2025 · Maasai-Mara · FX6");
     }
 }

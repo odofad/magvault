@@ -249,14 +249,14 @@ impl Logbook {
         Some(Do::Submit(reqs))
     }
 
-    /// `v`: open a complete mag again, after a question (serval retest 5a74744, finding 4).
+    /// `v`: open a complete mag again, after a question.
     fn reopen(&mut self) -> Option<Do> {
         let row = self.mag()?;
         if !row.mag.complete {
             return self.say("The mag is not marked complete");
         }
         let text = vec![
-            format!("Open the logging of {} again?", row.name),
+            format!("Open the logging of {} again?", crate::mag::shown::on_screen(&row.name)),
             "It is no longer marked complete until it is signed off again (c).".into(),
         ];
         let mut reqs = self.leave_clip();
@@ -314,16 +314,19 @@ impl Logbook {
         let l = self;
         let len = l.choices().len();
         let Some(p) = &mut l.picker else { return Vec::new() };
+        // `Home` and `End` are the text's once there is some.
+        let list = if p.query.text().is_empty() { nav::moves } else { nav::moves_beside_text };
         match k.code {
             KeyCode::Esc | KeyCode::Tab => l.picker = None,
             KeyCode::Down if !p.chosen => p.chosen = true,
-            c if nav::moves_beside_text(c) => p.sel = nav::step(c, p.sel, len),
+            c if list(c) => (p.sel, p.chosen) = (nav::step(c, p.sel, len), true),
             KeyCode::Enter => return l.pick(),
             KeyCode::Backspace if p.query.text().is_empty() => return l.pick_last_off(),
             KeyCode::Char('s') if !p.what.types() => l.picker = None,
             KeyCode::Char(c) if !p.what.types() => return l.pick_digit(c),
             _ => {
-                if p.query.key(&k) {
+                let before = p.query.text().to_string();
+                if p.query.key(&k) && p.query.text() != before {
                     (p.sel, p.chosen) = (0, !p.query.text().trim().is_empty());
                 }
             }
@@ -337,6 +340,20 @@ mod tests {
     use super::super::tests::*;
     use super::*;
     use crate::tui::server::{Action, Popup, Screen};
+
+    #[test]
+    fn end_goes_down_the_list_until_there_is_text_then_along_the_text() {
+        let mut a = logging();
+        press(&mut a, &[ch('a'), key(KeyCode::End)]);
+        let at = |a: &crate::tui::server::App| a.log.picker.as_ref().unwrap().sel;
+        assert_eq!(at(&a), a.log.choices().len() - 1);
+        press(&mut a, &[key(KeyCode::Home)]);
+        assert_eq!(at(&a), 0);
+        press(&mut a, &[ch('e'), key(KeyCode::Down)]);
+        let there = at(&a);
+        press(&mut a, &[key(KeyCode::End)]);
+        assert!(there > 0 && at(&a) == there, "{there} {}", at(&a));
+    }
 
     #[test]
     fn marked_clips_all_get_the_next_value_until_esc() {
@@ -389,7 +406,7 @@ mod tests {
         assert!(both(&a)[0].contains("v opens it again") && a.log.shown().kind == Some(ClipType::Wildlife));
         assert!(press(&mut a, &[ch('v')]).is_empty());
         let Some(Popup::Confirm { text, reqs }) = &a.popup else { panic!("no question") };
-        assert!(text[0].contains("Open the logging of 2026_12_01_ACME_FX6_Mag01"), "{text:?}");
+        assert!(text[0].contains("Open the logging of 1 Dec 2026 · ACME · FX6 · Mag 01"), "{text:?}");
         assert_eq!(reqs.last().unwrap().action, RequestAction::LogReopen);
         // A correction on a complete mag shows until it is signed off again.
         a.popup = None;

@@ -5,7 +5,7 @@
 - Start with `PLAN.md` (requirements, design, decisions) and `docs/architecture.md`.
 - Before writing code, read the **Owners table** in `docs/architecture.md` ("Owners: where each thing lives"). Go through each thing's owner; never around it. A change that adds or moves an owned thing updates its row in the same commit (coding rulebook §2).
 - House style: `docs/coding-rulebook.md`, `docs/commit-rulebook.md`, `docs/testing-guidelines.md`. Plain, short sentences. One logical change per commit.
-- Before every commit: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `tests/run.sh fast` (unit tests, e2e, `tests/compliance.sh`). Before every push of code: `tests/run.sh full` as root; for documents alone the fast one is enough. How to run them on claude_vm: testing guidelines §8.
+- Before every commit: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `tests/run.sh fast` (unit tests, e2e, `tests/compliance.sh`). Before every push of code: `tests/run.sh full` as root; for documents alone the fast one is enough. How to run them on the test client: testing guidelines §8.
 - Install the pre-push hook once per clone: `git config core.hooksPath tests/hooks`.
 - No compliance count may rise. When one goes down, lower the baseline in the same commit (`tests/compliance.sh --update`). A new measure is added to `tests/compliance-baseline.txt` by hand, with its row in the Owners table. A measure widened to count what it missed is recounted: set its baseline by hand to the new count in the same commit, naming the old and new counts (PLAN.md D47).
 - Contract golden files change only with `tests/contract/run.sh --update`, and the commit names the behaviour change.
@@ -31,10 +31,11 @@
 
 ## Hard limits (the owner's)
 
-- A hardware test needs its plan and the owner's yes, each time. Then the bot on claude_vm runs all of it alone.
-- **Tests run on claude_vm and serval only.** elever, dora and the production hosts are out of bounds, and so is serval's host OS. On serval only `wildraid/magvault` was opened for tests, not the rest of that pool or its drives.
+- A hardware test on the test server needs its plan first, but no yes of its own (owner, 26 December 2026; before, each test needed one). The bot on the test client runs all of it alone. The owner is told before a test that wipes a drive.
+- **Machines are named by their role**, in every file and commit here; so are people. Which machine is which: `magvault/machines.md` in the `test-evidence` repository.
+- **Tests run on the test client and the test server only.** The alpha server, test machine A and the production hosts are out of bounds, and so is the test server's host OS. On the test server only `wildraid/magvault` was opened for tests, not the rest of that pool or its drives.
 - **Only zmag-06 may be wiped,** by a full test, through its plan's drive check. No test points an erasing command at another drive, not even to see it refused.
 - **No `zpool` command typed by hand,** not even one that reads. No `zfs destroy`, `zfs rollback` or `zfs receive -F` against a real pool. While developing, use file-backed pools or the doubles.
 - **Never touch** the old pool `zmag`, the orphan mag folders, `/etc/multipath.conf`, the snapshots and backups named in the test plans, or a drive a plan does not name.
-- Nobody changes `/etc/ssh` or `~magvaultclient/.ssh/authorized_keys` on serval but its admin. elever's sshd is not changed.
-- **Passwords** go only into Magvault's popup or its own hidden prompt. Never into a file (one exception, for serval's own test password: testing guidelines §9), a log, a command line, a report or a chat.
+- Nobody changes `/etc/ssh` or `~magvaultclient/.ssh/authorized_keys` on the test server but its admin. The alpha server's sshd is not changed.
+- **Passwords** go only into Magvault's popup or its own hidden prompt. Never into a file (one exception, for the test server's own test password: testing guidelines §9), a log, a command line, a report or a chat.

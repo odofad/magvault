@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::client::client_ingest::ClientArgs;
+use crate::tui::widgets::{key_words, warn};
 
 impl App {
     pub(super) fn redump_key(&mut self, args: Box<ClientArgs>, text: String, k: KeyEvent) -> Option<Action> {
@@ -92,7 +93,7 @@ pub(super) fn redump_panel(text: &str) -> Panel {
     l.push(Line::raw("  Pulling again makes a second mag of the same files."));
     l.push(Line::raw(""));
     l.push(Line::raw("  [ Enter  Pull again as a new mag ]"));
-    l.push(Line::styled("  Esc  Cancel · nothing is copied", dim()));
+    l.push(key_words("  Esc  Cancel · nothing is copied"));
     ("Already dumped".into(), l, 84)
 }
 
@@ -106,7 +107,7 @@ pub(super) fn mixed_panel(models: &[String], args: &ClientArgs) -> Panel {
         Line::raw(format!("  labelled {cam}. The mag card records both models.")),
         Line::raw(""),
         Line::raw("  [ Enter  Pull as one mag anyway ]"),
-        Line::styled("  Esc  Cancel · nothing is copied", dim()),
+        key_words("  Esc  Cancel · nothing is copied"),
     ];
     ("Mixed cameras".into(), l, 84)
 }
@@ -116,7 +117,7 @@ pub(super) fn reopen_panel(text: &[String]) -> Panel {
     l.extend(text.iter().map(|t| Line::raw(format!("  {t}"))));
     l.push(Line::raw(""));
     l.push(Line::raw("  [ Enter  Open it again ]"));
-    l.push(Line::styled("  Esc  Cancel · it stays complete", dim()));
+    l.push(key_words("  Esc  Cancel · it stays complete"));
     ("Open again".into(), l, 84)
 }
 
@@ -128,7 +129,7 @@ pub(super) fn empty_panel() -> Panel {
         Line::raw("  Pulling keeps its files as a mag: no 320p proxies, nothing to log."),
         Line::raw(""),
         Line::raw("  [ Enter  Pull its files anyway ]"),
-        Line::styled("  Esc  Cancel · nothing is copied", dim()),
+        key_words("  Esc  Cancel · nothing is copied"),
     ];
     ("No clips".into(), l, 84)
 }
@@ -184,13 +185,13 @@ mod tests {
     fn already_dumped_card_asks_before_pull_and_matches_are_yellow() {
         use crate::client::staging::DumpStatus;
         let mut app = in_ingest_with_card();
-        app.snap.dump = vec![DumpStatus::Safe { copies: 2 }];
+        app.snap.dump = vec![DumpStatus::Safe { server: true }];
         let path = PathBuf::from("/media/op/A7SIII_128");
         app.set_preview(path, Ok(preview(&PathBuf::new())));
         press(&mut app, &[key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Enter), key(KeyCode::Enter)]);
         assert!(press(&mut app, &[ch('p')]).is_empty(), "never pulled again silently");
         let s = screen(&app, 150, 42, "redump-popup");
-        assert!(s.contains("Already dumped: this card was ingested here (2 copies · on server)."), "{s}");
+        assert!(s.contains("Already dumped: ingested here (safe to format · on the server)."), "{s}");
         assert!(press(&mut app, &[key(KeyCode::Esc)]).is_empty());
         assert!(app.log.iter().any(|l| l.contains("already dumped; nothing copied")));
         let acts = press(&mut app, &[ch('p'), key(KeyCode::Enter)]);
@@ -199,7 +200,7 @@ mod tests {
         // Files that match a mag from another volume: yellow, with the note; also asks.
         app.snap.dump = vec![DumpStatus::Matches { folder: F1.into() }];
         let s = screen(&app, 150, 42, "dump-matches");
-        assert!(s.contains("● files match an ingested mag"), "{s}");
+        assert!(s.contains("! files match an ingested mag"), "{s}");
         assert!(s.contains("The files match a mag ingested here from another"), "{s}");
         assert!(press(&mut app, &[ch('p')]).is_empty());
         assert!(matches!(&app.popup, Some(Popup::Redump { text, .. }) if text.contains("from another volume")));
@@ -210,15 +211,15 @@ mod tests {
         let dot = (0..42)
             .flat_map(|y| (0..34).map(move |x| (x, y)))
             .map(|p| buf.cell(p).unwrap())
-            .find(|c| c.symbol() == "●")
+            .find(|c| c.symbol() == "!")
             .unwrap();
-        assert_eq!(dot.fg, ratatui::style::Color::Yellow, "never green on a match from another volume");
+        assert_eq!(dot.fg, warn().fg.unwrap(), "never green on a match from another volume");
         // A typed path is checked as a detected card is: its preview carries the status.
         app.popup = None;
         app.snap.cards.clear();
         app.snap.dump.clear();
         if let Some(Ok(p)) = app.preview.as_mut() {
-            p.dump = Some(DumpStatus::Safe { copies: 2 });
+            p.dump = Some(DumpStatus::Safe { server: true });
         }
         assert!(press(&mut app, &[ch('p')]).is_empty());
         assert!(matches!(&app.popup, Some(Popup::Redump { .. })), "a typed path asks too");

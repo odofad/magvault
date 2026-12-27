@@ -9,6 +9,7 @@
 //! PLAN.md "Client staging cache"). Anything that fails stays pending.
 
 use crate::catalog;
+use crate::client::lately::{note, What};
 use crate::client::staging;
 use crate::client::{self, Transport};
 use crate::config::ClientConfig;
@@ -69,6 +70,36 @@ fn precheck(cams: Option<&[crate::published::ServerCamera]>, mag_dir: &Path, fol
         .map_err(|why| Error::new(format!("not uploaded: {why}")))
 }
 
+/// This client's turn, until it is dropped.
+#[derive(Debug)]
+pub struct Turn(std::fs::File);
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        // A program being started holds a copy of the open file for a moment: closing ours
+        // alone would leave the lock held. Failing to unlock, the close still lets it go.
+        let _ = self.0.unlock();
+    }
+}
+
+/// This client's turn to send: one program at a time, as every open Magvault sends what
+/// waits by itself. `None`: another one is sending now. The turn ends when it is dropped.
+///
+/// # Errors
+/// The lock file in staging cannot be made or locked.
+pub fn turn(cc: &ClientConfig) -> Result<Option<Turn>> {
+    let dir = cc.staging.join(".magvault");
+    std::fs::create_dir_all(&dir).ctx(format!("cannot create {}", dir.display()))?;
+    let path = dir.join("sync.lock");
+    let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path);
+    let f = f.ctx(format!("cannot open {}", path.display()))?;
+    match f.try_lock() {
+        Ok(()) => Ok(Some(Turn(f))),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+        Err(std::fs::TryLockError::Error(e)) => Err(e).ctx(format!("cannot lock {}", path.display())),
+    }
+}
+
 pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -> Result<Report> {
     let log = Log::new(&cc.logs);
     super::sweep_temps(cc, &log);
@@ -76,6 +107,9 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
     t.ping().map_err(|e| {
         Error::new(format!("the server is not reachable; nothing synced, mags stay pending ({})", e.msg()))
     })?;
+    let Some(_turn) = turn(cc)? else {
+        return Err(Error::with(ErrorKind::Busy, "another Magvault on this computer is sending the waiting mags now"));
+    };
     interrupt::install();
     let mut sets = fieldset::sets(&fieldset::drives(scan_roots));
     let cams = client::server_cameras(cc, Some(&t));
@@ -185,6 +219,7 @@ impl Pass<'_> {
                     }
                     staging::record_server(cc, &folder, on_set.as_deref());
                     log.info("sync", &format!("Mag {folder} committed on the server (from local staging)"));
+                    note(cc, What::OnServer, &folder, "");
                     crate::out!("synced    {folder}  (local staging)");
                     self.rep.synced += 1;
                 }
@@ -246,6 +281,7 @@ impl Pass<'_> {
         staging::record_server(self.cc, folder, Some(&set.label));
         self.log
             .info("sync", &format!("Mag {folder} committed on the server; marked synced on field set {}", set.label));
+        note(self.cc, What::OnServer, folder, "");
         crate::out!("synced    {folder}  (field set {})", set.label);
         self.rep.synced += 1;
         if confirmed.contains(folder) {
@@ -280,6 +316,7 @@ fn fail(cc: &ClientConfig, log: &Log, rep: &mut Report, folder: &str, e: &Error)
             &format!("sync: Mag {folder} failed, stays pending: {}", e.msg().lines().next().unwrap_or("")),
         );
     }
+    note(cc, What::Waits, folder, "");
     crate::out!("FAILED    {folder}  {}", esc(e.msg().lines().next().unwrap_or("")));
     log.write(
         crate::log::Level::Error,
@@ -294,6 +331,16 @@ fn fail(cc: &ClientConfig, log: &Log, rep: &mut Report, folder: &str, e: &Error)
 mod tests {
     use super::*;
     use crate::testkit;
+
+    #[test]
+    fn one_program_sends_at_a_time() {
+        let cc = ClientConfig::for_tests(&testkit::scratch("sync-turn"));
+        let mine = turn(&cc).unwrap();
+        assert!(mine.is_some());
+        assert!(turn(&cc).unwrap().is_none(), "another one sends");
+        drop(mine);
+        assert!(turn(&cc).unwrap().is_some());
+    }
 
     const F1: &str = "20261126_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 

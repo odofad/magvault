@@ -7,7 +7,6 @@ use crate::error::Result;
 use crate::projects;
 use crate::projects::store::Project;
 use crate::projects::Counts;
-use crate::projects::Kind;
 
 /// Read everything the screens show (read-only database).
 /// The lists pickers offer (D37, D39); one that cannot be read is the screen's error.
@@ -16,23 +15,6 @@ fn read_lists(cfg: &Config, d: &mut Data) {
         (Ok(l), Ok(p)) => (d.locations, d.people) = (l, p),
         (Err(e), _) | (_, Err(e)) => d.error = Some(e.into_msg()),
     }
-}
-
-/// Online mags with clips, of real projects (the ad-hoc job's first step), in display-name
-/// order as every list of mags (PLAN.md D2).
-fn job_mags(db: &Db, projects: &[Project], names: &crate::mag::names::Names) -> Result<Vec<super::app::JobMag>> {
-    let real: std::collections::BTreeMap<&str, &Project> =
-        projects.iter().filter(|p| p.kind == Kind::Real).map(|p| (p.id.as_str(), p)).collect();
-    let mut mags: Vec<super::app::JobMag> = crate::mag::store::online_with_clips(db)?
-        .into_iter()
-        .filter_map(|(m, n)| {
-            let p = real.get(m.project_id.as_str())?;
-            let name = names.or_folder(&m.id, &m.folder, None).to_string();
-            Some(super::app::JobMag { id: m.id, folder: m.folder, name, project: p.label(), clips: n })
-        })
-        .collect();
-    mags.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(mags)
 }
 
 /// The mags asked back from a zmag, for the Dashboard: which, who asked, what to dock.
@@ -59,13 +41,11 @@ pub fn gather(cfg: &Config) -> Data {
         }
         d.jobs = crate::encoder::queue::jobs(&db, 8)?;
         crate::encoder::name_jobs(cfg, &db, &mut d.jobs)?;
-        d.every_320p = crate::encoder::queue::every_320p(&db)?;
         let cams = crate::profiles::load_cameras(&cfg.paths.cameras).profiles;
         let names = crate::mag::names::Names::load(&db, &cams)?;
         d.pulls = pulls(&db, &names)?;
         d.paused = crate::encoder::paused(&db)?;
-        d.project_mags = project_mags(&db, &d.projects, &cams, &names)?;
-        d.mags = job_mags(&db, &d.projects, &names)?;
+        d.project_mags = project_mags(&db, &d.projects, &names)?;
         d.counts = Counts::of(&d.projects, crate::encoder::queue::count_queued(&db)?);
         Ok(())
     })();
@@ -73,8 +53,6 @@ pub fn gather(cfg: &Config) -> Data {
         d.error = Some(e.into_msg());
     }
     read_lists(cfg, &mut d);
-    let encs = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
-    d.profiles = encs.iter().map(|e| (e.id.clone(), e.kind.clone(), e.summary())).collect();
     if let Ok(db) = Db::open_readonly(&cfg.paths.db_file()) {
         // What the running serve uses, not this account's reading of the config.
         let live = crate::encoder::live(cfg, &db);
@@ -100,32 +78,20 @@ pub fn gather(cfg: &Config) -> Data {
 fn project_mags(
     db: &Db,
     projects: &[Project],
-    cams: &[crate::profiles::CameraProfile],
     names: &crate::mag::names::Names,
 ) -> Result<std::collections::BTreeMap<String, Vec<super::app::ProjectMagRow>>> {
-    use crate::mag::names::{camera_part, short_names, Camera};
     use crate::mag::store::MagStatus;
-    let shorts = short_names(cams);
     let mut out = std::collections::BTreeMap::new();
     for p in projects {
         let rows = crate::mag::store::project_mags(db, &p.id)?
             .into_iter()
-            .map(|m| {
-                let cam = match m.camera_profile_id.as_deref() {
-                    _ if m.mixed_cameras => Camera::Mixed,
-                    Some(id) => Camera::Profile(id),
-                    None => Camera::Unknown,
-                };
-                super::app::ProjectMagRow {
-                    name: names.or_folder(&m.id, &m.folder, Some(&p.id)).to_string(),
-                    camera: camera_part(cam, &shorts),
-                    fps: fps_text(&m.fps),
-                    state: if m.status == MagStatus::Online { String::new() } else { m.status.as_str().to_string() },
-                    id: m.id,
-                    shoot_date: m.shoot_date,
-                    logged: m.logged,
-                    clips: m.clips,
-                }
+            .map(|m| super::app::ProjectMagRow {
+                name: names.or_folder(&m.id, &m.folder, Some(&p.id)).to_string(),
+                fps: fps_text(&m.fps),
+                state: if m.status == MagStatus::Online { String::new() } else { m.status.as_str().to_string() },
+                id: m.id,
+                logged: m.logged,
+                clips: m.clips,
             })
             .collect();
         out.insert(p.id.clone(), rows);
@@ -149,15 +115,6 @@ fn fps_text(stored: &[String]) -> String {
     }
 }
 
-/// The clips (relative paths) of a mag, for the new-job screen.
-///
-/// # Errors
-/// A database error: never "no clips", which offered "whole mag (0 clip(s))".
-pub fn mag_clips(cfg: &Config, mag_id: &str) -> Result<Vec<String>> {
-    let db = Db::open_readonly(&cfg.paths.db_file())?;
-    Ok(crate::mag::store::clips_of(&db, mag_id)?.into_iter().map(|c| c.relative_path).collect())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,7 +134,7 @@ mod tests {
     fn the_project_manager_reads_each_projects_mags_with_their_names() {
         let s = testkit::server("tui-data-pm");
         let (p, m) = ("cce28b9f-0000-4000-8000-0000000000e1", "cce28b9f-0000-4000-8000-0000000000e2");
-        testkit::project(&s.db, p, "Lions At Home", Kind::Real, Some(25));
+        testkit::project(&s.db, p, "Lions At Home", crate::projects::Kind::Real, Some(25));
         testkit::mag(&s.db, m, p, &[("A/C1.MP4", b"one")]);
         let d = gather(&s.cfg);
         assert_eq!(d.error, None);
@@ -185,8 +142,8 @@ mod tests {
         assert_eq!(rows.len(), 1);
         let r = &rows[0];
         assert_eq!(
-            (r.name.as_str(), r.camera.as_str(), r.shoot_date.as_str(), r.logged, r.clips, r.state.as_str()),
-            ("2026_12_01_Lions_At_Home_FS5_Mag01", "FS5", "2026-12-01", 0, 1, "")
+            (r.name.as_str(), r.logged, r.clips, r.state.as_str()),
+            ("2026_12_01_Lions_At_Home_FS5_Mag01", 0, 1, "")
         );
         let _ = std::fs::remove_dir_all(&s.root);
     }

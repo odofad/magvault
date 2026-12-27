@@ -2,8 +2,10 @@
 //! cursor that moves with the arrows, Home and End, and the bordered box PLAN.md asks for
 //! ("drawn as a real text field: border, cursor, placeholder when empty").
 
+use super::look::{self, Role};
+use super::widgets::{accent, dim};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 
 /// The cursor mark drawn in a field being typed into.
@@ -119,23 +121,19 @@ pub fn typed_key(text: &mut TextInput, k: &KeyEvent, word: &str) -> Typed {
 /// placeholder, dimmed, when it is empty), cut to fit with `…`.
 pub fn text_box(content: &str, placeholder: &str, width: usize, focused: Focus) -> [Line<'static>; 3] {
     let inner = width.saturating_sub(4);
-    let border = if focused == Focus::On { Style::default().add_modifier(Modifier::BOLD) } else { Style::default() };
-    let (shown, style) = if content.is_empty() {
-        (placeholder, Style::default().fg(Color::DarkGray))
-    } else {
-        (content, Style::default())
-    };
+    let border = if focused == Focus::On { accent().add_modifier(Modifier::BOLD) } else { look::ink(Role::Line) };
+    let (shown, style) = if content.is_empty() { (placeholder, dim()) } else { (content, Style::default()) };
     let shown = crate::util::cut(shown, inner);
     let pad = inner.saturating_sub(shown.chars().count());
     [
-        Line::styled(format!("┌{}┐", "─".repeat(width.saturating_sub(2))), border),
+        Line::styled(format!("╭{}╮", "─".repeat(width.saturating_sub(2))), border),
         Line::from(vec![
             Span::styled("│ ", border),
             Span::styled(shown, style),
             Span::raw(" ".repeat(pad)),
             Span::styled(" │", border),
         ]),
-        Line::styled(format!("└{}┘", "─".repeat(width.saturating_sub(2))), border),
+        Line::styled(format!("╰{}╯", "─".repeat(width.saturating_sub(2))), border),
     ]
 }
 
@@ -246,9 +244,9 @@ mod tests {
     #[test]
     fn the_box_shows_the_text_or_the_placeholder_and_fits_its_width() {
         let [top, mid, bottom] = text_box("", "what is happening", 12, Focus::Off);
-        assert_eq!(top.to_string(), "┌──────────┐");
+        assert_eq!(top.to_string(), "╭──────────╮");
         assert_eq!(mid.to_string(), "│ what is… │");
-        assert_eq!(bottom.to_string(), "└──────────┘");
+        assert_eq!(bottom.to_string(), "╰──────────╯");
         assert_eq!(text_box("Sun", "x", 12, Focus::On)[1].to_string(), "│ Sun      │");
     }
 

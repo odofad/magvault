@@ -5,6 +5,7 @@ use super::*;
 use crate::cardinfo::Requirements;
 use crate::client::temps::Known;
 use crate::tui::forms::ReqField;
+use crate::tui::widgets::{dim, key_words, warn};
 
 impl App {
     pub(super) fn jobcard_popup_key(
@@ -70,7 +71,7 @@ pub(super) fn panel(project: &Known, req: &Requirements, row: usize, error: Opti
         l.push(Line::raw(""));
     }
     l.push(Line::styled("  Later ingests are checked against it; mags already in are not rewritten.", dim()));
-    l.push(Line::styled("  ↑↓ row · ←→ change · Enter send to the server · Esc cancel", dim()));
+    l.push(key_words("  ↑↓ row · ←→ change · Enter send to the server · Esc cancel"));
     ("Change the Job card".into(), l, 84)
 }
 
@@ -153,7 +154,7 @@ mod tests {
         );
         // Offline: only online.
         app.popup = None;
-        app.snap.server = ServerState::Offline("magvaultclient@courage".into(), "no route".into());
+        app.snap.server = ServerState::Offline("magvaultclient@archive".into(), "no route".into());
         press(&mut app, &[ch('e')]);
         assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("not reachable")));
         press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Esc)]);

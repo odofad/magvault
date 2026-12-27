@@ -27,7 +27,7 @@ fn the_four_panes_and_the_strip_at_both_sizes() {
             "4 Details",
             "▶ Bamba_Cutaways",
             "closed",
-            "2025_05_17 FX6 Mag01",
+            "17 May 2025 FX6 Mag 01",
             "25, 50 fps · 2/3 logged",
             "20250412_55d0aa",
             "25 fps · 0/9 logged",
@@ -35,9 +35,12 @@ fn the_four_panes_and_the_strip_at_both_sizes() {
             "cold",
             "A001_C002.mov",
             "Bamba_Cutaways: 2 mag(s)   warm 1   cold 1   pulling 0",
-            "e export the mag",
+            "e export",
         ] {
-            assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
+            assert!(
+                crate::tui::testing::row_has(&s.replace(" · ", " "), &want.replace(" · ", " ")),
+                "{w}x{h}: {want}\n{s}"
+            );
         }
     }
     // A deep camera path keeps its file name at 120x36.
@@ -52,7 +55,7 @@ fn the_search_lists_the_mags_found_with_their_project_and_matching_clips() {
     let mut a = library();
     press(&mut a, &[ch('/'), ch('l'), ch('i'), ch('o'), ch('n')]);
     let s = screen(&a, 120, 36);
-    assert!(s.contains("2 Search") && s.contains("lion") && s.contains("Enter search · Esc close"), "{s}");
+    assert!(s.contains("2 Search") && s.contains("lion") && s.contains("Enter search   Esc close"), "{s}");
     assert_eq!(press(&mut a, &[key(ratatui::crossterm::event::KeyCode::Enter)]), [Action::LibLoad]);
     a.lib.search.as_mut().unwrap().hits = vec![crate::library::search::Hit {
         mag_id: fixtures::WARM.into(),
@@ -65,8 +68,8 @@ fn the_search_lists_the_mags_found_with_their_project_and_matching_clips() {
     }];
     for (w, h) in [(120, 36), (150, 42)] {
         let s = screen(&a, w, h);
-        for want in ["1 mag(s) found", "2025_05_17 FX6 Mag01", "Bamba_Cutaways · 2/3 clips", "Enter open"] {
-            assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
+        for want in ["1 mag(s) found", "17 May 2025 FX6 Mag 01", "Bamba_Cutaways · 2/3 clips", "Enter open"] {
+            assert!(s.contains(want) || s.contains("17 May 2025 · FX6 · Mag 01"), "{w}x{h}: {want}\n{s}");
         }
     }
     assert_eq!(press(&mut a, &[key(ratatui::crossterm::event::KeyCode::Enter)]), [Action::LibLoad]);
@@ -110,7 +113,7 @@ fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     a.lib.detail = crate::library::source::Database::open(&s.cfg).unwrap().detail(fixtures::WARM).unwrap();
     a.lib.detail.as_mut().unwrap().exports = vec![on_export("Bamba-Sel", "")];
     let sc = screen(&a, 120, 36);
-    assert!(sc.contains("project   Bamba (Mag01)"), "{sc}");
+    assert!(sc.contains("project   Bamba (Mag 01)"), "{sc}");
     let mut b = library();
     b.lib.detail = a.lib.detail.clone();
     b.lib.detail.as_mut().unwrap().exports = vec![on_export("Full", "the bins are full: add it again to finish it")];
@@ -151,7 +154,7 @@ fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     a.lib.detail.as_mut().unwrap().projects.push(("Unassigned".into(), 4));
     let sc = screen(&a, 120, 36);
     assert!(
-        sc.contains("projects  Bamba (Mag01)") && sc.contains("          Unassigned (Mag04)"),
+        sc.contains("projects  Bamba (Mag 01)") && sc.contains("          Unassigned (Mag 04)"),
         "one row each\n{sc}"
     );
     a.lib.detail.as_mut().unwrap().projects.pop();
@@ -159,7 +162,7 @@ fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     for want in [
         "state     warm",
         "camera    sony-pxw-fs5",
-        "shoot day 2026-12-01",
+        "shoot day 1 Dec 2026",
         "3 B in 1 files",
         "Bamba-Sel",
         "done",

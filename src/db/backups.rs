@@ -57,8 +57,9 @@ impl Why {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Copy {
     pub path: PathBuf,
-    /// Seconds since 1970.
-    pub taken: i64,
+    /// Seconds since 1970; `None` for a file whose name does not say. The file's own time
+    /// is no answer: copying a file changes it.
+    pub taken: Option<i64>,
     pub why: Why,
 }
 
@@ -66,21 +67,14 @@ impl Copy {
     fn parse(path: PathBuf) -> Option<Copy> {
         let name = path.file_name()?.to_str()?;
         let (stamp, why) = name.strip_prefix("magvault-")?.strip_suffix(".sqlite")?.rsplit_once('-')?;
-        let (taken, why) = (time::parse_backup_stamp(stamp)?, Why::parse(why)?);
+        let (taken, why) = (Some(time::parse_backup_stamp(stamp)?), Why::parse(why)?);
         Some(Copy { path, taken, why })
     }
 
-    /// The file someone named: its time is in its name, or else the file's own.
-    ///
-    /// # Errors
-    /// The file cannot be looked at.
-    pub fn named(path: &Path) -> Result<Copy> {
-        if let Some(c) = Copy::parse(path.to_path_buf()) {
-            return Ok(c);
-        }
-        let changed =
-            std::fs::metadata(path).and_then(|m| m.modified()).ctx(format!("cannot read {}", path.display()))?;
-        Ok(Copy { path: path.to_path_buf(), taken: time::system_time_secs(changed), why: Why::Daily })
+    /// The file someone named.
+    pub fn named(path: &Path) -> Copy {
+        let path = path.to_path_buf();
+        Copy::parse(path.clone()).unwrap_or(Copy { path, taken: None, why: Why::Daily })
     }
 
     pub fn name(&self) -> String {
@@ -172,7 +166,12 @@ pub fn check(path: &Path) -> Result<()> {
 ///
 /// # Errors
 /// As [`make`]: without its copy a database is not upgraded.
-pub(super) fn before_upgrade(db: &Db, from: i64) -> Result<()> {
+pub(super) fn before_upgrade(db: &Db) -> Result<()> {
+    let made = db.query_one("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'", &[])?.is_some();
+    let from = if made { db.schema_version()? } else { 0 };
+    if !(1..super::SCHEMA_VERSION).contains(&from) {
+        return Ok(());
+    }
     let Some(file) = db.file()? else { return Ok(()) };
     let dir = file.parent().unwrap_or(Path::new(".")).join(DIR);
     make(db, &dir, Why::Upgrade(from), time::now_secs())
@@ -199,8 +198,8 @@ impl Daily {
             return;
         }
         let dir = db_dir.join(DIR);
-        let made = newest_daily(&dir).and_then(|last| match last {
-            Some(c) if (0..DAY).contains(&(now - c.taken)) => Ok((c.taken, None)),
+        let made = newest_daily(&dir).and_then(|last| match last.and_then(|c| c.taken) {
+            Some(t) if (0..DAY).contains(&(now - t)) => Ok((t, None)),
             _ => make(db, &dir, Why::Daily, now).map(|p| (now, Some(p))),
         });
         self.next = match made {
@@ -246,13 +245,13 @@ mod tests {
         // A restart of serve does not copy again before the day is over.
         Daily::default().look_at(&s.db, &s.cfg.paths.db_dir, &s.log, T0 + 60);
         let one = list(&dir).unwrap();
-        assert_eq!((one.len(), one[0].taken, one[0].why), (1, T0, Why::Daily));
+        assert_eq!((one.len(), one[0].taken, one[0].why), (1, Some(T0), Why::Daily));
         assert_eq!(count(&Db::open_readonly(&one[0].path).unwrap()), count(&s.db));
         for d in 1..=20 {
             daily.look_at(&s.db, &s.cfg.paths.db_dir, &s.log, T0 + d * DAY);
         }
         let kept = list(&dir).unwrap();
-        assert_eq!((kept.len(), kept[0].taken, kept[13].taken), (14, T0 + 20 * DAY, T0 + 7 * DAY));
+        assert_eq!((kept.len(), kept[0].taken, kept[13].taken), (14, Some(T0 + 20 * DAY), Some(T0 + 7 * DAY)));
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 14, "no temp file is left");
     }
 

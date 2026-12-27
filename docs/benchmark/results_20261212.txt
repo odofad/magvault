@@ -1,14 +1,14 @@
-courage video encode benchmark - 12 Dec 2026 (times SAST)
+The second server video encode benchmark - 12 Dec 2026 (times SAST)
 
 NOTE: reconstructed on the box from the captured bench_results.tsv output.
-courage became unreachable on the LAN (no route to host from rafiki) before
-/home/courage/enc_test/results_20261212.txt could be written there, and before the
+The second server became unreachable on the LAN (no route to host from the field client) before
+/home/<user>/enc_test/results_20261212.txt could be written there, and before the
 small files could be copied off. The dmesg check after the benchmark was not completed.
 
 Hardware: HP DL385p Gen8, 1x Opteron 6320 (8 cores), AMD Radeon Pro WX 2100 (Polaris12)
 at PCI 05:00.0, link PCIe 5 GT/s. Ubuntu 26.04.1, kernel 7.0.0-48, Mesa 26.2.4 radeonsi,
 ffmpeg 8.0.1, libva 2.22.0. VA-API render node /dev/dri/renderD128 is the AMD card
-(the Matrox G200EH has no render node). The user courage is not in the render group,
+(the Matrox G200EH has no render node). The user the second server is not in the render group,
 so VA-API only worked as root.
 
 VA-API profiles (vainfo):

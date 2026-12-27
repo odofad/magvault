@@ -16,6 +16,7 @@
 mod caches;
 pub mod client_ingest;
 mod issues;
+pub mod lately;
 pub mod logging;
 pub mod outbox;
 pub mod proxies;
@@ -27,10 +28,11 @@ mod transport;
 
 pub use caches::{
     check_server_camera, choose_project, locations, people, pick_lists, producer_role, project_requirements, projects,
-    remember_project, requirements, server_cameras, with_server_short_names, Locations, People, Synced,
+    projects_read_at, remember_project, requirements, server_cameras, with_server_short_names, Locations, People,
+    Synced,
 };
 pub use issues::{finish_issues, queue_issue, Issues};
-pub use transport::{parse_serve, ServerStatus, Transport, COMMITTER_DOWN};
+pub use transport::{parse_serve, Hello, ServerStatus, Transport, COMMITTER_DOWN};
 
 /// Temp files in the config folder of cache writes killed before their rename (a TUI closed
 /// mid-write); each removed one is logged.

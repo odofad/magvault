@@ -6,6 +6,7 @@ use super::*;
 use crate::fieldset;
 use crate::fieldset::Disk;
 use crate::tui::nav;
+use crate::tui::widgets::{dim, key_words, warn};
 
 impl App {
     pub(super) fn prepare_key(&mut self, mut p: PrepareState, k: KeyEvent) -> Option<Action> {
@@ -225,10 +226,10 @@ pub(super) fn panel(app: &App, ps: &PrepareState) -> Panel {
     l.extend(step_lines(app, ps, disk));
     l.push(Line::raw("  Nothing is written until the sudo password is accepted."));
     if !tech {
-        l.push(Line::styled("  d shows device names", dim()));
+        l.push(key_words("  d shows device names"));
     }
     l.push(Line::raw(""));
-    l.push(Line::styled("  Esc  Cancel · nothing is written until sudo is accepted", dim()));
+    l.push(key_words("  Esc  Cancel · nothing is written until sudo is accepted"));
     (title, l, 96)
 }
 
@@ -287,7 +288,7 @@ mod tests {
             "ST500LM021 · 64.0 GB · NEW_64",
             "ST500LM021 · 128.0 GB · NEW_128",
             "this drive has an existing ZFS signature",
-            "Esc  Cancel · nothing is written until sudo is accepted",
+            "Esc Cancel   nothing is written until sudo is accepted",
         ] {
             assert!(s.contains(want), "prepare popup misses {want:?}\n{s}");
         }

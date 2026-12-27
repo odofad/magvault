@@ -1,15 +1,16 @@
 //! The recycle bin (`b`; decided 2026-12-10): mags evicted to cold whose folder is still on
-//! the server ("hot & cold"). Each shows its size and the zmags holding its copies. `u` puts
-//! a mag back online (nothing is copied); `d` clears the selected (or marked) mags from the
-//! server after a typed `yes`. serve checks again, against the database, before it deletes.
+//! the server ("warm & cold"). Each shows its size and the zmags holding its copies. `u` puts
+//! a mag back online (nothing is copied); `x` clears the selected (or marked) mags from the
+//! server after a typed `yes`, once nothing cleared before still waits to be deleted. serve checks again, against the database, before it deletes.
 
+use super::view::{listed, LIST_W};
 use super::{Action, App, Ask, Sub, ZAct, ZData};
 use crate::mag::store::MagSize;
 use crate::projects::{Request, RequestAction};
 use crate::tui::input::TextInput;
 use crate::tui::nav;
-use crate::tui::widgets::Note;
-use crate::tui::widgets::{cut, dim, pane, sel};
+use crate::tui::widgets::{cut, dim, next_keys, pane};
+use crate::tui::widgets::{sel, Note};
 use crate::util::human;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -27,19 +28,24 @@ pub struct Bin {
 pub const HELP: &[&str] = &[
     "",
     "  Mags evicted to cold (e in the main view) whose working copy is still on the server:",
-    "  hot & cold. Their copies are on at least two zmags; nothing here has been deleted.",
+    "  warm & cold. Their copies are on at least two zmags; nothing here has been deleted.",
     "",
     "  Space marks a mag, a marks all (or none). u puts the selected or marked mags back",
-    "  online at once (nothing is copied). d clears them from the server: type yes, Enter;",
+    "  online at once (nothing is copied). x clears them from the server: type yes, Enter;",
     "  serve moves each folder aside at once, then the sudo password lets the helper delete",
-    "  its files (they belong to the client account). x deletes what still waits, if the",
-    "  password was not given then. The zmag copies stay; a cold pull brings a mag back.",
+    "  its files (they belong to the client account). If the password was not",
+    "  given then, they wait, and x finishes those first. The zmag copies stay; a cold pull brings a mag back.",
     "",
-    "  Esc back to the zmag manager",
+    "  r read again · Esc back to the zmag manager",
 ];
 
-pub fn keys_line() -> &'static str {
-    " ↑↓ move · Space mark · a all/none · u back online · d clear (type yes) · x delete what waits (sudo) · F1 · Esc back"
+pub fn keys_line(d: &ZData) -> String {
+    let now: &[&str] = match (d.bin.is_empty(), d.waiting.is_empty()) {
+        (true, true) => &[],
+        (true, false) => &["x clear what waits"],
+        (false, _) => &["Space mark", "a all/none", "u back online", "x clear from the server"],
+    };
+    next_keys(now, "Esc back")
 }
 
 impl Bin {
@@ -95,14 +101,12 @@ impl App {
                 b.marked.clear();
                 return self.zmag_submit_all(reqs);
             }
-            KeyCode::Char('x') if self.zmag.data.waiting.is_empty() => {
-                self.status = Some(Note::warn("nothing waits to be deleted".into()));
-            }
-            KeyCode::Char('x') => {
+            // What was cleared and still waits for the password goes first.
+            KeyCode::Char('x') if !self.zmag.data.waiting.is_empty() => {
                 let op = crate::zmag::helper::Op::Clear(self.zmag.data.mags_root.clone());
                 return self.zmag.sudo_step(op);
             }
-            KeyCode::Char('d') => {
+            KeyCode::Char('x') => {
                 let mags: Vec<(String, String, u64)> =
                     b.chosen(&list).iter().map(|m| (m.id.clone(), m.folder.clone(), m.size)).collect();
                 if mags.is_empty() {
@@ -122,7 +126,7 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
     let total: u64 = d.bin.iter().map(|m| m.size).sum();
     let marked: u64 = d.bin.iter().filter(|m| b.marked.contains(&m.id)).map(|m| m.size).sum();
     let waiting = d.waiting_sizes();
-    let mut head = format!(" {} mag(s) hot & cold, {} on the server", d.bin.len(), human(total));
+    let mut head = format!(" {} mag(s) warm & cold, {} on the server", d.bin.len(), human(total));
     if !waiting.is_empty() {
         let left: u64 = waiting.iter().map(|w| w.1).sum();
         head.push_str(&format!(" + {} waiting to be deleted", human(left)));
@@ -134,16 +138,16 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
         Line::raw(""),
         Line::raw(cut(&head, w)),
         Line::raw(""),
-        Line::styled(format!(" {:<30}{:<12}copies on", "    mag", "size"), dim()),
+        Line::styled(format!("       {}{:>11}  COPIES ON", crate::mag::shown::heads(LIST_W), "SIZE"), dim()),
     ];
     let room = (area.height as usize).saturating_sub(2 + l.len() + 3);
     let start = (b.sel + 1).saturating_sub(room);
     for (i, m) in d.bin.iter().enumerate().skip(start).take(room) {
         let mark = if b.marked.contains(&m.id) { "[x]" } else { "[ ]" };
         let row = format!(
-            " {}{mark} {:<24}{:<12}{}",
+            " {}{mark} {}{:>11}  {}",
             sel(i == b.sel),
-            super::view::short(&d.names, &m.folder),
+            listed(d, &m.folder, LIST_W),
             human(m.size),
             d.copies(&m.id).join(", ")
         );
@@ -159,17 +163,18 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
             crate::tui::widgets::warn(),
         ));
         for (f, size) in waiting.iter().take(4) {
-            l.push(Line::styled(format!("     {:<24}{}", super::view::short(&d.names, f), human(*size)), dim()));
+            l.push(Line::styled(format!("       {}{:>11}", listed(d, f, LIST_W), human(*size)), dim()));
         }
     }
     l.push(Line::raw(""));
-    l.push(Line::styled(" d deletes only the server's working copy; the zmag copies stay.", dim()));
-    f.render_widget(Paragraph::new(l).block(pane("Recycle bin · hot & cold", true)), area);
+    l.push(Line::styled(" x deletes only the server's working copy; the zmag copies stay.", dim()));
+    f.render_widget(Paragraph::new(l).block(pane("Recycle bin · warm & cold", true)), area);
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::fixtures::*;
+    use super::super::view::{listed, LIST_W};
     use super::super::*;
     use crate::mag::store::MagStatus;
     use crate::tui::server::tests::{ch, key, press, screen};
@@ -252,24 +257,30 @@ mod tests {
         press(&mut a, &[ch('i')]);
         assert!(screen(&a, 120, 36).contains("Import the zmags on the attached drives needs your sudo password."));
         for (w, h) in [(150, 42), (120, 36)] {
-            assert!(screen(&a, w, h).contains("e evict · b bin"), "{w}x{h}");
+            // The bin is empty, so the last line does not name it.
+            let s = screen(&a, w, h);
+            assert!(
+                s.contains("e evict   u pulls   Tab the zmags   F1 all keys") && !s.contains("b bin   "),
+                "{w}x{h}"
+            );
         }
     }
 
     #[test]
     fn the_recycle_bin_lists_hot_and_cold_mags_and_clears_after_a_typed_yes() {
         let mut a = with_bin();
-        // The contents pane says which of zmag-01's mags are hot & cold.
-        assert!(screen(&a, 150, 42).contains("hot & cold"));
+        // The contents pane says which of zmag-01's mags are warm & cold.
+        let s = screen(&a, 150, 42);
+        assert!(s.contains("warm & cold") && s.contains("b bin   "));
         assert_eq!(one(&mut a, ch('b')), Some(Action::Zmag(ZAct::Load)));
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             for want in [
                 "Zmag manager  ·  recycle bin",
-                "Recycle bin · hot & cold",
-                "2 mag(s) hot & cold, 236.0 GB on the server",
-                "[ ] Bamba_FX6_Mag03  96.0 GB     zmag-01, zmag-02",
-                "d deletes only the server's working copy; the zmag copies stay.",
+                "Recycle bin · warm & cold",
+                "2 mag(s) warm & cold, 236.0 GB on the server",
+                "Bamba     FX6     03    96.0 GB  zmag-01, zmag-02",
+                "x deletes only the server's working copy; the zmag copies stay.",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
@@ -277,8 +288,8 @@ mod tests {
         // u on the selected one: back online.
         let Some(Action::Submit(r)) = one(&mut a, ch('u')) else { panic!("an un-evict request") };
         assert_eq!((r.len(), r[0].action), (1, RequestAction::MagUnevict));
-        // a marks both; d asks for a typed yes; "no" does nothing; "yes" clears both.
-        press(&mut a, &[ch('a'), ch('d')]);
+        // a marks both; x asks for a typed yes; "no" does nothing; "yes" clears both.
+        press(&mut a, &[ch('a'), ch('x')]);
         let s = screen(&a, 150, 42);
         assert!(
             s.contains("Clear 2 mag(s) from the server, 236.0 GB in all:") && s.contains("Type yes to clear:"),
@@ -287,7 +298,7 @@ mod tests {
         press(&mut a, &[ch('n'), ch('o')]);
         assert_eq!(one(&mut a, key(KeyCode::Enter)), None);
         assert!(a.status.as_ref().unwrap().text.contains("type yes to clear; nothing was deleted"));
-        press(&mut a, &[ch('d'), ch('y'), ch('e'), ch('s')]);
+        press(&mut a, &[ch('x'), ch('y'), ch('e'), ch('s')]);
         let Some(Action::Submit(r)) = one(&mut a, key(KeyCode::Enter)) else { panic!("clear requests") };
         assert_eq!(r.iter().map(|x| x.action).collect::<Vec<_>>(), [RequestAction::MagPurge, RequestAction::MagPurge]);
         assert!(a.zmag.clear_after, "the password comes once serve has moved them aside");
@@ -305,17 +316,13 @@ mod tests {
         // Its files are still on the server: the total says so, and its row has its size.
         let size = crate::util::human(a.zmag.data.bin[0].size);
         assert!(s.contains(&format!("+ {size} waiting to be deleted")), "{s}");
-        assert!(
-            s.contains(&format!(
-                "{:<24}{size}",
-                super::super::view::short(&a.zmag.data.names, &a.zmag.data.bin[0].folder)
-            )),
-            "{s}"
-        );
+        assert!(s.contains(&format!("{}{size:>11}", listed(&a.zmag.data, &a.zmag.data.bin[0].folder, LIST_W))), "{s}");
         press(&mut a, &[ch('x')]);
         assert!(matches!(&a.zmag.ask, Some(Ask::Password { op: Op::Clear(_), .. })));
         press(&mut a, &[key(KeyCode::Esc)]);
-        press(&mut a, &[ch('d'), key(KeyCode::Esc)]);
+        // Nothing waits any more: x is the clearing of a mag again.
+        a.zmag.data.waiting.clear();
+        press(&mut a, &[ch('x'), key(KeyCode::Esc)]);
         assert!(a.status.as_ref().unwrap().text.contains("clear cancelled"));
         press(&mut a, &[key(KeyCode::Esc)]);
         assert_eq!(a.zmag.sub, Sub::Main);

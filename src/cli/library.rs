@@ -173,13 +173,13 @@ fn find_mag(lib: &dyn Lib, key: &str) -> Result<(LibProject, LibMag)> {
 }
 
 /// The word for a mag's state: warm (online), missing (online, its folder gone), cold,
-/// hot & cold, pulling.
+/// warm & cold, pulling.
 fn state(m: &LibMag) -> String {
     use crate::mag::store::MagStatus;
     match m.mag.status {
         MagStatus::Online if !m.on_server => "missing".into(),
         MagStatus::Online => "warm".into(),
-        MagStatus::Cold if m.on_server => "hot & cold".into(),
+        MagStatus::Cold if m.on_server => "warm & cold".into(),
         s => s.to_string(),
     }
 }
@@ -499,7 +499,7 @@ mod tests {
     fn the_library_reads_as_the_screen_shows_it() {
         let f = fake();
         let l = mag_list(&f, Some("Bamba")).unwrap();
-        assert!(l[1].starts_with("2026_12_01_Bamba_FX6_Mag01") && l[1].contains("hot & cold"), "{l:?}");
+        assert!(l[1].starts_with("2026_12_01_Bamba_FX6_Mag01") && l[1].contains("warm & cold"), "{l:?}");
         assert!(l[2].starts_with("2026_12_02_Bamba_FX6_Mag02"), "by display name: {l:?}");
         assert!(mag_list(&f, Some("Nope")).is_err());
         let s = mag_show(&f, "20261201_a/").unwrap().join("\n");

@@ -26,7 +26,7 @@ fn pane_index(p: Pane) -> usize {
 impl App {
     pub fn on_key(&mut self, k: KeyEvent) -> Option<Action> {
         let ctrl_c = k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c');
-        if let Some(j) = &mut self.job {
+        if let Some(j) = self.job.as_mut().filter(|j| !j.quiet) {
             // A step is running: x / Ctrl-C abort it, d toggles details, nothing else.
             if (ctrl_c || k.code == KeyCode::Char('x')) && !j.cancelling {
                 j.cancelling = true;
@@ -108,7 +108,7 @@ impl App {
                     Some("A Job card change is on its way to the server; wait for the answer.".to_string())
                 } else if p.local() {
                     Some(format!(
-                        "{} is a local temp project (not on the server yet): change it in Ingest (3 Project, e).",
+                        "{} is a local temp project (not on the server yet): change it in Ingest (Project, e).",
                         p.label()
                     ))
                 } else if self.snap.producer != Some(true) {
@@ -187,6 +187,14 @@ impl App {
                 None
             }
             KeyCode::Enter => self.open_module(MENU[self.dash_sel].0),
+            KeyCode::Char('l') => {
+                self.popup = Some(Popup::Log);
+                None
+            }
+            KeyCode::Char('c') => {
+                let set = self.clean_due()?.clone();
+                self.ask_clean(&set)
+            }
             KeyCode::Char(c) => self.open_module(c),
             _ => None,
         }
@@ -215,10 +223,9 @@ impl App {
                 None
             }
             KeyCode::Enter => self.enter(),
-            KeyCode::Char(' ') if self.pane == Pane::Targets => self.enter(),
             KeyCode::Char('r') => {
                 self.refreshing = true;
-                self.log("rescan".into());
+                self.log("read again".into());
                 Some(Action::Refresh)
             }
             KeyCode::Char('n') => {
@@ -229,7 +236,7 @@ impl App {
                 self.edit_project(self.project.clone());
                 None
             }
-            KeyCode::Delete if self.pane == Pane::Project => {
+            KeyCode::Char('x') if self.pane == Pane::Project => {
                 self.delete_project(self.project.clone());
                 None
             }
@@ -262,7 +269,10 @@ impl App {
                 let n = self.projects().len();
                 step(&mut self.project_sel, n)
             }
-            Pane::Details => step(&mut self.detail_sel, FIELDS.len()),
+            Pane::Details => {
+                let n = self.fields().len();
+                step(&mut self.detail_sel, n)
+            }
             Pane::Targets => {
                 let n = self.targets().len();
                 step(&mut self.target_sel, n)
@@ -276,7 +286,7 @@ impl App {
             Pane::Card => None,
             Pane::Project => self.open_project_picker(),
             Pane::Details => self.enter_detail(),
-            Pane::Targets => self.toggle_target(),
+            Pane::Targets => self.enter_target(),
         }
     }
 
@@ -307,7 +317,7 @@ impl App {
                     s.push_str(&format!("  · requires {}", r.display()));
                 }
                 match p.lock {
-                    Lock::Free => s.push_str("  · local (e edit, Del delete)"),
+                    Lock::Free => s.push_str("  · local (e edit, x delete)"),
                     Lock::Pending(_) => s.push_str("  · local, locked"),
                     _ => {}
                 }
@@ -337,7 +347,7 @@ impl App {
 
     /// Enter on a detail: a picker of the camera profile's values, or the text to type.
     fn enter_detail(&mut self) -> Option<Action> {
-        let field = FIELDS[self.detail_sel];
+        let field = self.field();
         let items: Vec<String> = match field {
             Field::Camera => self.snap.cameras.iter().map(|c| c.id.clone()).collect(),
             Field::Format => self.camera().map(|c| c.file_formats.clone()).unwrap_or_default(),
@@ -348,7 +358,7 @@ impl App {
                 let text = if self.details.shoot_date.is_empty() {
                     String::new()
                 } else {
-                    self.snap.display.iso_date(&self.details.shoot_date)
+                    crate::time::day_text(&self.details.shoot_date)
                 };
                 self.popup = Some(Popup::Input { kind: InputKind::ShootDate, text });
                 return None;
@@ -388,37 +398,25 @@ impl App {
     }
 
     /// Enter on a target: switch it on or off (a set only when it is valid).
-    fn toggle_target(&mut self) -> Option<Action> {
-        match self.targets().get(self.target_sel).cloned() {
-            Some(TargetRow::Staging) => self.use_staging = !self.use_staging,
-            Some(TargetRow::Server) => {
-                if self.snap.server == ServerState::NotConfigured {
-                    self.popup = Some(Popup::Message(vec!["No server is configured in path.conf.".into()]));
-                } else {
-                    self.use_server = !self.use_server;
-                }
-            }
+    /// Enter on a target: a field set is taken instead of another one, a drive is prepared.
+    /// Everything else that is there is used without asking (`targets`).
+    fn enter_target(&mut self) -> Option<Action> {
+        match self.targets().get(self.target_sel) {
             Some(TargetRow::Set(i)) => {
-                let s = &self.snap.sets[i];
-                if s.status != SetStatus::Valid {
+                let s = &self.snap.sets[*i];
+                if s.status == SetStatus::Valid {
+                    self.picked_set = Some(s.label.clone());
+                } else {
                     self.popup =
                         Some(Popup::Message(vec![format!("{} cannot be a target: {}", s.label, set_state(s))]));
-                } else if self.use_set.as_deref() == Some(&s.label) {
-                    self.use_set = None;
-                } else {
-                    self.use_set = Some(s.label.clone());
                 }
+                None
             }
-            Some(TargetRow::Drive(_)) => {
-                self.popup = Some(Popup::Message(vec![
-                    "Only a valid field set (master + slave) can be a target.".into(),
-                    "o opens Prepare for a drive that is not valid.".into(),
-                ]))
-            }
-            None => {}
+            Some(TargetRow::Drive(_)) => self.open_prepare(),
+            Some(TargetRow::Staging | TargetRow::Server) | None => None,
         }
-        None
     }
+
     pub(super) fn choose_source(&mut self, path: PathBuf) -> Option<Action> {
         self.source = Some(path.clone());
         self.preview = None;
@@ -439,17 +437,16 @@ mod tests {
         let mut app = App::new(snapshot(), Vec::new());
         let s = screen(&app, 150, 42, "dashboard");
         for want in [
-            "MAGVAULT  ·  Dashboard",
-            "1 Modules",
+            "MAGVAULT   Dashboard",
+            "Modules",
             "[i] Ingest",
             "[h] Server dashboard",
             "[s] Settings",
-            "2 Server",
             "● server ready",
-            "3 Local media",
-            "4 Recent activity",
+            "Ready for the field",
+            "Lately",
             "Next",
-            "1 card(s) detected. Press i to ingest.",
+            "A card is in the reader: Sony A7S III, 106.8 MB, not dumped yet.   i ingests it.",
             "q quit",
             "F1 help",
         ] {
@@ -460,18 +457,17 @@ mod tests {
         assert_eq!(app.screen, Screen::Ingest);
         let s = screen(&app, 150, 42, "ingest-empty");
         for want in [
-            "1 Detected",
-            "2 Card",
-            "System time",
-            "3 Project",
-            "4 Details",
-            "5 Targets",
+            "Detected",
+            "Card",
+            "Project",
+            "Details",
+            "Targets",
             "[ p  PULL ]",
             "Sony A7S III",
             "A7SIII_128",
-            "Next: Pick a card",
+            "Next: pick a card",
             "←→ pane",
-            "F1 help",
+            "F1 all keys",
             "Esc dashboard",
         ] {
             assert!(s.contains(want), "ingest misses {want:?}\n{s}");
@@ -495,20 +491,20 @@ mod tests {
         let s = screen(&app, 150, 42, "ingest-card");
         assert!(s.contains("· selected"), "{s}");
         for want in [
-            "Shoot date   30/04/2011  11:30 – 15:43",
+            "Shoot date   30 Apr 2011  11:30 – 15:43",
             "Clips        2",
             "Total size   50.0 MB",
             "Frame rate   25 fps",
             "Resolution   4K",
             "GOP          long-GOP",
-            "Dump status  ● not dumped",
+            "Dump status  ○ not dumped",
         ] {
             assert!(crate::tui::testing::row_has(&s, want), "card summary misses {want:?}\n{s}");
         }
         assert!(!s.contains("C0001.MP4"), "no file list\n{s}");
         assert!(!s.contains("/media/op/"), "mount paths only with d\n{s}");
-        assert!(s.contains("Shoot day  30/04/2011  guessed"), "{s}");
-        assert!(s.contains("✗ project"), "{s}");
+        assert!(s.contains("Shoot day  30 Apr 2011  guessed"), "{s}");
+        assert!(s.contains("✖ project"), "{s}");
         // Without a project, p explains what is missing and starts nothing.
         assert!(press(&mut app, &[ch('p')]).is_empty());
         assert!(matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains("project")));
@@ -561,7 +557,7 @@ mod tests {
         press(&mut app, &[key(KeyCode::F(1))]);
         let s = screen(&app, 150, 42, "help-ingest");
         assert!(
-            s.contains("Help · Ingest") && s.contains("red not dumped") && s.contains("While pulling: x aborts"),
+            s.contains("Help · Ingest") && s.contains("safe to format") && s.contains("While pulling: x aborts"),
             "{s}"
         );
     }
@@ -576,13 +572,13 @@ mod tests {
         for want in [
             "Ingesting",
             "x ABORT",
-            "18.2 MB / 42.7 MB  (43%)",
+            "18.2 MB / 42.7 MB  (43 %)",
             "✓ hash",
             "● copy",
             "○ verify",
             "Inputs locked until verified",
             "x abort ingest",
-            "2 Card",
+            "Card",
         ] {
             assert!(s.contains(want), "misses {want:?}\n{s}");
         }

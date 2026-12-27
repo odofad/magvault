@@ -12,7 +12,7 @@ pub mod values;
 pub mod view;
 
 pub use names::{clip_name, Lists};
-pub use values::{ClipLog, ClipType, Field, Movement, Size, SlowMotion, Value};
+pub use values::{ClipLog, ClipType, Field, Movement, Size, SlowMotion, Subject, Value};
 
 use crate::textfile::check_card_field;
 

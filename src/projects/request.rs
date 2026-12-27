@@ -554,7 +554,6 @@ mod tests {
                 "reader-key-add",
                 "reader-key-set",
                 "zmag-copy",
-                "zmag-auto",
                 "mag-evict",
                 "mag-unevict",
                 "mag-purge",
@@ -689,7 +688,6 @@ mod tests {
             | RequestAction::ZmagForget
             | RequestAction::ZmagCheck
             | RequestAction::ZmagCheckStop => "zmag-01",
-            RequestAction::ZmagAuto => "on",
             RequestAction::DriveFailing => "Z1Z91EMK",
             RequestAction::ExportCreate => "night-select",
             _ => "Night",

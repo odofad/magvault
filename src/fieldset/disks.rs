@@ -209,26 +209,26 @@ mod tests {
 
     #[test]
     fn prepare_candidates_from_lsblk() {
-        // Modelled on rafiki: OS NVMe, SD slot with a camera card, a USB hard drive (RM=0,
+        // Modelled on a real computer: OS NVMe, SD slot with a camera card, a USB hard drive (RM=0,
         // TRAN=usb) with an old ZFS pool, one with ext4 + LVM, a clean USB drive, a USB card
         // reader, a USB drive mounted as a system path, and a loop device.
         let t = r#"NAME="nvme0n1" PATH="/dev/nvme0n1" SIZE="512110190592" TYPE="disk" RM="0" HOTPLUG="0" TRAN="nvme" FSTYPE="" LABEL="" MOUNTPOINT="" PKNAME="" MODEL="Samsung SSD"
 NAME="nvme0n1p2" PATH="/dev/nvme0n1p2" SIZE="511000000000" TYPE="part" RM="0" HOTPLUG="0" TRAN="" FSTYPE="ext4" LABEL="" MOUNTPOINT="/" PKNAME="nvme0n1" MODEL=""
 NAME="mmcblk0" PATH="/dev/mmcblk0" SIZE="127865454592" TYPE="disk" RM="0" HOTPLUG="1" TRAN="" FSTYPE="" LABEL="" MOUNTPOINT="" PKNAME="" MODEL=""
-NAME="mmcblk0p1" PATH="/dev/mmcblk0p1" SIZE="127861260288" TYPE="part" RM="0" HOTPLUG="1" TRAN="" FSTYPE="exfat" LABEL="" MOUNTPOINT="/run/media/rafiki/disk" PKNAME="mmcblk0" MODEL=""
+NAME="mmcblk0p1" PATH="/dev/mmcblk0p1" SIZE="127861260288" TYPE="part" RM="0" HOTPLUG="1" TRAN="" FSTYPE="exfat" LABEL="" MOUNTPOINT="/run/media/field1/disk" PKNAME="mmcblk0" MODEL=""
 NAME="sda" PATH="/dev/sda" SIZE="320072933376" TYPE="disk" RM="0" HOTPLUG="0" TRAN="usb" FSTYPE="" LABEL="" MOUNTPOINT="" PKNAME="" MODEL="ST320LM010"
 NAME="sda1" PATH="/dev/sda1" SIZE="320000000000" TYPE="part" RM="0" HOTPLUG="0" TRAN="" FSTYPE="zfs_member" LABEL="wildraid" MOUNTPOINT="" PKNAME="sda" MODEL=""
 NAME="sdb" PATH="/dev/sdb" SIZE="500107862016" TYPE="disk" RM="0" HOTPLUG="0" TRAN="usb" FSTYPE="" LABEL="" MOUNTPOINT="" PKNAME="" MODEL="ST500LM021"
 NAME="sdb1" PATH="/dev/sdb1" SIZE="1000000000" TYPE="part" RM="0" HOTPLUG="0" TRAN="" FSTYPE="ext4" LABEL="boot" MOUNTPOINT="" PKNAME="sdb" MODEL=""
 NAME="sdb2" PATH="/dev/sdb2" SIZE="499000000000" TYPE="part" RM="0" HOTPLUG="0" TRAN="" FSTYPE="LVM2_member" LABEL="" MOUNTPOINT="" PKNAME="sdb" MODEL=""
-NAME="sdc" PATH="/dev/sdc" SIZE="1000204886016" TYPE="disk" RM="0" HOTPLUG="0" TRAN="usb" FSTYPE="ext4" LABEL="SPARE" MOUNTPOINT="/media/rafiki/SPARE" PKNAME="" MODEL="Elements 25A2"
+NAME="sdc" PATH="/dev/sdc" SIZE="1000204886016" TYPE="disk" RM="0" HOTPLUG="0" TRAN="usb" FSTYPE="ext4" LABEL="SPARE" MOUNTPOINT="/media/field1/SPARE" PKNAME="" MODEL="Elements 25A2"
 NAME="sdd" PATH="/dev/sdd" SIZE="63864569856" TYPE="disk" RM="1" HOTPLUG="1" TRAN="usb" FSTYPE="" LABEL="" MOUNTPOINT="" PKNAME="" MODEL="SD/MMC Reader"
-NAME="sdd1" PATH="/dev/sdd1" SIZE="63860375552" TYPE="part" RM="1" HOTPLUG="1" TRAN="" FSTYPE="exfat" LABEL="EOS" MOUNTPOINT="/media/rafiki/EOS" PKNAME="sdd" MODEL=""
+NAME="sdd1" PATH="/dev/sdd1" SIZE="63860375552" TYPE="part" RM="1" HOTPLUG="1" TRAN="" FSTYPE="exfat" LABEL="EOS" MOUNTPOINT="/media/field1/EOS" PKNAME="sdd" MODEL=""
 NAME="sde" PATH="/dev/sde" SIZE="2000398934016" TYPE="disk" RM="0" HOTPLUG="0" TRAN="usb" FSTYPE="ext4" LABEL="" MOUNTPOINT="/srv/backup" PKNAME="" MODEL="My Passport"
-NAME="sdf" PATH="/dev/sdf" SIZE="31914983424" TYPE="disk" RM="1" HOTPLUG="1" TRAN="usb" FSTYPE="exfat" LABEL="A7S" MOUNTPOINT="/media/rafiki/A7S" PKNAME="" MODEL="Flash Drive"
+NAME="sdf" PATH="/dev/sdf" SIZE="31914983424" TYPE="disk" RM="1" HOTPLUG="1" TRAN="usb" FSTYPE="exfat" LABEL="A7S" MOUNTPOINT="/media/field1/A7S" PKNAME="" MODEL="Flash Drive"
 NAME="loop0" PATH="/dev/loop0" SIZE="67108864" TYPE="loop" RM="0" HOTPLUG="0" TRAN="" FSTYPE="" LABEL="" MOUNTPOINT="" PKNAME="" MODEL=""
 "#;
-        let camera = |m: &Path| m == Path::new("/media/rafiki/A7S");
+        let camera = |m: &Path| m == Path::new("/media/field1/A7S");
         let c = classify_disks(t, false, &camera);
         let paths: Vec<&str> = c.iter().map(|c| c.path.as_str()).collect();
         assert_eq!(

@@ -241,15 +241,15 @@ impl Summary {
     pub fn gop_label(&self) -> String {
         self.gop.label(|g| g.as_str().to_string())
     }
-    /// `27/11/2026  11:30 – 15:43` (a range over midnight shows both dates).
-    pub fn shoot_range(&self, st: &crate::time::DisplayStyle) -> Option<String> {
+    /// `27 Nov 2026  11:30 – 15:43` (a range over midnight shows both dates).
+    pub fn shoot_range(&self) -> Option<String> {
         let (a, b) = (self.first?, self.last?);
         let (y, m, d, h, mi, _) = crate::time::local(a);
         let (y2, m2, d2, h2, mi2, _) = crate::time::local(b);
         Some(if (y, m, d) == (y2, m2, d2) {
-            format!("{}  {} – {}", st.date(y, m, d), st.clock(h, mi), st.clock(h2, mi2))
+            format!("{}  {h:02}:{mi:02} – {h2:02}:{mi2:02}", crate::time::date_text(y, m, d))
         } else {
-            format!("{} {} – {} {}", st.date(y, m, d), st.clock(h, mi), st.date(y2, m2, d2), st.clock(h2, mi2))
+            format!("{} – {}", crate::time::when(a), crate::time::when(b))
         })
     }
 }

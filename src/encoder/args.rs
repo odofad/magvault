@@ -324,7 +324,7 @@ fn video_codec(p: &EncoderProfile, source: &Source) -> Vec<String> {
 /// cfr` alone repeats too many and drops others when the source has B-frames.
 /// Decoded on the GPU, the frames are already on the card (no upload). Interlaced video is
 /// deinterlaced first, one frame per frame, so the proxy keeps the source's frame rate
-/// (25i → 25p; serval retest 5a74744).
+/// (25i → 25p).
 fn video_filter(p: &EncoderProfile, source: &Source, decode: Decode) -> Result<String> {
     let interlaced = source.scan == Scan::Interlaced;
     let fps = source.rate.map(|(n, d)| format!("fps={n}/{d},")).unwrap_or_default();
@@ -349,7 +349,7 @@ fn video_filter(p: &EncoderProfile, source: &Source, decode: Decode) -> Result<S
     let before = match (decode, interlaced) {
         (Decode::Gpu, false) => fps,
         // Bob: no reference frames held back, so no frame is lost at the clip's ends
-        // (the default motion-adaptive mode gave 127 of 130; serval close-out a6e31e8).
+        // (the default motion-adaptive mode gave 127 of 130).
         (Decode::Gpu, true) => format!("deinterlace_vaapi=mode=bob:rate=frame,{fps}"),
         (Decode::Cpu, false) => format!("{fps}scale=out_range=tv{matrix},format=nv12,hwupload,"),
         (Decode::Cpu, true) => format!("bwdif=mode=send_frame,{fps}scale=out_range=tv{matrix},format=nv12,hwupload,"),

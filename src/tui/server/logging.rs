@@ -5,11 +5,9 @@
 use super::view::{footer, header};
 use super::{Action, App, Outcome, Popup, Screen};
 use crate::tui::logging::{draw, keys_line, title, Ask, Do, SaveState};
-use crate::tui::widgets::dim;
+use crate::tui::widgets::show_keys;
 use ratatui::crossterm::event::KeyEvent;
 use ratatui::layout::Rect;
-use ratatui::text::Line;
-use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 use std::time::Instant;
 
@@ -17,8 +15,8 @@ use std::time::Instant;
 pub(super) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
     header(f, head, &title(&app.log), app);
     draw(f, body, &app.log);
-    f.render_widget(Paragraph::new(Line::styled(keys_line(keys.width), dim())), keys);
-    footer(f, foot, app, "");
+    show_keys(f, keys, &keys_line(&app.log, keys.width));
+    footer(f, foot, app);
 }
 
 impl App {

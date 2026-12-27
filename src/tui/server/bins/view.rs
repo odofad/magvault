@@ -3,10 +3,11 @@
 
 use super::{Bins, Pane};
 use crate::library::bins::{Bin, BinStatus};
+use crate::mag::shown;
 use crate::tui::library::view::Detail;
 use crate::tui::server::view::{footer, header, Panel};
 use crate::tui::server::App;
-use crate::tui::widgets::{cut, dim, good, pane, sel, warn};
+use crate::tui::widgets::{cut, dim, good, key_words, next_keys, pane, sel, show_keys, warn};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -20,7 +21,7 @@ pub fn draw(f: &mut Frame, area: Rect, app: &App) {
         Layout::horizontal([Constraint::Length(if wide { 68 } else { 54 }), Constraint::Fill(1)]).areas(area);
     let [card, disk] =
         Layout::vertical([Constraint::Fill(1), Constraint::Length(if wide { 16 } else { 11 })]).areas(right);
-    exports_pane(f, left, b, if wide { (18, 20) } else { (17, 13) });
+    exports_pane(f, left, b, if wide { (18, 18) } else { (15, 12) });
     let detail = if app.show_tech { Detail::Tech } else { Detail::Plain };
     card_pane(f, card, b, detail);
     disk_pane(f, disk, b);
@@ -31,7 +32,7 @@ fn status_style(s: BinStatus) -> Style {
         BinStatus::Done => good(),
         BinStatus::Cold | BinStatus::Copying | BinStatus::Failed | BinStatus::Changed => warn(),
         BinStatus::Removed => dim(),
-        BinStatus::Warm => Style::default(),
+        BinStatus::Waiting => Style::default(),
     }
 }
 
@@ -48,11 +49,11 @@ fn with_foot(mut lines: Vec<Line<'static>>, bottom: Vec<Line<'static>>, area: Re
 /// `(nw, pw)`: the name and project columns' widths.
 fn exports_pane(f: &mut Frame, area: Rect, b: &Bins, (nw, pw): (usize, usize)) {
     let mut lines =
-        vec![Line::raw(""), Line::styled(format!("   {:<nw$}{:<pw$}{:<11}status", "name", "project", "date"), dim())];
+        vec![Line::raw(""), Line::styled(format!("   {:<nw$}{:<pw$}{:<13}STATUS", "NAME", "PROJECT", "DATE"), dim())];
     for (i, x) in b.list.iter().enumerate() {
         let project = x.card.as_ref().map(|c| c.project_name.as_str()).unwrap_or("—");
-        let head =
-            format!(" {}{:<nw$}{:<pw$}{:<11}", sel(i == b.sel), cut(&x.name, nw - 1), cut(project, pw - 1), x.date());
+        let day = crate::time::day_text(x.date());
+        let head = format!(" {}{:<nw$}{:<pw$}{:<13}", sel(i == b.sel), cut(&x.name, nw - 1), cut(project, pw - 1), day);
         let (word, style) = match x.status() {
             Some(s) => (s.as_str(), status_style(s)),
             None => ("no card", dim()),
@@ -69,7 +70,7 @@ fn exports_pane(f: &mut Frame, area: Rect, b: &Bins, (nw, pw): (usize, usize)) {
         lines.push(Line::styled("   no exports in bins/ yet (the Library makes them)", dim()));
     }
     lines.push(Line::raw(""));
-    lines.push(Line::styled(" status: warm · cold · copying · done · failed", dim()));
+    lines.push(Line::styled(" status: waiting · cold · copying · done · failed", dim()));
     lines.push(Line::styled(" changed / removed: by people, in the bins", dim()));
     lines.push(Line::styled(" dim: not whole yet, hidden from the share", dim()));
     if let Some(e) = &b.error {
@@ -111,13 +112,21 @@ fn card_pane(f: &mut Frame, area: Rect, b: &Bins, detail: Detail) {
     f.render_widget(Paragraph::new(lines).block(pane(&title, b.pane == Pane::Card)), area);
 }
 
+/// A time as an export card has it (local, `2026-11-22T14:30:00`), to the minute.
+fn card_when(at: &str) -> String {
+    match (at.get(..10), at.get(11..16)) {
+        (Some(day), Some(clock)) => format!("{} {clock}", crate::time::day_text(day)),
+        _ => at.to_string(),
+    }
+}
+
 fn card_lines(lines: &mut Vec<Line<'static>>, x: &Bin, w: usize, detail: Detail) {
     let Some(c) = &x.card else { return };
     let field = |k: &str, v: String| Line::raw(cut(&format!(" {k:<14}{v}"), w));
     lines.push(field("name", c.name.clone()));
     lines.push(field("project_name", c.project_name.clone()));
-    lines.push(field("created", format!("{} by {}", c.created, c.created_by)));
-    lines.push(field("updated", c.updated.clone()));
+    lines.push(field("created", format!("{} by {}", card_when(&c.created), c.created_by)));
+    lines.push(field("updated", card_when(&c.updated)));
     lines.push(field("notes", c.notes.clone()));
     if detail == Detail::Tech {
         lines.push(Line::styled(
@@ -129,11 +138,15 @@ fn card_lines(lines: &mut Vec<Line<'static>>, x: &Bin, w: usize, detail: Detail)
     lines.push(Line::raw(""));
     lines.push(Line::raw(" Mags (whole, as ingested)"));
     let pad = w.saturating_sub(11);
-    lines.push(Line::styled(format!("   {:<pad$}status", "mag", pad = pad.saturating_sub(2)), dim()));
+    lines.push(Line::styled(
+        format!("   {:<pad$}STATUS", shown::heads(pad.saturating_sub(4)), pad = pad.saturating_sub(2)),
+        dim(),
+    ));
     for m in &x.mags {
         // d: the folder it is copied under; else its name in the export's project.
-        let shown = if detail == Detail::Tech { &m.folder } else { &m.name };
-        let head = format!("   {:<pad$}", cut(shown, pad.saturating_sub(3)), pad = pad.saturating_sub(2));
+        let room = pad.saturating_sub(4);
+        let mag = if detail == Detail::Tech { cut(&m.folder, room) } else { shown::columns(&m.name, room) };
+        let head = format!("   {mag:<pad$}", pad = pad.saturating_sub(2));
         lines.push(Line::from(vec![Span::raw(head), Span::styled(m.status.as_str(), status_style(m.status))]));
     }
     if let Some(s) = x.status() {
@@ -169,7 +182,7 @@ fn disk_pane(f: &mut Frame, area: Rect, b: &Bins) {
     if let Some(n) = &b.note {
         foot.push(Line::styled(cut(&format!(" {n}"), w), warn()));
     }
-    foot.push(Line::styled(" e / l  open in Library for editing · v full check", dim()));
+    foot.push(key_words(" Enter  its project in the Library · v full check"));
     let lines = with_foot(lines, foot, area);
     f.render_widget(Paragraph::new(lines).block(pane("3 On disk", b.pane == Pane::Disk)), area);
 }
@@ -178,14 +191,12 @@ fn disk_pane(f: &mut Frame, area: Rect, b: &Bins) {
 pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
     header(f, head, "Export bins", app);
     draw(f, body, app);
-    f.render_widget(
-        Paragraph::new(Line::styled(
-            " Tab pane · ↑↓ move · Enter open · e / l its project in the Library · v full check · r refresh · F1 · Esc",
-            dim(),
-        )),
-        keys,
-    );
-    footer(f, foot, app, "");
+    let now: &[&str] = match app.bins.selected() {
+        Some(_) => &["Enter its project in the Library", "v full check", "Tab pane"],
+        None => &["r refresh"],
+    };
+    show_keys(f, keys, &next_keys(now, "Esc dashboard"));
+    footer(f, foot, app);
 }
 
 pub(in crate::tui::server) fn help() -> Panel {
@@ -194,13 +205,13 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  Every export folder under bins/, found by reading its exportcard.txt",
         "  (the folders are the record). Read-only: no editing and no delete here.",
         "",
-        "  Tab / Shift+Tab  pane · ↑↓ export · Enter open its card",
-        "  e / l  open the export's project in the Library, where mags are exported",
+        "  Tab / Shift+Tab  pane · ↑↓ export · Enter its project in the",
+        "      Library, where mags are exported",
         "  Status: done = every mag copied and checked · copying = some are",
         "          cold = a mag is on a zmag only (its cold pull comes first)",
         "          failed = a mag's copy failed (export it again from the Library); its",
         "          folder stays, hidden (.exporting-<name>), until then",
-        "          warm = every mag online, nothing copied yet",
+        "          waiting = nothing copied yet",
         "          changed = a copied mag is missing, or a file has another size or date",
         "          removed = its folder was deleted; the same name brings it back",
         "  serve looks every 10 minutes at names, sizes and dates. v reads every file and",
@@ -228,23 +239,23 @@ mod tests {
                 "2 Export card · Bamba-Cutaways",
                 "3 On disk",
                 "▶ Bamba-Cutaways",
-                "2026-11-22 cold",
-                "2026-11-18 done",
+                "22 Nov 2026  cold",
+                "18 Nov 2026  done",
                 "no card",
-                "status: warm · cold · copying · done",
+                "status: waiting · cold · copying · done",
                 "project_name  Bamba_Cutaways",
-                "created       2026-11-22T14:30:00 by odofad",
+                "created       22 Nov 2026 14:30 by odofad",
                 "notes         rough cut cutaways",
                 "Mags (whole, as ingested)",
-                "2025_11_18_Bamba_Cutaways_FX6_Mag01",
+                "18 Nov 2025 Bamba Cutaways",
                 "Export status: cold",
                 "mags: 1 done · 1 copying · 1 cold",
                 "bins/Bamba-Cutaways/",
                 "20261121_9c0d11/  (copying)",
                 "20261120_f4e219/  (no files yet)",
                 "Read-only. No editing and no delete here.",
-                "e / l  open in Library for editing",
-                "Tab pane · ↑↓ move · Enter open · e / l its project in the Library · v full check · r refresh · F1 · Esc",
+                "Enter  its project in the Library",
+                "Enter its project in the Library   v full check   Tab pane   F1 all keys   Esc dashboard",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
@@ -297,7 +308,7 @@ mod tests {
         let s = screen(&a, 120, 36);
         assert!(s.contains("Help · Export bins") && s.contains("cold = a mag is on a zmag only"), "{s}");
         let s = screen(&app(), 120, 36);
-        assert!(s.contains("e  Export bins") && s.contains("e Export bins ·"), "{s}");
+        assert!(s.contains("e  Export bins"), "{s}");
         let mut a = browser();
         a.status = Some(Note::good("refreshed · 3 export(s)".into()));
         assert!(screen(&a, 120, 36).contains(" refreshed · 3 export(s)"), "the status area under the keys");

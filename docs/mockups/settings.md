@@ -27,7 +27,7 @@ Behaviour source of truth is `PLAN.md` ("Settings module"). Settings is admin-on
 ║                                                                                                      ║│   9 ✓ exist or can be created              │
 ║ magvault.conf (non-path settings)                                                                    ║│                                            │
 ║   changed in the file                                                                                ║│ Writes                                     │
-║   for example debug, the display formats, producer_keys                                              ║│   path.conf                                │
+║   for example debug, producer_keys                                                                   ║│   path.conf                                │
 ║                                                                                                      ║│   not magvault.conf                        │
 ║                                                                                                      ║│                                            │
 ║                                                                                                      ║│                                            │
@@ -74,7 +74,7 @@ Behaviour source of truth is `PLAN.md` ("Settings module"). Settings is admin-on
 ║                                                                                  ║│   9 ✓ exist or can be created    │
 ║ magvault.conf (non-path settings)                                                ║│                                  │
 ║   changed in the file                                                            ║│ Writes                           │
-║   for example debug, the display formats, producer_keys                          ║│   path.conf                      │
+║   for example debug, producer_keys                                               ║│   path.conf                      │
 ║                                                                                  ║│   not magvault.conf              │
 ║                                                                                  ║│                                  │
 ║                                                                                  ║│                                  │

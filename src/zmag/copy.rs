@@ -8,7 +8,7 @@
 
 use super::store::{self, CopyJob, CopyJobStatus, PlacementStatus};
 use super::zfs::Pool;
-use super::{auto_backup, manifest_text, Auto, MANIFEST};
+use super::{manifest_text, MANIFEST};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Context, ErrorKind, Result};
@@ -135,18 +135,15 @@ fn stopping(stop: &AtomicBool) -> bool {
 /// a copy or a pull never waits for more than that.
 ///
 /// # Errors
-/// The auto-backup setting or the copy queue could not be read, or a zmag did not take the
+/// The copy queue could not be read, or a zmag did not take the
 /// database's copy. The rest of the pass still runs; the caller says it once.
 pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) -> crate::error::Result<()> {
     let now = time::iso_utc(time::now_secs());
     for p in pools {
         record(db, log, p, &now);
     }
-    let auto = auto_backup(&cfg.dir);
-    if matches!(auto, Ok(Auto::On)) {
-        if let Err(e) = auto_queue(db, log, pools, &now) {
-            log.error("zmag", &format!("auto-backup: {}", e.msg()), &[]);
-        }
+    if let Err(e) = auto_queue(db, log, pools, &now) {
+        log.error("zmag", &format!("auto-backup: {}", e.msg()), &[]);
     }
     let jobs = store::jobs(db, 0);
     let next = jobs.as_ref().ok().and_then(|jobs| {
@@ -159,7 +156,7 @@ pub fn tick(cfg: &Config, db: &Db, log: &Log, pools: &[Pool]) -> crate::error::R
     }
     super::pull::tick(cfg, db, log, pools);
     super::check::tick(cfg, db, log, pools);
-    auto.and(jobs).ctx("auto-backup and the copy queue wait")?;
+    jobs.ctx("the copy queue waits")?;
     database_copies(cfg, log, pools)
 }
 
@@ -362,7 +359,7 @@ fn copy_and_check(cfg: &Config, db: &Db, job: &CopyJob, pool: &Pool) -> Result<(
     crate::ingest::verify_tree(&dest, &expected, VERIFYING, &ui)
 }
 
-/// rsync's progress, written to the copy's row every two seconds (through its own
+/// rsync's progress, written to the copy's row every second (through its own
 /// connection: the copy runs on the worker's thread, the Ui must be `Sync`).
 pub(super) struct Progress {
     db: PathBuf,
@@ -404,7 +401,7 @@ impl crate::ui::Ui for Progress {
     }
     fn progress(&self, label: &str, done: u64, _total: u64) {
         let mut last = crate::util::lock(&self.last);
-        if last.is_some_and(|t| t.elapsed() < Duration::from_secs(2)) {
+        if last.is_some_and(|t| t.elapsed() < Duration::from_millis(900)) {
             return;
         }
         *last = Some(Instant::now());
@@ -495,9 +492,7 @@ mod tests {
         tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
         let mount = z1.mountpoint.clone().unwrap();
         let manifest = std::fs::read_to_string(mount.join(MANIFEST)).unwrap();
-        assert!(manifest.contains("id: zmag-01\nrole: primary\n") && !manifest.contains("mag: "), "{manifest}");
-        super::super::apply::queue_copy(&s.cfg, &s.db, M, "zmag-01", "magvault", "t1").unwrap();
-        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
+        assert!(manifest.contains("id: zmag-01\nrole: primary\n"), "{manifest}");
         let copied = mount.join("mags").join(testkit::folder(M));
         assert_eq!(std::fs::read(copied.join("A/C1.MP4")).unwrap(), b"one");
         assert!(copied.join(crate::magcard::FILE_NAME).is_file(), "the whole folder, magcard included");
@@ -507,11 +502,13 @@ mod tests {
         assert_eq!((j.status, j.bytes_done), (CopyJobStatus::Done, 7));
         let manifest = std::fs::read_to_string(mount.join(MANIFEST)).unwrap();
         assert!(manifest.ends_with(&format!("mag: {M}\n")), "{manifest}");
-        // The copy's folder disappears from the zmag: on the next pass it no longer counts.
+        // The copy's folder disappears from the zmag: it no longer counts, and is made again.
         std::fs::remove_dir_all(&copied).unwrap();
-        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
+        check_folders(&s.db, &log, &z1, &mount).unwrap();
         let p = &store::placements(&s.db).unwrap()[0];
         assert_eq!((p.status, p.error.as_str()), (PlacementStatus::Suspect, "folder missing"));
+        tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
+        assert_eq!(store::placements(&s.db).unwrap()[0].status, PlacementStatus::Complete);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
@@ -523,12 +520,13 @@ mod tests {
         let log = Log::new(&s.cfg.paths.logs);
         let z1 = pool(&s, "zmag-01", Role::Primary);
         tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
+        let state = || store::placements(&s.db).unwrap()[0].status;
+        assert_eq!(state(), PlacementStatus::Complete);
         let copy = |t: &str| {
             super::super::apply::queue_copy(&s.cfg, &s.db, M, "zmag-01", "magvault", t).unwrap();
             tick(&s.cfg, &s.db, &log, std::slice::from_ref(&z1)).unwrap();
-            store::placements(&s.db).unwrap()[0].status
+            state()
         };
-        assert_eq!(copy("t1"), PlacementStatus::Complete);
         // Damaged inside, its date kept: rsync would leave it as it is.
         let there = z1.mountpoint.clone().unwrap().join("mags").join(testkit::folder(M)).join("A/C1.MP4");
         let damage = |f: &Path| {
@@ -568,7 +566,6 @@ mod tests {
         std::fs::write(dir.join("A/C1.MP4"), b"0ne").unwrap();
         let log = Log::new(&s.cfg.paths.logs);
         let pools = [pool(&s, "zmag-01", Role::Primary)];
-        super::super::set_auto_backup(&s.cfg.dir, Auto::On).unwrap();
         let state = || store::placements(&s.db).unwrap()[0].status;
         for _ in 0..3 {
             tick(&s.cfg, &s.db, &log, &pools).unwrap();
@@ -596,7 +593,6 @@ mod tests {
         let log = Log::new(&s.cfg.paths.logs);
         let (z1, z2) = (pool(&s, "zmag-01", Role::Primary), pool(&s, "zmag-02", Role::Backup));
         let pools = [z1.clone(), z2.clone()];
-        super::super::set_auto_backup(&s.cfg.dir, Auto::On).unwrap();
         // Each pass records the zmags, queues what each role needs, and runs one copy.
         for _ in 0..6 {
             tick(&s.cfg, &s.db, &log, &pools).unwrap();

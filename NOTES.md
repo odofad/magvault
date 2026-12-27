@@ -36,7 +36,7 @@ lwa_fm and general egui patterns
 
 ## Design session 2026-12-11: projects, mag and clip names, Library, Logging (written up in PLAN.md as a proposal)
 
-Agreed with Wium on 11 December 2026 while trying the server TUI. These notes are written up in PLAN.md as "Proposal 2026-12-11: projects, mag and clip names, Library, Logging (under review, not yet locked)". The mockups and the code are unchanged until the proposal is reviewed and accepted.
+Agreed with the owner on 11 December 2026 while trying the server TUI. These notes are written up in PLAN.md as "Proposal 2026-12-11: projects, mag and clip names, Library, Logging (under review, not yet locked)". The mockups and the code are unchanged until the proposal is reviewed and accepted.
 
 **Goal:** hide the complexity from the operator. UUIDs may show somewhere on screen (a details line, logs) but never in project or mag names in the interface.
 
@@ -82,7 +82,7 @@ Agreed with Wium on 11 December 2026 while trying the server TUI. These notes ar
 ### Search (Library, By mag tab)
 - `/` quick search: filters the mag list as you type over display name, project, camera, shoot day and notes (e.g. `fx6 2025_05`). Esc clears.
 - `?` or Ctrl+F advanced search: a form over logged data: words in descriptions, tags, camera, project, date range, minimum star rating, slow-mo only; words joined with OR / AND (e.g. `lions OR leopards`, camera FX6, 4 stars or more). Results are per clip with the mag's display name, timecode, rating and tags; Enter plays, results can go straight to an export list or jump to their mag.
-- Advanced search only finds what was logged. Later idea, not part of this change: run the 320p proxies through an animal detector (like the SpeciesNet setup on eagle) to tag clips automatically.
+- Advanced search only finds what was logged. Later idea, not part of this change: run the 320p proxies through an animal detector (like the SpeciesNet setup on test machine B) to tag clips automatically.
 
 ### Logging screen (added after the first notes)
 - Mag list uses the mag display names, e.g. `2025_05_20_Lions_At_Home_FX6_Mag03  4/11`.
@@ -113,4 +113,4 @@ Agreed with Wium on 11 December 2026 while trying the server TUI. These notes ar
 ### Next
 - Reviewed and locked on 12 December 2026: PLAN.md "Decisions 2026-12-12" (D1–D28), which replaces the proposal (P1–P24). Changes from the proposal include: display names worked out rather than stored, link rows kept so a returning mag gets its number back, 320p for every committed mag, Library keys `m` / `c` / `u` with `a` kept for the export list, one shared key set, type-to-filter pickers instead of digit keys, a fixed species list, a Logging setup panel, export mag folders named by display name and never renamed, editors as client keys, transcripts as files, a restore mode for the database, no spill-over pools, `magvault install`, a system-file copy in the pool, a PPA, and Clients and Connections as an optional module outside the core.
 - The mockups, `docs/glossary.md`, `docs/formats.md` and `docs/tui-cli-parity.md` are updated in the commit that builds each phase (D27).
-- 13 December 2026: GPU decoding for the 320p (after the serval run); D29 event files for outside scripts (built), D30 pictures and D31 imports into Logging (decided). 16 December 2026: Phase 4 closed (serval close-out `a6e31e8`: producer refusal, a mirror zmag on real drives). Next: its non-blocking findings; Phase 7 on the owner's go.
+- 13 December 2026: GPU decoding for the 320p (after the test server run); D29 event files for outside scripts (built), D30 pictures and D31 imports into Logging (decided). 16 December 2026: Phase 4 closed (the test server close-out `a6e31e8`: producer refusal, a mirror zmag on real drives). Next: its non-blocking findings; Phase 7 on the owner's go.

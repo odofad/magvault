@@ -1,6 +1,6 @@
 //! Date and time helpers (std only). Magvault stores UTC everywhere (log day boundary
 //! is UTC). Local time is used for the guessed shoot day (a calendar date as the camera
-//! crew saw it) and for what the operator sees (`DisplayStyle`, PLAN.md "Time display").
+//! crew saw it) and for what the operator sees (`date_text`, `when`).
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -153,113 +153,54 @@ pub fn local_date(secs: i64) -> (i64, u32, u32) {
     (y, m, d)
 }
 
-/// How dates and times are shown to the operator (PLAN.md "Time display"): 24-hour and
-/// DD/MM/YYYY by default; `date_format` and `time_format` in magvault.conf change them.
-/// Stored values (magcard, database, logs) stay ISO / UTC.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct DisplayStyle {
-    pub order: DateOrder,
-    pub h24: bool,
+const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/// A date as a person reads it, the one form there is (PLAN.md D64): `27 Nov 2026`. Stored
+/// values (mag card, database, logs) stay ISO / UTC.
+pub fn date_text(y: i64, m: u32, d: u32) -> String {
+    let month = MONTHS.get((m as usize).wrapping_sub(1)).copied().unwrap_or("?");
+    format!("{d} {month} {y:04}")
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DateOrder {
-    Dmy,
-    Ymd,
-    Mdy,
+/// A stored day `YYYY-MM-DD` as a person reads it (unchanged when it does not parse).
+pub fn day_text(iso: &str) -> String {
+    parse_date(iso).map_or_else(|| iso.to_string(), |(y, m, d)| date_text(y, m, d))
 }
 
-impl Default for DisplayStyle {
-    fn default() -> Self {
-        DisplayStyle { order: DateOrder::Dmy, h24: true }
-    }
+/// Local date and time of an epoch second, to the minute: `28 Nov 2026 01:12`.
+pub fn when(secs: i64) -> String {
+    let (y, m, d, h, mi, _) = local(secs);
+    format!("{} {h:02}:{mi:02}", date_text(y, m, d))
 }
 
-impl DisplayStyle {
-    /// From `date_format` (DD/MM/YYYY, YYYY-MM-DD, MM/DD/YYYY) and `time_format` (24h, 12h).
-    pub fn parse(date: Option<&str>, clock: Option<&str>) -> Result<DisplayStyle, String> {
-        let order = match date.map(str::trim).filter(|s| !s.is_empty()) {
-            None | Some("DD/MM/YYYY") => DateOrder::Dmy,
-            Some("YYYY-MM-DD") => DateOrder::Ymd,
-            Some("MM/DD/YYYY") => DateOrder::Mdy,
-            Some(o) => return Err(format!("date_format must be DD/MM/YYYY, YYYY-MM-DD or MM/DD/YYYY, not {o:?}")),
-        };
-        let h24 = match clock.map(str::trim).filter(|s| !s.is_empty()) {
-            None | Some("24h") => true,
-            Some("12h") => false,
-            Some(o) => return Err(format!("time_format must be 24h or 12h, not {o:?}")),
-        };
-        Ok(DisplayStyle { order, h24 })
-    }
+/// A stored time (ISO, UTC) as [`when`] shows it (unchanged when it does not parse).
+pub fn stored_when(iso: &str) -> String {
+    parse_iso(iso).map_or_else(|| iso.to_string(), when)
+}
 
-    pub fn date(&self, y: i64, m: u32, d: u32) -> String {
-        match self.order {
-            DateOrder::Dmy => format!("{d:02}/{m:02}/{y:04}"),
-            DateOrder::Ymd => format!("{y:04}-{m:02}-{d:02}"),
-            DateOrder::Mdy => format!("{m:02}/{d:02}/{y:04}"),
-        }
-    }
+/// Local date and time of an epoch second, with its seconds: `28 Nov 2026  01:12:07`.
+pub fn now_line(secs: i64) -> String {
+    let (y, m, d, h, mi, s) = local(secs);
+    format!("{}  {h:02}:{mi:02}:{s:02}", date_text(y, m, d))
+}
 
-    /// An ISO date `YYYY-MM-DD` in this style (unchanged when it does not parse).
-    pub fn iso_date(&self, iso: &str) -> String {
-        match parse_date(iso) {
-            Some((y, m, d)) => self.date(y, m, d),
-            None => iso.to_string(),
-        }
+/// A date a person typed as ISO `YYYY-MM-DD`: `27 Nov 2026`, `27/11/2026` or ISO.
+pub fn read_date(s: &str) -> Option<String> {
+    let s = s.trim();
+    if parse_date(s).is_some() {
+        return Some(s.to_string());
     }
-
-    /// An operator-typed date in this style or ISO, as ISO `YYYY-MM-DD`.
-    pub fn read_date(&self, s: &str) -> Option<String> {
-        let s = s.trim();
-        if parse_date(s).is_some() {
-            return Some(s.to_string());
-        }
-        let p: Vec<&str> = s.split('/').collect();
-        let [a, b, c] = p.as_slice() else { return None };
-        let (d, m, y) = match self.order {
-            DateOrder::Mdy => (b, a, c),
-            _ => (a, b, c),
-        };
-        let (y, m, d): (i64, u32, u32) = (y.parse().ok()?, m.parse().ok()?, d.parse().ok()?);
-        let iso = format!("{y:04}-{m:02}-{d:02}");
-        parse_date(&iso).map(|_| iso)
-    }
-
-    pub fn clock(&self, h: u32, mi: u32) -> String {
-        if self.h24 {
-            format!("{h:02}:{mi:02}")
-        } else {
-            let (h12, ap) = match h {
-                0 => (12, "am"),
-                1..=11 => (h, "am"),
-                12 => (12, "pm"),
-                _ => (h - 12, "pm"),
-            };
-            format!("{h12}:{mi:02} {ap}")
-        }
-    }
-
-    pub fn clock_secs(&self, h: u32, mi: u32, s: u32) -> String {
-        if self.h24 {
-            format!("{h:02}:{mi:02}:{s:02}")
-        } else {
-            let c = self.clock(h, mi);
-            let (hm, ap) = c.split_once(' ').unwrap_or((&c, ""));
-            format!("{hm}:{s:02} {ap}")
-        }
-    }
-
-    /// Local date and time of an epoch second, to the minute: `28/11/2026 01:12`.
-    pub fn when(&self, secs: i64) -> String {
-        let (y, m, d, h, mi, _) = local(secs);
-        format!("{} {}", self.date(y, m, d), self.clock(h, mi))
-    }
-
-    /// Local date and time of an epoch second: `28/11/2026  01:12:07`.
-    pub fn now_line(&self, secs: i64) -> String {
-        let (y, m, d, h, mi, s) = local(secs);
-        format!("{}  {}", self.date(y, m, d), self.clock_secs(h, mi, s))
-    }
+    let p: Vec<&str> = s.split(['/', ' ']).filter(|p| !p.is_empty()).collect();
+    let [d, m, y] = p.as_slice() else { return None };
+    // The month's name in any letter case, short or whole.
+    let named = |m: &str| {
+        let short: String = m.chars().take(3).collect();
+        MONTHS.iter().position(|x| x.eq_ignore_ascii_case(&short)).map(|i| i as u32 + 1)
+    };
+    let month = m.parse().ok().or_else(|| named(m))?;
+    let (y, d): (i64, u32) = (y.parse().ok()?, d.parse().ok()?);
+    let iso = format!("{y:04}-{month:02}-{d:02}");
+    parse_date(&iso).map(|_| iso)
 }
 
 #[cfg(test)]
@@ -292,21 +233,19 @@ mod tests {
     }
 
     #[test]
-    fn display_style() {
-        let st = DisplayStyle::default();
-        assert_eq!(st.date(2026, 11, 28), "28/11/2026");
-        assert_eq!(st.clock(9, 5), "09:05");
-        assert_eq!(st.iso_date("2026-11-27"), "27/11/2026");
-        assert_eq!(st.read_date("27/11/2026").as_deref(), Some("2026-11-27"));
-        assert_eq!(st.read_date("2026-11-27").as_deref(), Some("2026-11-27"));
-        assert_eq!(st.read_date("31/02/2026"), None);
-        let us = DisplayStyle::parse(Some("MM/DD/YYYY"), Some("12h")).unwrap();
-        assert_eq!(us.date(2026, 11, 28), "11/28/2026");
-        assert_eq!(us.read_date("11/27/2026").as_deref(), Some("2026-11-27"));
-        assert_eq!(us.clock(0, 7), "12:07 am");
-        assert_eq!(us.clock(15, 43), "3:43 pm");
-        assert_eq!(us.clock_secs(15, 43, 9), "3:43:09 pm");
-        assert!(DisplayStyle::parse(Some("D.M.Y"), None).is_err());
+    fn a_person_reads_one_form_and_may_type_three() {
+        assert_eq!(date_text(2026, 11, 28), "28 Nov 2026");
+        assert_eq!(day_text("2026-01-05"), "5 Jan 2026");
+        assert_eq!(day_text("?"), "?");
+        assert_eq!(stored_when("not a time"), "not a time");
+        let at = parse_iso("2026-11-27T10:00:00Z").unwrap();
+        assert!(stored_when("2026-11-27T10:00:00Z").starts_with("27 Nov 2026 ") && when(at).ends_with(":00"));
+        for typed in ["27/11/2026", "2026-11-27", "27 Nov 2026", " 27 november 2026"] {
+            assert_eq!(read_date(typed).as_deref(), Some("2026-11-27"), "{typed}");
+        }
+        for wrong in ["31/02/2026", "27 Nox 2026", "27 Nov", ""] {
+            assert_eq!(read_date(wrong), None, "{wrong}");
+        }
     }
 
     #[test]

@@ -154,7 +154,6 @@ impl App {
 
     pub(super) fn popup_key(&mut self, p: Popup, k: KeyEvent) -> Option<Action> {
         match p {
-            Popup::NewJob(nj) => self.newjob_key(nj, k),
             // F2, not `a`: `a` is a screen key (approve) the help itself describes.
             Popup::Help if k.code == KeyCode::F(2) => {
                 self.popup = Some(Popup::About);
@@ -170,7 +169,6 @@ impl App {
                 }
             },
             Popup::Merge { temp, into, sel } => self.merge_key(temp, into, sel, k),
-            Popup::ToZmag(t) => self.zmag_popup_key(t, k),
             Popup::Lists(l) => self.lists_key(l, k),
             // The popup's own help, in its place.
             Popup::Readers(mut r) if k.code == KeyCode::F(1) && r.step == super::readers::Step::Rest => {

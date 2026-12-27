@@ -46,57 +46,6 @@ impl Role {
     }
 }
 
-/// Auto-backup (PLAN.md: "Auto-backup fills the chosen role"): `zmag_auto_backup` in
-/// magvault.conf, `on` or `off` (default). serve reads it again on every pass, so the `a`
-/// key takes effect without a restart.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Auto {
-    #[default]
-    Off,
-    On,
-}
-
-pub const AUTO_KEY: &str = "zmag_auto_backup";
-
-impl Auto {
-    /// `on` / `off` (and `yes` / `no`, as other magvault.conf switches are written).
-    pub fn parse_word(w: &str) -> Option<Auto> {
-        match w.trim() {
-            "on" | "yes" => Some(Auto::On),
-            "off" | "no" => Some(Auto::Off),
-            _ => None,
-        }
-    }
-
-    pub fn word(self) -> &'static str {
-        match self {
-            Auto::On => "on",
-            Auto::Off => "off",
-        }
-    }
-}
-
-/// Auto-backup as magvault.conf in `config_dir` has it now (off when unset or no file).
-///
-/// # Errors
-/// magvault.conf is there but cannot be read: not "off", which would stop auto-backup
-/// without a word.
-pub fn auto_backup(config_dir: &std::path::Path) -> crate::error::Result<Auto> {
-    Ok(crate::config::read_settings(config_dir)?.zmag_auto_backup)
-}
-
-/// Turn auto-backup on or off in magvault.conf (serve, on a `zmag-auto` request).
-///
-/// # Errors
-/// magvault.conf cannot be read or written. A file that cannot be read is never written
-/// over: that would leave it holding this one setting.
-pub fn set_auto_backup(config_dir: &std::path::Path, a: Auto) -> crate::error::Result<()> {
-    let path = config_dir.join(crate::config::CONF_FILE);
-    let text = crate::config::read_conf(config_dir)?;
-    let changed = crate::textfile::set_keys(&text, &[(AUTO_KEY.to_string(), a.word().to_string())]);
-    crate::textfile::atomic_write(&path, changed.as_bytes())
-}
-
 /// The file on each zmag that says what it is (PLAN.md "On-zmag manifest"): id, role,
 /// created, and the UUIDs of the mags it holds. Written by serve.
 pub const MANIFEST: &str = "magvault-zmag.txt";
@@ -149,28 +98,5 @@ mod tests {
         );
         assert_eq!(Role::Primary.other(), Role::Backup);
         assert_eq!(next_name(["zmag-01"]), "zmag-02");
-    }
-
-    #[test]
-    fn auto_backup_is_read_from_and_written_to_magvault_conf() {
-        let dir = crate::testkit::scratch("zmag-auto");
-        assert_eq!(auto_backup(&dir).unwrap(), Auto::Off, "no file: off");
-        std::fs::write(dir.join("magvault.conf"), "format: magvault/1\ndebug: no\n").unwrap();
-        set_auto_backup(&dir, Auto::On).unwrap();
-        assert_eq!(auto_backup(&dir).unwrap(), Auto::On);
-        let text = std::fs::read_to_string(dir.join("magvault.conf")).unwrap();
-        assert!(text.contains("debug: no\n") && text.ends_with("zmag_auto_backup: on\n"), "{text}");
-        set_auto_backup(&dir, Auto::Off).unwrap();
-        assert_eq!(auto_backup(&dir).unwrap(), Auto::Off);
-        // A conf that is there but cannot be read (a folder in its place stands in for a
-        // missing permission) is an error, and is not written over.
-        let other = crate::testkit::scratch("zmag-auto-unreadable");
-        std::fs::create_dir(other.join("magvault.conf")).unwrap();
-        assert!(auto_backup(&other).unwrap_err().to_string().starts_with("cannot read "));
-        assert!(set_auto_backup(&other, Auto::On).is_err());
-        assert!(other.join("magvault.conf").is_dir(), "not replaced by a one-line file");
-        let _ = std::fs::remove_dir_all(&other);
-        assert_eq!((Auto::parse_word("yes"), Auto::parse_word("maybe")), (Some(Auto::On), None));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

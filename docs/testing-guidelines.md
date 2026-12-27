@@ -20,7 +20,7 @@ Test observable behaviour and contracts, not implementation details.
 | Unit | `#[cfg(test)]` next to the code | Pure logic, error kinds, parsers, state machines, database helpers | Fast suite, every commit |
 | Integration | `tests/` (against the library, `src/lib.rs`) | Public API of domain modules, serve request application, copy-and-commit path | Fast suite or full suite |
 | e2e | Shell scripts: `tests/e2e.sh` (server ingest) and `tests/e2e-server-client.sh` (server and client; one file per area in `tests/e2e/server-client/`, sourced in order), with the shared helpers in `tests/lib.sh` | Full CLI flows, file formats, logs, exit codes, database schema | Full suite before push / end of wave |
-| Hardware | elever (server) / rafiki (client), real cards, USB disks and zmag drives | Card discovery, field sets, real rsync, sudo helper, multi-reader, ZFS | After touching ingest, serve, encoder, zmags or root helper |
+| Hardware | the test server (server) / the test client (client), camera card images, USB disks and zmag drives | Card discovery, field sets, real rsync, sudo helper, multi-reader, ZFS | After touching ingest, serve, encoder, zmags or root helper |
 
 Integration tests in `tests/*.rs` use the library directly; the e2e scripts cover the CLI. Do not invent a parallel integration layer.
 
@@ -61,22 +61,22 @@ Examples:
 
 ## 7. e2e and behaviour recording
 
-- The behaviour-recording script (Wave 0 of the compliance plan) is the reference for CLI output, exit codes, log lines, file formats and database schema.
+- The behaviour-recording script is the reference for CLI output, exit codes, log lines, file formats and database schema.
 - Changing log wording, exit codes or file formats must update the reference copies and the docs in the same change.
 - `tests/proxies.rs` encodes clips it makes with the shipped CPU profiles and checks them with `tests/proxy-check.py`, MagPlay's checker of its proxy sheet (PLAN.md D58). A change to an encode's command line keeps it green, and its hardware test runs the same script on a proxy of the GPU profile: `tests/proxy-check.py --source <the camera's file> <the proxy>`.
 - e2e tests are good for end-to-end flows. They must not be the only safety net for logic that can be unit-tested.
-- Split the e2e scripts by area when the compliance plan reaches Wave 7. Until then, keep them as they are.
+- The e2e scripts are split by area (`tests/e2e/server-client/`).
 
 ## 8. Fast suite vs full suite
 
 From the accepted compliance plan (Q3):
 
 - **Fast suite** (~2 min): formatting, Clippy, unit tests, Phase 0 e2e, behaviour check. Runs before every commit.
-- **Full suite**: everything above plus Phase 1 as root. Runs before every push and at the end of each wave.
+- **Full suite**: everything above plus Phase 1 as root. Runs before every push of code. For documents alone the fast suite is enough.
 
 The fast suite must still fail on any change to log wording, exit codes, or file formats.
 
-### On claude_vm
+### On the test client
 
 - The fast suite takes about 20 minutes there and the full one about 36. The full one needs over 3 GB of free disk.
 - Its disk is slow to sync: mount a tmpfs on `target/tmp` first (`sudo mount -t tmpfs -o size=4G,mode=1777 tmpfs target/tmp`), or the unit tests seem to hang. The pre-push hook needs it too.
@@ -89,7 +89,7 @@ The fast suite must still fail on any change to log wording, exit codes, or file
 
 ## 9. Hardware retests
 
-A hardware retest on elever (and rafiki when client paths are involved) is required after touching:
+A hardware retest on the test server (with the test client as the client) is required after touching:
 
 - ingest
 - serve / the gate
@@ -102,24 +102,25 @@ The retest covers the real paths named in `docs/test-checklist.md` and the phase
 
 ### Where hardware tests run (from 20 December 2026, until the owner says otherwise)
 
-- **A Claude bot on claude_vm runs every step itself** and checks it directly. The goofy LLM runner is not used, and a test plan has no step that converts it for the runner.
-- **claude_vm is the client**, in place of the magvault-client VM on dora; dora is out of the test path. **serval is the server**, reached with `ssh serval` (passwordless sudo for the `serval` user). Its setup, disks and reset rules are in `/home/ubuntu/MAGVAULT_SERVAL_BRIEF.md` on claude_vm: a plan points there rather than repeating them, and the bot reads it first.
-- **Only claude_vm and serval.** elever, wildraid, dora and the production hosts are out of bounds. A plan may open serval's own `wildraid/magvault` for a destructive test when the owner says so (first: 23 December 2026).
-- **Real camera cards.** Every step that ingests or reads a card uses the SD card images in `/home/ubuntu` on claude_vm, picked for the layout the step needs: `Panasonic-AG-CX350.img`, `Sony-FDR-AX3.img`, `Sony-FX6-ACAE-E116.img`, `Sony-FX6-PMHOME.img`, `Sony-ILCE-7M3.img`, `Sony-NEX-VG20.img`, `Sony-PXW-FS5.img`, `Sony-PXW-FS7.img`. They are opened read-only (`losetup -r`, `mount -o ro`) and never written. Made-up folders only where no image has the layout. The originals stay on elever under `/wildraid/camtest`; testers do not touch them, and the owner copies over anything else needed.
-- The rules of section 10 hold as written; where a password is not needed (passwordless sudo on serval), none is typed, and a password magvault's own popup asks for is entered only there.
-- **The Claude bot answers Magvault's password prompts itself** (owner, 25 December 2026; until then such steps waited for a sudo test of their own). serval's `magvault` account has a random password for this, in one file on claude_vm that only the tester's account and root can read. That file is the one exception to "never into a file" below. From there it goes through a tmux buffer (`tmux load-buffer`, `paste-buffer`, `delete-buffer` at the end) into Magvault's popup or hidden prompt, and nowhere else. `/etc/sudoers.d/` holds no rule that lets `magvault` skip the password: a run that needs it checks this first and stops if one is there.
-- **zmags on serval may be wiped for a full test, its system drives never** (owner, 25 December 2026). A plan that erases a drive says how the drive is proved to be a zmag's, and erases only through a script that checks it: `docs/tests/plans/full-serval-erase-drives.sh`. Resetting serval, its sshd and the rest of its system stay with the owner.
+- **A test on the test server needs no yes of its own** (owner, 26 December 2026). Its plan is written first, and names every drive it touches.
+- **A Claude bot on the test client runs every step itself** and checks it directly. The goofy LLM runner is not used, and a test plan has no step that converts it for the runner.
+- **The test client is the client**, in place of the magvault-client VM on test machine A; test machine A is out of the test path. **The test server is the server**, reached with `ssh` (passwordless sudo for its login user). Its setup, disks and reset rules are in the test server's brief, in the tester's home on the test client: a plan points there rather than repeating them, and the bot reads it first.
+- **Only the test client and the test server.** The alpha server, wildraid, test machine A and the production hosts are out of bounds. A plan may open the test server's own `wildraid/magvault` for a destructive test when the owner says so (first: 23 December 2026).
+- **Real camera cards.** Every step that ingests or reads a card uses the SD card images in `/home/ubuntu` on the test client, picked for the layout the step needs: `Panasonic-AG-CX350.img`, `Sony-FDR-AX3.img`, `Sony-FX6-ACAE-E116.img`, `Sony-FX6-PMHOME.img`, `Sony-ILCE-7M3.img`, `Sony-NEX-VG20.img`, `Sony-PXW-FS5.img`, `Sony-PXW-FS7.img`. They are opened read-only (`losetup -r`, `mount -o ro`) and never written. Made-up folders only where no image has the layout. The originals stay on the alpha server under `/wildraid/camtest`; testers do not touch them, and the owner copies over anything else needed.
+- The rules of section 10 hold as written; where a password is not needed (passwordless sudo on the test server), none is typed, and a password magvault's own popup asks for is entered only there.
+- **The Claude bot answers Magvault's password prompts itself** (owner, 25 December 2026; until then such steps waited for a sudo test of their own). The test server's `magvault` account has a random password for this, in one file on the test client that only the tester's account and root can read. That file is the one exception to "never into a file" below. From there it goes through a tmux buffer (`tmux load-buffer`, `paste-buffer`, `delete-buffer` at the end) into Magvault's popup or hidden prompt, and nowhere else. `/etc/sudoers.d/` holds no rule that lets `magvault` skip the password: a run that needs it checks this first and stops if one is there.
+- **zmags on the test server may be wiped for a full test, its system drives never** (owner, 25 December 2026). A plan that erases a drive says how the drive is proved to be a zmag's, and erases only through a script that checks it: `docs/tests/plans/full-serval-erase-drives.sh`. Resetting the test server, its sshd and the rest of its system stay with the owner.
 
 ## 10. How a hardware test is run
 
 These rules apply to every hardware test, whoever runs it (a person or a bot). The test prompt names the steps; these rules hold whether or not the prompt repeats them.
 
 **Before**
-- Write the plan in `odofad/test-evidence`, under `magvault/plans/` (PLAN.md D62). The owner says yes to that test before anything is installed.
+- Write the plan in `odofad/test-evidence`, under `magvault/plans/` (PLAN.md D62). Nothing is installed before the plan is there. The owner is told before a test that wipes a drive.
 - Back up the binaries, the config, `/etc/magvault` and the database (`sqlite3 .backup`, never a file copy of a live database) into `/home/magvault/backup-<date>-pre<commit>/`, and take a ZFS snapshot of the database dataset (`db@pre-<commit>`).
 - Build from the named commit, install, restart serve, and record the sha256 of every installed binary (and of `/proc/<serve pid>/exe`).
 - Record the starting state the test depends on (pools, drives by serial, mags and their status).
-- Keep the evidence and the scratch files in a folder of the run in the tester's home from the first step, never in `/tmp`: a restart empties it. Run one ffmpeg at a time on claude_vm (serval run aca7d76: out of memory, the first evidence lost).
+- Keep the evidence and the scratch files in a folder of the run in the tester's home from the first step, never in `/tmp`: a restart empties it. Run one ffmpeg at a time on the test client (run aca7d76: out of memory, the first evidence lost).
 - What a plan must have right: `debug` is changed in `magvault.conf` itself, with a restart of serve; an ad-hoc job needs a mag of an approved project, not a temp one; a mag is evicted only with whole copies on two different zmags.
 
 **During**
@@ -129,9 +130,9 @@ These rules apply to every hardware test, whoever runs it (a person or a bot). T
 - Pick drives by serial and WWN, never by sdX name alone; check the serial again just before anything that writes to a drive.
 - Never type a command the app is meant to run (`zpool import`, `zfs destroy`, …) unless the step says so; never touch what the prompt lists as out of bounds.
 - Passwords go into the TUI's password popup only, never into a file, a command line, the report or a capture.
-- When a script must give sudo a password (setup steps outside the TUI): keep it in one variable whose name nothing else in the script uses (`MV_SUDO_PW`, never `P` or `PW`), check it once with `sudo -k -S true` before the first real call, and stop after two failures. sudo then reads stdin, so never pipe data into that same command (`printf … | sudo -S tee -a file` writes nothing): write files with `sudo -S sh -c 'printf … >> file'` or `sudo -S install`. (Serval runs 7e19732 and 5a74744: two empty or unchanged files and four failed sudo logins came from these.)
+- When a script must give sudo a password (setup steps outside the TUI): keep it in one variable whose name nothing else in the script uses (`MV_SUDO_PW`, never `P` or `PW`), check it once with `sudo -k -S true` before the first real call, and stop after two failures. sudo then reads stdin, so never pipe data into that same command (`printf … | sudo -S tee -a file` writes nothing): write files with `sudo -S sh -c 'printf … >> file'` or `sudo -S install`. (the test server runs 7e19732 and 5a74744: two empty or unchanged files and four failed sudo logins came from these.)
 - Encoder speed: the decode route is shown by the ffmpeg arguments of each clip (`ps -o args`: `-hwaccel vaapi` is GPU decoding, `-vaapi_device` with `hwupload` is CPU decoding). Sample the card's video engines, not `gpu_busy_percent` (it counts the graphics engine only and stays near 0 during VAAPI work): `amdgpu_top --json`, or radeontop's UVD/VCE columns.
-- Pace logins that are meant to fail: one, then at least 30 seconds, and from another machine than the one that runs the test where there is one. sshd's `PerSourcePenalties` counts them by address and then refuses that machine's every login, the tester's own too (serval run 61c51dd, S03.4). Keep one SSH session open from the start to the end.
+- Pace logins that are meant to fail: one, then at least 30 seconds, and from another machine than the one that runs the test where there is one. sshd's `PerSourcePenalties` counts them by address and then refuses that machine's every login, the tester's own too (run 61c51dd, S03.4). Keep one SSH session open from the start to the end.
 - A step that compares a time with the time before a change takes that first measure before the change is made, also when somebody else makes the change.
 - Stop at the first blocking FAIL. Make no code changes. A non-blocking FAIL (display only, no risk to data) is recorded and the run goes on.
 - A slip (a command run by mistake, a file created in the wrong place) is recorded in the report with what was done about it.

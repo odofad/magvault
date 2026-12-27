@@ -120,6 +120,39 @@ pub fn proxies_of_projects(db: &Db, names: &[String]) -> Result<Vec<String>> {
     Ok(out)
 }
 
+/// A mag's folder, its shoot day and its bytes.
+pub struct MagSize {
+    pub folder: String,
+    pub day: String,
+    pub bytes: u64,
+}
+
+impl FromRow for MagSize {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        let bytes = u64::try_from(r.int("size_bytes")?).unwrap_or(0);
+        Ok(MagSize { folder: r.text("folder")?, day: r.text("shoot_day")?, bytes })
+    }
+}
+
+/// What each mag takes on a disk.
+///
+/// # Errors
+/// A database error.
+pub fn sizes(db: &Db) -> Result<Vec<MagSize>> {
+    db.query_as("SELECT folder, shoot_day, size_bytes FROM main.mags", &[])
+}
+
+/// How many mags with clips are not signed off as logged.
+///
+/// # Errors
+/// A database error.
+pub fn to_log(db: &Db) -> Result<usize> {
+    let sql = "SELECT COUNT(*) FROM main.mags m WHERE m.logging_complete = 0
+                 AND EXISTS (SELECT 1 FROM main.clips c WHERE c.mag_uuid = m.uuid)";
+    let n = db.query_one(sql, &[])?.and_then(|r| r.first().and_then(crate::db::Value::int));
+    Ok(n.and_then(|n| usize::try_from(n).ok()).unwrap_or(0))
+}
+
 impl FromRow for Person {
     fn from_row(r: &NamedRow) -> Result<Self> {
         // Who added a name, and when, stays on the server.

@@ -225,7 +225,7 @@ pub struct Choice {
     pub what: String,
     pub names: Vec<String>,
     /// Bytes, from a dry run; or why that is not known. The pool gets a little less back
-    /// (serval: 489 MB of 540 MB), so it is said with "about".
+    /// (489 MB of 540 MB), so it is said with "about".
     pub frees: Result<u64, String>,
 }
 

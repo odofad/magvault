@@ -1,7 +1,7 @@
 //! The server's Export bins browser (PLAN.md "Export bins browser";
 //! docs/mockups/export-bins.md): the exports found under `bins/`, the selected one's card
-//! and its folder on disk. No key here changes an export: `e` / `l` open it in the Library,
-//! where it is edited; `v` asks serve for a full check of its files (the admin's, D38).
+//! and its folder on disk. No key here changes an export: Enter opens its project in
+//! the Library, where mags are exported; `v` asks serve for a full check of its files (the admin's, D38).
 //!
 //! Files: this one (the state, its keys and the read), `view`.
 
@@ -35,7 +35,7 @@ pub struct Bins {
     pub pane: Pane,
     /// The selected export's folder as it is.
     pub disk: Vec<DiskLine>,
-    /// Why `e` / `l` cannot open it in the Library.
+    /// Why Enter cannot open its project in the Library.
     pub note: Option<String>,
     pub error: Option<String>,
 }
@@ -113,12 +113,8 @@ impl App {
                     Action::BinsLoad
                 })
             }
-            KeyCode::Enter => {
-                b.pane = Pane::Card;
-                None
-            }
+            KeyCode::Enter => self.edit_in_library(),
             KeyCode::Char('r') => Some(Action::BinsRefresh),
-            KeyCode::Char('e' | 'l') => self.edit_in_library(),
             KeyCode::Char('v') => self.ask_full_check(),
             _ => None,
         }
@@ -148,7 +144,7 @@ impl App {
         None
     }
 
-    /// `e` / `l`: the Library on this export's project.
+    /// Enter: the Library on this export's project.
     fn edit_in_library(&mut self) -> Option<Action> {
         let b = self.bins.selected()?;
         let (Some(_), Some(card)) = (b.export_id.as_ref(), b.card.as_ref()) else {
@@ -265,8 +261,8 @@ mod tests {
         assert_eq!(a.bins.sel, 1);
         press(&mut a, &[key(KeyCode::Down), key(KeyCode::Down)]);
         assert_eq!(a.bins.sel, 2, "the list ends");
-        press(&mut a, &[key(KeyCode::Enter)]);
-        assert_eq!(a.bins.pane, Pane::Card, "Enter opens the export");
+        press(&mut a, &[key(KeyCode::Tab)]);
+        assert_eq!(a.bins.pane, Pane::Card);
         press(&mut a, &[key(KeyCode::Tab)]);
         assert_eq!(a.bins.pane, Pane::Disk);
         press(&mut a, &[key(KeyCode::BackTab), key(KeyCode::BackTab)]);
@@ -304,10 +300,10 @@ mod tests {
     }
 
     #[test]
-    fn e_and_l_open_the_export_in_the_library_and_a_folder_without_a_card_cannot() {
-        for k in ['e', 'l'] {
+    fn enter_opens_the_project_in_the_library_and_a_folder_without_a_card_cannot() {
+        {
             let mut a = browser();
-            assert!(matches!(press(&mut a, &[ch(k)]).as_slice(), [Action::LibLoad]));
+            assert!(matches!(press(&mut a, &[key(KeyCode::Enter)]).as_slice(), [Action::LibLoad]));
             assert_eq!(a.screen, Screen::Library);
             assert_eq!(a.lib.pane(), LibPane::Mags);
             assert_eq!(a.lib.keep().project, P, "the export's project is selected");
@@ -315,12 +311,12 @@ mod tests {
         }
         let mut a = browser();
         a.bins.sel = 2;
-        assert!(press(&mut a, &[ch('e')]).is_empty());
+        assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty());
         assert_eq!(a.screen, Screen::Bins);
         assert!(a.bins.note.as_deref().unwrap().contains("no readable export card"));
         a.bins.sel = 0;
         a.bins.list[0].export_id = None;
-        assert!(press(&mut a, &[ch('l')]).is_empty());
+        assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty());
         assert!(a.bins.note.as_deref().unwrap().contains("not in the database"));
     }
 
@@ -377,7 +373,7 @@ mod tests {
         let mut a = app();
         press(&mut a, &[ch('e')]);
         load(&s.cfg, &mut a.bins);
-        assert!(matches!(press(&mut a, &[ch('l')]).as_slice(), [Action::LibLoad]));
+        assert!(matches!(press(&mut a, &[key(KeyCode::Enter)]).as_slice(), [Action::LibLoad]));
         crate::tui::server::library::load(&s.cfg, &mut a.lib);
         let l = &a.lib;
         assert_eq!(l.project().map(|p| p.name.as_str()), Some("Bamba"), "not the first project, {:?}", l.error);

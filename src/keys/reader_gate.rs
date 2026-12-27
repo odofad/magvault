@@ -193,7 +193,7 @@ impl ReaderGate {
     }
 
     /// Is what was asked for there, and open to this account? rrsync says the same in words
-    /// that sound like a fault of the server (serval, finding 10).
+    /// that sound like a fault of the server.
     fn look(t: &Transfer) -> Result<()> {
         if open(&t.root).is_err() {
             crate::bail!("{}", closed(t.part));

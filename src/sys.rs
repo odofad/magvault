@@ -133,8 +133,8 @@ pub fn flush_file_system(dir: &std::path::Path) -> std::io::Result<()> {
 }
 
 /// Let go of what memory holds of an open file, so that the next read comes from the drive.
-/// What is not written yet stays ([`flush_file_system`] first). ZFS keeps its own cache and
-/// may answer from it; it checks every block it reads or writes itself.
+/// What is not written yet stays ([`flush_file_system`] first). ZFS has a cache of its
+/// own that this does not reach: a zmag keeps no footage in it (`zmag_rules::CHECK_PROP`).
 pub fn forget_cached(f: &std::fs::File) {
     use std::os::fd::AsRawFd;
     /// The same number on every machine but s390.

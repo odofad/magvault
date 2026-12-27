@@ -17,6 +17,8 @@ pub struct PickLists {
     /// Why a list may be short here (a client: when it last synced, or that it never did);
     /// said with a refusal. Empty on the server.
     pub why_short: String,
+    /// On a client: when the older of the lists was fetched.
+    pub synced: Option<i64>,
 }
 
 impl PickLists {
@@ -29,6 +31,7 @@ impl PickLists {
             locations: crate::lists::locations(cfg)?,
             people: crate::lists::people(cfg)?,
             why_short: String::new(),
+            synced: None,
         })
     }
 }
@@ -170,6 +173,7 @@ mod tests {
             locations: vec![loc("Arusha", State::Retired), loc("Maasai-Mara", State::InUse)],
             people: vec![person("cce28b9f-0000-4000-8000-0000000000b1", "Anna Kirui")],
             why_short: String::new(),
+            synced: None,
         }
     }
 
@@ -229,7 +233,7 @@ mod tests {
     fn a_short_list_says_why_and_a_camera_needs_a_short_name() {
         let mut d = details();
         let none = Picks(Vec::new(), Default::default());
-        let empty = PickLists { locations: Vec::new(), people: Vec::new(), why_short: "never synced".into() };
+        let empty = PickLists { why_short: "never synced".into(), ..Default::default() };
         let e = choose_facts(&Args::default(), &empty, &mut d, &none).unwrap_err().into_msg();
         assert_eq!(e, "no locations on the list (never synced): a producer or the admin adds them on the server");
         d.cam.short_name = "sony-pxw-fs5-long".into();

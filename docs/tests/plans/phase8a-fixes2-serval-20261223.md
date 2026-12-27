@@ -1,11 +1,11 @@
-# Test plan: the Phase 8a fixes retest's fixes on serval
+# Test plan: the Phase 8a fixes retest's fixes on the test server
 
 A short retest of the 7 findings of `docs/tests/phase8a-fixes-serval-9bb3276-20261222.md`
 (on its branch), fixed in `89ffc47` (findings 1–3), `76b79b1` (4, 5, 7) and `0e1e9c9` (6,
 schema 12).
 
-- **Server:** serval (`ssh serval`). **Client:** claude_vm. Read `/home/ubuntu/MAGVAULT_SERVAL_BRIEF.md` on claude_vm first.
-- **Tester:** a Claude bot on claude_vm that runs and checks every step itself.
+- **Server:** The test server (`ssh <test-server>`). **Client:** The test client. Read `the test server's brief` on the test client first.
+- **Tester:** a Claude bot on the test client that runs and checks every step itself.
 - **Commit under test:** the head of `main` (record it; it must include `0e1e9c9`). **Before:** `9bb3276`.
 - **Report:** `docs/tests/phase8a-fixes2-serval-<commit>-<YYYYMMDD>.md`, captures in `docs/tests/assets/<same name>/` (testing guidelines §10, §11), committed to its own branch, `claude/phase8a-fixes2-serval-<commit>-<YYYYMMDD>`, not to `main`.
 - **Rules:** every rule in `docs/testing-guidelines.md` §9–§11. No commits to `main` while the test is open.
@@ -35,7 +35,7 @@ folder and two files (a media file and `exportcard.txt`). Note which files are 0
 now (the last build's `rX`). `ls -l /etc/sudoers.d/`, dmesg's SATA and amdgpu lines.
 
 ### G01 Build, install, schema 12
-Build; install `magvault` and `magvault-helper` on serval and `magvault` on claude_vm, the
+Build; install `magvault` and `magvault-helper` on the test server and `magvault` on the test client, the
 same build on both. Restart serve. Record the sha256s (and `/proc/<serve pid>/exe`). The log
 has `database upgraded: schema 11 → 12` once and `export worker started: 0 mag(s) waiting`.
 `magvault exports` lists the same exports and states as in G00.
@@ -55,15 +55,15 @@ Export bins at 120x36 and 150x42, P5-close selected: the line `an old clip-list 
 3. `exportcard.txt.backup` of P8a-Fix after step 2 names the mag `checking`.
 
 ### G05 A second TUI sees the export (finding 4)
-Two server TUIs as `magvault` in tmux, both on the Library on ServalTest, the same warm mag
+Two server TUIs as `magvault` in tmux, both on the Library on TestProject, the same warm mag
 selected (one on no export yet). In the first, `e`, `P8a-Two`. In the second, touch no key:
 within about 10 s of each change its Details shows `P8a-Two` and its state, through to
 `done`. Capture both panes.
 
 ### G06 A mag's projects (finding 5)
-FS7 Mag07, `c` into Unassigned, `y`. Details: `projects  ServalTest (Mag07)`, then
-`Unassigned (…)`. `magvault mags show <FS7 Mag07>`: `projects ServalTest (…), Unassigned (…)`,
-in that order. In Unassigned, `u`, `y`: back to ServalTest only.
+FS7 Mag07, `c` into Unassigned, `y`. Details: `projects  TestProject (Mag07)`, then
+`Unassigned (…)`. `magvault mags show <FS7 Mag07>`: `projects TestProject (…), Unassigned (…)`,
+in that order. In Unassigned, `u`, `y`: back to TestProject only.
 
 ### G07 A search that finds nothing (finding 7)
 `/`, a word nothing has, Enter: `no match for every word`; Details says `no mag selected`;
@@ -71,6 +71,6 @@ Clips is empty. Esc: the project's mags, Clips and Details as before the search.
 
 ### G08 End state
 1. Recorded as in G00. zmag-02 imported, ONLINE, mounted, auto-backup off, no snapshot added.
-2. P8a-Fix and P8a-Two stay; FS7 Mag07 is in ServalTest only, as Mag07.
+2. P8a-Fix and P8a-Two stay; FS7 Mag07 is in TestProject only, as Mag07.
 3. dmesg: no new SATA or amdgpu errors since G00. No ERROR in the log but those a step expected.
 4. Write the report (§10): status line, rules kept, a PASS / FAIL / SKIPPED table per step, evidence, the screen review (§11), numbered findings with a suggested fix, sha256s, the backup location. Search the report and every capture for secrets and `PRIVATE KEY` before committing, and say so.

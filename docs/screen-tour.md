@@ -14,7 +14,7 @@ Colour matters (PNG too): **[c]**.
 | Project manager | `projects` | list; new project form; edit form with an invalid field **[c]**; merge a temp project popup; discard changes? popup; confirm popup |
 | Encoder | `encoder` | queue with a job running and one waiting; new job popup (each step); a failed job **[c]** |
 | Logging | `logging` | mags list; a mag's clips; a clip's log fields being edited; a refusal **[c]** |
-| Library | `library` | Unassigned, open and closed projects; a project's mags (frame rates, logged count) with the Details pane; a hot & cold mag **[c]**; `e` name popup offering the mag's name, with the project's exports listed; `E` offering the project's name; a name refused (another project's export) **[c]**; a producer's `e` refused **[c]**; `/` words being typed; search results (mags with project and matching clips); a search that finds nothing; `m` project popup (filtered); its question; `u` question; a move refused (closed project) **[c]**; the Details pane after an export (the mag's exports with their copy state) |
+| Library | `library` | Unassigned, open and closed projects; a project's mags (frame rates, logged count) with the Details pane; a warm & cold mag **[c]**; `e` name popup offering the mag's name, with the project's exports listed; `E` offering the project's name; a name refused (another project's export) **[c]**; a producer's `e` refused **[c]**; `/` words being typed; search results (mags with project and matching clips); a search that finds nothing; `m` project popup (filtered); its question; `u` question; a move refused (closed project) **[c]**; the Details pane after an export (the mag's exports with their copy state) |
 | Export bins | `bins` | list of exports; one export's clips; empty |
 | Settings | `settings` | as admin; as a producer: refused with a notice (Settings are the admin's); a value refused **[c]** |
 | Logs | `logs` | today's log following; a WARN and an ERROR line **[c]**; filtered |
@@ -23,12 +23,12 @@ Colour matters (PNG too): **[c]**.
 | Zmag snapshots | `zmag-snaps` | list; hold / release; confirm destroy popup; a held snapshot refused for destroy **[c]** |
 | Zmag pool health | `zmag-health` | ONLINE pool **[c]**; DEGRADED pool with a drive FAULTED and the `[!] replace` line **[c]**; multipath drive with both paths up; a path down (amber row and `[!]` line) **[c]**; SMART panel after `m` (ATA, SAS); replace popup with nothing chosen; replace popup with a drive chosen; a drive SMART failing in the replace popup (red, skipped) **[c]**; "not listed" line in the replace popup, whole **[c]**; helper refusal of a failing drive (notice popup) |
 | Zmag new | `zmag-create` | raw drive list with serials; a dual-ported drive (one row, paths note); mixed sizes note; four marked with the confirm pane; a drive SMART failing (red, Space refused) **[c]**; "not listed" line, whole **[c]**; password popup |
-| Zmag recycle bin | `zmag-bin` | empty; mags hot & cold with one marked; clear popup (`yes` typed); cleared mags waiting to be deleted with the size in the total **[c]**; after the delete (status names each mag) |
+| Zmag recycle bin | `zmag-bin` | empty; mags warm & cold with one marked; clear popup (`yes` typed); cleared mags waiting to be deleted with the size in the total **[c]**; after the delete (status names each mag) |
 | Profile Editor | `profiles` | camera profile open; encoder profile with the locked rows; a value being typed; a blocked save (✖ check wrapped, "Save blocked until valid.") **[c]**; an encoder profile in use (⚠ lines) **[c]**; new id popup; duplicate popup; delete popup with the in-use warning; "Discard changes?" popup; as a producer (refused notice) |
 | sudo popup | `sudo` | password being typed (dots only); wrong password refusal **[c]** |
 | About | `about` | F1 help with the `F2 About Magvault` line; the About popup (rhino, version and commit, licence, crates by licence, tools) (D44) |
 
-## Client TUI (`magvault-client` on rafiki)
+## Client TUI (`magvault-client` on the field client)
 
 | Screen | Short name | States |
 |---|---|---|

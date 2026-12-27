@@ -345,7 +345,7 @@ mod tests {
         assert!(as_("key:dit-b", &go).unwrap().0.ends_with("is free for another logger"));
         assert!(as_("key:dit-b", &go).unwrap().0.starts_with("nobody is logging "));
         as_("key:dit-a", &value(Value::Rating(Some(1)))).unwrap();
-        as_("wium", &req(RequestAction::LogComplete)).unwrap();
+        as_("anna", &req(RequestAction::LogComplete)).unwrap();
         as_("key:dit-b", &value(Value::Rating(Some(2)))).unwrap();
         let _ = std::fs::remove_dir_all(&s.root);
     }

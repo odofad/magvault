@@ -156,7 +156,7 @@ The command files are small and tidy. Most render through pure `*_lines()` funct
 
 - `zmag::tool` finds `zpool` and `zfs` only in fixed system folders (`src/zmag/mod.rs:114-120`). Test doubles on `PATH` cannot stand in for them, as they do for rsync, ffmpeg and lsblk.
 - The golden records `WARNING: pools not read: zpool not found` in 11 places (`tests/contract/golden/transcript.txt:1887, 1962, 1970, …`).
-- On a machine with zfsutils (serval, elever), the contract differs from the golden or records real pools. That contradicts the header of `run.sh`: "Deterministic on any machine".
+- On a machine with zfsutils (the test server, the alpha server), the contract differs from the golden or records real pools. That contradicts the header of `run.sh`: "Deterministic on any machine".
 - The warning is printed even for pure argument errors (`zmags smart sda1`). Every zmags command loads all data before checking its arguments (`cli/zmags_root.rs:51`, `cli/zmags.rs:30`).
 - `normalize.py:24-26` has short-ID rules tied to particular commands. Any new output that prints a job ID needs a new rule.
 - **Fix:**

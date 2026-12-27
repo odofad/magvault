@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::tui::logging::Place;
+use crate::tui::widgets::dim;
 
 pub(super) fn help_panel(screen: Screen) -> Panel {
     if screen == Screen::Logging {
@@ -44,30 +45,33 @@ fn settings_help() -> Vec<String> {
         "  settings: those are the server admin's.".to_string(),
         "  ↑↓ setting · Enter edit (Enter keeps it, Esc puts it back) · Ctrl+S save".to_string(),
         "  r read again · Esc dashboard (both ask if something is unsaved)".to_string(),
-        "  A save is used from the next start of magvault (ui, ingest, sync).".to_string(),
+        "  A save is in use at once, or as soon as a step that runs has ended.".to_string(),
     ]
 }
 
 /// Ingest's help: the panes, the keys, and the field-shoot SOP (PLAN.md D37).
 fn ingest_help() -> Vec<String> {
     vec![
-        "  1 Detected  pick a card (dot: red not dumped, yellow dumped but not yet safe,".to_string(),
-        "              green two copies and on the server)".to_string(),
-        "  2 Card      shoot date and clip times, clips, size, frame rate, resolution".to_string(),
-        "  3 Project   Enter picks; n new temp project (T): name and frame rate".to_string(),
-        "              required, resolution, GOP and notes optional. e edits, Del deletes".to_string(),
-        "              a local temp with no mags (asks first); once a mag is assigned it is".to_string(),
-        "              locked and the producer changes it on the server. Real projects".to_string(),
-        "              are made in the Project manager. A card that does not meet the".to_string(),
-        "              requirements is a warning, not a stop; it is logged to the project.".to_string(),
-        "  4 Details   camera, format, gamma, gamut, shoot day, notes; location, operator".to_string(),
-        "              (an operator not on the list: leave it not set and say who in Notes)".to_string(),
-        "  5 Targets   local staging, server, field set (Enter / space toggles)".to_string(),
+        "  Detected  one new card is picked and read by itself; of more, Enter picks".to_string(),
+        "            Format a card only when its dot is green, \"safe to format\": its mag is".to_string(),
+        "            on both field drives or on the server. Red: not dumped. Yellow: keep it".to_string(),
+        "  Card      shoot date and clip times, clips, size, frame rate, resolution".to_string(),
+        "  Project   Enter picks; n new temp project (T): name and frame rate".to_string(),
+        "            required, resolution, GOP and notes optional. e edits, x deletes".to_string(),
+        "            a local temp with no mags (asks first); once a mag is assigned it is".to_string(),
+        "            locked and the producer changes it on the server. Real projects".to_string(),
+        "            are made in the Project manager. A card that does not meet the".to_string(),
+        "            requirements is a warning, not a stop; it is logged to the project.".to_string(),
+        "  Details   camera, shoot day, notes, location, operator (one not on the list:".to_string(),
+        "            leave it not set and say who in Notes). Format, gamma and gamut are".to_string(),
+        "            asked only when the card and the camera do not say".to_string(),
+        "  Targets   the mag goes to everything that is there (→). Enter takes another".to_string(),
+        "            field set, or prepares a drive (o); c cleans a synced set".to_string(),
         "".to_string(),
-        "  p pull   o Prepare a USB drive   c Clean a synced set   y sync   r rescan   l log".to_string(),
-        "  While pulling: x aborts (nothing is committed).".to_string(),
-        "  Staging is cleaned once two backups exist (server + field set); never".to_string(),
-        "  when it is the only copy. A card with several cameras asks before Pull.".to_string(),
+        "  p pull   n new project   r read again   l log   y send waiting mags now".to_string(),
+        "  While pulling: x aborts (nothing is committed). Waiting mags go to the".to_string(),
+        "  server by themselves; a pull comes first. Staging is cleaned once two".to_string(),
+        "  backups exist (server + field set), never when it is the only copy.".to_string(),
         "  Before a shoot: docs/sop/field-shoot.md (the locations and people lists".to_string(),
         "  synced today; the folder name is fixed for good).".to_string(),
     ]
@@ -88,7 +92,9 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
             "Help · Dashboard",
             vec![
                 "  i Ingest   j Job card   g Logging   h Server dashboard   s Settings".to_string(),
-                "  y sync pending mags with the server   r refresh".to_string(),
+                "  l what happened here   r read again   c empty the field drives (when it is offered)".to_string(),
+                "  Mags that wait are sent by themselves.".to_string(),
+                "  \"Ready for the field\": check it before leaving; every line must have its tick.".to_string(),
                 "  The Server dashboard comes in a later phase.".to_string(),
             ],
         ),
@@ -102,7 +108,7 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
                 "".to_string(),
                 "  Read-only for normal keys. A producer key may change it on an open project".to_string(),
                 "  (e; frame rate required): the server applies it and logs it with this key.".to_string(),
-                "  A local temp (T) is changed in Ingest (3 Project, e). r refreshes.".to_string(),
+                "  A local temp (T) is changed in Ingest (Project, e). r refreshes.".to_string(),
             ],
         ),
         Screen::Settings => ("Help · Settings", settings_help()),
@@ -122,7 +128,7 @@ mod tests {
     fn every_screen_has_its_help_and_the_shared_keys() {
         for (screen, want) in [
             (Screen::Dashboard, "j Job card"),
-            (Screen::Ingest, "5 Targets"),
+            (Screen::Ingest, "Targets"),
             (Screen::JobCard, "producer key"),
             (Screen::Settings, "No server paths"),
         ] {

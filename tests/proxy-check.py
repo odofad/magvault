@@ -4,8 +4,8 @@
     tests/proxy-check.py [--type 320p|hq] [--source SOURCE] FILE...
 
 The sheet is docs/proxy-spec.md in odofad/MagPlay, and this is its tests/proxy-check.py of
-24 December 2026 (57d8a45) with one thing added: with `--source` (the camera's file) the
-proxy's shape, channels and timecode are compared with it (rules S1 to S3). A proxy that is
+24 December 2026 (57d8a45), with V1 as of 26 December (7d0ce57) and one thing added: with
+`--source` (the camera's file) the proxy's shape, channels and timecode are compared with it (rules S1 to S3). A proxy that is
 squeezed has square pixels too, so the proxy alone does not show it.
 
 One line per rule and file: `ok` or `FAIL`, the rule's number first, then why. Exit 1 when
@@ -82,7 +82,9 @@ def check(path, kind):
         yield "V1", codec == "h264" and pix == "yuv420p", f"{codec} {pix}"
         yield "V2", v.get("height") == 320, f"{v.get('width')}x{v.get('height')}"
     else:
-        yield "V1", codec == "hevc" and pix in ("yuv420p", "yuv420p10le"), f"{codec} {pix}"
+        # HEVC or H.264, as was chosen for the project (PLAN.md D64).
+        good = (("h264", "yuv420p"), ("hevc", "yuv420p"), ("hevc", "yuv420p10le"))
+        yield "V1", (codec, pix) in good, f"{codec} {pix}"
         yield "V2", True, f"{v.get('width')}x{v.get('height')} (hq: the source's)"
     w, h = v.get("width", 1), v.get("height", 1)
     sar = v.get("sample_aspect_ratio", "1:1")

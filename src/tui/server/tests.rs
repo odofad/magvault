@@ -74,17 +74,6 @@ pub(super) fn admin() -> App {
         ],
         backend: "CPU · default-320p (GPU not usable: /dev/dri/renderD128: No such file or directory)".into(),
         defaults: vec!["320p CPU  default-320p".into(), "320p GPU  default-320p-gpu".into()],
-        profiles: vec![
-            ("default-320p".into(), "proxy".into(), "libx264 · 320p · crf 23 · mp4".into()),
-            ("prores-lt".into(), "delivery".into(), "prores_ks · mov".into()),
-        ],
-        mags: vec![super::app::JobMag {
-            id: "m1".into(),
-            folder: "2026-12-02_A001".into(),
-            name: "2026_12_02_ACME_FS5_Mag01".into(),
-            project: "ACME".into(),
-            clips: 3,
-        }],
         serve: Some(crate::gate::ServeState::Alive),
         ..Default::default()
     });
@@ -112,44 +101,12 @@ fn encoder_queue_and_actions() {
     ] {
         assert!(s.contains(want), "encoder misses {want:?}\n{s}");
     }
-    // Retry is refused on a running job; priority goes up on it.
     assert_eq!(press(&mut a, &[ch('r')]), [Action::Refresh], "r refreshes, as on every screen");
-    press(&mut a, &[ch('R')]);
-    assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("retry is for a failed or cancelled job")));
-    press(&mut a, &[key(KeyCode::Esc)]);
-    let acts = press(&mut a, &[ch('+')]);
-    let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
-    assert_eq!((r[0].action.as_str(), r[0].encoder().unwrap().priority), ("job-priority", Some(1)));
-    // Cancel the waiting job: confirm first.
-    press(&mut a, &[key(KeyCode::Down), ch('c')]);
-    assert!(matches!(&a.popup, Some(Popup::Confirm { .. })));
-    let acts = press(&mut a, &[ch('y')]);
-    let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
-    assert_eq!(
-        (r[0].action.as_str(), r[0].encoder().unwrap().job.as_str()),
-        ("job-cancel", a.data.jobs[1].id.as_str())
-    );
-    // Retry the failed one; re-queue the done one.
-    a.requests = Default::default();
-    assert!(press(&mut a, &[key(KeyCode::Down), ch('R')]).is_empty(), "retry asks first");
-    assert!(matches!(&a.popup, Some(Popup::Confirm { text, .. }) if text[0].starts_with("Retry ")));
-    let acts = press(&mut a, &[ch('y')]);
-    assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::JobRetry));
-    a.requests = Default::default();
-    press(&mut a, &[key(KeyCode::Down), ch('u')]);
-    assert!(
-        matches!(&a.popup, Some(Popup::Confirm { text, .. }) if text[1].contains("All 4 clip(s) are encoded again"))
-    );
+    press(&mut a, &[key(KeyCode::Enter)]);
+    assert!(matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("only a failed job is tried again")));
     press(&mut a, &[key(KeyCode::Esc)]);
     let acts = press(&mut a, &[ch('p')]);
     assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::EncoderPause));
-    a.requests = Default::default();
-    let acts = press(&mut a, &[ch('e')]);
-    assert!(
-        matches!(acts.as_slice(), [Action::Profiles(super::profiles::ProfAct::Load)]),
-        "e opens the encoder profiles"
-    );
-    assert_eq!(a.screen, Screen::Profiles);
 }
 
 const SCREENS: [Screen; 11] = [
@@ -185,6 +142,22 @@ fn no_screen_gives_a_shared_key_another_meaning() {
             let before = screen(&a, 150, 42);
             assert!(press(&mut a, &[ch(c)]).is_empty(), "{c} on {s:?}");
             assert_eq!(screen(&a, 150, 42), before, "{c} on {s:?}");
+        }
+    }
+}
+
+/// The Dashboard's letters are the modules' own, and Logging keeps its own (D60).
+#[test]
+fn every_keys_line_is_in_the_table_of_letters() {
+    use crate::tui::testing::unlisted_letters;
+    for s in SCREENS.into_iter().filter(|s| !matches!(s, Screen::Dashboard | Screen::Logging)) {
+        let mut a = admin();
+        a.screen = s;
+        for (w, h) in [(150, 42), (120, 36)] {
+            let shot = screen(&a, w, h);
+            let keys = shot.lines().nth(usize::from(h) - 2).unwrap();
+            assert!(keys.contains("   "), "{s:?} {w}x{h}: {keys}");
+            assert_eq!(unlisted_letters(keys), Vec::<String>::new(), "{s:?} {w}x{h}");
         }
     }
 }
@@ -253,21 +226,10 @@ fn one_module_table_gives_the_menu_the_letters_the_keys_line_and_the_admin_rule(
     assert!(!letters.contains(&'f'), "the snapshots");
     let mut p = app();
     assert_eq!(p.menu().len(), 5, "the producer's own five");
-    // The keys lines, word for word as they were when written by hand.
     use super::view::dashboard_keys;
-    assert_eq!(
-        dashboard_keys(&p, 150),
-        " m Project manager · g Logging · l Library · e Export bins · v Logs · r refresh · d details · F1 help · q quit"
-    );
+    assert_eq!(dashboard_keys(&p), " Enter Project manager · ↑↓ move · F1 all keys · q quit");
     let mut a = admin();
-    // The admin's ten modules do not fit at 150: the shared keys only, F1 and q kept.
-    let k = dashboard_keys(&a, 150);
-    assert_eq!(
-        k,
-        " ↑↓ Enter open · a module's letter opens it · f snapshots · r refresh · d details · F1 help · q quit"
-    );
-    assert_eq!(dashboard_keys(&a, 200).matches(" · ").count(), 14, "all of it where it fits");
-    assert_eq!(dashboard_keys(&p, 100), k.replace("f snapshots · ", ""), "the producer's too, below 107");
+    assert!(dashboard_keys(&a).contains(" · f snapshots · "), "{}", dashboard_keys(&a));
     for m in MODULES.iter() {
         // Every admin module is refused to the producer with the table's words.
         if !m.admin_only.is_empty() {

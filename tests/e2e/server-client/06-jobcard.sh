@@ -47,7 +47,7 @@ grep -q "WARN   client    dit-b  Job card by client key dit-b refused: the key d
 pass "producer key: changes an open project's requirements (frame rate required, values kept), logged with the key label on both sides; never creates a project"
 
 cat > "$W/jc.script" <<'TUI'
-wait 1 Modules
+wait Modules
 send j
 wait Job card
 wait This key: producer
@@ -61,7 +61,7 @@ send \r
 wait Spare now requires 30 fps · HD
 send \e
 send \e
-wait 1 Modules
+wait Modules
 send q
 exit 0
 TUI
@@ -85,7 +85,7 @@ grep -q "^Mara  *retired " <<<"$sl" && [ "$(tail -1 <<<"$sl")" = "2 in use, 1 re
 grep -q "INFO   lists     location-add by [a-z_][a-z0-9_-]*: location Ngorongoro-Crater added$" "$SRV"/logs/*.log || fail "location add not in the server log"
 wait_for 10 grep -q "Ngorongoro-Crater | in use" "$SRV/event_folder/answers/locations.txt" || true
 cl=$(mc locations) || fail "client locations"
-grep -qx "Ngorongoro-Crater" <<<"$cl" && ! grep -qx "Mara" <<<"$cl" && grep -q "^2 location(s), synced [0-3][0-9]/[01][0-9]/20[0-9][0-9] " <<<"$cl" || { echo "$cl"; fail "client locations list"; }
+grep -qx "Ngorongoro-Crater" <<<"$cl" && ! grep -qx "Mara" <<<"$cl" && grep -qE "^2 location\(s\), synced [0-9]{1,2} [A-Z][a-z][a-z] 20[0-9][0-9] " <<<"$cl" || { echo "$cl"; fail "client locations list"; }
 expect_fail "a client does not change the list" "added and retired on the server" mc locations add Serengeti
 pass "locations: add, retire, refusals, the server log and the client's synced copy"
 
@@ -100,7 +100,7 @@ expect_fail "correct names someone on the list" "is not on the people list" ms p
 grep -q "INFO   lists     person-rename by [a-z_][a-z0-9_-]*: person John Smith is now John Smyth$" "$SRV"/logs/*.log || fail "rename not in the server log"
 wait_for 10 grep -q "| John Smyth |" "$SRV/event_folder/answers/people.txt" || true
 cp=$(mc people) || fail "client people"
-[ "$(head -1 <<<"$cp")" = "John Smyth" ] && grep -q "^1 people, synced [0-3][0-9]/[01][0-9]/20[0-9][0-9] " <<<"$cp" || { echo "$cp"; fail "client people list"; }
+[ "$(head -1 <<<"$cp")" = "John Smyth" ] && grep -qE "^1 people, synced [0-9]{1,2} [A-Z][a-z][a-z] 20[0-9][0-9] " <<<"$cp" || { echo "$cp"; fail "client people list"; }
 expect_fail "a client does not change the people list" "people are added and corrected on the server" mc people add Ann
 pass "people: add, correct by name with the id kept, refusals, the server log and the client's synced copy"
 

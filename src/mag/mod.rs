@@ -4,11 +4,12 @@
 
 pub mod names;
 pub mod rerate;
+pub mod shown;
 pub mod store;
 
 use std::path::Path;
 
-/// Is the folder of a mag still in the mags root (a cold mag that is "hot & cold")?
+/// Is the folder of a mag still in the mags root (a cold mag that is "warm & cold")?
 ///
 /// # Errors
 /// The folder cannot be looked at (not a missing one): "no" would hide a missing

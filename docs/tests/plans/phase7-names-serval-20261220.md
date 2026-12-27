@@ -1,10 +1,10 @@
-# Test plan: Phase 7 steps 2–6 on serval (names, projects, mag cards, 320p, Project manager)
+# Test plan: Phase 7 steps 2–6 on the test server (names, projects, mag cards, 320p, Project manager)
 
 The hardware test of Phase 7 so far: many-to-many projects and Unassigned (schema 7–9), mag numbers and display names on every screen, `magvault-magcard/2`, `magvault-assignments/2` and the client pull-back, a 320p job for every committed mag (D5), and the Project manager's right pane and `z` (D6). None of it has run on real hardware yet.
 
 It runs **before** step 7 on purpose: step 7 changes the mag folder name and ends with the test mags wiped (PLAN.md D37). The upgrade of existing mags and cards can only be tested on today's test mags.
 
-- **Server:** serval (192.168.103.251). **Client:** the magvault-client VM on dora, driven by the runner.
+- **Server:** The test server (<address>). **Client:** the magvault-client VM on test machine A, driven by the runner.
 - **Commit under test:** the head of `main` when the run starts (code as at b0a65ae). Record it.
 - **Baseline:** `docs/tests/phase5-serval-caa16e6-20261219.md`.
 - **Report:** `docs/tests/phase7-names-serval-<commit>-<YYYYMMDD>.md`, with captures in `docs/tests/assets/phase7-names-serval-<commit>-<YYYYMMDD>/` (testing guidelines §10, §11).
@@ -30,7 +30,7 @@ Do not touch any of these:
 - sshd configuration, `~magvaultclient/.ssh/authorized_keys`, WireGuard
 - `/etc/multipath.conf`; do not flush mpatha
 - sdm, sdo, and the failing Seagate Z1Z91EMK (mpathb): never written to
-- elever, dora's host and every production host. The runner works on serval and the dora VM only.
+- The alpha server, test machine A's host and every production host. The runner works on the test server and test machine A VM only.
 
 Other limits:
 - No `zpool import`, `zpool export`, `zfs destroy`, `zfs rollback` or `zfs receive -F` by hand. A zmag is imported or ejected through the Zmag manager. The only `zfs` command typed is P00's snapshot.
@@ -56,11 +56,11 @@ With the old build still running, record:
 - one mag card's text (pick a mag of a real project) and one of a temp mag, if there is one.
 
 ### P02 Build and install
-1. Build the commit. Install `magvault` and `magvault-helper` on serval and `magvault` in the client VM. Restart serve.
+1. Build the commit. Install `magvault` and `magvault-helper` on the test server and `magvault` in the client VM. Restart serve.
 2. Record the sha256s: both binaries, `/proc/<serve pid>/exe` and the VM's binary.
 3. Pause the encoder queue (`magvault encoder pause`) so P08's job counts stay put. Resume it in P09.
 
-### P03 The upgrade on serval
+### P03 The upgrade on the test server
 serve migrated the database when it started. Check:
 1. `schema_version` is 9.
 2. `PRAGMA foreign_key_check` is empty and `PRAGMA integrity_check` says `ok`.
@@ -76,7 +76,7 @@ D3 asks for the migration twice on copies, with the same numbers both times.
 2. Run `magvault --config <dir> reconcile --all` once in each (it migrates the database before it reads; it will report every mag folder as missing, which is expected).
 3. Compare `select mag_id, project_id, mag_number from mag_projects order by 1, 2` between mig-a, mig-b and the live database: all three must be the same.
 4. Delete the two scratch folders.
-5. If Wium hands over a copy of elever's database, run steps 1–4 on it too and record the counts. Otherwise SKIPPED (it is still owed for D3).
+5. If the owner hands over a copy of the alpha server's database, run steps 1–4 on it too and record the counts. Otherwise SKIPPED (it is still owed for D3).
 
 ### P05 Old cards become /2
 1. `magvault reconcile --all`. Every online mag whose card was `/1` is rewritten (`format`, `projects`), and its old card is kept as `.magvault/magcard.<stamp>.backup`.
@@ -104,15 +104,15 @@ serve's answers and log lines still name folders: that is expected (a later step
 In the client VM:
 1. `magvault mags --project <a real project>` through the gate lists mags by name.
 2. Ingest a small test card into that real project (`--no-sync`). The staged card in local staging has `format: magvault-magcard/2` and a `# projects` line with an **empty** number and a name ending in `_MagNew`.
-3. `magvault sync`. On serval the mag is committed. Its server card has the next number in that project and the name ends in `_MagNN`. A 320p job is queued (paused queue). At the end of the same sync (it fetches the assignments after the upload), the staged card gets the same number and name as the server's. The client log has `Mag <folder>: magcard now names it <name> (local staging; previous card backed up)`. The sync output does **not** list the mag as `assigned`. (Corrected after the run at 80f08bb: the plan had this in the second sync.)
+3. `magvault sync`. On the test server the mag is committed. Its server card has the next number in that project and the name ends in `_MagNN`. A 320p job is queued (paused queue). At the end of the same sync (it fetches the assignments after the upload), the staged card gets the same number and name as the server's. The client log has `Mag <folder>: magcard now names it <name> (local staging; previous card backed up)`. The sync output does **not** list the mag as `assigned`. (Corrected after the run at 80f08bb: the plan had this in the second sync.)
 4. `magvault sync` again: no card is rewritten.
 5. `magvault sync` a third time: still none.
 6. `cat <config>/assignments.cache` starts with `format: magvault-assignments/2`, and the new mag's line has its number.
 
 ### P08 A temp mag gets its 320p job at commit
 1. In the VM, ingest a test card into a **new** temp project (`--project P7-Temp --require-fps <the card's rate>`), then `magvault sync`.
-2. On serval: the temp mag has one 320p job, queued, and its clips' proxy status is `pending` (D5). Before Phase 7 a temp mag had none.
-3. `magvault ingest` on serval into a temp project prints `proxy   320p job queued`. The ingest summary shows the 320p line for the temp project, not "proxy none".
+2. On the test server: the temp mag has one 320p job, queued, and its clips' proxy status is `pending` (D5). Before Phase 7 a temp mag had none.
+3. `magvault ingest` on the test server into a temp project prints `proxy   320p job queued`. The ingest summary shows the 320p line for the temp project, not "proxy none".
 
 ### P09 Merge and approve queue nothing new
 1. In the Project manager (as `magvault`), merge P7-Temp into a real project. The confirm popup says the mags move and their cards are rewritten; it does not say jobs are queued. serve's answer is `P7-Temp (T) merged into <project>: 1 mag(s)`, with no `320p job(s) queued` part. The mag still has exactly one 320p job.

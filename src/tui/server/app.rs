@@ -40,30 +40,14 @@ impl Screen {
     }
 }
 
-/// A mag the new ad-hoc job can be made of: an online mag with clips, of a real project.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct JobMag {
-    pub id: String,
-    /// Its folder, which the request names and the output goes under.
-    pub folder: String,
-    /// Its display name (PLAN.md D2), as the list shows it.
-    pub name: String,
-    /// Its project's label.
-    pub project: String,
-    pub clips: i64,
-}
-
 /// A mag in the Project manager's right pane (PLAN.md D6), read only.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ProjectMagRow {
     pub id: String,
     /// Its display name in that project (D2).
     pub name: String,
-    /// The camera part of its name (`FX6`, `Mixed`, `Unknown`).
-    pub camera: String,
     /// `25 fps`, `25/50 fps`, or empty for a mag without clips.
     pub fps: String,
-    pub shoot_date: String,
     pub logged: i64,
     pub clips: i64,
     /// Not on the server's disk: `cold`, `pulling`; empty when online.
@@ -75,16 +59,11 @@ pub struct ProjectMagRow {
 pub struct Data {
     /// Encoder queue: running, waiting, failed, last done.
     pub jobs: Vec<crate::encoder::queue::Job>,
-    /// What `U` would queue again.
-    pub every_320p: crate::encoder::queue::Every320p,
     pub paused: bool,
     /// "GPU · default-320p-gpu · /dev/dri/renderD128", or CPU and why.
     pub backend: String,
-    /// Encoder profiles (id, type, summary) and the active defaults.
-    pub profiles: Vec<(String, String, String)>,
+    /// The profiles the 320p proxies are made with, as the Encoder shows them.
     pub defaults: Vec<String>,
-    /// Online mags with clips, for a new ad-hoc job.
-    pub mags: Vec<JobMag>,
     pub projects: Vec<Project>,
     /// Each project's mags (id → rows, by number), for the details pane.
     pub project_mags: std::collections::BTreeMap<String, Vec<ProjectMagRow>>,
@@ -173,12 +152,8 @@ pub enum Popup {
     Help,
     /// The About page (from the help: `a`).
     About,
-    /// New ad-hoc job: 0 mag, 1 files, 2 profile.
-    NewJob(NewJob),
     /// Esc on a changed project form: `y` drops the changes, any other key goes back to it.
     Discard(Form),
-    /// Project manager `z`: send the project to a mounted zmag (PLAN.md D6).
-    ToZmag(super::project_manager::tozmag::ToZmag),
     /// The locations and people lists (`l` in the Project manager, Ctrl+L in Settings).
     Lists(super::lists::Lists),
     /// Settings `a`: the programs with read access (PLAN.md D36).
@@ -188,26 +163,9 @@ pub enum Popup {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct NewJob {
-    pub step: usize,
-    pub msel: usize,
-    /// The chosen mag's clips (relative paths) and which are picked; `whole` = all.
-    pub clips: Vec<String>,
-    pub picked: Vec<bool>,
-    pub whole: bool,
-    /// 0 = the "whole mag" row, then one row per clip.
-    pub csel: usize,
-    pub psel: usize,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub enum Action {
     Quit,
     Refresh,
-    /// Read the clips of a mag (id) for the new-job screen.
-    LoadClips(String),
-    /// Project manager `z`: read the zmags for this project (id).
-    PmZmags(String),
     /// Send these requests to serve (in order) and wait for the answers.
     Submit(Vec<Request>),
     /// Library: read the lists and the export again.
@@ -253,8 +211,7 @@ pub struct App {
     pub show_tech: bool,
     /// Encoder: the selected job.
     pub jsel: usize,
-    /// Encoder: the selection follows the running job until ↑↓ moves it (serval retest
-    /// 5a74744, finding 5).
+    /// Encoder: the selection follows the running job until ↑↓ moves it.
     pub jfollow: bool,
     /// The Logging screen.
     pub log: crate::tui::logging::Logbook,
@@ -448,17 +405,6 @@ impl App {
     pub fn selected_job(&self) -> Option<&crate::encoder::queue::Job> {
         self.data.jobs.get(self.jsel)
     }
-
-    /// The clips of the mag chosen in the new-job screen arrived.
-    pub fn set_clips(&mut self, clips: Vec<String>) {
-        if let Some(Popup::NewJob(nj)) = &mut self.popup {
-            nj.picked = vec![true; clips.len()];
-            nj.clips = clips;
-            nj.whole = true;
-            nj.csel = 0;
-            nj.step = 1;
-        }
-    }
 }
 
 /// What two joined answers may take on the status line, which is cut at the screen's width
@@ -570,32 +516,18 @@ mod tests {
 
     #[test]
     fn encoder_cursor_follows_the_job_after_a_resort() {
-        // Hardware test 2026-12-03: `+` re-sorted the queue and a second `+` raised another job.
         let mut a = admin();
         let mut d = a.data.clone();
         d.jobs = vec![job(1, "320p", "queued", "A"), job(2, "320p", "queued", "B"), job(3, "320p", "queued", "C")];
         a.set_data(d.clone());
         press(&mut a, &[ch('t'), key(KeyCode::Down)]);
         let b = a.selected_job().unwrap().id.clone();
-        let acts = press(&mut a, &[ch('+')]);
-        assert!(
-            matches!(acts.as_slice(), [Action::Submit(r)] if r[0].encoder().unwrap().job == b && r[0].encoder().unwrap().priority == Some(1))
-        );
-        // serve answered; the refresh lists B first now.
-        a.requests = Default::default();
+        // The refresh lists B first now.
         let mut d2 = d.clone();
-        d2.jobs[1].priority = 1;
         d2.jobs.swap(0, 1);
         a.set_data(d2);
-        assert_eq!(a.selected_job().unwrap().id, b, "the cursor stays on B");
-        assert_eq!(a.jsel, 0);
-        let acts = press(&mut a, &[ch('+')]);
-        assert!(
-            matches!(acts.as_slice(), [Action::Submit(r)] if r[0].encoder().unwrap().job == b && r[0].encoder().unwrap().priority == Some(2)),
-            "{acts:?}"
-        );
+        assert_eq!((a.selected_job().unwrap().id.clone(), a.jsel), (b, 0), "the cursor stays on B");
         // A job that left the list: the cursor keeps its row.
-        a.requests = Default::default();
         let mut d3 = d.clone();
         d3.jobs.remove(1);
         a.set_data(d3);

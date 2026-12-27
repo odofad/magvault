@@ -622,13 +622,13 @@ mod tests {
         use crate::projects::{apply, Request};
         let s = crate::testkit::server("profile-edit-requests");
         let dir = ProfileKind::Encoder.dir(&s.cfg);
-        let send = |r: &Request| apply(&s.cfg, &s.db, &s.log, r, "wium").map(|(said, _)| said);
+        let send = |r: &Request| apply(&s.cfg, &s.db, &s.log, r, "anna").map(|(said, _)| said);
         // A copy: from the source file, with the request's fields.
         let src = Draft::open(ProfileKind::Encoder, &dir.join("default-320p.enc")).unwrap();
         let mut d = Draft::create(ProfileKind::Encoder, &dir, "review-540", Some(&src)).unwrap();
         d.set("height", "540").unwrap();
         let said = send(&Request::profile_save(&d).unwrap()).unwrap();
-        assert!(said.starts_with("encoder profile review-540 created by wium"), "{said}");
+        assert!(said.starts_with("encoder profile review-540 created by anna"), "{said}");
         let text = std::fs::read_to_string(dir.join("review-540.enc")).unwrap();
         assert!(text.contains("height: 540") && text.contains("id: review-540"), "{text}");
         // New again: refused, never written over.

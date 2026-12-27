@@ -29,10 +29,10 @@
 
 use super::zmag_rules::{
     dataset_refusal, layout_allowed, layouts_for, snapshot_pool, valid_disk_name, valid_mag_folder, valid_name,
-    valid_role, valid_snapshot, ZLayout, CLEARING, FAILING, FIXED_PROPS, HOLD_TAG, MAX_DRIVES, MIN_DRIVES, MOUNT_BASE,
-    ROLE_PROP, SAFE_PROPS, STEP, TYPE_PROP, TYPE_VALUE,
+    valid_role, valid_snapshot, ZLayout, CHECK_PROP, CLEARING, FAILING, FIXED_PROPS, HOLD_TAG, MAX_DRIVES, MIN_DRIVES,
+    MOUNT_BASE, ROLE_PROP, SAFE_PROPS, STEP, TYPE_PROP, TYPE_VALUE,
 };
-use super::{cmd, die, loop_allowed, mounts, read, run, tool, Cmd, TOOL_PATH};
+use super::{cmd, die, empty_or_absent, loop_allowed, mounts, read, run, tool, Cmd, TOOL_PATH};
 use std::path::{Path, PathBuf};
 
 /// A tool's exit code and stdout (stderr goes to the helper's own).
@@ -217,7 +217,7 @@ fn create(args: &[String]) {
         die(&format!("{a} and {b} are two paths to the same disk; a zmag's drives are different disks"));
     }
     let mp = Path::new(MOUNT_BASE).join(name);
-    if std::fs::read_dir(&mp).map(|mut d| d.next().is_some()).unwrap_or(false) {
+    if !empty_or_absent(&mp) {
         die(&format!("{} is not empty", mp.display()));
     }
     let mps = mp.to_string_lossy().into_owned();
@@ -394,8 +394,7 @@ fn import() {
         println!("{line}");
         said.push(line);
     };
-    // Each safe-import step on a line of its own, marked `· `, for the log (serval close-out
-    // a6e31e8, finding 8); the screen shows the unmarked answer lines.
+    // Each safe-import step on a line of its own, marked `· `, for the log; the screen shows the unmarked answer lines.
     let step = |line: String| println!("{STEP}{line}");
     // Loop devices have no /dev/disk/by-id link: with the test switch on, /dev is searched too.
     let mut dirs = vec!["-d", "/dev/disk/by-id"];
@@ -478,7 +477,7 @@ fn make_safe_and_mount(name: &str) -> Option<String> {
     let mut datasets: Vec<&str> = listed.lines().filter(|l| !l.is_empty()).collect();
     datasets.sort_by_key(|d| d.matches('/').count());
     for ds in &datasets {
-        for (k, v) in SAFE_PROPS {
+        for (k, v) in SAFE_PROPS.iter().chain([&CHECK_PROP]) {
             if status_untimed("zfs", &["set", &format!("{k}={v}"), ds]) != Some(0) {
                 return Some(format!("cannot set {k}={v} on {ds}"));
             }
@@ -596,7 +595,8 @@ mod tests {
         let a = create_args("zmag-04", "backup", "/mnt/zmags/zmag-04", ZLayout::Raidz1, &devs).join(" ");
         assert_eq!(
             a,
-            "create -o ashift=12 -O recordsize=1M -O compression=lz4 -O atime=off -O magvault:type=zmag \
+            "create -o ashift=12 -O recordsize=1M -O compression=lz4 -O atime=off \
+             -O primarycache=metadata -O magvault:type=zmag \
              -O setuid=off -O devices=off -O exec=off -O sharenfs=off -O sharesmb=off \
              -O magvault:role=backup -m /mnt/zmags/zmag-04 zmag-04 raidz1 /dev/sdi /dev/sdj /dev/sdk /dev/sdl"
         );

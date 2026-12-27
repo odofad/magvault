@@ -1,7 +1,7 @@
 //! The server's Logs viewer (PLAN.md "Logs module"; docs/mockups/logs.md): the daily
 //! files under `logs/`, newest first, filtered by module and level; the selected entry with
 //! the context lines that follow it; follow mode keeps the newest entry selected as lines
-//! arrive. Read-only. `log_retention_days` is shown as a note.
+//! arrive. Read-only. How long a file is kept is shown as a note.
 //!
 //! Files: this one (the state, its keys and the read), `view`.
 

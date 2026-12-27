@@ -1,6 +1,6 @@
 #!/bin/bash
-# GPU/CPU encode benchmark on courage. Needs access to /dev/dri/renderD128 (render group, or root).
-cd /home/courage/enc_test
+# GPU/CPU encode benchmark on the second server. Needs access to /dev/dri/renderD128 (render group, or root).
+cd $HOME/enc_test
 D=/dev/dri/renderD128
 H=$(echo /sys/class/drm/card1/device/hwmon/hwmon*)
 RES=bench_results.tsv

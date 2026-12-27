@@ -25,7 +25,7 @@ before coding starts.
 
   The clean full run passed at `f8c1b32`, and that is real progress. But:
   - the `2d8f940` fixes (unmounted set, dump identity, already dumped, ffprobe path) are
-    not yet run on rafiki;
+    not yet run on the field client;
   - the real TUI sudo prompt has never been run by a person;
   - no Phase 1 security review has been written.
 - **Phase 2 rules contradict Phase 1 behaviour.** The new temp-project rules conflict with
@@ -41,7 +41,7 @@ review, small fixes) and one PLAN editing pass, then Phase 2 can start in the or
 
 ## 2. Phase 1 gate
 
-### 2.1 Implemented and tested on hardware (rafiki → courage)
+### 2.1 Implemented and tested on hardware (the field client → the second server)
 
 | Area | State |
 |---|---|
@@ -54,13 +54,13 @@ review, small fixes) and one PLAN editing pass, then Phase 2 can start in the or
 
 ### 2.2 Implemented, not yet on hardware
 
-| Item | Since | What must be seen on rafiki |
+| Item | Since | What must be seen on the field client |
 |---|---|---|
 | **TUI sudo prompt (`sudo -k -S`)** | Phase 1 TUI | Wrong password, Esc ("sudo cancelled" in both logs), correct password, for Prepare and for Clean. Tests run as root and never exercise it. |
 | Unmounted set never offered for Prepare | `2d8f940` | `usb status` / TUI show "set not mounted", Prepare refused. First check that `lsblk` reports the `TESTSET1_M/_S` labels; the guard depends on them. |
 | Dump status by volume identity; A039 vs CX350 image | `2d8f940` | A039 yellow "files match", never green. Old ledger lines show yellow until re-ingested. |
 | Already dumped: `--yes` refuses, `--force` logs `reingest_of` | `2d8f940` | Refusal with nothing copied; TUI popup; one forced re-ingest into a throwaway project. |
-| ffprobe from PATH / `ffprobe:` / standard paths | `2d8f940` | Non-interactive ingest on rafiki has fps and resolution again, or a clear warning. |
+| ffprobe from PATH / `ffprobe:` / standard paths | `2d8f940` | Non-interactive ingest on the field client has fps and resolution again, or a clear warning. |
 | Card summary, dump colours, staging bar, F1, ←→, `h` | `f8c1b32` | Covered by the clean run only in passing; worth one look at 120x36 and 150x42. |
 
 ### 2.3 Still open in Phase 1
@@ -176,7 +176,7 @@ Confirmed, with the contradictions below.
 | R3 | **Wrong camera on unverified profiles.** The A7S III profile is a stand-in. The MPEG `MVI_DATA` and Panasonic MOV readers have not been run on real bytes. | Wrong labels flow into Phase 2 encode output names and the Library. | Not a blocker for the encoder. Keep `--yes` refusing when there is no guess. Collect A7S III / VG20 / CX350 reference cards. |
 | R4 | **The TUI sudo path is untested.** Phase 2 adds no new sudo, but the Phase 1 gate requires it. | A field operator's first real Prepare from the TUI is the first time it runs. | Hardware retest (§2.3). |
 | R5 | **Key model.** Producer rights hang on a key label in a hand-edited `authorized_keys` line, and anyone with shell access as `magvault` can change it. | A wrong producer flag lets a field key create and edit projects. | Key manager first in Phase 2, with the managed file and `AuthorizedKeysCommand`. Producer actions are checked by `serve`, never only by the client. |
-| R6 | **Version skew.** New gate verbs: an old client against a new gate is fine, but a new client against an old gate treats unknown verbs as refusals. | Field clients updated before courage would lose the Job card and pull-back silently. | Keep the rule "update the server first". Clients treat a refused verb as "server too old", stated on screen. |
+| R6 | **Version skew.** New gate verbs: an old client against a new gate is fine, but a new client against an old gate treats unknown verbs as refusals. | Field clients updated before the second server would lose the Job card and pull-back silently. | Keep the rule "update the server first". Clients treat a refused verb as "server too old", stated on screen. |
 | R7 | **Missing ffprobe on the server.** Requirements and the 320p worker both depend on it. | Silent empty proxies, or no requirement check. | Phase 2 worker refuses to start without ffmpeg/ffprobe; telemetry shows it. |
 
 ## 5. Phase 2 start order

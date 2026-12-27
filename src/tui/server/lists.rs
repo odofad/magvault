@@ -1,13 +1,14 @@
 //! The lists pickers offer (PLAN.md D37, D39), on the server: the locations and the people.
 //! One popup, opened with `l` in the Project manager (producers and the admin) and with
 //! Ctrl+L in Settings (the admin; D10's Logging setup takes it over in Phase 8). Tab switches
-//! the list; `a` adds a name; `r` retires a location (asks first: a retired name is never
+//! the list; `a` adds a name; `x` retires a location (asks first: a retired name is never
 //! taken again); `c` corrects a person's name (the id stays). Each change is a request serve
 //! applies and logs with the account. `magvault locations` and `magvault people` do the same.
 
 use super::*;
 use crate::lists::{Location, Person};
 use crate::tui::nav;
+use crate::tui::widgets::key_words;
 
 /// Which list the popup shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,7 +31,7 @@ pub struct Lists {
     pub tab: Tab,
     pub sel: usize,
     pub typing: Option<(Typing, String)>,
-    /// The location `r` asks about; `y` retires it.
+    /// The location `x` asks about; `y` retires it.
     pub retiring: Option<String>,
     /// The last line said: what went wrong, or what was not done.
     pub error: Option<String>,
@@ -70,7 +71,7 @@ impl App {
                 let what = if l.tab == Tab::Locations { Typing::AddLocation } else { Typing::AddPerson };
                 l.typing = Some((what, String::new()));
             }
-            KeyCode::Char('r') if l.tab == Tab::Locations => match self.data.locations.get(l.sel) {
+            KeyCode::Char('x') if l.tab == Tab::Locations => match self.data.locations.get(l.sel) {
                 Some(loc) if loc.in_use() => l.retiring = Some(loc.name.clone()),
                 Some(loc) => l.error = Some(format!("{} is retired already", loc.name)),
                 None => {}
@@ -176,7 +177,7 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
     if let Some(name) = &l.retiring {
         lines.push(Line::styled(format!("  Retire {name}?"), warn()));
         lines.push(Line::raw("  It leaves the pickers and is never taken again; mags that have it keep it."));
-        lines.push(Line::styled("  y retire · n / Esc keep it", dim()));
+        lines.push(key_words("  y retire · n / Esc keep it"));
     } else if let Some((what, text)) = &l.typing {
         let label = match what {
             Typing::AddLocation => "New location (spaces become -)",
@@ -184,11 +185,11 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
             Typing::Correct(_) => "Corrected name",
         };
         lines.push(Line::raw(format!("  {label}: {text}▏")));
-        lines.push(Line::styled("  Enter send to serve · Esc cancel", dim()));
+        lines.push(key_words("  Enter send to serve · Esc cancel"));
     } else {
         lines.push(Line::styled(
             match l.tab {
-                Tab::Locations => "  ↑↓ · a add · r retire (asks) · Tab people · Esc close",
+                Tab::Locations => "  ↑↓ · a add · x retire (asks) · Tab people · Esc close",
                 Tab::People => "  ↑↓ · a add · c correct the name · Tab locations · Esc close",
             },
             dim(),
@@ -246,7 +247,7 @@ mod tests {
             id: "cce28b9f-0000-4000-8000-0000000000b1".into(),
             name: "John Smith".into(),
             added_at: "t".into(),
-            added_by: "wium".into(),
+            added_by: "anna".into(),
         }];
         a
     }
@@ -265,14 +266,14 @@ mod tests {
         let s = screen(&a, 120, 36);
         assert!(s.contains("[Locations]") && s.contains("Maasai-Mara") && s.contains("1 in use"), "{s}");
         // Retire: the retired one says so; the one in use asks first.
-        press(&mut a, &[ch('r')]);
+        press(&mut a, &[ch('x')]);
         assert!(screen(&a, 120, 36).contains("Arusha is retired already"));
-        press(&mut a, &[key(KeyCode::Down), ch('r')]);
+        press(&mut a, &[key(KeyCode::Down), ch('x')]);
         assert!(screen(&a, 120, 36).contains("Retire Maasai-Mara?"));
         // n keeps the list open and says nothing was sent.
         assert!(press(&mut a, &[ch('n')]).is_empty());
         assert!(screen(&a, 120, 36).contains("Maasai-Mara not retired; nothing sent"));
-        let acts = press(&mut a, &[ch('r'), ch('y')]);
+        let acts = press(&mut a, &[ch('x'), ch('y')]);
         let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!((r[0].action, r[0].list().unwrap().name.as_str()), (RequestAction::LocationRetire, "Maasai-Mara"));
         // Opening the popup reads the lists again.

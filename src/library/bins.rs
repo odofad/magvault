@@ -5,9 +5,9 @@
 //!
 //! Status rules (PLAN.md "Status rules", for whole mags): a mag is `done` once copied and
 //! checked, `copying` while it is, `failed` when its copy failed, otherwise `cold` when it is
-//! not online (cold, or being pulled back) and `warm` when it is. An export is `failed` if
+//! not online (cold, or being pulled back) and `waiting` when it is. An export is `failed` if
 //! any mag failed, then `cold` if any is cold, `done` when every mag is copied, `copying`
-//! while some are copied or being copied, and `warm` otherwise.
+//! while some are copied or being copied, and `waiting` otherwise.
 //!
 //! What people did in the bins (D38, [`super::watch`]) is looked at in every read: a copied
 //! mag that is missing or not as it was copied is `changed`, and so is its export; an export
@@ -24,10 +24,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 crate::text_enum! {
-    /// A mag's or an export's status in the browser (PLAN.md: warm / cold / copying / done,
+    /// A mag's or an export's status in the browser (waiting / cold / copying / done,
     /// and failed; changed and removed, D38).
     pub enum BinStatus {
-        Warm = "warm",
+        Waiting = "waiting",
         Cold = "cold",
         Copying = "copying",
         Done = "done",
@@ -104,12 +104,12 @@ impl Bin {
         self.card.as_ref().map(|c| c.created.get(..10).unwrap_or(&c.created)).unwrap_or("")
     }
 
-    /// How many mags have each status, in the order done, copying, warm, cold, failed,
+    /// How many mags have each status, in the order done, copying, waiting, cold, failed,
     /// changed, removed.
     pub fn counts(&self) -> [(BinStatus, usize); 7] {
         use BinStatus::*;
         let n = |s: BinStatus| self.mags.iter().filter(|c| c.status == s).count();
-        [Done, Copying, Warm, Cold, Failed, Changed, Removed].map(|s| (s, n(s)))
+        [Done, Copying, Waiting, Cold, Failed, Changed, Removed].map(|s| (s, n(s)))
     }
 }
 
@@ -120,7 +120,7 @@ pub fn mag_status(copy: ExportState, mag: Option<MagStatus>) -> BinStatus {
         // Checked or copied: being worked on either way.
         (ExportState::Checking | ExportState::Copying, _) => BinStatus::Copying,
         (ExportState::Failed, _) => BinStatus::Failed,
-        (ExportState::Queued, Some(MagStatus::Online)) => BinStatus::Warm,
+        (ExportState::Queued, Some(MagStatus::Online)) => BinStatus::Waiting,
         // Waiting for its pull, or not online.
         _ => BinStatus::Cold,
     }
@@ -142,7 +142,7 @@ pub fn export_status(mags: &[BinMag]) -> BinStatus {
     } else if any(BinStatus::Copying) || any(BinStatus::Done) {
         BinStatus::Copying
     } else {
-        BinStatus::Warm
+        BinStatus::Waiting
     }
 }
 
@@ -380,19 +380,19 @@ mod tests {
         use BinStatus::*;
         assert_eq!(mag_status(ExportState::Done, Some(MagStatus::Cold)), Done, "copied: done wherever the mag is");
         assert_eq!(mag_status(ExportState::Copying, Some(MagStatus::Online)), Copying);
-        assert_eq!(mag_status(ExportState::Queued, Some(MagStatus::Online)), Warm);
+        assert_eq!(mag_status(ExportState::Queued, Some(MagStatus::Online)), Waiting);
         assert_eq!(mag_status(ExportState::Failed, Some(MagStatus::Online)), Failed);
         assert_eq!(mag_status(ExportState::Pulling, Some(MagStatus::Cold)), Cold);
         assert_eq!(mag_status(ExportState::Queued, Some(MagStatus::Pulling)), Cold, "not online yet");
         assert_eq!(mag_status(ExportState::Queued, None), Cold, "no such mag on the server");
         let e = |s: &[BinStatus]| export_status(&s.iter().map(|&s| mag(s)).collect::<Vec<_>>());
         assert_eq!(e(&[Done, Failed, Cold]), Failed, "any failed mag");
-        assert_eq!(e(&[Done, Copying, Warm, Cold]), Cold, "any cold mag");
+        assert_eq!(e(&[Done, Copying, Waiting, Cold]), Cold, "any cold mag");
         assert_eq!(e(&[Done, Done]), Done, "every mag copied");
-        assert_eq!(e(&[Done, Warm]), Copying);
-        assert_eq!(e(&[Copying, Warm]), Copying);
-        assert_eq!(e(&[Warm, Warm]), Warm);
-        assert_eq!(e(&[]), Warm, "an empty card");
+        assert_eq!(e(&[Done, Waiting]), Copying);
+        assert_eq!(e(&[Copying, Waiting]), Copying);
+        assert_eq!(e(&[Waiting, Waiting]), Waiting);
+        assert_eq!(e(&[]), Waiting, "an empty card");
         assert_eq!(e(&[Done, Changed, Cold]), Changed, "something to put right");
         assert_eq!(e(&[Changed, Failed]), Failed);
     }
@@ -488,7 +488,7 @@ mod tests {
         let list = scan(&s.cfg, &s.db).unwrap();
         assert_eq!(list.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["Cuts", "Loose"]);
         let b = &list[0];
-        assert_eq!((b.status(), b.date(), b.export_id.as_deref()), (Some(BinStatus::Warm), "2026-11-22", Some(X)));
+        assert_eq!((b.status(), b.date(), b.export_id.as_deref()), (Some(BinStatus::Waiting), "2026-11-22", Some(X)));
         assert_eq!((list[1].status(), list[1].problem.is_some()), (None, true));
         // Each mag is named in the export's project (D1), not by its folder.
         let k = &b.mags[0];
@@ -498,7 +498,7 @@ mod tests {
         let b = scan(&s.cfg, &s.db).unwrap().remove(0);
         assert_eq!(b.status(), Some(BinStatus::Cold));
         let counts = b.counts();
-        assert_eq!((counts[2], counts[3]), ((BinStatus::Warm, 1), (BinStatus::Cold, 1)));
+        assert_eq!((counts[2], counts[3]), ((BinStatus::Waiting, 1), (BinStatus::Cold, 1)));
 
         // The warm mag copied (the export copy sets it: by hand here); the cold one not yet.
         let warm = testkit::folder(WARM);

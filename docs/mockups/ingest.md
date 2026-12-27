@@ -21,6 +21,98 @@ Source of truth for behaviour is `PLAN.md` (ingest flow, mag rules, targets, tim
 
 ## Ingest screen
 
+### As built since 26 December 2026 (PLAN.md D63, issue 26)
+
+The drawings further down are the first design. What changed: nobody picks a target (`→` marks where the mag goes), format, gamma and gamut are plain facts when the card says them and ask only when they are guessed, waiting mags are sent by themselves with the progress in the header, and staging is always cleaned once two copies exist.
+
+A card read, no project yet, 150x42:
+
+```text
+ MAGVAULT  ·  Ingest  ·  26/12/2026  21:53:10                                                                                          ● server ready
+ Next: pick a project (Enter in Project), or n for a new one.
+╔ Detected ══════════════════════╗┌ Card ────────────────────────────────────────────────────────┐┌ Project ─────────────────────────────────────────┐
+║                                ║│                                                              ││  Project    (pick one)  ▾                        │
+║▶ Sony A7S III          106.8 MB║│ Card         Sony A7S III · 50.0 MB                          ││  Enter pick · n new temp project                 │
+║  A7SIII_128 · exfat            ║│              A7SIII_128                                      ││                                                  │
+║  ● not dumped · selected       ║│                                                              ││                                                  │
+║                                ║│ Shoot date   30/04/2011  11:30 – 15:43                       ││                                                  │
+║  type a path…                  ║│ Clips        2                                               │└──────────────────────────────────────────────────┘
+║                                ║│ Total size   50.0 MB                                         │┌ Details ─────────────────────────────────────────┐
+║                                ║│ Frame rate   25 fps                                          ││  Camera     Sony A7S III  ▾                      │
+║                                ║│ Resolution   4K                                              ││     S-Gamut3.Cine                                │
+║                                ║│ GOP          long-GOP                                        ││  Format     XAVC S  ▾  a guess: Enter            │
+║                                ║│                                                              ││  Gamma      S-Log3  ▾  a guess: Enter            │
+║                                ║│ Dump status  ● not dumped                                    ││  Shoot day  30/04/2011  guessed                  │
+║                                ║│                                                              ││  Notes      (optional)                           │
+║                                ║│ One frame rate and one resolution for the whole card. Shows  ││  Model      ILCE-7M3 (from card)                 │
+║                                ║│ "mixed" when clips differ. No file list.                     ││  Location   Maasai-Mara  ▾                       │
+║                                ║│                                                              ││  Operator   (not set)  ▾                         │
+║                                ║│                                                              ││ ✓ camera  ✓ location                             │
+║                                ║│                                                              ││ ✗ project  ✓ shoot day  ✓ target                 │
+║                                ║│                                                              ││                                                  │
+║                                ║│                                                              ││                                                  │
+║                                ║│                                                              ││                                                  │
+║                                ║│                                                              ││                                                  │
+║                                ║│                                                              ││                                                  │
+║                                ║│                                                              ││                                                  │
+║ ↑↓ item                        ║│                                                              ││                                                  │
+╚════════════════════════════════╝└──────────────────────────────────────────────────────────────┘└──────────────────────────────────────────────────┘
+┌ Ingest ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ [ p  PULL ]  card → local staging → server  · SHA-256 verified · folder 20110430_Maasai-Mara_sony-a7siii_video_…                                   │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ Targets ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  → Local staging   ░░░░░░░░░░░░░░░░░░░░  0 B used / 258.0 GB free                                                                                  │
+│  → Server          ready                                                                                                                           │
+│    USB drive       ST500LM021 · 64.0 GB · NEW_64  ·  not prepared  ·  [ o Prepare ]                                                                │
+│    USB drive       ST500LM021 · 128.0 GB · NEW_128  ·  not prepared  ·  [ o Prepare ]                                                              │
+│    USB drive       ST500LM021 · 32.0 GB · NEW_32  ·  not prepared  ·  [ o Prepare ]                                                                │
+│    USB drive       this drive has an existing ZFS signature; wipe it first (wipefs), then Prepare                                                  │
+│[!] No field backup: keep the card until the server confirms.  ·  Staging is cleaned once two backups exist, never when it is the only copy.        │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · Enter pick · n new project · p PULL · r read again · l log · F1 help · Esc dashboard
+```
+
+Ready, while waiting mags are sent, 120x36:
+
+```text
+ MAGVAULT  ·  Ingest  ·  12/01/1970  15:46:40                                  sending waiting mags…  ·  ● server ready
+ Next: Ready: press p to pull.
+╔ Detected ══════════════════╗┌ Card ──────────────────────────────────────────┐┌ Project ─────────────────────────────┐
+║                            ║│                                                ││  Project    CardTestFix  ▾           │
+║▶ Sony A7S III      106.8 MB║│ Card         Sony A7S III · 50.0 MB            ││  Requires   none                     │
+║  A7SIII_128 · exfat        ║│              A7SIII_128                        ││                                      │
+║  ● not dumped · selected   ║│                                                ││                                      │
+║                            ║│ Shoot date   30/04/2011  11:30 – 15:43         ││                                      │
+║  type a path…              ║│ Clips        2                                 │└──────────────────────────────────────┘
+║                            ║│ Total size   50.0 MB                           │┌ Details ─────────────────────────────┐
+║                            ║│ Frame rate   25 fps                            ││  Camera     Sony A7S III  ▾          │
+║                            ║│ Resolution   4K                                ││     S-Gamut3.Cine                    │
+║                            ║│ GOP          long-GOP                          ││  Format     XAVC S  ▾  a guess: Enter│
+║                            ║│                                                ││  Gamma      S-Log3  ▾  a guess: Enter│
+║                            ║│ Dump status  ● not dumped                      ││  Shoot day  30/04/2011  guessed      │
+║                            ║│                                                ││  Notes      (optional)               │
+║                            ║│ One frame rate and one resolution for the whole││  Model      ILCE-7M3 (from card)     │
+║                            ║│ card. Shows "mixed" when clips differ. No file ││  Location   Maasai-Mara  ▾           │
+║                            ║│ list.                                          ││  Operator   (not set)  ▾             │
+║                            ║│                                                ││ ✓ camera  ✓ location                 │
+║                            ║│                                                ││ ✓ project  ✓ shoot day  ✓ target     │
+║ ↑↓ item                    ║│                                                ││                                      │
+╚════════════════════════════╝└────────────────────────────────────────────────┘└──────────────────────────────────────┘
+┌ Ingest ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ [ p  PULL ]  card → local staging → server  · SHA-256 verified · folder 20110430_Maasai-Mara_sony-a7siii_video_…     │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌ Targets ─────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  → Local staging   ░░░░░░░░░░░░░░░░░░░░  0 B used / 258.0 GB free  · 1 waiting                                       │
+│  → Server          ready                                                                                             │
+│    USB drive       ST500LM021 · 64.0 GB · NEW_64  ·  not prepared  ·  [ o Prepare ]                                  │
+│    USB drive       ST500LM021 · 128.0 GB · NEW_128  ·  not prepared  ·  [ o Prepare ]                                │
+│    USB drive       ST500LM021 · 32.0 GB · NEW_32  ·  not prepared  ·  [ o Prepare ]                                  │
+│    USB drive       this drive has an existing ZFS signature; wipe it first (wipefs), then Prepare                    │
+│[!] No field backup: keep the card until the server confirms.                                                         │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ ←→ pane · Enter pick · n new project · p PULL · r read again · l log · F1 help · Esc dashboard
+```
+
 ### Ready, card selected, set pending sync, 150x42
 
 ```text
@@ -30,12 +122,12 @@ Source of truth for behaviour is `PLAN.md` (ingest flow, mag rules, targets, tim
 ║   Sony A7S III        128 GB   ║│ Card         Generic DCIM · 64 GB                            │└──────────────────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT            ║│              /media/magvault/GENERIC_64                      │┌─ 3 Project ──────────────────────────────────────┐
 ║   /media/magvault/A7SIII_128   ║│                                                              ││ Project    ACME_Campaign_2025                 ▾  │
-║   ● 2 copies · on server       ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
+║   ● safe to format             ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
 ║                                ║│ Clips        6                                               ││ Camera footage does not meet project             │
 ║   RED Komodo          256 GB   ║│ Total size   42.7 GB                                         ││ requirements.                                    │
 ║   /dev/sdc1 · exFAT            ║│ Frame rate   25 fps                                          ││ Not a hard stop. Logged to the project.          │
 ║   /media/magvault/RED_256      ║│ Resolution   4K  (project requires HD)                       ││                                                  │
-║   ● dumped · not yet safe      ║│                                                              │└──────────────────────────────────────────────────┘
+║   ● dumped · keep the card     ║│                                                              │└──────────────────────────────────────────────────┘
 ║                                ║│ Dump status  ● not dumped                                    │┌─ 4 Details ──────────────────────────────────────┐
 ║ ▶ Generic DCIM         64 GB   ║│                                                              ││ Camera     Sony A7S III                       ▾  │
 ║   /dev/sdd1 · FAT32            ║│ One frame rate and one resolution for the whole card. Shows  ││ Format     ProRes RAW                         ▾  │
@@ -77,12 +169,12 @@ Source of truth for behaviour is `PLAN.md` (ingest flow, mag rules, targets, tim
 │   Sony A7S III        128 GB   ││ Card         Generic DCIM · 64 GB                            │└──────────────────────────────────────────────────┘
 │   /dev/sdb1 · exFAT            ││              /media/magvault/GENERIC_64                      │┌─ 3 Project ──────────────────────────────────────┐
 │   /media/magvault/A7SIII_128   ││                                                              ││ Project    ACME_Campaign_2025                 ▾  │
-│   ● 2 copies · on server       ││ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
+│   ● safe to format             ││ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
 │                                ││ Clips        6                                               ││ Camera footage does not meet project             │
 │   RED Komodo          256 GB   ││ Total size   42.7 GB                                         ││ requirements.                                    │
 │   /dev/sdc1 · exFAT            ││ Frame rate   25 fps                                          ││ Not a hard stop. Logged to the project.          │
 │   /media/magvault/RED_256      ││ Resolution   4K  (project requires HD)                       ││                                                  │
-│   ● dumped · not yet safe      ││                                                              │└──────────────────────────────────────────────────┘
+│   ● dumped · keep the card     ││                                                              │└──────────────────────────────────────────────────┘
 │                                ││ Dump status  ● not dumped                                    │┌─ 4 Details ──────────────────────────────────────┐
 │ ▶ Generic DCIM         64 GB   ││                                                              ││ Camera     Sony A7S III                       ▾  │
 │   /dev/sdd1 · FAT32            ││ One frame rate and one resolution for the whole card. Shows  ││ Format     ProRes RAW                         ▾  │
@@ -123,11 +215,11 @@ Source of truth for behaviour is `PLAN.md` (ingest flow, mag rules, targets, tim
 ║                            ║│                                                ││ 28/11/2026  01:12:07                 │
 ║   Sony A7S III    128 GB   ║│ Card         Generic DCIM · 64 GB              │└──────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT        ║│              /media/magvault/GENERIC_64        │┌─ 3 Project ──────────────────────────┐
-║   ● 2 copies · on server   ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
+║   ● safe to format         ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
 ║                            ║│ Shoot date   27/11/2026  11:30 – 15:43         ││ Requires   25 fps · HD               │
 ║   RED Komodo      256 GB   ║│ Clips        6                                 ││ Camera footage does not meet project │
 ║   /dev/sdc1 · exFAT        ║│ Total size   42.7 GB                           ││ requirements.                        │
-║   ● dumped · not yet safe  ║│ Frame rate   25 fps                            ││ Not a hard stop. Logged to the       │
+║   ● dumped · keep the card ║│ Frame rate   25 fps                            ││ Not a hard stop. Logged to the       │
 ║                            ║│ Resolution   4K  (project: HD)                 ││ project.                             │
 ║ ▶ Generic DCIM     64 GB   ║│                                                │└──────────────────────────────────────┘
 ║   /dev/sdd1 · FAT32        ║│ Dump status  ● not dumped                      │┌─ 4 Details ──────────────────────────┐
@@ -187,12 +279,12 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║   Sony A7S III        128 GB   ║│ Card         Generic DCIM · 64 GB                            │└──────────────────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT            ║│              /media/magvault/GENERIC_64                      │┌─ 3 Project ──────────────────────────────────────┐
 ║   /media/magvault/A7SIII_128   ║│                                                              ││ Project    ACME_Campaign_2025                 ▾  │
-║   ● 2 copies · on server       ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
+║   ● safe to format             ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
 ║                                ║│ Clips        6                                               ││ Camera footage does not meet project             │
 ║   RED Komodo          256 GB   ║│ Total size   42.7 GB                                         ││ requirements.                                    │
 ║   /dev/sdc1 · exFAT            ║│ ╔═ Prepare USB drive · step 1 of 2 · master ═════════════════════════════════╗p. Logged to the project.          │
 ║   /media/magvault/RED_256      ║│ ║                                                                            ║                                   │
-║   ● dumped · not yet safe      ║│ ║  Mount the smaller drive first and prepare it as master.                   ║───────────────────────────────────┘
+║   ● dumped · keep the card     ║│ ║  Mount the smaller drive first and prepare it as master.                   ║───────────────────────────────────┘
 ║                                ║│ ║                                                                            ║───────────────────────────────────┐
 ║ ▶ Generic DCIM         64 GB   ║│ ║  Mounted drives                                                            ║y A7S III                       ▾  │
 ║   /dev/sdd1 · FAT32            ║│ ║  ▶ NEW_64      /dev/sde       64 GB                                        ║Res RAW                         ▾  │
@@ -234,12 +326,12 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║   Sony A7S III        128 GB   ║│ Card         Generic DCIM · 64 GB                            │└──────────────────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT            ║│              /media/magvault/GENERIC_64                      │┌─ 3 Project ──────────────────────────────────────┐
 ║   /media/magvault/A7SIII_128   ║│                                                              ││ Project    ACME_Campaign_2025                 ▾  │
-║   ● 2 copies · on server       ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
+║   ● safe to format             ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
 ║                                ║│ Clips        6                                               ││ Camera footage does not meet project             │
 ║   RED Komodo          256 GB   ║│ Total size   42.7 GB                                         ││ requirements.                                    │
 ║   /dev/sdc1 · exFAT            ║│ ╔═ Prepare USB drive · step 1 of 2 · master ═════════════════════════════════╗p. Logged to the project.          │
 ║   /media/magvault/RED_256      ║│ ║                                                                            ║                                   │
-║   ● dumped · not yet safe      ║│ ║  Mount the smaller drive first and prepare it as master.                   ║───────────────────────────────────┘
+║   ● dumped · keep the card     ║│ ║  Mount the smaller drive first and prepare it as master.                   ║───────────────────────────────────┘
 ║                                ║│ ║                                                                            ║───────────────────────────────────┐
 ║ ▶ Generic DCIM         64 GB   ║│ ║  Mounted drives                                                            ║y A7S III                       ▾  │
 ║   /dev/sdd1 · FAT32            ║│ ║  ▶ NEW_64      /dev/sde       64 GB                                        ║Res RAW                         ▾  │
@@ -281,12 +373,12 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║   Sony A7S III        128 GB   ║│ Card         Generic DCIM · 64 GB                            │└──────────────────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT            ║│              /media/magvault/GENERIC_64                      │┌─ 3 Project ──────────────────────────────────────┐
 ║   /media/magvault/A7SIII_128   ║│                                                              ││ Project    ACME_Campaign_2025                 ▾  │
-║   ● 2 copies · on server       ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
+║   ● safe to format             ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
 ║                                ║│ Clips        6                                               ││ Camera footage does not meet project             │
 ║   RED Komodo          256 GB   ║│ Total size   42.7 GB                                         ││ requirements.                                    │
 ║   /dev/sdc1 · exFAT            ║│ ╔═ Prepare USB drive · step 2 of 2 · slave ══════════════════════════════════╗p. Logged to the project.          │
 ║   /media/magvault/RED_256      ║│ ║                                                                            ║                                   │
-║   ● dumped · not yet safe      ║│ ║  The slave must be the same size or larger than the master (64 GB).        ║───────────────────────────────────┘
+║   ● dumped · keep the card     ║│ ║  The slave must be the same size or larger than the master (64 GB).        ║───────────────────────────────────┘
 ║                                ║│ ║                                                                            ║───────────────────────────────────┐
 ║ ▶ Generic DCIM         64 GB   ║│ ║  Mounted drives                                                            ║y A7S III                       ▾  │
 ║   /dev/sdd1 · FAT32            ║│ ║    NEW_64      /dev/sde       64 GB   master of this set                   ║Res RAW                         ▾  │
@@ -328,12 +420,12 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║   Sony A7S III        128 GB   ║│ Card         Generic DCIM · 64 GB                            │└──────────────────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT            ║│              /media/magvault/GENERIC_64                      │┌─ 3 Project ──────────────────────────────────────┐
 ║   /media/magvault/A7SIII_128   ║│                                                              ││ Project    ACME_Campaign_2025                 ▾  │
-║   ● 2 copies · on server       ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
+║   ● safe to format             ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
 ║                                ║│ Clips        6                                               ││ Camera footage does not meet project             │
 ║   RED Komodo          256 GB   ║│ Total size   42.7 GB                                         ││ requirements.                                    │
 ║   /dev/sdc1 · exFAT            ║│ ╔═ Prepare USB drive · step 2 of 2 · slave ══════════════════════════════════╗p. Logged to the project.          │
 ║   /media/magvault/RED_256      ║│ ║                                                                            ║                                   │
-║   ● dumped · not yet safe      ║│ ║  The slave must be the same size or larger than the master (64 GB).        ║───────────────────────────────────┘
+║   ● dumped · keep the card     ║│ ║  The slave must be the same size or larger than the master (64 GB).        ║───────────────────────────────────┘
 ║                                ║│ ║                                                                            ║───────────────────────────────────┐
 ║ ▶ Generic DCIM         64 GB   ║│ ║  Mounted drives                                                            ║y A7S III                       ▾  │
 ║   /dev/sdd1 · FAT32            ║│ ║    NEW_64      /dev/sde       64 GB   master of this set                   ║Res RAW                         ▾  │
@@ -374,7 +466,7 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║                            ║│                                                ││ 28/11/2026  01:12:07                 │
 ║   Sony A7S III    128 GB   ║│ Card         Generic DCIM · 64 GB              │└──────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT        ║│              /media/magvault/GENERIC_64        │┌─ 3 Project ──────────────────────────┐
-║   ● 2 copies · on server   ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
+║   ● safe to format         ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
 ║                      ╔═ Prepare USB drive · step 1 of 2 · master ═════════════════════════════╗ps · HD               │
 ║   RED Komodo      256║                                                                        ║does not meet project │
 ║   /dev/sdc1 · exFAT  ║  Mount the smaller drive first and prepare it as master.               ║                      │
@@ -415,7 +507,7 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║                            ║│                                                ││ 28/11/2026  01:12:07                 │
 ║   Sony A7S III    128 GB   ║│ Card         Generic DCIM · 64 GB              │└──────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT        ║│              /media/magvault/GENERIC_64        │┌─ 3 Project ──────────────────────────┐
-║   ● 2 copies · on server   ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
+║   ● safe to format         ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
 ║                      ╔═ Prepare USB drive · step 1 of 2 · master ═════════════════════════════╗ps · HD               │
 ║   RED Komodo      256║                                                                        ║does not meet project │
 ║   /dev/sdc1 · exFAT  ║  Mount the smaller drive first and prepare it as master.               ║                      │
@@ -456,7 +548,7 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║                            ║│                                                ││ 28/11/2026  01:12:07                 │
 ║   Sony A7S III    128 GB   ║│ Card         Generic DCIM · 64 GB              │└──────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT        ║│              /media/magvault/GENERIC_64        │┌─ 3 Project ──────────────────────────┐
-║   ● 2 copies · on server   ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
+║   ● safe to format         ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
 ║                      ╔═ Prepare USB drive · step 2 of 2 · slave ══════════════════════════════╗ps · HD               │
 ║   RED Komodo      256║                                                                        ║does not meet project │
 ║   /dev/sdc1 · exFAT  ║  The slave must be the same size or larger than the master (64 GB).    ║                      │
@@ -497,7 +589,7 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║                            ║│                                                ││ 28/11/2026  01:12:07                 │
 ║   Sony A7S III    128 GB   ║│ Card         Generic DCIM · 64 GB              │└──────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT        ║│              /media/magvault/GENERIC_64        │┌─ 3 Project ──────────────────────────┐
-║   ● 2 copies · on server   ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
+║   ● safe to format         ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
 ║                      ╔═ Prepare USB drive · step 2 of 2 · slave ══════════════════════════════╗ps · HD               │
 ║   RED Komodo      256║                                                                        ║does not meet project │
 ║   /dev/sdc1 · exFAT  ║  The slave must be the same size or larger than the master (64 GB).    ║                      │
@@ -546,12 +638,12 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║   Sony A7S III        128 GB   ║│ Card         Generic DCIM · 64 GB                            │└──────────────────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT            ║│              /media/magvault/GENERIC_64                      │┌─ 3 Project ──────────────────────────────────────┐
 ║   /media/magvault/A7SIII_128   ║│                                                              ││ Project    ACME_Campaign_2025                 ▾  │
-║   ● 2 copies · on server       ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
+║   ● safe to format             ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
 ║                                ║│ Clips        6                                               ││ Camera footage does not meet project             │
 ║   RED Komodo          256 GB   ║│ Total size   42.7 GB                                         ││ requirements.                                    │
 ║   /dev/sdc1 · exFAT            ║│ Frame rate   25 fps                                          ││ Not a hard stop. Logged to the project.          │
 ║   /media/magvault/RED_256      ║│ Resolution   4K  (project requires HD)                       ││                                                  │
-║   ● dumped · not yet safe      ║│                                                              │└──────────────────────────────────────────────────┘
+║   ● dumped · keep the card     ║│                                                              │└──────────────────────────────────────────────────┘
 ║                                ║│ Dump status  ● not dumped                                    │┌─ 4 Details ──────────────────────────────────────┐
 ║ ▶ Generic DCIM         64 GB   ║│                                                              ││ Camera     Sony A7S III                       ▾  │
 ║   /dev/sdd1 · FAT32            ║│ One frame rate and one resolution for the whole card. Shows  ││ Format     ProRes RAW                         ▾  │
@@ -593,12 +685,12 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║   Sony A7S III        128 GB   ║│ Card         Generic DCIM · 64 GB                            │└──────────────────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT            ║│              /media/magvault/GENERIC_64                      │┌─ 3 Project ──────────────────────────────────────┐
 ║   /media/magvault/A7SIII_128   ║│                                                              ││ Project    ACME_Campaign_2025                 ▾  │
-║   ● 2 copies · on server       ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
+║   ● safe to format             ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
 ║                                ║│ Clips        6                                               ││ Camera footage does not meet project             │
 ║   RED Komodo          256 GB   ║│ Total size   42.7 GB                                         ││ requirements.                                    │
 ║   /dev/sdc1 · exFAT            ║│ Frame rate   25 fps                                          ││ Not a hard stop. Logged to the project.          │
 ║   /media/magvault/RED_256      ║│ Resolution   4K  (project requires HD)                       ││                                                  │
-║   ● dumped · not yet safe      ║│                                                              │└──────────────────────────────────────────────────┘
+║   ● dumped · keep the card     ║│                                                              │└──────────────────────────────────────────────────┘
 ║                                ║│ ╔═ Clean field backup set · FIELD-A ═════════════════════════════════════════╗───────────────────────────────────┐
 ║ ▶ Generic DCIM         64 GB   ║│ ║                                                                            ║y A7S III                       ▾  │
 ║   /dev/sdd1 · FAT32            ║│ ║  All mags on FIELD-A are on the server. Wipe master and slave?             ║Res RAW                         ▾  │
@@ -640,12 +732,12 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║   Sony A7S III        128 GB   ║│ Card         Generic DCIM · 64 GB                            │└──────────────────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT            ║│              /media/magvault/GENERIC_64                      │┌─ 3 Project ──────────────────────────────────────┐
 ║   /media/magvault/A7SIII_128   ║│                                                              ││ Project    ACME_Campaign_2025                 ▾  │
-║   ● 2 copies · on server       ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
+║   ● safe to format             ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
 ║                                ║│ Clips        6                                               ││ Camera footage does not meet project             │
 ║   RED Komodo          256 GB   ║│ Total size   42.7 GB                                         ││ requirements.                                    │
 ║   /dev/sdc1 · exFAT            ║│ Frame rate   25 fps                                          ││ Not a hard stop. Logged to the project.          │
 ║   /media/magvault/RED_256      ║│ Resolution   4K  (project requires HD)                       ││                                                  │
-║   ● dumped · not yet safe      ║│                                                              │└──────────────────────────────────────────────────┘
+║   ● dumped · keep the card     ║│                                                              │└──────────────────────────────────────────────────┘
 ║                                ║│ Dump status  ● not dumped                                    │┌─ 4 Details ──────────────────────────────────────┐
 ║ ▶ Generic DCIM         64 GB   ║│                                                              ││ Camera     Sony A7S III                       ▾  │
 ║   /dev/sdd1 · FAT32            ║│ One frame rate and one resolution for the whole card. Shows  ││ Format     ProRes RAW                         ▾  │
@@ -686,11 +778,11 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║                            ║│                                                ││ 28/11/2026  01:12:07                 │
 ║   Sony A7S III    128 GB   ║│ Card         Generic DCIM · 64 GB              │└──────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT        ║│              /media/magvault/GENERIC_64        │┌─ 3 Project ──────────────────────────┐
-║   ● 2 copies · on server   ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
+║   ● safe to format         ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
 ║                            ║│ Shoot date   27/11/2026  11:30 – 15:43         ││ Requires   25 fps · HD               │
 ║   RED Komodo      256 GB   ║│ Clips        6                                 ││ Camera footage does not meet project │
 ║   /dev/sdc1 · exFAT        ║│ Total size   42.7 GB                           ││ requirements.                        │
-║   ● dumped · not yet safe  ║│ Frame rate   25 fps                            ││ Not a hard stop. Logged to the       │
+║   ● dumped · keep the card ║│ Frame rate   25 fps                            ││ Not a hard stop. Logged to the       │
 ║                            ║│ Resolution   4K  (project: HD)                 ││ project.                             │
 ║ ▶ Generic DCIM     64 GB   ║│                                                │└──────────────────────────────────────┘
 ║   /dev/sdd1 · FAT32        ║│ Dump status  ● not dumped                      │┌─ 4 Details ──────────────────────────┐
@@ -727,7 +819,7 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║                            ║│                                                ││ 28/11/2026  01:12:07                 │
 ║   Sony A7S III    128 GB   ║│ Card         Generic DCIM · 64 GB              │└──────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT        ║│              /media/magvault/GENERIC_64        │┌─ 3 Project ──────────────────────────┐
-║   ● 2 copies · on server   ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
+║   ● safe to format         ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
 ║                            ║│ Shoot date   27/11/2026  11:30 – 15:43         ││ Requires   25 fps · HD               │
 ║   RED Komodo      256 GB   ║│ Clips        6                                 ││ Camera footage does not meet project │
 ║   /dev/sdc1 · exFAT        ║│ Total size   42.7 GB                           ││ requirements.                        │
@@ -768,11 +860,11 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║                            ║│                                                ││ 28/11/2026  01:12:07                 │
 ║   Sony A7S III    128 GB   ║│ Card         Generic DCIM · 64 GB              │└──────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT        ║│              /media/magvault/GENERIC_64        │┌─ 3 Project ──────────────────────────┐
-║   ● 2 copies · on server   ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
+║   ● safe to format         ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
 ║                            ║│ Shoot date   27/11/2026  11:30 – 15:43         ││ Requires   25 fps · HD               │
 ║   RED Komodo      256 GB   ║│ Clips        6                                 ││ Camera footage does not meet project │
 ║   /dev/sdc1 · exFAT        ║│ Total size   42.7 GB                           ││ requirements.                        │
-║   ● dumped · not yet safe  ║│ Frame rate   25 fps                            ││ Not a hard stop. Logged to the       │
+║   ● dumped · keep the card ║│ Frame rate   25 fps                            ││ Not a hard stop. Logged to the       │
 ║                            ║│ Resolution   4K  (project: HD)                 ││ project.                             │
 ║ ▶ Generic DCIM     64 GB   ║│                                                │└──────────────────────────────────────┘
 ║   /dev/sdd1 · FAT32        ║│ Dump status  ● not dumped                      │┌─ 4 Details ──────────────────────────┐
@@ -814,12 +906,12 @@ F1 opens help for the current screen. F1 or Esc closes it. F2 is deferred and no
 ║   Sony A7S III        128 GB   ║│ Card         Generic DCIM · 64 GB                            │└──────────────────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT            ║│              /media/magvault/GENERIC_64                      │┌─ 3 Project ──────────────────────────────────────┐
 ║   /media/magvault/A7SIII_128   ║│                                                              ││ Project    ACME_Campaign_2025                 ▾  │
-║   ● 2 copies · on server       ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
+║   ● safe to format             ║│ Shoot date   27/11/2026  11:30 – 15:43                       ││ Requires   25 fps · HD                           │
 ║                                ║│ Clips        6                                               ││ Camera footage does not meet project             │
 ║   RED Komodo          256 GB   ║│ Total size   42.7 GB                                         ││ requirements.                                    │
 ║   /dev/sdc1 · exFAT            ║│ Frame rate   25 fps                                          ││ Not a hard stop. Logged to the project.          │
 ║   /media/magvault/RED_256      ║│ Resolution   4K  (project requires HD)                       ││                                                  │
-║   ● dumped · not yet safe      ║│                                                              │└──────────────────────────────────────────────────┘
+║   ● dumped · keep the card     ║│                                                              │└──────────────────────────────────────────────────┘
 ║                                ║│ ╔═ Help · Ingest ════════════════════════════════════════════════════════════╗───────────────────────────────────┐
 ║ ▶ Generic DCIM         64 GB   ║│ ║                                                                            ║y A7S III                       ▾  │
 ║   /dev/sdd1 · FAT32            ║│ ║  ←  →      move between panes (same as Tab)                                ║Res RAW                         ▾  │
@@ -860,7 +952,7 @@ F1 opens help for the current screen. F1 or Esc closes it. F2 is deferred and no
 ║                            ║│                                                ││ 28/11/2026  01:12:07                 │
 ║   Sony A7S III    128 GB   ║│ Card         Generic DCIM · 64 GB              │└──────────────────────────────────────┘
 ║   /dev/sdb1 · exFAT        ║│              /media/magvault/GENERIC_64        │┌─ 3 Project ──────────────────────────┐
-║   ● 2 copies · on server   ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
+║   ● safe to format         ║│                                                ││ Project    ACME_Campaign_2025     ▾  │
 ║                            ║│ Shoot date   27/11/2026  11:30 – 15:43         ││ Requires   25 fps · HD               │
 ║   RED Komodo      256 GB   ║│ Clips        6                                 ││ Camera footage does not meet project │
 ║   /dev/sdc1 · exFAT        ║│ Total size   42.7 GB                           ││ requirements.                        │

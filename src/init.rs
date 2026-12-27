@@ -135,11 +135,6 @@ proxy_fetch: as-you-play\n\
 proxy_cache_gb: 50\n\
 # mirror_projects: Project-A, Project-B\n\
 logging_autoplay_seconds: 0\n\
-# Remove a staged mag once two backups exist (server + field set); never the only copy.\n\
-staging_autoclean: yes\n\
-# What the operator sees (stored values stay ISO / UTC).\n\
-date_format: DD/MM/YYYY\n\
-time_format: 24h\n\
 # ffprobe when it is not on PATH (non-interactive sessions, services):\n\
 # ffprobe: /usr/bin/ffprobe\n";
 
@@ -281,7 +276,7 @@ mod tests {
         };
         none(&path_conf(Path::new("/srv/magvault")), config::SERVER_PATH_KEYS);
         none(MAGVAULT_CONF, config::SERVER_SETTINGS_KEYS);
-        none(&client_path_conf(Path::new("/home/op/mv"), Some("elever")), config::CLIENT_PATH_KEYS);
+        none(&client_path_conf(Path::new("/home/op/mv"), Some("server")), config::CLIENT_PATH_KEYS);
         none(CLIENT_MAGVAULT_CONF, config::CLIENT_SETTINGS_KEYS);
         // The commented-out keys in the templates are known too, once uncommented.
         none(

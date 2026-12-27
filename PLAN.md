@@ -4,7 +4,7 @@ The design, the decisions and the roadmap. Builds on the README and NOTES.md; `d
 
 ## Decisions at a glance
 
-Every decision (D1–D63, in "Decisions 2026-12-12" below) and where it stands on 26 December 2026. **Built** means in the code; a phase means decided and waiting for it; **moved out** means a sister project's (`docs/project-scope-features.md` in `odofad/MagStudio`).
+Every decision (D1–D66, in "Decisions 2026-12-12" below) and where it stands on 26 December 2026. **Built** means in the code; a phase means decided and waiting for it; **moved out** means a sister project's (`docs/project-scope-features.md` in `odofad/MagStudio`).
 
 | D | What | Stands |
 |---|---|---|
@@ -13,11 +13,11 @@ Every decision (D1–D63, in "Decisions 2026-12-12" below) and where it stands o
 | D3 | Projects are folders of mags (many-to-many) | Phase 7, closed 22 December |
 | D4 | Unassigned and temp projects | Phase 7, closed 22 December |
 | D5 | 320p for every committed mag | Phase 7, closed 22 December |
-| D6 | Project manager (server): right pane, `z` | Phase 7, closed 22 December |
-| D7 | Library sorting and finding | mostly replaced by D35; `m` `c` `u` `z` stay (Phase 8a); marking built 25 December |
+| D6 | Project manager (server): right pane | Phase 7, closed 22 December; its `z` went with D63 |
+| D7 | Library sorting and finding | mostly replaced by D35; `m` `c` `x` stay (Phase 8a); marking built 25 December |
 | D8 | Shared keys | built 26 December, but for the digits (dropped the same day) |
 | D9 | Logging | fields and names replaced by D39; numbers, Complete, pickers built (Phase 8) |
-| D10 | Logging setup (admin) | the lists are kept in Settings and the Project manager; whether a screen of its own is still wanted is open |
+| D10 | Logging setup (admin) | dropped as a screen of its own (D64); the lists are kept in Settings and the Project manager |
 | D10a | Command line names | built (Phase 5) |
 | D11 | Export bins folder names | replaced by D35 |
 | D12 | Editors | moved out (the Library sister project) |
@@ -66,12 +66,15 @@ Every decision (D1–D63, in "Decisions 2026-12-12" below) and where it stands o
 | D55 | The encoder is split out later, after Phase 8 | decided 20 December; after alpha (D62) |
 | D56 | Logging and MagPlay: no close event; a decode failure is reported | built (Phase 8); the real MagPlay not tried yet |
 | D57 | Half interlaced frame rates are read again at serve's start | decided and built 21 December |
-| D58 | Proxies follow MagPlay's proxy sheet; a gap is filled by repeating a frame | decided and built 24 December; tested on serval's card (`aca7d76`, the gap fix at `d90502e`) |
+| D58 | Proxies follow MagPlay's proxy sheet; a gap is filled by repeating a frame | decided and built 24 December; tested on the test server's card (`aca7d76`, the gap fix at `d90502e`) |
 | D59 | `main` is for the public; work, tests and design documents are on `dev` | in effect |
 | D60 | The Logging screen, settled on its mockup | built (Phase 8); its last step waits for a hardware test |
 | D61 | The species catalogue: the Painted Dog species list | built 25 December |
 | D62 | The road to alpha | in effect |
-| D63 | Fewer choices: what the design review settled | decided 26 December; not built |
+| D63 | Fewer choices: what the design review settled | decided 26 December; Logging's and Ingest's parts built |
+| D64 | The user workflows: what the owner settled | decided 26 December; "Ready for the field" built the same day; the rest with 8b, Phase 9 and Phase 10 |
+| D65 | The look of the screens | decided 26 December, reviewed 27 December; built |
+| D66 | A cold mag back with one key, and the damaged mag screen | decided 27 December, in alpha; drawn and reviewed on Forgejo issue 53 |
 
 ## Goal
 
@@ -108,7 +111,7 @@ proxies/
   db/                              # 320p library proxies
     <YYYYMMDD>_<mag-uuid>/
       <proxy files, relative path under mags/ preserved>
-  hq/                              # optional full-res lower-bitrate HEVC
+  hq/                              # optional full-res, lower bitrate (HEVC or H.264)
     <YYYYMMDD>_<mag-uuid>/
       <proxy files>
 
@@ -648,9 +651,8 @@ Per-file shot logging is not part of ingest.
 
 ## Time display
 
-- Always 24-hour clock.
-- Date format DD/MM/YYYY.
-- Both can be set in config (`date_format: DD/MM/YYYY | YYYY-MM-DD | MM/DD/YYYY`, `time_format: 24h | 12h` in magvault.conf). Defaults are 24-hour and DD/MM/YYYY. Stored values (magcard, database, logs) stay ISO / UTC.
+- Always 24-hour clock, in local time: `17:22`.
+- One date form on every screen: `27 Nov 2026` (D65; the settings `date_format` and `time_format` are gone). A date a person types may also be `27/11/2026` or `2026-11-27`. Stored values (magcard, database, logs) and file names stay ISO / UTC.
 - Ingest has a system-time block (wall clock).
 - Block 2 is a card summary, not a file list:
   - Shoot date and clip time range (e.g. 11:30 – 15:43)
@@ -665,7 +667,7 @@ Local staging on the client is a temporary holding area between the card and con
 
 - The ingest screen shows a space bar for the staging cache (used / free).
 - Auto-clean removes a staged mag as soon as at least two backups exist (for example the field set and the server, or two other confirmed copies).
-- Auto-clean can be disabled (`staging_autoclean: no` in the client's magvault.conf). When disabled, staged mags stay until the operator clears them (`magvault staging clean`).
+- There is no switch for it (D63, 26 December 2026; before, `staging_autoclean: no` turned it off). A client file that still says `no` gets one warning at start.
 - If staging is the only copy, it is never auto-cleaned.
 - The server confirming a mag is one backup. Staging + server alone keeps the staged copy; staging + server + field set removes it. `magvault staging` lists every staged mag with its state; `magvault staging clean <mag>` removes one server-confirmed mag by hand (asks first when the server is its only backup). A pending mag is never removed.
 
@@ -674,10 +676,12 @@ Local staging on the client is a temporary holding area between the card and con
 On the card detect screen, each card shows whether it has already been dumped:
 
 - Red: not dumped here. No Magvault copy from this card.
-- Yellow: dumped here (staging or field set), not yet on the server; or the files match a mag from another volume.
-- Green: on the server.
+- Yellow: dumped here, but keep the card; or the files match a mag from another volume.
+- Green: **the card may be formatted.** Magvault dumped it, and the mag is on both drives of a field set or on the server (owner, 26 December 2026; before, green meant on the server only, and the SOP allowed yellow).
 
-Status comes from hashes / mag identity, not from the volume label. Phase 1: the client records each mag it ingests with a fingerprint of its card (relative path, size and mtime of every file) in `<config>/dumps.txt`; a detected card with the same fingerprint is dumped. Copies counted: server (confirmed), staging, field set. Green means the mag is on the server. Yellow means it is dumped here (staging or field set) but not yet on the server. Staging is a convenience buffer, not archive management. A card counts as dumped only when its volume identity matches too (this client ingested this card); files that match a mag ingested from another volume are yellow with a note, never green. Ingesting a dumped card again warns "already dumped"; `--yes` refuses unless `--force`, and the re-ingest is logged.
+The line says it in words, "safe to format" or "keep the card", so nobody has to know what a colour means.
+
+Status comes from hashes / mag identity, not from the volume label. Phase 1: the client records each mag it ingests with a fingerprint of its card (relative path, size and mtime of every file) in `<config>/dumps.txt`; a detected card with the same fingerprint is dumped. Staging is a convenience buffer, not archive management: a mag in staging alone never makes a card safe to format. A card counts as dumped only when its volume identity matches too (this client ingested this card); files that match a mag ingested from another volume are yellow with a note, never green. Ingesting a dumped card again warns "already dumped"; `--yes` refuses unless `--force`, and the re-ingest is logged.
 
 ## Help and log keys
 
@@ -898,10 +902,10 @@ A mag becomes cold only by an explicit operator action (evict / mark cold).
 - Allowed only if the mag has at least two complete placements on different zmags.
 - Once cold, the working copy may be removed from the server.
 - The placements remain in the database so the mag can be pulled back later.
-- Decided 2026-12-10: any two different zmags count, whatever their roles; the copies are not checked again (each was verified when it was made, and one may be offsite). Evicting keeps the folder: the mag is **hot & cold** and sits in the Zmag manager's recycle bin until it is cleared there (typed `yes`; serve checks the database again: cold, two complete copies, no copy or pull under way). A hot & cold mag goes back online at once (`u`), and a cold-pull request for it completes without a copy.
+- Decided 2026-12-10: any two different zmags count, whatever their roles; the copies are not checked again (each was verified when it was made, and one may be offsite). Evicting keeps the folder: the mag is **warm & cold** and sits in the Zmag manager's recycle bin until it is cleared there (typed `yes`; serve checks the database again: cold, two complete copies, no copy or pull under way). A warm & cold mag goes back online at once (`u`), and a cold-pull request for it completes without a copy.
 - Clearing (fixed 2026-12-10 after the 664d23e test): the camera folders inside a mag belong to the client account, so serve cannot delete them. serve renames the folder in one step to `<mags>/.clearing-<folder>` (nothing is ever half-deleted; Magvault sees the mag cleared), and the root helper (`zmag-clear`, sudo password) deletes only such folders, and only in the caller's own mags folder (a real folder the calling account owns; security review 2026-12-12, S7).
 - Copies that are not there do not count: a pool created again under a known name, a copy whose folder is missing from its mounted zmag, and every copy on a zmag the admin forgets (gone for good: `x` on a zmag not plugged in, its name typed) are marked suspect. Only complete copies count toward the two. Magvault cannot tell a destroyed zmag from one on a shelf, so a zmag destroyed outside Magvault (or whose drives are wiped or lost) must be forgotten; until then its copies still count. A mag pulled back from a zmag gets the client spool's group (`.incoming/.clients`, `magvault-spool`) and group-writable modes, like a committed mag.
-- A damaged copy does not count either (25 December 2026, found by the full test on serval): when a cold pull does not match the stored hashes, the zmag's own files are read again, and if they are wrong that copy is marked `suspect`. The request then goes on with another zmag that holds the mag. Copying the mag to that zmag again puts it right: rsync alone would leave a file with the same size and date as it is, so it is copied whole again, but only when the server's own files are right.
+- A damaged copy does not count either (25 December 2026, found by the full test on the test server): when a cold pull does not match the stored hashes, the zmag's own files are read again, and if they are wrong that copy is marked `suspect`. The request then goes on with another zmag that holds the mag. Copying the mag to that zmag again puts it right: rsync alone would leave a file with the same size and date as it is, so it is copied whole again, but only when the server's own files are right.
 - **Checked again when the admin asks** (owner, 25 December 2026; `zmag::check`, schema 14): `v` in the Zmag manager checks one copy, `V` every copy on the zmag, `magvault zmags check <zmag> [<mag>…]` the same. serve reads every file on the zmag and compares it with the hash stored at ingest: one mag at a time, after the copies and pulls, so those never wait for more than one mag. The checks asked for survive a restart of serve, and wait for a zmag that is not plugged in. `V` again (or `--stop`) drops those still to come. A wrong or unreadable copy is marked `suspect`; copying the mag there again puts it right. A zmag is not ejected while checks of it wait. It never starts by itself.
 
 ### Zmag manager (keys; the module is "Zmag manager" below)
@@ -909,15 +913,14 @@ A mag becomes cold only by an explicit operator action (evict / mark cold).
 |-----|--------|
 | `c` | Copy whole mag to selected zmag |
 | `e` | Evict the selected mag to cold (needs copies on two different zmags) |
-| `b` | Recycle bin: hot & cold mags (`u` back online, `d` clear after a typed `yes`) |
+| `b` | Recycle bin: warm & cold mags (`u` back online, `x` clear after a typed `yes`) |
 | `i` | Import the zmags on attached drives (sudo) |
 | `x` | Eject the selected zmag (`zpool export`, sudo); on a zmag not plugged in: forget it (its name typed) |
 | `n` | New zmag from 2 to 12 raw drives (D33; `l` chooses the layout) |
 | `f` | Cycle project filter |
 | `←` / `→` | Switch zmag |
-| `a` | Toggle / trigger auto-backup |
-| `s` | Snapshots screen: `h` hold / release, `d` destroy (asks, sudo) |
-| `p` | Pool / drive health screen (local only): `b` scrub, `r` replace drive, `t` SMART self-test, `m` refresh SMART |
+| `s` | Snapshots screen: `h` hold / release, `x` destroy (asks, sudo) |
+| `p` | Pool / drive health screen (local only): `b` scrub, `n` new drive in the selected one's place, `t` SMART self-test, `m` refresh SMART |
 | `Esc` | From secondary screens → main two-pane; from main → dashboard |
 
 The dashboard is the landing screen. Every other module returns to it with `Esc`.
@@ -963,7 +966,7 @@ Dashboard stays light (queue depth + active progress). Full management lives in 
 ## Proxies
 
 - `proxies/db/` — always-on 320p library proxies. Same folder naming as mags.
-- `proxies/hq/` — optional full-resolution lower-bitrate HEVC (30-60 Mbps). Same naming. Generated only when requested.
+- `proxies/hq/` — optional full-resolution lower-bitrate HEVC or H.264, chosen when asked for (D64; 30-60 Mbps). Same naming. Generated only when requested.
 - A 320p job is created only when a mag is assigned to a real project (ingest into a real project, or Project manager assignment). Temp mags are not encoded. Jobs already queued in Phase 0/1 for real projects stay queued. From Phase 7 this changes: every committed mag gets its 320p job when serve commits it, real, temp or Unassigned (D5).
 - Per-asset (or whole-mag) toggle in the encoding stage decides what also goes to `hq/`. Noted for later.
 - NLE-specific proxies (Resolve etc.) are created with bin exports and live with the bins, not here.
@@ -972,7 +975,7 @@ Dashboard stays light (queue depth + active progress). Full management lives in 
 
 - Resolution may change, but aspect ratio must be preserved.
 - Frame rate must match the source exactly. No conversion, no pulldown, no approximation. The proxy's rate is constant: where the source has a gap, the frame before it is repeated, so picture and sound stay in step (D58).
-- Interlaced sources (ffprobe `field_order`) are deinterlaced one frame per frame, so 1080i25 becomes a 25p proxy with the same frame count (`deinterlace_vaapi=mode=bob` on the card, which holds no reference frames back, `bwdif=mode=send_frame` on the CPU paths). Their frame rate is stored and shown as `25i` and meets a 25 fps requirement (serval retest 5a74744).
+- Interlaced sources (ffprobe `field_order`) are deinterlaced one frame per frame, so 1080i25 becomes a 25p proxy with the same frame count (`deinterlace_vaapi=mode=bob` on the card, which holds no reference frames back, `bwdif=mode=send_frame` on the CPU paths). Their frame rate is stored and shown as `25i` and meets a 25 fps requirement (the test server retest 5a74744).
 - Audio channels must never be downmixed. Every channel of the source is kept, in its order, as a mono stream of its own (D54). Codec or container may change; channels may not be collapsed.
 - A keyframe every second and closed groups, square pixels in the shape the source is shown in, colour tags with the range always limited, and the source's timecode (D58).
 
@@ -1052,9 +1055,9 @@ Read-only viewer for existing exports.
 
 - List of export folders under `bins/` (name, project, date, status).
 - Open one → show the export card (clips, optional in/out) and the on-disk files.
-- Status per clip or per export: warm / cold / copying / done.
+- Status per mag and per export: waiting / cold / copying / done ("waiting" was "warm" until 26 December 2026: warm is a mag's word).
 - No editing and no delete in this screen.
-- Shortcut (`e` or `l`) jumps to the Library module with this export open for editing.
+- `Enter` opens the export's project in the Library.
 
 **Status rules**
 - Export status is `cold` if any clip is cold.
@@ -1073,6 +1076,7 @@ A **zmag** is a set of 2 to 12 drives in one ZFS parity group (mirror, raidz1, r
   - `recordsize=1M`
   - `compression=lz4`
   - `atime=off`
+  - `primarycache=metadata`: ZFS keeps no footage in memory, so the hash check after a copy reads the drives (26 December 2026; an older zmag gets it when it is imported)
   - `magvault:type=zmag`
   - human name `zmag-01`, `zmag-02`, …
 - Only pools with that property (or matching name pattern) are ever imported or mounted. All other zpools are ignored.
@@ -1183,7 +1187,7 @@ SSH reachable is not the same as the server committing.
 Operational client problems are also written to the server daily log, for debug when nobody is on the field machine.
 
 - Sent over the existing SSH gate (a `log` verb, or with status). No new API.
-- Server line includes the client label, for example: `WARN client rafiki  server committer down; ingest waiting`
+- Server line includes the client label, for example: `WARN client field1  server committer down; ingest waiting`
 - Only operational events: connect failure, serve down, timeout, ingest/sync error, sudo cancelled.
 - Not keypresses. Not secrets (passwords, key material).
 - Rate-limited so a stuck client cannot flood the log.
@@ -1261,7 +1265,7 @@ Magvault handles original camera media and production metadata. The main risks a
 | A stolen or misused client key changes mags it uploaded (D36) | Each mag folder in `mags/` is serve's own (0750), made before the upload is checked; the uploaded files are moved into it, and an upload with a hard link is refused. The upload account cannot enter it. Left: a process of that account that still has a file open as the commit starts. |
 | Export lists across clients (security review 2026-12-12, S12) | Accepted for now (decided 2026-12-12): one team, one archive, so every client key sees every export and may add to or start one (which can bring a cold mag back). Per-key control over exports (an owner, others read only) comes with stricter client keys in a later version: D32, from Phase 10. |
 | The gate's account reads the whole database (Phase 5 hardware test, 19 December 2026) | Accepted until Phase 8. The Library verbs open the database read-only as `magvaultclient`, so the account has read access to the file (`docs/sop/client-gate.md`). It cannot write it, the file holds no secret, and every key already sees projects, mags, clips and exports through the gate (S12). From Phase 8 the gate answers from the published catalogue copy (D41) and the grant is removed. |
-| One client deletes another's uploads | A client's key runs only the gate, and the gate roots `rrsync -wo` in that client's own folder. The folders themselves all belong to the one account `magvaultclient`: someone who gets a shell as that account on the server could delete every upload that is not committed yet (serval, 23 December 2026), and nothing else. Known and accepted: the clients keep a mag until it is committed. |
+| One client deletes another's uploads | A client's key runs only the gate, and the gate roots `rrsync -wo` in that client's own folder. The folders themselves all belong to the one account `magvaultclient`: someone who gets a shell as that account on the server could delete every upload that is not committed yet (the test server, 23 December 2026), and nothing else. Known and accepted: the clients keep a mag until it is committed. |
 
 ### Phase gate
 Each phase must pass:
@@ -1389,7 +1393,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 **Encoder backend**
 - `magvault.conf`: `encoder: gpu|cpu` (default gpu), `default_profile_320p: default-320p`, `default_profile_320p_gpu: default-320p-gpu`, `vaapi_device: /dev/dri/renderD128`.
 - `gpu`: AMD VAAPI (`h264_vaapi`) with the GPU profile. If the render device is not usable at start, use the CPU profile and log WARN once.
-- Offload all the card takes; the CPU is the last resort (decided 2026-12-13 after the serval run: 4K50 at about 5 fps with CPU decoding). Per clip, in this order:
+- Offload all the card takes; the CPU is the last resort (decided 2026-12-13 after the test server run: 4K50 at about 5 fps with CPU decoding). Per clip, in this order:
   1. Decode, scale and encode on the GPU (`-hwaccel vaapi -hwaccel_output_format vaapi`, `scale_vaapi=…:format=nv12`). Frames never leave the card.
   2. If that fails, decode on the CPU and still scale and encode on the GPU (`format=nv12,hwupload,scale_vaapi`). The card is tried once per video format (codec and profile, such as `h264 High 4:2:2 Intra`) while serve runs, logged once as INFO (a fixed limit of the card, not a fault); later clips of that format, in any job, start here. A restart tries the card again (a new driver or card).
   3. If that fails too, that clip alone runs on the CPU profile, with a WARN. The job keeps the GPU profile.
@@ -1418,7 +1422,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 
 ### Phase 2 – Proxies, encoder, dashboards, projects, keys
 - 320p encode worker. Jobs start only on assignment to a real project.
-- GPU decoding (13 December 2026, after the serval run): decode, scale and encode on the card; CPU decoding, then the CPU profile, only for what the card cannot take ("Encoder backend").
+- GPU decoding (13 December 2026, after the test server run): decode, scale and encode on the card; CPU decoding, then the CPU profile, only for what the card cannot take ("Encoder backend").
 - Encoder module (queue + ad-hoc to custom_encode/).
 - Server dashboard (landing) and client dashboard. Library is a stub only. Full Library is Phase 3.
 - Telemetry file. **Not built**, and dropped on 18 December 2026 (see "Telemetry").
@@ -1447,7 +1451,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
   refused), multipath path state in pool health and the log.
 - Status (13 December 2026): hardware tests passed (`docs/tests/zmag-*`: create, copy, evict, recycle bin,
   cold pull, multipath, replace and failover; last `zmag-rerun-6116c92`, `zmag-recheck-6562fcb`); security review fixed (`docs/audits/phase4-security-review.md`, all but S9,
-  deferred to Phase 7, and S12, accepted); serval first run passed (`f0afe7e`) and its findings fixed.
+  deferred to Phase 7, and S12, accepted); the first run on the test server passed (`f0afe7e`) and its findings fixed.
 - **Closed 16 December 2026** (`docs/tests/serval-closeout-9b5eca9-20261216.md`, `a6e31e8`): the producer
   refusal (an admin-only request and a linked request refused, nothing applied) and a 2-drive mirror zmag on
   real drives (D33): create with a wrong then the right password, a one-mag copy verified, eject, import. Its
@@ -1455,7 +1459,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 
 ### Phase 5 – Remaining modules
 
-**Closed on hardware on 22 December 2026** (serval; the status line at the top names the runs). The table below is the status on 16 December 2026 (checked against the code):
+**Closed on hardware on 22 December 2026** (the test server; the status line at the top names the runs). The table below is the status on 16 December 2026 (checked against the code):
 
 | Module | Status |
 |---|---|
@@ -1468,7 +1472,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 | Profile Editor (admin) | Built 16 December 2026: the screen (dashboard `p`, the Encoder's `e`) and `magvault profiles` |
 | CLI for the screens since Phase 3 (G7–G13) | Built 16 December 2026: `magvault bins` (G9), `settings` (G10), `logs` (G11), `zmags` (G13), `keys` (G12), `logging` (G7), `mags` and `exports` (G8) |
 
-Phase 5 is built; its hardware test on serval and its security review close it (phase gate).
+Phase 5 is built; its hardware test on the test server and its security review close it (phase gate).
 
 **Features placed on 16 December 2026.** Each was designed in this plan but was in no phase until a check against the code on 16 December 2026. The owner locked their phases the same day:
 
@@ -1517,7 +1521,7 @@ See NOTES.md. Main ones in use:
 
 ## Decisions 2026-12-12: projects, names, Library, Logging, ZFS, clients (locked)
 
-**Status: LOCKED** on 12 December 2026 by the owner (Wium Dörnbrack). This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
+**Status: LOCKED** on 12 December 2026 by the owner. This section replaces the proposal of 11 December (P1–P24). It came out of the design session of 11 December (`NOTES.md`, "Design session 2026-12-11"), the review of 12 December, and the owner's answers to it. Each decision below was checked against `docs/design-philosophy.md`.
 
 - Where this section disagrees with locked text earlier in this file, **this section wins**. The earlier sections changed in the same commit say so. The rest are listed under "Locked text to edit when the phase is built" (D27), and are edited in the commit that builds that phase (coding rulebook §8).
 - D29–D33 were added on 13 December 2026, D34–D43 on 18 December, D44 on 19 December. Built so far: D29 (event files), D33 (zmags of 2 to 12 drives), the server dashboard's arrows (D25), the health file (D34) and the About page (D44). The phases are D26.
@@ -1546,7 +1550,7 @@ See NOTES.md. Main ones in use:
 - **Worked out, not stored.** Only the number is stored (D3). The name is built from its parts each time it is shown, so renaming a project or changing a profile's `short_name:` never leaves a stale name.
 - **The mag card holds a snapshot** of each project's name as it was when the card was written (D3), so a folder still explains itself. The database is the truth.
 - The mag folder stays `<YYYYMMDD>_<mag-uuid>` and is never renamed.
-- **The server's names win** (owner, 20 December 2026, after the hardware test at 80f08bb: serval's profiles had no `short_name:`, so one mag was `…_sony-vg20_…` on serval and `…_VG20_…` on the client's cards). A client names mags with the server's short names: serve publishes each camera's short name in `magvault-cameras/2` (its id when it has none), and the client gives its own profiles those names before it writes a card (ingest, pull-back). At start, serve adds the shipped `short_name:` to an installed camera profile that has none, when a profile of that file ships with the build; the admin's own profiles are left alone. A cut name gives up its shoot day first (`Lions_At_H…Mag03`), since the project and number tell mags apart.
+- **The server's names win** (owner, 20 December 2026, after the hardware test at 80f08bb: the test server's profiles had no `short_name:`, so one mag was `…_sony-vg20_…` on the test server and `…_VG20_…` on the client's cards). A client names mags with the server's short names: serve publishes each camera's short name in `magvault-cameras/2` (its id when it has none), and the client gives its own profiles those names before it writes a card (ingest, pull-back). At start, serve adds the shipped `short_name:` to an installed camera profile that has none, when a profile of that file ships with the build; the admin's own profiles are left alone. A cut name gives up its shoot day first (`Lions_At_H…Mag03`), since the project and number tell mags apart.
 - **Inside a project, the project drops out** (owner, 21 December 2026, Phase 5 close run 827ecb7, finding 8). Where one project is in context and the list has no column of its own for the day or camera (the Library, the Zmag manager filtered on a project), a mag reads `2026_11_27 A7III Mag13`; a cut one keeps its number and cuts the camera (`util::cut_in_project`). Lists of several projects keep the rule above. Every list of mags is in display-name order: day, project, camera, number.
 - **Built 20 December 2026 (Phase 7 step 3b):** `mag::names` works the name out (`display_name`, `word` for D1's rules, `camera_part`), and `Names::load` reads every mag's name in each of its projects for a screen. `mags.mixed_cameras` (schema 9) comes from the card's `mixed_cameras` at commit. A profile no longer installed shows its id.
 
@@ -1571,8 +1575,8 @@ A project is a database grouping, shown as a folder of mags. A mag may be in **s
 - New `mag_projects`: `mag_id`, `project_id` (key together), `mag_number` (unique per project), `added_at`, `added_by`, `removed_at` (null while linked), `removed_by`.
 - `projects.next_mag_number` (starts at 1).
 - `projects.kind` gains `unassigned` (D4).
-- Migration: one link row per mag, numbered per project in `ingested_at` order. It is run on a copy of elever's database first, twice, and the numbers must come out the same both times.
-- **Built 20 December 2026 (Phase 7 step 2a), schema 7:** `mag_projects`, `projects.next_mag_number` and the `unassigned` kind (`projects` is rebuilt with foreign keys off, as SQLite's procedure says, and checked before the commit). Links are numbered per project by `ingested_at`, then folder. A new mag is linked at insert; a merge links the temp's mags in shoot-day, then ingest order and unlinks them from the temp (`projects::store::link_mag`, `unlink_mag`). Step 2b (schema 8, the same day): every read goes through the links (a mag's first project where one is needed, D1), and `mags.project_id` is gone; `mags` is rebuilt as `projects` was. The links live in `mag/store/links.rs`; a project's next number comes from `projects::store::take_mag_number`. Tested twice on copies of a hand-made schema-5 database (`schema_7_links_each_mag_to_its_project_numbered_the_same_way_every_time`); **the run on a copy of elever's database is still to do** (elever is out of the workspace's reach). On real hardware (test at 80f08bb, 20 December 2026): serval's database went from schema 5 to 9 under serve, and the migration run on four copies of its pre-test backup gave the same links and numbers as the live database every time (P03, P04). That is one data set; elever's is still owed, before elever is upgraded.
+- Migration: one link row per mag, numbered per project in `ingested_at` order. It is run on a copy of the alpha server's database first, twice, and the numbers must come out the same both times.
+- **Built 20 December 2026 (Phase 7 step 2a), schema 7:** `mag_projects`, `projects.next_mag_number` and the `unassigned` kind (`projects` is rebuilt with foreign keys off, as SQLite's procedure says, and checked before the commit). Links are numbered per project by `ingested_at`, then folder. A new mag is linked at insert; a merge links the temp's mags in shoot-day, then ingest order and unlinks them from the temp (`projects::store::link_mag`, `unlink_mag`). Step 2b (schema 8, the same day): every read goes through the links (a mag's first project where one is needed, D1), and `mags.project_id` is gone; `mags` is rebuilt as `projects` was. The links live in `mag/store/links.rs`; a project's next number comes from `projects::store::take_mag_number`. Tested twice on copies of a hand-made schema-5 database (`schema_7_links_each_mag_to_its_project_numbered_the_same_way_every_time`); **the run on a copy of the alpha server's database is still to do** (the alpha server is out of the workspace's reach). On real hardware (test at 80f08bb, 20 December 2026): the test server's database went from schema 5 to 9 under serve, and the migration run on four copies of its pre-test backup gave the same links and numbers as the live database every time (P03, P04). That is one data set; the alpha server's is still owed, before the alpha server is upgraded.
 
 **Mag card** `magvault-magcard/2`: the single `project_uuid:` / `project_name:` lines become a `# projects` section, one line per linked project: `project_uuid | project_name | mag_number | display_name`. Readers accept `/1` (one project, no number). Reconcile compares the list; the database wins, the old card is backed up first.
 
@@ -1606,20 +1610,20 @@ A project is a database grouping, shown as a folder of mags. A mag may be in **s
 
 - Sets projects up: create, edit, close and reopen real projects; approve or merge temps; requirements. Unchanged.
 - The right pane lists the selected project's mags, read only: display name, camera, FPS, shoot day, logged count (`4/11`). No assigning here; that is the Library.
-- `z` sends the project to a zmag: a popup of **mounted** zmags only, each with free space and how many of the project's mags are already there (`zmag-03  1.8 TB free  3 of 12 here`). Free space is checked for the whole set first. Enter queues the missing mags; cold mags are skipped and counted. With no zmag mounted, it says so and points to the Zmag manager.
+- *Gone since D63 (backup is always on; `magvault zmags project` stays):* `z` sends the project to a zmag: a popup of **mounted** zmags only, each with free space and how many of the project's mags are already there (`zmag-03  1.8 TB free  3 of 12 here`). Free space is checked for the whole set first. Enter queues the missing mags; cold mags are skipped and counted. With no zmag mounted, it says so and points to the Zmag manager.
 - `z` is **admin only** (the `magvault` login). The producer's login does not show it.
 - **Built 20 December 2026** (Phase 7, step 6a): the right pane lists the selected project's mags by their number there, under its details: display name in that project, camera (the name's camera part), frame rates (`25 fps`, `25/50 fps`), shoot day and logged clips (`4/11`, the Logging screen's rule, `mag::store::project_mags`). A mag not on the server's disk shows its state (`cold`). Nothing is assigned here.
 - **Built 20 December 2026** (Phase 7, step 6b): `z` (the admin's; the producer's keys line does not show it and the key does nothing there) reads the zmags and opens a popup of those mounted here: `zmag-02   1.8 TB free   3 of 12 here`. Enter checks the whole set of missing mags against the free space; if it fits it asks (`Copy 9 mag(s) of Lions to zmag-02 (1.2 TB)? 1 cold mag(s) skipped.`) and sends one `zmag-copy` request a mag, as `c` in the Zmag manager; if not, it says so and queues nothing. A copy already queued or running there counts as on its way, neither here nor missing. With no zmag mounted it says so and points to the Zmag manager. The counting is `zmag::view::on_zmags`; `magvault zmags project <project> [<zmag>]` lists and sends the same way.
 
 ### D7. Library: sorting and finding
 
-> **Mostly replaced by D35 (18 December 2026).** Stays in Magvault: the project popup and `m` (move), `c` (copy to), `u` (remove from a project) and `z` (push to zmag), admin only, one request each; Unassigned; the D3 rules. Moved to the Library sister project: the two tabs, the clip-level advanced search (`f`), `a` (add a clip to an export list), and "clients search on the server". The `/` search becomes D35's basic search.
+> **Mostly replaced by D35 (18 December 2026).** Stays in Magvault: the project popup and `m` (move), `c` (copy to), `x` (remove from a project) and `z` (push to zmag), admin only, one request each; Unassigned; the D3 rules. Moved to the Library sister project: the two tabs, the clip-level advanced search (`f`), `a` (add a clip to an export list), and "clients search on the server". The `/` search becomes D35's basic search.
 
 The Library is where footage is sorted and found, on the server and (browse, search, export lists) on the client. Editors use it (D12).
 
 **Two tabs**, switched with `[` and `]`:
 - **By project:** projects as folders, Unassigned first, then open, then closed. Open one to see its mags, then clips, player and export list as today.
-- **By mag:** every mag once, newest shoot day first: shoot day, camera, FPS, project(s) (`Lions_At_Home +1`), logged count, status (warm / cold / hot & cold).
+- **By mag:** every mag once, newest shoot day first: shoot day, camera, FPS, project(s) (`Lions_At_Home +1`), logged count, status (warm / cold / warm & cold).
 
 **Selection:** `Space` marks one mag, `Shift+↑` / `Shift+↓` extend a range. The footer says `4 mags selected`.
 
@@ -1630,7 +1634,7 @@ The Library is where footage is sorted and found, on the server and (browse, sea
 | `a` | Add the clip to the export list (unchanged). |
 | `m` | **Move** the marked mags to a project: out of Unassigned, or out of the project being viewed (By mag: asks which project to move out of when there are several). |
 | `c` | **Copy to** a project: the mags stay where they are and also join the chosen project. |
-| `u` | **Remove** from this project (asks first). A mag whose last project goes returns to Unassigned. |
+| `x` | **Remove** from this project (asks first). A mag whose last project goes returns to Unassigned. |
 | `z` | **Push to zmag:** the marked mags, or the whole project if none are marked, through the D6 popup. |
 | `/` | Quick search: filters the list as you type (display name, project, camera, shoot day, notes; words ANDed). `Esc` clears. |
 | `f` | Advanced search (find): a form over logged data (D9 fields, description words, tags, camera, project, date range, minimum stars, slow motion; `OR` / `AND`). Results are per clip; `Enter` plays the 320p, `a` adds to the export list, `g` goes to the clip's mag. |
@@ -1705,6 +1709,8 @@ The same keys mean the same thing on every screen. These are the conventions mos
 
 ### D10. Logging setup (admin)
 
+> **D64, 26 December 2026:** no screen of its own. The lists are kept where they are used: Settings and the Project manager.
+
 > **D39:** Type and Shot values are fixed in Magvault, so there are no quick-pick lists to edit. The panel keeps: the species catalogue additions, the people list, the locations list, and each project's expected species.
 
 A panel in Settings, admin only:
@@ -1724,7 +1730,7 @@ The CLI keeps the convention it already has, which is the one `git`, `docker` an
 |---|---|
 | Move (`m`) | `magvault mags move <mag>… --to <project> [--from <project>]` |
 | Copy to (`c`) | `magvault mags copy <mag>… --to <project>` |
-| Remove (`u`) | `magvault mags remove <mag>… --from <project>` |
+| Remove (`x`) | `magvault mags remove <mag>… --from <project>` |
 | Push to zmag (`z`) | `magvault mags push <mag>… --zmag <zmag>`, or `magvault projects push <project> --zmag <zmag>` |
 | Quick and advanced search | `magvault search <words> [--camera <c>] [--project <p>] [--since <date>] [--until <date>] [--min-stars <n>] [--slow-motion] [--mags]` (`OR` / `AND` in the words; like `apt search`) |
 | Logging setup | `magvault logging picks list\|add\|remove <kind> <value>`, `magvault logging species list\|add\|remove <name>`, `magvault logging values list\|rename <kind> <old> <new>` |
@@ -1779,7 +1785,7 @@ Moved out of Magvault on 18 December 2026, with its design, to a sister project 
 
 - **Snapshots of mags and proxies** (D36): the space they hold, amber when the pool runs low, with Free snapshot space.
 - **Database:** schema version, file size, newest snapshot of the database dataset and its age, health (ok / locked / missing). Magvault does not take snapshots, so "snapshot failure" means "too old": amber when the newest is older than **2 hours**, red when older than **25 hours**. The install sets up a ZFS timer for the database dataset: hourly snapshots, 48 hourly and 30 daily kept (the database is small).
-- **Mags:** total, online, cold, hot & cold.
+- **Mags:** total, online, cold, warm & cold.
 - **ZFS:** each Magvault dataset with used / available, and problems (degraded pool, faulted drive, scrub errors, a dataset not mounted).
 - All read only, from the database, `zfs list` and `zpool status`. Server only.
 
@@ -1859,7 +1865,7 @@ The fixed species list and "closed projects take no mags" are hard rules, not wa
 
 ### D26. Phases
 
-Phase 4 closed on 16 December 2026 (its display fixes, its security review and the serval close-out). Then, each a working system with its own hardware test (`docs/design-philosophy.md` §10):
+Phase 4 closed on 16 December 2026 (its display fixes, its security review and the test server close-out). Then, each a working system with its own hardware test (`docs/design-philosophy.md` §10):
 
 | Phase | Content |
 |---|---|
@@ -1963,7 +1969,7 @@ The way back in for outside tools (SpeciesNet, WorkerBee, anything), the mirror 
 Replaces the shared `magvaultclient` account on the server and the separate `magvault-producer` account. Every person who connects is an ordinary system user that Magvault creates, so each has their own home, their own exports and remembered preferences, and a compromised session reaches one account, not every client's. Magvault still has no user database: the system user is the account (`docs/design-philosophy.md` §5).
 
 **Accounts**
-- Adding a key (Key module, or `magvault keys add`) creates the user `mg_<label>`: `mg_john`, `mg_rafiki`. The prefix keeps it clear of other accounts on the server (a personal `john`) and marks it as Magvault's. The label is cleaned to the Linux rules (lowercase letters, digits, `_`, `-`; at most 32 characters with the prefix): "John Smith" becomes `mg_john_smith`.
+- Adding a key (Key module, or `magvault keys add`) creates the user `mg_<label>`: `mg_john`, `mg_field1`. The prefix keeps it clear of other accounts on the server (a personal `john`) and marks it as Magvault's. The label is cleaned to the Linux rules (lowercase letters, digits, `_`, `-`; at most 32 characters with the prefix): "John Smith" becomes `mg_john_smith`.
 - The name is fixed when the account is made and **never used for another person**: a revoked user's home, files and exports stay theirs, so a second John is `mg_john2`. The label is the person's name in Magvault: in the account's description, the client file and every log line.
 - The user ID comes from a fixed range kept for Magvault. Every account is listed in `<config>/users.txt` (`magvault-users/1`: name, user ID, label, groups, active or locked, key fingerprint), which is part of the system-file copy (D18). Moving the pool (D19): adopt recreates each account with the **same user ID** before the pool is used, so file ownership in mags, homes and bins stays right.
 - Accounts are created, locked and given their groups only through the root helper (new verbs, sudo password, every argument checked by the helper: the name pattern, the ID range, a fixed shell and home).
@@ -2012,7 +2018,7 @@ Replaces "a set of 4 drives in ZFS RAIDZ1". A zmag may have 2 to 12 drives, as l
 - **The helper** takes the layout and the drives and checks the count against this table itself (`src/shared/zmag_rules.rs`, compiled into both binaries), as it checks every other argument.
 - **Unchanged:** the fixed and safe properties, the safe import ("Local operation"), the multipath and SMART-failing checks, drive replace, and the evict rule: a mag goes cold only with complete copies on two different zmags. A zmag's own parity is against a dead drive; the two-zmag rule is against a lost zmag.
 - Existing 4-drive raidz1 zmags stay valid as they are.
-- **When:** built before Phase 4 closes, so its last hardware check covers it: serval's two spare disks as a 2-drive mirror zmag (create, eject, import, a one-mag copy), on top of or instead of four spares.
+- **When:** built before Phase 4 closes, so its last hardware check covers it: the test server's two spare disks as a 2-drive mirror zmag (create, eject, import, a one-mag copy), on top of or instead of four spares.
 - Built 13 December 2026: the shared rules (`ZLayout`, `layouts_for`), the helper's `zmag-create <name> <role> <layout> <disk>…`, the create screen, and the texts above, the glossary, the architecture, the README and the mockup.
 
 ### D34. The health file: Magvault's state for outside monitors (decided 2026-12-18)
@@ -2028,15 +2034,15 @@ Agreed with the Vitalstatistix (stix) team on 18 December 2026. The stix side is
   - a read-only gate request `health`, which prints the file, and the same 5-minute rule, to a client or another machine's key.
   - stix, through the registration `/etc/stix/apps.d/magvault` (root, mode 644): `health=/run/magvault/health` and `max_age_minutes=5`. Stix reads the file as `nobody` and runs nothing of Magvault. A missing or stale file shows in stix as `MAGVAULT <host> not updating` within about 15 minutes (5 minutes plus up to one 10-minute collector cycle); that catches a hung serve, which a failed-unit check cannot. Magvault's own readers say `serve not running` for the same case, on purpose.
 - **Not a telemetry file:** no numbers and no history. Machine health over time stays stix's.
-- **Built** on 18 December 2026 (`src/health.rs`, before the Phase 5 serval run finished, on the owner's go): the file, `magvault status --check`, the gate's `health`, a Health row on the dashboard, and D38's check that no archive dataset is shared. Integrity problems are known to serve only as `problem` events, so it remembers them, in the database since 26 December 2026, until the mag is found right again. Setup lines: `docs/formats.md` "The health file".
-- **When (as planned):** a small item before Phase 7, after the Phase 5 serval test. The registration is installed by hand on serval for the first trial (once stix's collector step, between its phases 3 and 4, is built), and shipped by Magvault's package from Phase 9. First trial: a healthy Magvault gives `app_magvault=ok`; a failed copy gives its record; stopping serve gives `not updating` within 15 minutes; starting it again clears it.
+- **Built** on 18 December 2026 (`src/health.rs`, before the Phase 5 test server run finished, on the owner's go): the file, `magvault status --check`, the gate's `health`, a Health row on the dashboard, and D38's check that no archive dataset is shared. Integrity problems are known to serve only as `problem` events, so it remembers them, in the database since 26 December 2026, until the mag is found right again. Setup lines: `docs/formats.md` "The health file".
+- **When (as planned):** a small item before Phase 7, after the Phase 5 test server test. The registration is installed by hand on the test server for the first trial (once stix's collector step, between its phases 3 and 4, is built), and shipped by Magvault's package from Phase 9. First trial: a healthy Magvault gives `app_magvault=ok`; a failed copy gives its record; stopping serve gives `not updating` within 15 minutes; starting it again clears it.
 
 ### D35. The basic Library (decided 2026-12-18)
 
 The owner's decision on 18 December 2026: Magvault's Library becomes a simple file manager for whole mags. Finding and watching footage, clip lists and editors go to a Library sister project that ties in with Magvault (`docs/project-scope-features.md` in `odofad/MagStudio`, which holds the moved designs).
 
 **What the Library is**
-- **Browse:** projects (Unassigned first, then open, then closed) → a project's mags, with each mag's state (warm, cold, hot & cold, pulling), camera, shoot day, FPS and logged count. A mag's clips are listed read-only.
+- **Browse:** projects (Unassigned first, then open, then closed) → a project's mags, with each mag's state (warm, cold, warm & cold, pulling), camera, shoot day, FPS and logged count. A mag's clips are listed read-only.
 - **Basic search:** a word (or several, ANDed) matched against what Logging holds (description, tags, technical note, people, animals, location, shot type: the D9 fields as they are built) and the mag's name, camera and project. The results are **mags**, each with its project and how many of its clips matched. Nothing beyond what was logged.
 - **Move, copy to, remove from a project, push to zmag:** as D7 has them (`m`, `c`, `u`, `z`), admin only, one request each.
 - **No playback** and no clip-level selection.
@@ -2060,7 +2066,7 @@ The owner's decision on 18 December 2026: Magvault's Library becomes a simple fi
 
 **What stays for outside programs:** the 320p proxies (and photo previews, D30) are still made for every committed mag and kept in `proxies/`, for the sister project and other tools to read.
 
-**Existing exports:** the clip-list exports made in tests on serval and elever are cleared when this is built (there are no production exports yet): their bins folders by hand, their rows by the schema migration.
+**Existing exports:** the clip-list exports made in tests on the test server and the alpha server are cleared when this is built (there are no production exports yet): their bins folders by hand, their rows by the schema migration.
 
 **When:** Phase 8a (owner, 22 December 2026: with D38, before the event folder). Until a step is built, the built Library stays as it is.
 
@@ -2071,7 +2077,7 @@ The owner's decision on 18 December 2026: Magvault's Library becomes a simple fi
 3. **The Library screen, basic.** *Built 22 December 2026:* browsing, `e`, `E`, `/` (`magvault mags search` on the server), and `m`, `c`, `u` as the requests `mag-move`, `mag-copy`, `mag-remove` (`magvault mags move|copy|remove`; a move out of a mag's primary project makes the target its primary, as a merge does). `z` sends the whole project through the Project manager's popup; marking several mags (D7's `Space`) is not built (the Details pane in place of the Player; `export-add` of a mag already on the export queues it again once done or failed, and answers without a change while it waits). Projects (Unassigned, open, closed) → mags (state, camera, shoot day, FPS, logged count) → clips read-only, with the Player pane as details. `e` exports the selected mag, `E` every mag of the project (a name prompt that offers the project's name); `m`, `c`, `u` and `z` with the project popup (D7), admin only; `/` the basic search (words ANDed over the logged fields and the mag's name, camera and project; results are mags with their count of matching clips). The export list pane and `a` go.
 4. **What else goes.** *Built 22 December 2026.* The clip-list remnants in the CLI, serve's client Library spool and the docs. serve read a client key's `library/` folder and applied what it found there without the admin check (the gate refused export requests, but a key's upload (`rrsync -wo`) could put a request file there): that queue is gone, and a `library/` folder in a client's spool is never read. The gate's read-only `library-*` answers stay for the Library sister project.
 5. **Export bins and Samba (D38).** *Built 22 December 2026:* an export being built is listed (dim, `hidden until every mag is in`); `magvault bins grant` makes the group `magvault-bins` when run as root (Phase 9's install will) and otherwise says to make it with `sudo groupadd`, then sets `group:magvault-bins:rwx` and its default entry on `bins` with `setfacl`. After the Phase 8a Library test (22 December 2026, finding 9) it grants the exports already there too (folders `rwx` with the default entry, files read), and exits with an error saying what to do when the group, the tool or ACLs are missing. Not in `magvault init`: init's output would depend on the machine. `docs/sop/samba-exports.md` describes the family's one share. The removed / changed states of D38 (an export or mag deleted from the share) were built on 25 December 2026. The Export bins screen and `magvault bins` read-only, with each export's mags and their state. `magvault init` (and Phase 9's install) makes the group `magvault-bins` and sets the bins folder's ACL. `docs/sop/samba-exports.md` matches the family's one share (MagStudio `docs/server-layout.md` §4).
-6. **Hardware test on serval** (`docs/tests/plans/phase8a-library-serval-20261223.md`, written 22 December 2026; run 22 December, PASS with 12 findings, all fixed the same day: the Details pane follows an export on its way and lists every project a mag is in, search results drive Clips and Details, one rate order, the producer's keys hidden, three texts cut at 120x36, an old `/1` card named, a mag only re-checked logs `checking` and writes no event, `exportcard.txt` 0640, the worker's start line, and `bins grant` above), then the Phase 8a plan's next part (D42, D36). The fixes retest (`docs/tests/plans/phase8a-fixes-serval-20261223.md`, run 22 December, PASS, 7 findings) led to: `bins grant` giving files `r--` and 0640 (its `rX` had given `r-x`, 0650) and skipping folders without an export card it reads; the state `checking` (schema 12) while a mag there already is checked; the Library reading again with every refresh (an export made in another TUI shows); Unassigned listed last among a mag's projects; no mag shown when a search finds nothing; the old-card line wrapped in Export bins. The second retest (`docs/tests/plans/phase8a-fixes2-serval-20261223.md`, 23 December, PASS, nothing skipped) found one more: files copied after a grant inherited the group's `rwx`, held to read only by the mask alone; the worker and the card now set the group's entry to `r--` where the folder has the default entry.
+6. **Hardware test on the test server** (`docs/tests/plans/phase8a-library-serval-20261223.md`, written 22 December 2026; run 22 December, PASS with 12 findings, all fixed the same day: the Details pane follows an export on its way and lists every project a mag is in, search results drive Clips and Details, one rate order, the producer's keys hidden, three texts cut at 120x36, an old `/1` card named, a mag only re-checked logs `checking` and writes no event, `exportcard.txt` 0640, the worker's start line, and `bins grant` above), then the Phase 8a plan's next part (D42, D36). The fixes retest (`docs/tests/plans/phase8a-fixes-serval-20261223.md`, run 22 December, PASS, 7 findings) led to: `bins grant` giving files `r--` and 0640 (its `rX` had given `r-x`, 0650) and skipping folders without an export card it reads; the state `checking` (schema 12) while a mag there already is checked; the Library reading again with every refresh (an export made in another TUI shows); Unassigned listed last among a mag's projects; no mag shown when a search finds nothing; the old-card line wrapped in Export bins. The second retest (`docs/tests/plans/phase8a-fixes2-serval-20261223.md`, 23 December, PASS, nothing skipped) found one more: files copied after a grant inherited the group's `rwx`, held to read only by the mask alone; the worker and the card now set the group's entry to `r--` where the folder has the default entry.
 
 **Player for Logging:** MagPlay (D39), not the Library's playback.
 
@@ -2094,11 +2100,11 @@ The owner's request on 18 December 2026: other apps may read the database, the a
 **Build steps** (23 December 2026, from the code as it is):
 1. **The catalogue and `share.txt`.** *Built 23 December 2026.* In `event_folder/readers/` (general) and `event_folder/library/` (fuller): D42 and MagStudio's event folder came after this section and replace its `share:` root. A server without an event folder publishes none. It holds what the database holds now; D39's logging fields, the species tables, claims and photos are added within `/1` with the features that fill them.
 2. **Sealing at commit** (option c), and once for the mags already uploaded. *Built 23 December 2026.* serve seals an upload before it checks it, so what is checked is what is committed. A mag pulled back from a zmag is sealed too: it got the upload group before.
-   - Hardware test of steps 1 and 2 on serval, 23 December 2026: passed, no step failed, 8 findings (`docs/tests/phase8a-readaccess1-serval-a8159dc-20261223.md` on its branch). Fixed the same day; the readers' groups (finding 4) come with step 3. One mag to a zmag from the Library waits for D7's marks; `magvault zmags copy` does it.
-3. **Readers on this machine:** the group's ACL on mags, proxies and exports, `magvault readers`, Settings → Apps with read access, the helper's verbs. *Built 23 December 2026.* The helper sets the entries itself (no `setfacl`), below open folders, following no link. What readers must not enter gets an entry that gives nothing, since a folder's mode may let everyone in: a fresh install's `db/` did. `magcard.txt` stays readable with the mag, and it holds names (`docs/app-access.md` §3). A `magvault-readers` account in the system-file copy waits for D18. *Tested on serval 23 December 2026 (2be32cc): access held everywhere; the findings were wording and screens, and `logs/`, which any account could read. serve now closes it at its start (2750, the database folder's group).*
-4. **Snapshots** of mags and proxies, and Free snapshot space. *Built 23 December 2026.* The install is Phase 9, so the timer is set up from the Dashboard (`f`, then `s`) or with `magvault snapshots setup`; the install will run the same helper verb. The helper writes `/etc/magvault/snapshots.conf` (the datasets, root's alone) and the two systemd units (`share/systemd/`), and takes the first snapshots. The nightly run and the clean-up touch only what that file names. The choices are older than 3 days, older than 1 day, and all; the command takes any number of days. The database's hourly snapshots (D16) stay with the install. *Tested on serval 23 December 2026 (6c5fe20), destructively: a mag deleted, a file damaged, mags cleared and pulled back, serve killed five times, a full disk. No mag was lost and no snapshot of others went. 21 findings, fixed the same day. The worst: an export cut off by full bins was marked done.*
-5. **Reader keys** for apps on another machine. The sshd block only on the owner's go. *Built 23 December 2026:* `docs/app-access.md` §10a says what was made of it. Tested on serval on 23 December 2026 with an sshd of its own (report of `2638d60`); what it found was fixed on 24 December. The owner decided on 24 December 2026: the block goes into serval's own sshd; tested there the same day (`61c51dd`: 38 steps, all passed; 19 findings, fixed the same day); elever gets it when a program on another machine is ready to use it. Choices made while building: one account whose events access is an entry of its own (it joins no group that writes); everything a key may do is on its line for sshd; a label or a key is never both a client's and a reader's; the names of people need a yes for the account and one for the key.
-6. **Pull requests** and the event `mag-pulled`. *Built 24 December 2026, tested on serval the same day (b1b6f1a):* `docs/app-access.md` §10b says what was made of it. Choices made while building: a local program's right is its own folder in the inbox, which only the root helper can make, so there is no list to keep in step; a program may send `mag-pull` and nothing else; asking twice for one mag is one request; every mag a pull brings back writes the event, whoever asked; the admin's cancel works on an export's pull too, and the export's mag is then marked failed.
+   - Hardware test of steps 1 and 2 on the test server, 23 December 2026: passed, no step failed, 8 findings (`docs/tests/phase8a-readaccess1-serval-a8159dc-20261223.md` on its branch). Fixed the same day; the readers' groups (finding 4) come with step 3. One mag to a zmag from the Library waits for D7's marks; `magvault zmags copy` does it.
+3. **Readers on this machine:** the group's ACL on mags, proxies and exports, `magvault readers`, Settings → Apps with read access, the helper's verbs. *Built 23 December 2026.* The helper sets the entries itself (no `setfacl`), below open folders, following no link. What readers must not enter gets an entry that gives nothing, since a folder's mode may let everyone in: a fresh install's `db/` did. `magcard.txt` stays readable with the mag, and it holds names (`docs/app-access.md` §3). A `magvault-readers` account in the system-file copy waits for D18. *Tested on the test server 23 December 2026 (2be32cc): access held everywhere; the findings were wording and screens, and `logs/`, which any account could read. serve now closes it at its start (2750, the database folder's group).*
+4. **Snapshots** of mags and proxies, and Free snapshot space. *Built 23 December 2026.* The install is Phase 9, so the timer is set up from the Dashboard (`f`, then `s`) or with `magvault snapshots setup`; the install will run the same helper verb. The helper writes `/etc/magvault/snapshots.conf` (the datasets, root's alone) and the two systemd units (`share/systemd/`), and takes the first snapshots. The nightly run and the clean-up touch only what that file names. The choices are older than 3 days, older than 1 day, and all; the command takes any number of days. The database's hourly snapshots (D16) stay with the install. *Tested on the test server 23 December 2026 (6c5fe20), destructively: a mag deleted, a file damaged, mags cleared and pulled back, serve killed five times, a full disk. No mag was lost and no snapshot of others went. 21 findings, fixed the same day. The worst: an export cut off by full bins was marked done.*
+5. **Reader keys** for apps on another machine. The sshd block only on the owner's go. *Built 23 December 2026:* `docs/app-access.md` §10a says what was made of it. Tested on the test server on 23 December 2026 with an sshd of its own (report of `2638d60`); what it found was fixed on 24 December. The owner decided on 24 December 2026: the block goes into the test server's own sshd; tested there the same day (`61c51dd`: 38 steps, all passed; 19 findings, fixed the same day); the alpha server gets it when a program on another machine is ready to use it. Choices made while building: one account whose events access is an entry of its own (it joins no group that writes); everything a key may do is on its line for sshd; a label or a key is never both a client's and a reader's; the names of people need a yes for the account and one for the key.
+6. **Pull requests** and the event `mag-pulled`. *Built 24 December 2026, tested on the test server the same day (b1b6f1a):* `docs/app-access.md` §10b says what was made of it. Choices made while building: a local program's right is its own folder in the inbox, which only the root helper can make, so there is no list to keep in step; a program may send `mag-pull` and nothing else; asking twice for one mag is one request; every mag a pull brings back writes the event, whoever asked; the admin's cancel works on an export's pull too, and the export's mag is then marked failed.
 
 ### D37. Location and camera in the mag folder name (decided 2026-12-18)
 
@@ -2114,15 +2120,15 @@ The owner's decision on 18 December 2026: the mag folder name carries more reada
 - **Who adds locations** (owner, 18 December 2026): admins and producers, on the server only. An admin in Settings → Logging setup (D10), a producer in the Project manager (through the producer spool, applied by serve). Every addition is logged with the account. A name is never renamed once a mag folder carries it: a correction is a new name, and the old one is retired (hidden from pickers, still valid for the mags that have it).
 - **Logging uses the same list** (owner, 18 December 2026): a clip's Location (D9) is picked from `locations.txt` too, so the database holds one spelling per place. No learned location values.
 - **The SOP ships with the program** (owner, 18 December 2026): `docs/sop/field-shoot.md`, installed with the package (`/usr/share/doc/magvault/sop/`, D21). The Ingest help (`?`) names it.
-- **Test mags** (owner, 18 December 2026): when Phase 7 is built, the test mags on serval and elever are wiped (with their test exports, D35) and the raw test cards ingested again under the new rules. The raw cards are kept.
+- **Test mags** (owner, 18 December 2026): when Phase 7 is built, the test mags on the test server and the alpha server are wiped (with their test exports, D35) and the raw test cards ingested again under the new rules. The raw cards are kept.
 - **When:** Phase 7, with names and projects (D1–D4).
 - **Owner, 21 December 2026:** a camera's `short_name:` is at most 12 characters, the camera's room in the folder name (it was 16; every shipped one is 6 or fewer). A card ingested with nothing on it (`--allow-empty`, or yes to the question) is of kind `video`. The camera operator is optional at ingest (D39): picked from the people list when the person is on it, else left empty and said in Notes for a logger to set.
-- **Owner, 21 December 2026:** serval's test data can be cleared for the step 7 test, with no backup of the test mags, proxies, exports or database.
+- **Owner, 21 December 2026:** The test server's test data can be cleared for the step 7 test, with no backup of the test mags, proxies, exports or database.
 - **Built** (21 December 2026, step 7a): the locations list. `magvault locations` on the server lists every name with its state; `add` and `retire` are requests serve applies (`location-add`, `location-retire`, not admin-only) and logs with the account. serve publishes the list (`.results/locations.txt`, gate `locations`). A client reads it on `magvault sync` and `magvault locations`, keeps it as `locations.cache`, and shows how many names it holds and when it last synced. Still to build: the pickers (ingest, step 7d; Logging setup and the Project manager, step 7e).
 - **Built** (21 December 2026, step 7c): the folder name's rules. One reader, `shared::rules::mag_folder`, takes the date from the front and the UUID from the end and checks the parts between (location at most 24, camera at most 12, letters, digits and `-`; kind `video`, `photo` or `mixed`); `<YYYYMMDD>_<uuid>` stays valid. Every reader of folder names goes through it: the gate, serve's commit check, staging, field sets and their backup file, the pull-back, the Zmag manager and the root helper. The kind comes from the card's files: clips by extension, photos as still images (JPEG, HEIF, RAW) in the card's `DCIM` folder, where every stills camera writes them; a still elsewhere is a video camera's thumbnail (`THMBNL/C0001T01.JPG`). Ingest uses the new name from step 7d.
 - **Built** (21 December 2026, step 7d, first part): schema 10. `mags` gains `location`, `kind`, `camera_operator` (a person's id) and `primary_project_id`; the upgrade sets each mag's primary project to its first project and leaves the rest empty. A merge moves the primary project to its target. The mag card's header gains `location:`, `kind:`, `camera_operator:` and `primary_project:` (still `magvault-magcard/2`: an older build keeps keys it does not know); reconcile compares them, so it rewrites each older card once, keeping a backup. Ingest records the kind; the location, the operator and the new folder name follow.
 - **Built** (21 December 2026, step 7d, second part): ingest names the mag `<YYYYMMDD>_<Location>_<Camera>_<Kind>_<uuid>` and shows the whole name, the location, the operator and the kind before the operator confirms. `--location` must be a name in use on the list (asked for when not given; `--yes` refuses without it); `--operator` a name or id on the people list (asked for when not given, with "not on the list" as the last choice; unset under `--yes`). The camera is the profile's `short_name:` (`Mixed` for a card of several cameras); a profile without one is refused. A client picks from its synced copies; with no copy it says to connect and sync, and an offline list says when it was synced. serve's commit check also compares a new name's location and kind with the card. The client TUI's 4 Details has Location and Operator rows that pick from the synced lists (a list never synced says so), Pull needs a location, and the pull bar shows the folder name without its UUID.
-- **Built** (21 December 2026, step 7e): the server TUI's lists popup, `l` in the Project manager (producers and the admin) and Ctrl+L in Settings (the admin; D10's Logging setup takes it over in Phase 8). Tab switches Locations and People; `a` adds a name, `r` retires a location after asking, `c` corrects a person's name. Each is a request serve applies and logs, as `magvault locations` and `magvault people`. `docs/sop/field-shoot.md` matches what is built, and the Ingest help (the client TUI's F1, `magvault ingest --help`) names it. The `Sony-FDR-AX3` image is detected as an FDR-AX53 because its clip sidecar says so: the camera's firmware writes that model, so detection is right and the image's name is the owner's label (no change). Next: the hardware test, `docs/tests/plans/phase7-step7-serval-20261221.md` (serval's test data cleared, the eight images ingested again). **Owner, 21 December 2026, after the rerun (9cf7dc3):** serve, ingest, reconcile, the encoder worker and zmag copies refuse to start without a database and point to `magvault init`; only init makes one. serval's duplicate test mags (each image ingested more than once) stay for the next phase. The owner chose to fix all 19 findings of the rerun before Phase 8; all are fixed (21 December 2026). Fixed after its first run (21 December 2026, stopped at S04.1): serve now gives `locations.txt` and `people.txt` the config folder's group (it wrote them in its own, so producers could not read them), also for lists already there when it starts; and a schema upgrade is logged.
+- **Built** (21 December 2026, step 7e): the server TUI's lists popup, `l` in the Project manager (producers and the admin) and Ctrl+L in Settings (the admin; D10's Logging setup takes it over in Phase 8). Tab switches Locations and People; `a` adds a name, `r` retires a location after asking, `c` corrects a person's name. Each is a request serve applies and logs, as `magvault locations` and `magvault people`. `docs/sop/field-shoot.md` matches what is built, and the Ingest help (the client TUI's F1, `magvault ingest --help`) names it. The `Sony-FDR-AX3` image is detected as an FDR-AX53 because its clip sidecar says so: the camera's firmware writes that model, so detection is right and the image's name is the owner's label (no change). Next: the hardware test, `docs/tests/plans/phase7-step7-serval-20261221.md` (the test server's test data cleared, the eight images ingested again). **Owner, 21 December 2026, after the rerun (9cf7dc3):** serve, ingest, reconcile, the encoder worker and zmag copies refuse to start without a database and point to `magvault init`; only init makes one. The test server's duplicate test mags (each image ingested more than once) stay for the next phase. The owner chose to fix all 19 findings of the rerun before Phase 8; all are fixed (21 December 2026). Fixed after its first run (21 December 2026, stopped at S04.1): serve now gives `locations.txt` and `people.txt` the config folder's group (it wrote them in its own, so producers could not read them), also for lists already there when it starts; and a schema upgrade is logged.
 
 ### D38. Samba: only the export drop folder (decided 2026-12-18)
 
@@ -2385,7 +2391,7 @@ event_folder/
    - Only serve writes in `inbox/`. The gate finds the inbox beside the answers folder its key line names, so key lines need no new option.
    - No client key may be labelled `admin` or `producer`.
    - A client's upload is never a request any more: `.clients/<label>/jobcard/` is not read.
-   - Hardware test on serval, 23 December 2026: passed with 8 findings (`docs/tests/phase8a-eventfolder-serval-1c9fc63-20261223.md` on its branch), fixed the same day. The events folder keeps its group in the move, clients stay on the old folder until serve has restarted, a client never replaces its lists with empty ones from a server that is down, and `answers/admin/` is 0700.
+   - Hardware test on the test server, 23 December 2026: passed with 8 findings (`docs/tests/phase8a-eventfolder-serval-1c9fc63-20261223.md` on its branch), fixed the same day. The events folder keeps its group in the move, clients stay on the old folder until serve has restarted, a client never replaces its lists with empty ones from a server that is down, and `answers/admin/` is 0700.
 2. **`magvault-request/2`** waits for Phase 8: it needs D39's logging fields and D41's claims, and neither is built.
 3. **The lists for clients in their catalogue copy** wait for D36's catalogue. Until then clients get them as the text files in `answers/`.
 4. `imports/`, `claims/`, `readers/` and `library/` are made with the features that use them (D31, D41, D36).
@@ -2396,21 +2402,21 @@ The owner's plan on 18 December 2026 for where Magvault, and MagPlay with it, is
 
 | Stage | Server | Clients and logging | Data |
 |---|---|---|---|
-| **Pre-alpha** (now) | serval, resettable to golden | the VM `magvault-client` on dora | test cards; wiped freely |
-| **Every stage** | **serval stays the full test box**: full hardware tests, the runner, resets to golden | the VM on dora | test cards; wiped freely |
-| **Alpha** | elever, **persistent**: no more wiping | a real ThinkPad client, feeding real footage remotely over a long WAN link | real footage, kept |
-| **Beta** | serilla | a dedicated logging station: an HP EliteDesk 705 G4 (AMD, integrated Radeon graphics: Vulkan through Mesa's RADV), as well as the field clients | production |
+| **Pre-alpha** (now) | the test server, resettable to golden | the VM `magvault-client` on test machine A | test cards; wiped freely |
+| **Every stage** | **The test server stays the full test box**: full hardware tests, the runner, resets to golden | the VM on test machine A | test cards; wiped freely |
+| **Alpha** | the alpha server, **persistent**: no more wiping | a real ThinkPad client, feeding real footage remotely over a long WAN link | real footage, kept |
+| **Beta** | the beta server | a dedicated logging station: an HP EliteDesk 705 G4 (AMD, integrated Radeon graphics: Vulkan through Mesa's RADV), as well as the field clients | production |
 
-- **elever holds a real database from the start of alpha** (owner, 18 December 2026).
-  - Until the owner calls alpha, elever may still be wiped, as D37 plans for Phase 7.
+- **The alpha server holds a real database from the start of alpha** (owner, 18 December 2026).
+  - Until the owner calls alpha, the alpha server may still be wiped, as D37 plans for Phase 7.
   - From then on its data is kept: it is wiped only when there is no other way, and every wipe is a decision written down here with its date and its reason.
-  - A schema or format change reaches elever through its migration, tested on serval first.
+  - A schema or format change reaches the alpha server through its migration, tested on the test server first.
   - Backups (MagStudio's backup manager) matter from then on.
-- **serval keeps being wiped and reset** as tests need, at every stage.
+- **The test server keeps being wiped and reset** as tests need, at every stage.
 - **The long WAN link** is alpha's real test of the gate and the client: uploads that stop and resume, the proxy cache's whole-mag fill (D41), claims with leases over a slow link.
-- **Player GPU tests** (MagPlay): on dora itself, with its real GPU, not in its VM (owner, 18 December 2026). The runner may not run commands on dora's host, so they are MagPlay's agent's or a person's.
+- **Player GPU tests** (MagPlay): on test machine A itself, with its real GPU, not in its VM (owner, 18 December 2026). The runner may not run commands on test machine A's host, so they are MagPlay's agent's or a person's.
 - **The logging station** runs Ubuntu 26.04 with a Wayland desktop, the Magvault client and MagPlay. A small tiling compositor can place the terminal and the player side by side.
-- **serilla** is out of bounds for every test and the runner until beta, as now. Moving to beta is the owner's go.
+- **The beta server** is out of bounds for every test and the runner until beta, as now. Moving to beta is the owner's go.
 
 ### D44. The About page and the rhino (decided 2026-12-19)
 
@@ -2423,7 +2429,12 @@ The owner asked on 19 December 2026 for an About page with the licence and the u
   - `magvault --version` prints the version and the commit: `magvault 0.1.0 (4a9d61a)`.
 - **The commit** comes from `build.rs` (`git describe --always --dirty`; `-dirty` when built from uncommitted changes). A package build without a git checkout sets `MAGVAULT_COMMIT` and `MAGVAULT_COMMIT_DATE`; without either it says `unknown`.
 - **The crate list** is `share/third-party.txt` (`format: magvault-third-party/1`), written from Cargo.lock by `tests/third-party.sh --update`. `tests/run.sh` checks it is current, so a dependency change without a new list fails the suite.
-- **The rhino** is plain ASCII, so any terminal shows it. It is not used elsewhere (not in the dashboard header, not at start).
+- **The rhino** on this page is plain ASCII, so any terminal shows it.
+- **The splash** (owner, 26 December 2026, which changes "not at start"): the screens open with the rhino in fine lines, `M A G V A U L T` and `Archive Media Vault`.
+  - It stays 3 seconds at every start, also when everything is loaded sooner. The screens load behind it. When they are not ready after 6 seconds the dashboard opens and says what it waits for.
+  - Any key ends it, and that key does nothing else.
+  - Only the screens have it. A command prints its answer and nothing else. When the server's screens are opened from a client, or a setup must open first, there is none.
+  - The solid rhino stands in on the bare Linux console and without UTF-8, because a terminal does not say whether its font has the braille the fine one is made of. Under 100 columns only the name and the tagline show.
 
 ### D45. Answers: refused or failed; a busy database waits (decided 2026-12-19)
 
@@ -2457,7 +2468,7 @@ The owner decided on 20 December 2026, from the maintainability audit (C11):
 
 - **`projects.merged_into`:** a merged temp project names the project it went into, in its own column. Today that is found by reading back a project-log line. The migration fills the column for temps merged before, from those log lines.
 - **The unused `seq` columns go:** `mags.seq` and `clips.seq`, unused since D46.
-- **One migration, schema 6**, tested on copies of a schema-5 database. serval's database runs it at its first start on the new build (the retest closed on 20 December).
+- **One migration, schema 6**, tested on copies of a schema-5 database. The test server's database runs it at its first start on the new build (the retest closed on 20 December).
 - **Built 20 December 2026.** `src/db/schema.rs`: the 5 → 6 step adds the column, fills it from each temp's newest merge line (a target that is not a project is left out), and drops `seq` where a table has it (tables made after an older upgrade never did). A merge sets the column (`projects::store::close_merged`) and still writes its log line; `merged_into` reads the column. Test `schema_5_is_upgraded_to_6`.
 
 ### D49. Project names match without letter case, everywhere (decided 2026-12-20)
@@ -2477,7 +2488,7 @@ The owner decided on 20 December 2026, from the maintainability audit (C16), tha
 - **A bad value stops every command at once**, naming the key and its line, before anything is done. Until now only the command that used the value stopped (a bad `encoder:` stopped serve, while `magvault init` and the rest accepted the file).
 - **The fix is in the file** (owner, 20 December 2026, replacing "`magvault settings` and the Settings screen still open"): every command stops, the TUI included, on the server and on clients. The server's `magvault settings` and Settings screen edit only `path.conf`, and saving needs serve, which a bad value stops, so they could not fix it. The error names the file, the line and the key, and the admin edits the file.
 - **Settings are typed**, parsed once into `Settings`; the settings read fresh without a restart (producer keys, zmag auto-backup) are checked the same way each time they are read.
-- **Built 20 December 2026** (`src/config/settings.rs`). Every line is checked, even one a later line sets again; the last value is used, an empty value is unset. The checks: `encoder` gpu or cpu; `log_retention_days` a whole number, 1 or more; `vaapi_device` an absolute path; `debug` yes or no; `producer_keys` client key labels (a bad label used to be dropped without a word); `zmag_auto_backup` on or off; on a client, `committer_wait` a number of seconds, `staging_autoclean` yes or no, `date_format` and `time_format` as before. Encoder profile names, ffprobe and ffmpeg are checked where they are used, since profiles and programs change apart from this file. The error reads `<file> line <n>: <key> must be …, not "<value>"`. `producer_keys` and `zmag_auto_backup` are read fresh through `config::read_settings`, with the same checks.
+- **Built 20 December 2026** (`src/config/settings.rs`). Every line is checked, even one a later line sets again; the last value is used, an empty value is unset. The checks: `encoder` gpu or cpu; `log_retention_days` a whole number, 1 or more; `vaapi_device` an absolute path; `debug` yes or no; `producer_keys` client key labels (a bad label used to be dropped without a word); `zmag_auto_backup` on or off; on a client, `committer_wait` a number of seconds, `date_format` and `time_format` as before. Encoder profile names, ffprobe and ffmpeg are checked where they are used, since profiles and programs change apart from this file. The error reads `<file> line <n>: <key> must be …, not "<value>"`. `producer_keys` and `zmag_auto_backup` are read fresh through `config::read_settings`, with the same checks.
 
 ### D51. Profile changes are requests serve applies (decided 2026-12-20)
 
@@ -2541,7 +2552,7 @@ The owner decided on 20 December 2026, from MagPlay's third round (`docs/magplay
 
 ### D57. Half interlaced frame rates are read again at serve's start (decided 2026-12-21)
 
-The owner decided on 21 December 2026, from the Phase 5 close run on serval (`827ecb7`, finding 6):
+The owner decided on 21 December 2026, from the Phase 5 close run on the test server (`827ecb7`, finding 6):
 
 - **The fault.** Before `effbf98` the probe took an interlaced MXF's `avg_frame_rate` even when ffprobe gave half the rate there (a CX350's 50i stored as `25/2i`, shown 12.5i). New ingests read 25i; mags ingested before kept 12.5i.
 - **The fix.** At each start serve probes again every clip whose stored rate is interlaced and below 20 frames a second, from its file in the mags folder, and stores what ffprobe now reads (`mag::rerate`). Each changed mag is logged (INFO `frame rate read again in <folder>: <clip> 12.5i → 25i; …`). A clip whose mag is not on the server, or that ffprobe cannot read, keeps its rate, with one WARN that says how many; a later start tries again. A fixed clip is not read again, so this runs once in practice.
@@ -2561,11 +2572,11 @@ The owner decided on 24 December 2026, from MagPlay's Q23 (`docs/proxy-spec.md` 
 - **Built 24 December 2026** (`encoder/args.rs`). What was settled while building:
   - ffprobe is read before each encode, as before; the shape of a pixel, the turn of a phone's picture, the colour tags and the timecode are read there. Nothing new is stored.
   - ffmpeg itself counts the frames it repeats and leaves out, so the WARN needs no count from the source (MXF and MTS files do not give one).
-  - `-fps_mode cfr` alone is not enough: with B-frames in the source, a gap of 5 frames got 10 repeated and 3 left out, and the picture ended 80 ms late (serval, `aca7d76`, S03.4). The `fps` filter repeats exactly the missing ones. `cfr` stays behind it, for a picture that starts later than its sound. The filter gives its counts only in ffmpeg's own log, so ffmpeg runs with `-loglevel level+verbose` and serve reads them there.
+  - `-fps_mode cfr` alone is not enough: with B-frames in the source, a gap of 5 frames got 10 repeated and 3 left out, and the picture ended 80 ms late (the test server, `aca7d76`, S03.4). The `fps` filter repeats exactly the missing ones. `cfr` stays behind it, for a picture that starts later than its sound. The filter gives its counts only in ffmpeg's own log, so ffmpeg runs with `-loglevel level+verbose` and serve reads them there.
   - A phone writes frames at an uneven rate, and ffprobe then gives a rate far above the real one (240 for a clip of 30). The usual rate nearest the average is taken for the proxy. The rate recorded at ingest stays as it was.
   - A clip shown turned is decoded on the CPU: the card's frames cannot be turned.
   - A timecode ffmpeg would refuse is mended (`;` at a rate without drop-frame) or left out: it would fail the whole encode.
-  - Checked with FFmpeg 6.1.1 and 9.0.2 on the CPU. The GPU lines passed on serval with FFmpeg 8.0.1 (`docs/tests/proxies-serval-aca7d76-20261224.md`), full-range colour too; the `fps` filter on the card waits for a short retest.
+  - Checked with FFmpeg 6.1.1 and 9.0.2 on the CPU. The GPU lines passed on the test server with FFmpeg 8.0.1 (`docs/tests/proxies-serval-aca7d76-20261224.md`), full-range colour too; the `fps` filter on the card waits for a short retest.
   - The shipped 320p profiles have 48k, now per channel. **A server set up before keeps its own files:** change `audio_bitrate` in the Profile Editor. 128k per channel is not wrong, only larger.
 
 ### D59. `main` is for the public, work is done on `dev` (decided 2026-12-24)
@@ -2609,7 +2620,7 @@ Settled while building step 1 (25 December 2026), the fields and the server's sc
 - **Aerial for a drone** waits for the first drone camera profile; there is none yet.
 - **A client from before this step** cannot rewrite a `/3` card: it says it is older, and leaves the card as it is. The server and its clients are updated together.
 
-Settled after the owner and Courage tried the server's screen (25 December 2026):
+Settled after the owner tried the server's screen (25 December 2026):
 - **`Enter` in a list picks only what was chosen**, by typing or with the arrows. After a pick, `Enter` again closes the list and stays on the clip, so a rating can follow; the next `Enter` goes to the next unlogged clip.
 - **One undo for the whole mag:** `Ctrl+Z` takes back the last change on every clip it was made on, and goes to that clip when the cursor is elsewhere.
 - **`Esc`** takes the marks away, then goes to the mag list, then to the dashboard.
@@ -2681,18 +2692,21 @@ Settled while building it:
 The owner's decisions of 26 December 2026, after a review of the whole project:
 
 - **The whole core is built before alpha,** so it is tested as one. The core is Logging, photos (Phase 8b), the installer, the package and ZFS on the server (Phase 9), and one account per person (Phase 10). Extras wait: the soft lock, the encoder split (D55) and the polish of Phase 6.
-- **The order:** the five safety gaps the review found, Logging, 8b, 9, 10, a usability review, one test of everything on serval, alpha, beta. `STATUS.md` says how far it is.
-- **Alpha** is on elever with real cards, while the old system is used beside it. **Beta** goes live on production. The rest of D43 stands.
+- **The order:** the five safety gaps the review found, Logging, 8b, 9, 10, a usability review, one test of everything on the test server, alpha, beta. `STATUS.md` says how far it is.
+- **Alpha** is on the alpha server with real cards, while the old system is used beside it. **Beta** goes live on production. The rest of D43 stands.
 - **One Claude builds.** Other bots only test or review.
 - **Hardware tests are kept in `odofad/test-evidence`:** the plans, the reports and the evidence. The plans of before stay in `docs/tests/plans/`. The suite in `tests/` stays with the code.
 - **Easy to use, the Apple way:** Magvault picks the best way and says what it is. A setting or a question is added only when the person's answer really matters. The usability review checks every screen for this.
 - **`dev` is for stable code:** one squashed commit, without the test evidence, through a pull request. The builder may merge it once the code is stable and passes its tests (owner, 26 December 2026), without a yes for each merge. Daily work goes to `dev2` after each tested batch.
+- **A reviewer checks each push** against the rulebooks and files issues; it does not code. Of the old rule breaks, only the failed reads on the data paths (ingest, zmag copies, database restore, the root helper) are fixed before alpha; the rest waits until after (issue 44).
+- **Tests on the test server need no yes of their own.** The plan is written first, then the test runs. The limits on machines, drives and `zpool` stay as they are.
 
 The five safety gaps, as they were closed (issues 16 to 20):
 - **Verified means on the drive** (gap 1). Before the check, the copy is written out to its drive (`syncfs`), and each file is read back from there, not from memory. This holds for staging, field sets, the server, exports, zmags and cold pulls. ZFS may still answer from its own cache; it checks every block by itself.
 - **A zmag copy that cannot be read** is treated as a damaged one (gap 3): it no longer counts, and it is made again. An error keeps its kind when words are added to it, so a disk error is answered as `failed`, not `refused` (issue 21).
 - **A lost database comes back** (gap 2). serve copies the database once a day (14 kept) and before every upgrade of its schema (5 kept; without the copy there is no upgrade). The newest daily copies are on every mounted zmag too (3 kept). Each copy is read back whole before it counts. `magvault database restore` takes the newest good copy and then every mag card written after it, on the server and on the mounted zmags: new mags are adopted with their numbers, projects, logging and notes, and the finished copies on a zmag count again from its manifest. With no copy at all the cards alone make the database; what no card has is then lost: requirements of real projects, export lists, closed projects and the "logging complete" marks. The old database is set aside, never deleted, and no mag is changed. The lists beside the config (people, locations) are not in the database and not in its copies: the installer (Phase 9) copies the system files.
 - **`reconcile --all`** reports a file or a mag it cannot read and goes on with the rest (gap 4).
+- **A failed read never passes a check** (issues 40 to 44). The list of damaged mags is not replaced while it cannot be read; the health file says when that list, the ZFS pools or a dataset's sharing cannot be read. A restore from a file whose name does not say when it was made lets every mag card win, and a card without a readable time is named. A restore also refuses when it is not known whether serve runs. The root helper refuses when it cannot read what is mounted or what a drive holds, and a field set is not cleaned when a drive's folders cannot be listed.
 - **Warnings about a mag's safety stay** until the problem is solved (gap 5). Auto-backup tries a failed copy again after a day. A mag still without two zmag copies 7 days after its ingest is a problem in the health file.
 
 ### D63. Fewer choices: what the design review settled (decided 2026-12-26)
@@ -2702,11 +2716,109 @@ The owner said yes to these seven points of the design review (Forgejo issues 24
 1. **No typed commands, also for the admin.** The one exception is bringing back a lost database (`docs/sop/lost-database.md`).
 2. **Format, gamma and gamut are plain facts on Ingest,** from the card and the camera profile. They are asked only when Magvault cannot tell.
 3. **Staging is always cleaned** once two verified copies exist, never before. The switch that turns this off goes.
-4. **`x` takes away, on every screen,** and always asks first. `d` is never an action. Logging's note moves off `x`; its new letter is chosen when this is built.
+4. **`x` takes away, on every screen,** and always asks first. `d` is never an action. Logging uses `x` for the note and `d` for the description today; which letters they get instead is still open (issue 29).
 5. **Once the installer exists, Settings shows the folders as facts** and no longer edits them (Phase 9). A pool that was moved is the installer's "adopt" (D19).
 6. **Auto-backup to zmags is always on,** with no switch.
 7. **For alpha the Encoder is a status screen** with pause and retry only. New jobs and priorities wait for the encoder split (D55).
 
+Built on Ingest (points 2 and 3, issue 26, 26 December 2026):
+- **Format, gamma and gamut** are read from the camera's own notes beside each clip (Sony's `CaptureGammaEquation` and `CaptureColorPrimaries`; the format from the clip files). What the camera's profile offers only once is a fact too. Else the profile's default is shown as a guess, and the row asks. On the command line the summary says "(from the card)" or "(guessed)".
+- **Nobody picks targets.** The mag goes to local staging and to the field set when the card fits on them; to a field set alone when this computer has no room; to the server alone when neither has. With two field sets plugged in, Enter takes the other one.
+- **Waiting mags are sent by themselves** when the server answers, with the progress in the header and every key free. A step a person starts comes first: the sync stops, and the mag it was sending stays pending. After a failure it is tried again in five minutes, or at once when the server comes back. One program on a client sends at a time (`<staging>/.magvault/sync.lock`).
+- **One new card alone** is picked and read at once. A card that is pulled out is no longer the chosen one.
+
+Built on the server (points 4, 6 and 7, issues 29 and 31, 26 December 2026):
+- **One meaning per letter.** `x` destroys a snapshot, clears the recycle bin and retires a location, removes a mag from a project and deletes a temp project, as it already revoked, ejected and deleted profiles. `r` always reads again: a drive is replaced with `n`, a new drive in its place. The letters are in `docs/action-letters.md`, and a test holds every keys line to that table. Logging keeps its own letters until the owner decides.
+- **Every mounted zmag fills by itself.** The `a` key, `magvault zmags auto` and `zmag_auto_backup:` are gone. An old `off` in the settings gets one warning.
+- **The Encoder screen** pauses, and tries a failed job again (Enter). Cancelling, encoding again, priorities and jobs of one's own are commands only.
+
+Built from the review of the smaller screens (issue 32, 26 December 2026):
+- **`z` (send to a zmag) left the Library and the Project manager,** as every mag goes to the zmags by itself; one mag by hand is the Zmag manager's `c`. This ends D6's popup and D7's `z`; `magvault zmags project` stays.
+- **One `e` in the Library:** the project in the projects pane, else the marked mags or the selected one. `E` is gone.
+- **An export waits:** its state "warm" is "waiting" now. Warm and cold are said of mags only; a cold mag whose folder is still on the server is "warm & cold".
+- **Export bins:** `Enter` opens the export's project in the Library; `e` and `l` are gone.
+- The help texts say what a key does in a few words, and the Logs viewer says how long a file is kept without naming a setting.
+
+Built from the review (issues 24, 25, 27): Logging's foot line says what the clip still needs; a change the server refused is shown with its reason, to send again or drop (`f`, on a client); a client's saved settings are in use at once, or as soon as a running step ends.
+
 Settled by the builder with the review: on a client, pending mags go to the server by themselves when it answers, and one new card alone is picked and read at once. Nothing is copied from a card before a person says so.
 
 **When:** after the hardware test of Logging's last step, before photos (8b); point 5 with Phase 9. Before 8b, 9 and 10 are built, the workflow planner and the designer draw their screens, and the owner settles them (issue 28). The builder puts the approved ones in `docs/mockups/` and builds from them.
+
+### D64. The user workflows: what the owner settled (decided 2026-12-26)
+
+From the workflow planner's proposals (Forgejo issues 33 to 36). Each is built with its phase.
+
+**People and computers (issue 34, Phase 10)**
+- There are four kinds of user: the person who dumps cards, the logger, the producer and the admin. One person can be several.
+- A shared field computer connects as itself.
+- The people with access and the people in the footage are two lists. The people in the footage keep their own, searchable list, beside the places. Someone in both has an entry in each.
+- A new computer joins with a **one-time code**, not with a key on a USB stick.
+
+**The installer (issue 34, Phase 9)**
+- It is made for someone who can install Ubuntu and nothing more.
+- The setup refuses any drive that holds something.
+
+**Photos (issue 33, Phase 8b)**
+- Every photo is logged before its mag is Complete, as with video.
+- On a closed burst a rating goes to all its photos; picks are rated inside the opened burst.
+- A photo mag says "Photographer" where a video mag says "Camera operator".
+
+**Projects (issue 35)**
+- A project keeps one frame rate. A card at a double of it meets the project without a warning (25: 50 and 100; 30: 60 and 120). Any other rate is still ingested, with the warning.
+- A project made in the field takes its frame rate from the first card.
+- The Job card on a client is read only once a producer can open Projects there.
+- A project may name the places of its shoot. The list is optional and never limits the picker: those places are offered first.
+
+**Before the team leaves, and in the field (issue 36)**
+- The client's dashboard has "Ready for the field". It says how many places and people this computer holds and when they were fetched, and whether the project's own places are among them.
+- The field may make a place when nothing on the list fits, after a "did you mean" question. It is marked as from the field, and a producer confirms or merges it at base. The folder keeps the typed name. This changes D37 ("Locations come only from the server").
+- **A card may be formatted** once Magvault dumped it and the mag is on at least two field drives or on the server. One copy on the computer is not enough. Ingest shows it ("Card dump status").
+
+- **One Magvault window** (owner, 27 December 2026: "go with A and we will do a proper gui later once this main suite works"). On a client, Magvault opens as one window with a fixed layout that the package brings: the screens on the left, MagPlay on the right. A computer that only dumps or logs starts straight into it; on an Ubuntu desktop the Magvault icon opens the same layout as one window, once a check on the stick shows that it works there. The workflow planner draws it and the designer reviews it before it is built. A graphical client for logging comes after the alpha test. For alpha, two packages say what kind of computer it is: one makes it start straight into Magvault, the other adds the icon to an ordinary Ubuntu. An installer stick comes later (owner, the same day).
+
+**What a screen says (issues 38 and 49)**
+- Every date a person reads on a screen is `27 Nov 2026`, and the setting for the date's form goes (owner, 27 December 2026). Files, logs and the wire keep ISO. Built with the look of the screens (issue 38).
+
+**High quality proxies**
+- HEVC or H.264 is chosen when they are asked for, not fixed. Probably only certain projects need them; without a request none is made.
+
+### D65. The look of the screens (decided 2026-12-26, reviewed 2026-12-27)
+
+The owner asked for prettier screens; the workflow planner drew them and the designer reviewed them (Forgejo issue 38). There is one look, without themes or colour settings.
+
+- **Eight colours**, each with one meaning: the ground, text, quiet (labels and hints), line (borders), accent (where you are), good, look and stop. Magvault paints its own dark ground, so it looks the same in every terminal. The dark look is tried outdoors on a field computer in the alpha test before a light one is considered.
+- **Eight rules:**
+  1. Values are bright, labels are quiet.
+  2. One thin rounded border; the pane in use has it in the accent.
+  3. The selected row is a bar across its pane, and keeps its `▶`.
+  4. A key is bold and its word quiet, with a gap between keys.
+  5. The last line says what comes next, three to six keys; F1 has them all.
+  6. Every state has a mark and a word, never a colour alone: `✓` done, `●` now, `○` not yet, `!` look, `✖` failed, `◐` partly; the stars of a rating are `★` and `☆`.
+  7. Column heads are small quiet capitals, numbers stand right, progress is one thin line.
+  8. No themes.
+- **Terminals with less:** the nearest of 256 colours (most terminals through SSH), then the terminal's own sixteen on its own ground, then none (`NO_COLOR`, a serial console), where the pane in use gets a double border and the selected row is reversed. The layout is the same in all.
+- **A mag's name on a screen** is `27 Nov 2026 · Lions At Home · FX6 · Mag 03`; in a list the same parts stand in columns. Files, cards, logs, the catalogue and what a command prints keep D2's form. Searching finds both.
+- **Every screen is tested** at 150x42 and 120x36: closed borders, nothing over a border, columns lined up, widths as they are displayed.
+
+### D66. A cold mag back with one key, and the damaged mag screen (decided 2026-12-27)
+
+Two screens take the last typed commands for footage away from the admin. The drawings, their rules and the designer's review are on Forgejo issue 53.
+
+- **Bring a cold mag back** with one key on the mag in the Library. It uses the request an export already makes, so there is one way a mag comes back. In alpha.
+- **A damaged mag** has a screen that shows which copies are good and puts the good files back, at least from a snapshot or a docked zmag. In alpha.
+  - A person's request does not run out after seven days, as a program's does; `x` on the same row cancels it. A producer may ask too. `zmag/asks.rs` owns the request for the Library, an export and a program.
+- **When a damaged file may be put back.** The hash stored at ingest is in two places: the catalogue, and the ASC MHL in the mag's folder. The screen reads the file, the catalogue and the MHL, and decides by this table and nothing else:
+
+  | The file | Catalogue and MHL | What it is | What the screen offers |
+  |---|---|---|---|
+  | matches both | agree | good | nothing |
+  | matches the MHL only | differ | the catalogue is wrong | nothing; it says so |
+  | matches the catalogue only | differ | the MHL is wrong | nothing; it says so |
+  | matches neither, or is missing | agree | damaged | the good file back |
+  | matches neither, or is missing | differ, or one cannot be read | not known which hash is right | nothing; it says so |
+
+  A copy is good only when its file has the agreed hash, never because it equals another copy.
+- **How it is put back.** By serve, after one question and without a password. The good file is copied beside the damaged one under another name, written out to the drive, read back and hashed; only then is the damaged file moved aside and the new one given its name. From a snapshot it is a copy of that one file, never a rollback. The damaged files wait outside the mag's folder, on the same dataset, until the whole mag has checked out.
+- **While a mag is damaged** it is not exported, not copied to a zmag, and not deleted from the server or a zmag. It can still be logged. A pool with errors is said first, above the copies. There is an event when damage is found and one when the mag is mended, and a command does what the screen does.
+- **Making room when the server fills** stays after alpha.

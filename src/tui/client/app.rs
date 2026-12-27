@@ -8,13 +8,15 @@
 //! popup), q quits only on the dashboard, Left / Right (or Tab / Shift+Tab) panes, Up /
 //! Down the item, Enter selects, F1 help for the current screen. Dashboard letters: i
 //! Ingest, j Job card, g Logging, h server dashboard, s Settings. Settings (its own file): Enter edit, Ctrl+S save, r read again. Ingest letters: n new
-//! project (with its requirements), r rescan, p pull, o Prepare, c Clean, l log. Both
-//! screens: y sync pending mags, d show / hide technical details (paths, UUIDs, devices).
-//! While a step runs (pull, sync, Prepare, Clean) only x / Ctrl-C (abort) and d work.
+//! project (with its requirements), r read again, p pull, o Prepare, c Clean, l log. Both
+//! screens: y send waiting mags now (it happens by itself: `autosync`), d show / hide technical details (paths, UUIDs, devices).
+//! While a step a person started runs only x / Ctrl-C (abort) and d work.
 
-use super::data::{DriveRow, Preview, ServerState, Snapshot};
+use super::data::{DriveRow, Preview, Snapshot};
+use super::details::DetailsState;
 use crate::cardinfo::{Check, Requirements};
-use crate::client::client_ingest::{ClientArgs, Via};
+use crate::client::client_ingest::ClientArgs;
+use crate::client::staging::DumpStatus;
 use crate::client::temps::Known;
 use crate::fieldset::{Disk, FieldSet, SetStatus};
 use crate::ingest;
@@ -60,6 +62,8 @@ pub struct Job {
     pub total: u64,
     pub lines: Vec<String>,
     pub cancelling: bool,
+    /// A sync nobody asked for: no key waits for it (`autosync`).
+    pub quiet: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,7 +96,7 @@ pub enum Pane {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
-    /// The project dropdown in 3 Project (not one of the Details rows).
+    /// The project dropdown in Project (not one of the Details rows).
     Project,
     Camera,
     Format,
@@ -106,18 +110,6 @@ pub enum Field {
     /// The camera operator: the people list, or nobody on it (D39).
     Operator,
 }
-
-pub const FIELDS: [Field; 9] = [
-    Field::Camera,
-    Field::Format,
-    Field::Gamma,
-    Field::Gamut,
-    Field::ShootDate,
-    Field::Notes,
-    Field::Model,
-    Field::Location,
-    Field::Operator,
-];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputKind {
@@ -195,6 +187,8 @@ pub enum Popup {
         row: usize,
         error: Option<String>,
     },
+    /// Logging: the first change serve refused, to send again or drop.
+    Refused,
     /// Logging: open a complete mag again?
     Reopen {
         text: Vec<String>,
@@ -323,28 +317,6 @@ pub enum Action {
     SetSave(Vec<(String, String)>),
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct DetailsState {
-    pub camera: Option<String>,
-    pub format: String,
-    pub gamma: String,
-    pub gamut: String,
-    pub shoot_date: String,
-    pub shoot_src: String,
-    /// The operator changed the shoot day (passed as --shoot-date; otherwise ingest guesses
-    /// it again with ffprobe, as on the command line).
-    pub shoot_edited: bool,
-    pub notes: String,
-    /// Model hint read from the card (with its source).
-    pub model_hint: Option<String>,
-    /// The operator's own model name (passed as --model).
-    pub model: Option<String>,
-    /// A name on the locations list (passed as --location).
-    pub location: Option<String>,
-    /// A person's id on the people list (passed as --operator); `None`: not on the list.
-    pub operator: Option<String>,
-}
-
 pub struct App {
     pub snap: Snapshot,
     pub scan_roots: Vec<PathBuf>,
@@ -366,14 +338,16 @@ pub struct App {
     pub details: DetailsState,
     pub detail_sel: usize,
     pub target_sel: usize,
-    pub use_staging: bool,
-    pub use_server: bool,
-    pub use_set: Option<String>,
+    /// The field set a person picked, when more than one is there (`targets`).
+    pub picked_set: Option<String>,
     pub log: Vec<String>,
     /// The Prepare popup while its set label is being edited.
     pub prepare_stash: Option<Popup>,
     /// The step running in the background, if any.
     pub job: Option<Job>,
+    /// The step that waits for a quiet sync to stop, and when the last quiet sync ended.
+    pub held: Option<Action>,
+    pub synced_at: Option<i64>,
     /// d: show paths, UUIDs and device names.
     pub show_tech: bool,
     /// Prepare / Clean need the sudo password (not when running as root).
@@ -385,6 +359,7 @@ pub struct App {
     /// The Logging screen, and what its thread last said.
     pub logbook: crate::tui::logging::Logbook,
     pub log_news: Option<String>,
+    pub refused: super::refused::Refusals,
 }
 
 pub const MENU: [(char, &str); 5] =
@@ -392,7 +367,6 @@ pub const MENU: [(char, &str); 5] =
 
 impl App {
     pub fn new(snap: Snapshot, scan_roots: Vec<PathBuf>) -> App {
-        let use_server = snap.server != ServerState::NotConfigured;
         App {
             snap,
             scan_roots,
@@ -412,18 +386,19 @@ impl App {
             details: DetailsState::default(),
             detail_sel: 0,
             target_sel: 0,
-            use_staging: true,
-            use_server,
-            use_set: None,
+            picked_set: None,
             log: Vec::new(),
             prepare_stash: None,
             job: None,
+            held: None,
+            synced_at: None,
             show_tech: false,
             needs_sudo: true,
             clock: None,
             settings: Default::default(),
             logbook: Default::default(),
             log_news: None,
+            refused: Default::default(),
         }
     }
 
@@ -484,17 +459,13 @@ impl App {
     // ---- data from the runtime ---------------------------------------------------------
 
     pub fn set_snapshot(&mut self, snap: Snapshot) {
+        let was = self.chosen_card(&self.snap);
+        if was.is_some() && !self.job.as_ref().is_some_and(|j| j.inline) && was != self.chosen_card(&snap) {
+            // Pulled out, or another card in its place: what was read is not of this card.
+            (self.source, self.preview, self.probing) = (None, None, false);
+        }
         self.snap = snap;
         self.refreshing = false;
-        if self.snap.server == ServerState::NotConfigured {
-            self.use_server = false;
-        }
-        // A chosen set that disappeared or became unusable is unchecked.
-        if let Some(l) = &self.use_set {
-            if !self.snap.sets.iter().any(|s| &s.label == l && s.status == SetStatus::Valid) {
-                self.use_set = None;
-            }
-        }
         // The chosen project with its current state (a local temp the server now lists is
         // server-owned); a project that is no longer open is unchosen.
         if let Some(p) = &self.project {
@@ -509,6 +480,27 @@ impl App {
         self.update_prepare_note();
     }
 
+    /// The files and the volume of the chosen card, when `snap` has it as a detected card.
+    fn chosen_card<'a>(&self, snap: &'a Snapshot) -> Option<(&'a Option<String>, &'a Option<String>)> {
+        let c = snap.cards.iter().find(|c| Some(&c.volume.mount) == self.source.as_ref())?;
+        Some((&c.identity, &c.fingerprint))
+    }
+
+    /// On Ingest with nothing chosen, the one new card that is there is picked and read.
+    /// Nothing is copied from it before a person says so.
+    pub fn lone_card(&mut self) -> Option<Action> {
+        let rests = self.screen == Screen::Ingest && self.source.is_none() && self.popup.is_none();
+        if !rests || self.job.as_ref().is_some_and(|j| !j.quiet) {
+            return None;
+        }
+        let new =
+            |i: &usize| self.snap.cards[*i].problem.is_none() && self.snap.dump.get(*i) == Some(&DumpStatus::NotDumped);
+        let mut found = (0..self.snap.cards.len()).filter(new);
+        let (Some(i), None) = (found.next(), found.next()) else { return None };
+        self.card_sel = i;
+        self.choose_source(self.snap.cards[i].volume.mount.clone())
+    }
+
     pub fn set_preview(&mut self, path: PathBuf, r: Result<Preview, String>) {
         if self.source.as_ref() != Some(&path) {
             return; // an older probe
@@ -517,6 +509,7 @@ impl App {
         match &r {
             Ok(p) => {
                 self.details.camera = None;
+                self.details.says = p.says.clone();
                 self.details.model_hint = p.model_hint.clone();
                 self.details.model = None;
                 if let Some(h) = &p.model_hint {
@@ -541,8 +534,7 @@ impl App {
                         }
                     }
                 }
-                let st = &self.snap.display;
-                let range = p.summary.shoot_range(st).map(|r| format!(" · {r}")).unwrap_or_default();
+                let range = p.summary.shoot_range().map(|r| format!(" · {r}")).unwrap_or_default();
                 self.log(format!("probe done      {} clips · {}{range}", p.summary.clips, human(p.total)));
                 if !p.mixed.is_empty() {
                     self.log(format!("mixed cameras   {} (one mag is one camera)", p.mixed.join(", ")));
@@ -570,22 +562,7 @@ impl App {
         self.snap.cameras.iter().find(|c| &c.id == id)
     }
 
-    pub(in crate::tui::client) fn set_camera(&mut self, id: &str) {
-        let Some(c) = self.snap.cameras.iter().find(|c| c.id == id).cloned() else { return };
-        self.details.camera = Some(c.id.clone());
-        self.details.format = c.default_format.clone();
-        self.details.gamma = c.default_gamma.clone();
-        self.details.gamut = c.default_gamut.clone();
-    }
-
     // ---- derived -----------------------------------------------------------------------
-
-    pub fn targets(&self) -> Vec<TargetRow> {
-        let mut v = vec![TargetRow::Staging, TargetRow::Server];
-        v.extend((0..self.snap.sets.len()).map(TargetRow::Set));
-        v.extend((0..self.snap.drives.len()).map(TargetRow::Drive));
-        v
-    }
 
     /// Projects in the dropdown: open real projects, then temps (server and local).
     pub fn projects(&self) -> Vec<Known> {
@@ -596,7 +573,7 @@ impl App {
 
     /// The chosen card's dump status: a detected card's from the scan, a typed path's from
     /// its preview (`None` until it is read).
-    pub fn chosen_dump(&self) -> Option<&crate::client::staging::DumpStatus> {
+    pub fn chosen_dump(&self) -> Option<&DumpStatus> {
         let src = self.source.as_ref()?;
         match self.snap.cards.iter().position(|c| &c.volume.mount == src) {
             Some(i) => self.snap.dump.get(i),
@@ -609,10 +586,9 @@ impl App {
 
     /// "already dumped" text when the chosen card was dumped here, or its files match a mag.
     pub fn dumped_note(&self) -> Option<String> {
-        use crate::client::staging::DumpStatus;
         match self.chosen_dump()? {
             DumpStatus::NotDumped => None,
-            d @ (DumpStatus::Safe { .. } | DumpStatus::Dumped { .. }) => Some(format!("Already dumped: this card was ingested here ({}).", d.text())),
+            d @ (DumpStatus::Safe { .. } | DumpStatus::Dumped) => Some(format!("Already dumped: ingested here ({}).", d.text())),
             DumpStatus::Matches { .. } => Some("Already dumped: the files on this card match a mag ingested here from another volume (an image or copy of this card).".into()),
         }
     }
@@ -631,29 +607,6 @@ impl App {
         match &self.preview {
             Some(Ok(p)) if !req.is_empty() => Some(req.check(&p.summary)),
             _ => None,
-        }
-    }
-
-    /// Route the target checkboxes select (same options as `ingest --via / --mirror-set`).
-    pub fn route(&self) -> Result<(Via, bool), String> {
-        match (self.use_staging, self.use_set.is_some(), self.use_server) {
-            (true, false, _) => Ok((Via::Staging, false)),
-            (true, true, _) => Ok((Via::Staging, true)),
-            (false, true, _) => Ok((Via::Set, false)),
-            (false, false, true) => Ok((Via::Direct, false)),
-            (false, false, false) => Err("no target: pick local staging, a field set or the server".into()),
-        }
-    }
-
-    /// Warning for the Targets pane (PLAN.md: no backup and server sync not confirmed).
-    pub fn target_warning(&self) -> Option<String> {
-        if self.use_set.is_some() {
-            return None;
-        }
-        if self.use_server && self.snap.ready() {
-            Some("No field backup selected: keep the card until the server confirms.".into())
-        } else {
-            Some("No backup and server sync not confirmed: keep the card until `magvault sync` succeeds.".into())
         }
     }
 
@@ -678,11 +631,7 @@ impl App {
         if self.details.location.is_none() {
             m.push("location".into());
         }
-        match self.route() {
-            Err(e) => m.push(e),
-            Ok((Via::Direct, _)) if !self.snap.ready() => m.push("server ready (direct needs it)".into()),
-            _ => {}
-        }
+        m.extend(self.route().err());
         m
     }
 
@@ -718,8 +667,8 @@ impl App {
             },
             via,
             mirror_set,
-            set_label: self.use_set.clone(),
-            no_sync: !self.use_server,
+            set_label: self.set_now().map(|s| s.label.clone()),
+            no_sync: false,
             scan_roots: self.scan_roots.clone(),
         })
     }
@@ -763,30 +712,32 @@ pub fn set_state(s: &FieldSet) -> String {
 mod tests {
     use super::*;
     use crate::tui::client::tests::*;
-    use ratatui::crossterm::event::KeyCode;
 
     #[test]
-    fn targets_map_to_ingest_routes_and_warn_without_backup() {
-        let mut s = snapshot();
-        s.sets = vec![set("TESTSET1", None)];
-        let mut app = App::new(s, Vec::new());
-        press(&mut app, &[ch('i')]);
-        assert!(screen(&app, 150, 42, "targets")
-            .contains("[!] No field backup selected: keep the card until the server confirms."));
-        to_targets_row(&mut app, 2); // the set row
-        press(&mut app, &[key(KeyCode::Enter)]);
-        assert_eq!(app.use_set.as_deref(), Some("TESTSET1"));
-        assert!(app.target_warning().is_none());
-        assert_eq!(app.route().unwrap(), (Via::Staging, true), "staging + set = --mirror-set");
-        to_targets_row(&mut app, 0);
-        press(&mut app, &[key(KeyCode::Enter)]); // staging off
-        assert_eq!(app.route().unwrap(), (Via::Set, false), "set only = --via set");
-        to_targets_row(&mut app, 2);
-        press(&mut app, &[key(KeyCode::Enter)]); // set off
-        assert_eq!(app.route().unwrap(), (Via::Direct, false), "server only = --via direct");
-        to_targets_row(&mut app, 1);
-        press(&mut app, &[key(KeyCode::Enter)]); // server off
-        assert!(app.route().is_err());
-        assert!(app.missing().iter().any(|m| m.contains("no target")));
+    fn one_new_card_is_picked_and_read_at_once_and_nothing_else_is() {
+        let path = PathBuf::from("/media/op/A7SIII_128");
+        let mut app = App::new(snapshot(), Vec::new());
+        assert!(app.lone_card().is_none(), "the dashboard picks nothing");
+        app.screen = Screen::Ingest;
+        assert!(matches!(app.lone_card(), Some(Action::Probe(p)) if p == path));
+        assert!(app.lone_card().is_none(), "once");
+        app.set_preview(path.clone(), Ok(preview(&path)));
+        // Pulled out: what was read of it goes, and another card is picked.
+        let mut other = snapshot();
+        other.cards = vec![card("FX6")];
+        app.set_snapshot(other);
+        assert!(app.source.is_none() && app.preview.is_none());
+        assert!(matches!(app.lone_card(), Some(Action::Probe(_))));
+        // Two cards, or one that is dumped already: a person picks.
+        let mut two = snapshot();
+        two.cards = vec![card("FX6"), card("FX9")];
+        two.dump = vec![DumpStatus::NotDumped; 2];
+        let mut dumped = snapshot();
+        dumped.dump = vec![DumpStatus::Safe { server: true }];
+        for s in [two, dumped] {
+            let mut app = App::new(s, Vec::new());
+            app.screen = Screen::Ingest;
+            assert!(app.lone_card().is_none());
+        }
     }
 }

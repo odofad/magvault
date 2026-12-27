@@ -78,7 +78,7 @@ n_projects=$(sql "select count(*) from projects where name='Field'")
 [ "$n_projects" = 1 ] || fail "project duplicated ($n_projects)"
 pass "all client mags in one project (project list served by the server)"
 
-echo "== staging: two-backup rule offline, manual clean, autoclean off"
+echo "== staging: two-backup rule offline, manual clean, the old switch"
 mc ingest "$CARD" "${ING[@]}" --mirror-set --set FIELD-B --scan-root "$USB" --no-sync > "$W/i9.out" 2>/dev/null || fail "offline mirror"
 F9=$(awk '/^ingested /{print $2}' "$W/i9.out")
 [ -d "$CLI/staging/$F9" ] || fail "offline mirror: staging"
@@ -91,18 +91,18 @@ grep -q "^$F9 | synced | " "$USB/FIELD-B_M/magvault-backup.txt" || fail "set cop
 pass "offline staging + set: sync uploads once, marks the set synced, cleans staging (two backups)"
 lst=$(mc staging)
 grep -q "$F1  on the server; kept in staging until a second backup exists" <<<"$lst" || { echo "$lst"; fail "staging list"; }
-grep -qE "local staging .* used / .* free  ·  autoclean on \(two backups\)" <<<"$lst" || { echo "$lst"; fail "staging usage line"; }
+grep -qE "local staging .* used / .* free  ·  cleaned once two backups exist" <<<"$lst" || { echo "$lst"; fail "staging usage line"; }
 out=$(mc staging clean 2>&1); grep -q "kept      $F1" <<<"$out" && [ -d "$CLI/staging/$F1" ] || { echo "$out"; fail "staging clean removed a one-backup mag"; }
 mc ingest "$CARD" "${ING[@]}" --no-sync > "$W/i10.out" 2>/dev/null; F10=$(awk '/^ingested /{print $2}' "$W/i10.out")
 expect_fail "a pending staged mag is never removed" "staging is the only copy besides the card; never removed" mc staging clean "$F10" --yes
 mc staging clean "$F1" --yes > "$W/sc.out" 2>&1 || { cat "$W/sc.out"; fail "staging clean <folder>"; }
 [ ! -e "$CLI/staging/$F1" ] && grep -q "removed from local staging by the operator (1 backup(s))" "$CLI"/logs/*.log || fail "named clean"
 pass "staging list and clean: two-backup rule; a named server-confirmed mag can be removed; pending never"
-sed -i 's/^staging_autoclean:.*/staging_autoclean: no/' "$CCFG/magvault.conf"
-mc ingest "$CARD" "${ING[@]}" --mirror-set --set FIELD-B --scan-root "$USB" > "$W/i11.out" 2>"$W/i11.err" || fail "mirror with autoclean off"
+echo "staging_autoclean: no" >> "$CCFG/magvault.conf"
+mc ingest "$CARD" "${ING[@]}" --mirror-set --set FIELD-B --scan-root "$USB" > "$W/i11.out" 2>"$W/i11.err" || fail "mirror with the old switch"
 F11=$(awk '/^ingested /{print $2}' "$W/i11.out")
-[ -d "$CLI/staging/$F11" ] && grep -q "staging autoclean is off" "$W/i11.err" || { cat "$W/i11.err"; fail "autoclean off ignored"; }
-mc staging clean --scan-root "$USB" > "$W/sc2.out" 2>&1; grep -q "removed   $F11  (two backups)" "$W/sc2.out" || { cat "$W/sc2.out"; fail "manual clean with autoclean off"; }
-sed -i 's/^staging_autoclean:.*/staging_autoclean: yes/' "$CCFG/magvault.conf"
+[ ! -e "$CLI/staging/$F11" ] || { cat "$W/i11.err"; fail "the old switch still keeps mags"; }
+grep -q "staging_autoclean is not used any more" "$CLI"/logs/*.log || fail "the old switch is not said"
+sed -i '/^staging_autoclean:/d' "$CCFG/magvault.conf"
 mc sync >/dev/null 2>&1 || fail "sync pending F10"
-pass "staging_autoclean: no keeps two-backup mags until \`magvault staging clean\`"
+pass "the old staging_autoclean switch is said once and changes nothing: two backups, cleaned"

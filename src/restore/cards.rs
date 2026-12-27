@@ -26,13 +26,32 @@ struct Found {
     folder: String,
     status: MagStatus,
     card: MagCard,
-    /// The card's `updated_at` (seconds since 1970).
-    written: i64,
+    /// The card's `updated_at` (seconds since 1970); `None` when it cannot be read.
+    written: Option<i64>,
+}
+
+/// The last change to a mag that this database knows of (seconds since 1970). A card written
+/// after it says more than the database, whatever time the copy has in its name.
+pub(super) fn newest_change(db: &Db) -> Result<Option<i64>> {
+    let rows = db.query(
+        "SELECT MAX(updated_at) FROM mags UNION ALL SELECT MAX(updated_at) FROM clips
+           UNION ALL SELECT MAX(edited_at) FROM clip_field_times UNION ALL SELECT MAX(at) FROM notes
+           UNION ALL SELECT MAX(added_at) FROM mag_projects UNION ALL SELECT MAX(removed_at) FROM mag_projects",
+        &[],
+    )?;
+    Ok(rows.iter().flatten().filter_map(|v| time::parse_iso(&v.s())).max())
 }
 
 /// Read every card on the server and then on the zmags, oldest first, so of two names of a
-/// project the later one stays. How many cards were read.
-pub(super) fn read_all(cfg: &Config, db: &Db, zmags: &[Pool], since: i64, done: &mut Restored) -> Result<usize> {
+/// project the later one stays. `since` is up to when the copy knows of changes; not known, every
+/// card is newer. How many cards were read.
+pub(super) fn read_all(
+    cfg: &Config,
+    db: &Db,
+    zmags: &[Pool],
+    since: Option<i64>,
+    done: &mut Restored,
+) -> Result<usize> {
     let mut found = Vec::new();
     let mut seen = BTreeSet::new();
     look_in(&cfg.paths.mags, MagStatus::Online, &mut seen, &mut found, &mut done.problems)?;
@@ -59,6 +78,13 @@ pub(super) fn read_all(cfg: &Config, db: &Db, zmags: &[Pool], since: i64, done: 
             mags::set_status(db, id, MagStatus::Cold, &now())?;
         }
         let new = known.is_none();
+        if !new && f.written.is_none() {
+            done.problems.push(format!(
+                "the card of {} does not say when it was written; what the copy says of the mag stays",
+                f.folder
+            ));
+            continue;
+        }
         if !new && f.written < since {
             continue;
         }
@@ -83,15 +109,17 @@ fn look_in(
     found: &mut Vec<Found>,
     problems: &mut Vec<String>,
 ) -> Result<()> {
-    for e in std::fs::read_dir(dir).ctx(format!("cannot list {}", dir.display()))?.flatten() {
+    let cannot = || format!("cannot list {}", dir.display());
+    for e in std::fs::read_dir(dir).ctx(cannot())? {
+        let e = e.ctx(cannot())?;
         let folder = e.file_name().to_string_lossy().into_owned();
-        let is_dir = e.file_type().is_ok_and(|t| t.is_dir());
+        let is_dir = e.file_type().ctx(cannot())?.is_dir();
         if !is_dir || folder.starts_with('.') || seen.contains(&folder) {
             continue;
         }
         match read_card(&e.path()) {
             Ok(card) => {
-                let written = card.get("updated_at").and_then(time::parse_iso).unwrap_or(0);
+                let written = card.get("updated_at").and_then(time::parse_iso);
                 seen.insert(folder.clone());
                 found.push(Found { dir: e.path(), folder, status, card, written });
             }

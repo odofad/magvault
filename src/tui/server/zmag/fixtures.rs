@@ -8,7 +8,7 @@ use crate::mag::store::{MagSize, MagStatus};
 use crate::tui::server::{Action, App};
 use crate::zmag::store::{CopyJob, CopyJobStatus, Placement, PlacementStatus, Station};
 use crate::zmag::view::{Place, Tab, ZData};
-use crate::zmag::{Auto, Role};
+use crate::zmag::Role;
 
 pub const GB: u64 = 1_000_000_000;
 pub const ACME: &str = "cce28b9f-0000-4000-8000-0000000000d1";
@@ -126,12 +126,11 @@ pub fn data() -> ZData {
         tabs: vec![
             tab("zmag-01", Role::Primary, Place::Local { mounted: true }, 15, 3500),
             tab("zmag-02", Role::Backup, Place::Local { mounted: true }, 15, 3200),
-            tab("zmag-03", Role::Backup, Place::Away { station: Station::Remote("elever-2".into()) }, 15, 0),
+            tab("zmag-03", Role::Backup, Place::Away { station: Station::Remote("station-2".into()) }, 15, 0),
         ],
         placements,
         jobs,
         pulls,
-        auto: Auto::On,
         others: vec!["tank".into()],
         failing: Default::default(),
         error: None,

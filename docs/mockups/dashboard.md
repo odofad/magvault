@@ -102,76 +102,33 @@ Keyboard first (arrows + Enter, or a single-letter shortcut). Mouse optional. `E
  ↑↓ Enter open  ·  letter = module  ·  Tab pane  ·  r refresh  ·  q quit  ·  Esc/q in a module returns here
 ```
 
-## Client dashboard, 150x42
+## Client dashboard, as built (D64, issue 36)
+
+A field cart back at base, 120x36:
 
 ```text
- MAGVAULT  ·  Dashboard  ·  client                                                                                        ● server syncing  ·  odofad
-╔═ 1 Modules ════════════════╗┌─ 2 Server ───────────────────────────────────────────────┐┌─ 3 Local media ──────────────────────────────────────────┐
-║                            ║│                                                          ││                                                          │
-║ ▶ [i] Ingest               ║│ Connection   ● syncing                                   ││ Staging  /tmp/magvault-staging                           │
-║                            ║│ Host         server (ssh)                                ││          1 mag pending sync                              │
-║   [g] Logging (local)      ║│ Queue depth  3                                           ││ USB      BACKUP1 (master)  valid                         │
-║                            ║│ Last sync    19:20 · 1 mag                               ││          2 mags pending sync                             │
-║   [l] Library              ║│                                                          ││ USB      NEW_64  not valid                               │
-║                            ║│ states: online · offline · syncing                       ││                                                          │
-║   [s] Server dashboard     ║└──────────────────────────────────────────────────────────┘└──────────────────────────────────────────────────────────┘
-║                            ║┌─ Server-only status ─────────────────────────────────────────────────────────────────────────────────────────────────┐
-║                            ║│ Encoder progress and zmag health stay on the server. s opens it over SSH.                                            │
-║                            ║└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-║                            ║┌─ 4 Recent local activity ────────────────────────────────────────────────────────────────────────────────────────────┐
-║                            ║│                                                                                                                      │
-║                            ║│ 19:21  copy to staging     20250520_a3f9c2 · Generic DCIM                                                            │
-║                            ║│ 19:20  sync to server      20250520_a3f9c2 · syncing                                                                 │
-║                            ║│ 19:05  logging saved       20250518_7be410 · 12 clips · local                                                        │
-║                            ║│ 18:52  usb synced          BACKUP1 · 1 mag                                                                           │
-║                            ║│ 18:30  server connected    ssh ok                                                                                    │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║ Library: local proxies     ║│                                                                                                                      │
-║ + export requests          ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║                            ║│                                                                                                                      │
-║ ↑↓ move   Enter open       ║│                                                                                                                      │
-║ Esc / q: back here         ║│                                                                                                                      │
-╚════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- ↑↓ Enter open  ·  i ingest  ·  g logging  ·  l library  ·  s server dashboard  ·  Tab pane  ·  q quit
-```
-
-## Client dashboard, 120x36 (minimum)
-
-```text
- MAGVAULT  ·  Dashboard  ·  client                                                          ● server syncing  ·  odofad
-╔═ 1 Modules ════════════╗┌─ 2 Server ──────────────────────────────────┐┌─ 3 Local media ─────────────────────────────┐
-║                        ║│                                             ││                                             │
-║ ▶ [i] Ingest           ║│ Connection   ● syncing                      ││ Staging  /tmp/magvault-staging              │
-║                        ║│ Host         server (ssh)                   ││          1 mag pending sync                 │
-║   [g] Logging (local)  ║│ Queue depth  3                              ││ USB      BACKUP1 (master)  valid            │
-║                        ║│ Last sync    19:20 · 1 mag                  ││          2 mags pending sync                │
-║   [l] Library          ║│                                             ││ USB      NEW_64  not valid                  │
-║                        ║│ states: online · offline · syncing          ││                                             │
-║   [s] Server dashboard ║└─────────────────────────────────────────────┘└─────────────────────────────────────────────┘
-║                        ║┌─ Server-only status ───────────────────────────────────────────────────────────────────────┐
-║                        ║│ Encoder progress and zmag health stay on the server. s opens it over SSH.                  │
+ MAGVAULT  ·  Dashboard                                                                                  ● server ready 
+╔ Modules ═══════════════╗┌ Next ──────────────────────────────────────────────────────────────────────────────────────┐
+║                        ║│ A card is in the reader: Sony A7S III, 106.8 MB, not dumped yet.   i ingests it.           │
+║▶ [i] Ingest            ║│ Then: FIELD-A can be emptied: 1 mag safe on the server.   c                                │
 ║                        ║└────────────────────────────────────────────────────────────────────────────────────────────┘
-║                        ║┌─ 4 Recent local activity ──────────────────────────────────────────────────────────────────┐
+║  [j] Job card          ║┌ Ready for the field ───────────────────────────────────────────────────────────────────────┐
+║                        ║│ ✓  The server answers                                                                      │
+║  [g] Logging           ║│ !  Projects, places and people are fresh  never fetched                                    │
+║                        ║│                                           connect to the server                            │
+║  [h] Server dashboard  ║│ ✓  Nothing waits from the last shoot                                                       │
+║                        ║│ !  Room for cards on this computer        20.0 GB free                                     │
+║  [s] Settings          ║│                                           less than a day of cards: make room on this      │
+║                        ║│                                           computer                                         │
+║ ↑↓ move   Enter open   ║│ !  The clock is right                     26/12/2026 23:07                                 │
+║ r read again           ║│                                           not compared: the server did not tell its time   │
+║ d details   F1 help    ║│ !  Field drives FIELD-A                   still hold 1 mag, all safe on the server         │
+║ q quit                 ║│                                           c empties both drives for the next shoot         │
+║                        ║│ Ready when every line has its tick.                                                        │
+║                        ║└────────────────────────────────────────────────────────────────────────────────────────────┘
+║                        ║┌ Lately ────────────────────────────────────────────────────────────────────────────────────┐
+║                        ║│ nothing logged yet                                                                         │
 ║                        ║│                                                                                            │
-║                        ║│ 19:21  copy to staging     20250520_a3f9c2 · Generic DCIM                                  │
-║                        ║│ 19:20  sync to server      20250520_a3f9c2 · syncing                                       │
-║                        ║│ 19:05  logging saved       20250518_7be410 · 12 clips · local                              │
-║                        ║│ 18:52  usb synced          BACKUP1 · 1 mag                                                 │
-║                        ║│ 18:30  server connected    ssh ok                                                          │
 ║                        ║│                                                                                            │
 ║                        ║│                                                                                            │
 ║                        ║│                                                                                            │
@@ -180,15 +137,15 @@ Keyboard first (arrows + Enter, or a single-letter shortcut). Mouse optional. `E
 ║                        ║│                                                                                            │
 ║                        ║│                                                                                            │
 ║                        ║│                                                                                            │
-║ Library: local proxies ║│                                                                                            │
-║ + export requests      ║│                                                                                            │
 ║                        ║│                                                                                            │
 ║                        ║│                                                                                            │
-║ ↑↓ move   Enter open   ║│                                                                                            │
-║ Esc / q: back here     ║│                                                                                            │
+║                        ║│                                                                                            │
+║                        ║│                                                                                            │
 ╚════════════════════════╝└────────────────────────────────────────────────────────────────────────────────────────────┘
- ↑↓ Enter open  ·  i ingest  ·  g logging  ·  l library  ·  s server dashboard  ·  Tab pane  ·  q quit
+ ↑↓ Enter open · i ingest · g logging · c empty the field drives · l log · r read again · d details · F1 help · q quit  
 ```
+
+A logger's workstation has no "Ready for the field": it shows where the computer has field drives or a card, or dumped a card before.
 
 ## Server panes
 
@@ -202,13 +159,12 @@ Keyboard first (arrows + Enter, or a single-letter shortcut). Mouse optional. `E
 
 ## Client panes
 
-| # | Pane | Suggested widget | Notes |
-|---|------|------------------|-------|
-| 1 | Modules | `List` + `ListState` | Ingest, Logging (works against local media), Library (local proxies + export requests), and "Server dashboard" which opens the full server dashboard over SSH. A short note under the menu spells out what Library means on the client. |
-| 2 | Server | `Paragraph` | Connection state (online / offline / syncing), host, a simple queue depth number when connected, last sync. |
-| 3 | Local media | `Paragraph` | Local staging and USB backup drives (valid / not valid, pending sync counts). First-class on the client. |
-| - | Server-only status | `Paragraph` | Reminder that encoder progress and zmag health are on the server. |
-| 4 | Recent local activity | `List` | Copies to staging, syncs, local logging saves, USB syncs, connection changes. |
+| Pane | Notes |
+|------|-------|
+| Modules | Ingest, Job card, Logging, Server dashboard, Settings. |
+| Next | The first thing that waits on this computer, and the one after it: a card in the reader, mags for the server, field drives that can be emptied (`c`), mags to be logged (`g`). |
+| Ready for the field | One line for each check of `docs/sop/field-shoot.md` §1, with its tick or what to do. A day of cards is the most this computer dumped of one shoot day, and never less than one card of 128 GB; the number of days is shown only once it dumped a card. The clock may differ from the server's by a minute. |
+| Lately | The newest entries of the daily log. `l` opens what happened in this session. |
 
 ## Keys
 
@@ -217,17 +173,19 @@ Keyboard first (arrows + Enter, or a single-letter shortcut). Mouse optional. `E
 | `Tab` / `Shift+Tab` | Next / previous pane |
 | `Up` / `Down` | Move within a list |
 | `Enter` | Open the selected module |
-| Module letter | Open that module directly (`i` Ingest, `g` Logging, `l` Library, `e` Export bins, `z` Zmag manager, `p` Profile Editor, `v` Logs, `s` Settings; on the client `i` Ingest, `g` Logging, `l` Library and `s` the server dashboard) |
+| Module letter | Open that module directly (`i` Ingest, `g` Logging, `l` Library, `e` Export bins, `z` Zmag manager, `p` Profile Editor, `v` Logs, `s` Settings; on the client `i` Ingest, `j` Job card, `g` Logging, `h` the server dashboard, `s` Settings) |
 | `r` | Refresh now |
+| `c` | On the client, when it is offered: empty the field drives |
+| `l` | On the client: what happened in this session |
 | `Esc` / `q` | In a module: back to the dashboard. On the dashboard: `q` quits. |
 
 ## Behaviour notes
 
 - **Server dashboard reads the local telemetry file** (`telemetry_live`, with the periodic disk copy for reboot survival). It needs no root. The header shows how fresh the data is.
-- **Client dashboard does not pull the full telemetry file.** It may ask the server for a short status summary over SSH (connection state, queue depth).
+- **Client dashboard does not pull the full telemetry file.** It asks the server over SSH whether it takes mags and what time it has.
 - **Profile Editor is admin only.** Ordinary operators do not see it in the menu.
 - **Degraded pools are loud.** A zmag with any non-ONLINE drive shows its state in the warning colour and names the drive.
-- **Offline client.** When the server is unreachable the Server pane shows offline, queue depth is hidden, and local media and logging stay usable.
+- **Offline client.** When the server is unreachable the header and the first check say so; ingest and logging stay usable.
 - **Layout flex:** the Modules pane keeps a fixed width (30 at 150x42, 26 at 120x36). The remaining width is split between the two top panes. The Recent events pane takes the leftover height.
 - Below 120x36, show a "resize terminal" message instead of a broken layout.
 - All sample values (counts, times, mag ids, project names, drive names, percentages) are placeholders.

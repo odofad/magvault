@@ -114,11 +114,11 @@ fn print_about(cli: &mut args::Cli) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// Unknown config keys (E3): one WARN each in the log and one WARNING line each on stderr,
-/// at the start of every command.
+/// Unknown config keys (E3): one WARNING line each on stderr at the start of every
+/// command, and one WARN each in a day's log.
 fn warn_unknown_keys(logs: &std::path::Path, warnings: &[String]) {
     for w in warnings {
-        log::Log::new(logs).warn("config", w);
+        log::Log::new(logs).warn_daily("config", w);
         crate::say!("WARNING: {w}");
     }
 }

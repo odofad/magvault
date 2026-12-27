@@ -171,10 +171,10 @@ fn synced<T>(
 pub fn pick_lists(cc: &ClientConfig, t_online: Option<&Transport>) -> Result<ingest::PickLists> {
     let locations = locations(cc, t_online)?;
     let people = people(cc, t_online)?;
-    let when = |t| cc.display.when(crate::time::system_time_secs(t));
+    let when = |t| crate::time::when(crate::time::system_time_secs(t));
     let why_short = match (locations.synced, &locations.refresh_failed) {
         (None, _) => {
-            "never synced: connect to the server and run `magvault sync`; keep the card until then".to_string()
+            "never read from the server; they come by themselves once it answers. Keep the card until then".to_string()
         }
         (Some(t), Some(e)) => format!("this client's list, synced {}; the server's could not be read: {e}", when(t)),
         (Some(t), None) if t_online.is_none() => {
@@ -182,7 +182,8 @@ pub fn pick_lists(cc: &ClientConfig, t_online: Option<&Transport>) -> Result<ing
         }
         (Some(_), None) => String::new(),
     };
-    Ok(ingest::PickLists { locations: locations.list, people: people.list, why_short })
+    let synced = locations.synced.zip(people.synced).map(|(l, p)| crate::time::system_time_secs(l.min(p)));
+    Ok(ingest::PickLists { locations: locations.list, people: people.list, why_short, synced })
 }
 
 fn req_cache_path(cc: &ClientConfig) -> PathBuf {
@@ -255,6 +256,13 @@ pub fn projects(cc: &ClientConfig, t: Option<&Transport>) -> Vec<temps::Known> {
     let list = server
         .unwrap_or_else(|| std::fs::read_to_string(cache_path(cc)).map(|t| parse_projects(&t)).unwrap_or_default());
     temps::merge(cc, list, from)
+}
+
+/// When the projects were last read from the server (the cache's time); none: never. A read
+/// that failed leaves the cache and its time as they were.
+pub fn projects_read_at(cc: &ClientConfig) -> Option<i64> {
+    let written = std::fs::metadata(cache_path(cc)).and_then(|m| m.modified());
+    written.ok().map(crate::time::system_time_secs)
 }
 
 /// Keep a new temp chosen on the command line (`--project <new name> --require-fps …`).

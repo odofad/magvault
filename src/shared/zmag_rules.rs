@@ -18,10 +18,11 @@ pub const MOUNT_BASE: &str = "/mnt/zmags";
 pub const HOLD_TAG: &str = "magvault";
 
 /// The dataset properties every zmag is created with (PLAN.md "Creation").
-pub const FIXED_PROPS: [(&str, &str); 9] = [
+pub const FIXED_PROPS: [(&str, &str); 10] = [
     ("recordsize", "1M"),
     ("compression", "lz4"),
     ("atime", "off"),
+    CHECK_PROP,
     (TYPE_PROP, TYPE_VALUE),
     SAFE_PROPS[0],
     SAFE_PROPS[1],
@@ -29,6 +30,11 @@ pub const FIXED_PROPS: [(&str, &str); 9] = [
     SAFE_PROPS[3],
     SAFE_PROPS[4],
 ];
+
+/// ZFS keeps no footage of a zmag in memory. Otherwise the hash check after a copy is answered
+/// from there, and the drives are never read. Also set on an older zmag when
+/// it is imported.
+pub const CHECK_PROP: (&str, &str) = ("primarycache", "metadata");
 
 /// Nothing on a zmag runs, acts as a device, or is shared (security review 2026-12-12, S1):
 /// set on every dataset of a zmag before it is mounted, and on every new zmag. A zmag only

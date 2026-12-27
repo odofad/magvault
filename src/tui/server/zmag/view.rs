@@ -3,46 +3,47 @@
 //! keys line and help. The secondary screens draw themselves (`snaps`, `health`, `create`).
 
 use super::{Ask, Pane, Place, Sub, Tab, Zmags};
+use crate::mag::shown;
 use crate::mag::store::MagSize;
 use crate::tui::input::Focus;
-use crate::tui::widgets::{bar, cut, dim, good, pane, popup_frame, sel, warn};
+use crate::tui::look;
+use crate::tui::widgets::{
+    chosen, cut, dim, good, key_words, next_keys, pane, popup_frame, progress, sel, show_keys, warn,
+};
 use crate::util::human;
 use crate::zmag::store::Station;
 use crate::zmag::store::{CopyJobStatus, CopyStep, PlacementStatus};
-use crate::zmag::Auto;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-/// A mag as the lists show it: its display name (PLAN.md D1), cut to [`NAME_W`] as D2 says.
+/// A mag in a line of words, cut to [`NAME_W`].
 pub fn short(names: &std::collections::BTreeMap<String, String>, folder: &str) -> String {
-    crate::tui::widgets::cut_name(names.get(folder).map_or(folder, String::as_str), NAME_W)
+    shown::fitted(names.get(folder).map_or(folder, String::as_str), NAME_W)
 }
 
-/// How wide a mag's name is in the lists: `2026_11_27 A7III Mag13` whole.
-pub const NAME_W: usize = 22;
+const NAME_W: usize = 28;
 
-/// A mag in the mag list: inside its project when the list is filtered on one
-/// (`2026_11_27 A7III Mag13`, D1), else [`short`].
-fn listed(z: &Zmags, folder: &str) -> String {
-    match (z.project_id(), z.data.names.get(folder)) {
-        (Some(_), Some(n)) => crate::util::cut_in_project(n, NAME_W),
-        _ => short(&z.data.names, folder),
-    }
+/// A mag's columns in a list with its day (PLAN.md D65).
+pub const LIST_W: usize = 32;
+
+/// A mag as a row of a list, `w` cells.
+pub fn listed(d: &super::ZData, folder: &str, w: usize) -> String {
+    shown::columns(d.name(folder), w)
 }
 
 /// The whole screen: header, the view on show, keys line, footer, a question on top.
 pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::App) {
     let z = &app.zmag;
     let (title, line) = match &z.sub {
-        Sub::Main => ("two-pane", main_keys(body.width)),
-        Sub::Bin(_) => ("recycle bin", super::bin::keys_line()),
+        Sub::Main => ("two-pane", main_keys(z)),
+        Sub::Bin(_) => ("recycle bin", super::bin::keys_line(&z.data)),
         Sub::Pulls(_) => ("cold pulls", super::pulls::keys_line(&z.data)),
-        Sub::Snaps(_) => ("snapshots", super::snaps::keys_line()),
-        Sub::Health(_) => ("pool health", super::health::keys_line()),
-        Sub::Create(_) => ("new zmag", super::create::keys_line()),
+        Sub::Snaps(s) => ("snapshots", super::snaps::keys_line(s)),
+        Sub::Health(h) => ("pool health", super::health::keys_line(h)),
+        Sub::Create(c) => ("new zmag", super::create::keys_line(c)),
     };
     super::super::view::header(f, head, &format!("Zmag manager  ·  {title}"), app);
     match &z.sub {
@@ -53,25 +54,33 @@ pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::A
         Sub::Health(h) => super::health::draw(f, body, h, &z.data),
         Sub::Create(c) => super::create::draw(f, body, c),
     }
-    f.render_widget(Paragraph::new(Line::styled(line, dim())), keys);
-    super::super::view::footer(f, foot, app, "");
+    show_keys(f, keys, &line);
+    super::super::view::footer(f, foot, app);
     if let Some(a) = &z.ask {
         ask(f, body, a, &z.data.names, app.data.snapshots.on_clear());
     }
 }
 
-fn main_keys(w: u16) -> &'static str {
-    if w >= 150 {
-        " Tab ↑↓ ←→ · c copy · v/V check · e evict · b bin · u pulls · f proj · a auto · i import · x eject · n new · s snaps · p health · F1 · Esc dashboard"
-    } else {
-        " Tab ↑↓ ←→ · c copy · v/V check · e evict · b bin · u pulls · f proj · a auto · i/x · n new · s · p health · F1 · Esc"
-    }
+/// What the selected mag, or the selected zmag, may get; then what waits in the other views.
+fn main_keys(z: &Zmags) -> String {
+    let bin = if z.data.bin.is_empty() && z.data.waiting.is_empty() { "" } else { "b bin" };
+    let pulls = if z.data.pulls.is_empty() { "" } else { "u pulls" };
+    let copies = z.mag().map(|m| z.data.copies(&m.id).len());
+    let here = z.zmag().is_some_and(Tab::usable);
+    let now: [&str; 2] = match (z.pane, copies) {
+        (Pane::Mags, Some(n)) if n >= 2 => ["e evict", "Tab the zmags"],
+        (Pane::Mags, Some(_)) if here => ["c copy to the zmag shown", "Tab the zmags"],
+        (Pane::Mags, _) => ["n new zmag", "Tab the zmags"],
+        (_, _) if here => ["v check this copy", "←→ zmag"],
+        _ => ["i import", "←→ zmag"],
+    };
+    next_keys(&[now[0], pulls, bin, now[1]], "Esc dashboard")
 }
 
 /// The main view.
 pub fn draw(f: &mut Frame, area: Rect, z: &Zmags) {
     let [top, ops] = Layout::vertical([Constraint::Fill(1), Constraint::Length(7)]).areas(area);
-    let left_w = if area.width >= 150 { 68 } else { 56 };
+    let left_w = if area.width >= 150 { 76 } else { 64 };
     let [left, right] = Layout::horizontal([Constraint::Length(left_w), Constraint::Fill(1)]).areas(top);
     mags_pane(f, left, z);
     contents_pane(f, right, z);
@@ -81,9 +90,9 @@ pub fn draw(f: &mut Frame, area: Rect, z: &Zmags) {
 /// A mag's mark on a zmag: complete, on its way, failed, none.
 fn dot(z: &Zmags, mag: &str, zmag: &str) -> &'static str {
     match z.data.placement(mag, zmag).map(|p| p.status) {
-        Some(PlacementStatus::Complete) => "●",
-        Some(PlacementStatus::Copying) => "…",
-        Some(PlacementStatus::Failed | PlacementStatus::Suspect) => "✗",
+        Some(PlacementStatus::Complete) => look::DONE,
+        Some(PlacementStatus::Copying) => look::NOW,
+        Some(PlacementStatus::Failed | PlacementStatus::Suspect) => look::FAILED,
         None => "·",
     }
 }
@@ -92,9 +101,9 @@ fn mag_row(z: &Zmags, m: &MagSize, on: Focus, cols: &[&Tab]) -> Line<'static> {
     let n = z.data.copies(&m.id).len();
     let style = if n >= 2 { good() } else { warn() };
     let mut spans = vec![
-        Span::raw(format!(" {}{:<24}{:<11}", sel(on == Focus::On), listed(z, &m.folder), human(m.size))),
+        Span::raw(format!(" {}{}{:>10}  ", sel(on == Focus::On), listed(&z.data, &m.folder, LIST_W), human(m.size))),
         Span::styled(format!("{n:^6}"), style),
-        Span::raw("  "),
+        Span::raw(" "),
     ];
     for t in cols {
         spans.push(Span::raw(format!("{:<COL$}", dot(z, &m.id, &t.id))));
@@ -120,7 +129,7 @@ fn columns(z: &Zmags, room: usize) -> (Vec<&Tab>, usize) {
 
 fn mags_pane(f: &mut Frame, area: Rect, z: &Zmags) {
     let w = area.width.saturating_sub(2) as usize;
-    let room = w.saturating_sub(48) / COL;
+    let room = w.saturating_sub(24 + LIST_W) / COL;
     let (cols, hidden) = columns(z, room);
     let more = if hidden > 0 { format!("+{hidden}") } else { String::new() };
     let mut lines = vec![
@@ -129,10 +138,10 @@ fn mags_pane(f: &mut Frame, area: Rect, z: &Zmags) {
         Line::raw(""),
         Line::styled(
             format!(
-                " {:<26}{:<11}{:<8}{}{more}",
-                "  mag",
-                "size",
-                "copies",
+                "   {}{:>10}  {:<7}{}{more}",
+                shown::heads(LIST_W),
+                "SIZE",
+                "COPIES",
                 cols.iter().map(|t| format!("{:<COL$}", t.short())).collect::<String>()
             ),
             dim(),
@@ -149,12 +158,7 @@ fn mags_pane(f: &mut Frame, area: Rect, z: &Zmags) {
         lines.push(Line::styled("   no online mags", dim()));
     }
     lines.push(Line::raw(""));
-    let note = if w >= 58 {
-        " copies = placements across zmags. 0 or 1 shown in amber."
-    } else {
-        " copies = zmags holding it; 0 or 1 in amber."
-    };
-    lines.push(Line::styled(note, dim()));
+    lines.push(Line::styled(" copies = zmags holding it; 0 or 1 in amber.", dim()));
     pad_to(&mut lines, area, 2);
     lines.push(Line::raw(cut(" c copy to selected zmag (whole mag)", w)));
     lines.push(Line::raw(cut(" s snapshots   p pool health   n new zmag", w)));
@@ -189,11 +193,8 @@ fn tab_strip(z: &Zmags, w: usize) -> Line<'static> {
     }
     let mut spans = vec![Span::raw(if first > 0 { " ‹ " } else { "   " })];
     for (i, t) in tabs.iter().enumerate().take(last + 1).skip(first) {
-        let (text, style) = if i == z.tab {
-            (format!("[{}]", t.id), Style::default().add_modifier(Modifier::REVERSED))
-        } else {
-            (t.id.clone(), Style::default())
-        };
+        let (text, style) =
+            if i == z.tab { (format!("[{}]", t.id), chosen()) } else { (t.id.clone(), Style::default()) };
         spans.push(Span::styled(text, style));
         spans.push(Span::raw("   "));
     }
@@ -210,9 +211,10 @@ pub fn tab_head(t: &Tab, held: usize) -> [Line<'static>; 2] {
         Place::Local { mounted: true } => (format!("local · {}", t.health), health_style(&t.health)),
         Place::Local { mounted: false } => (format!("local · {} · not mounted", t.health), warn()),
         Place::Away { station: Station::Forgotten } => ("forgotten · its copies do not count".to_string(), dim()),
-        Place::Away { station: Station::Local } => {
-            (format!("not plugged in · last seen {}", t.last_seen.get(..10).unwrap_or("?")), dim())
-        }
+        Place::Away { station: Station::Local } => (
+            format!("not plugged in · last seen {}", crate::time::day_text(t.last_seen.get(..10).unwrap_or("?"))),
+            dim(),
+        ),
         Place::Away { station: Station::Remote(name) } => (format!("remote station {name} · status only"), dim()),
     };
     let usage = if t.alloc > 0 {
@@ -242,9 +244,11 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
         Some(t) => {
             let rows = z.data.contents(&t.id);
             let held = rows.iter().filter(|(p, _, _)| p.status == PlacementStatus::Complete).count();
+            // The size, and what is said after it, keep their room.
+            let name_w = w.saturating_sub(3 + 11 + 2 + 13).min(LIST_W);
             lines.extend(tab_head(t, held));
             lines.push(Line::raw(""));
-            lines.push(Line::styled(format!(" {:<26}{}", "mag", "size"), dim()));
+            lines.push(Line::styled(format!("   {}{:>11}", shown::heads(name_w), "SIZE"), dim()));
             let room = (area.height as usize).saturating_sub(2 + lines.len() + 3);
             let start = (z.csel + 1).saturating_sub(room);
             for (i, (p, folder, size)) in rows.iter().enumerate().skip(start).take(room) {
@@ -253,12 +257,12 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
                     PlacementStatus::Complete => Span::styled(z.data.state_word(&p.mag_id), dim()),
                     PlacementStatus::Copying => Span::styled("copying", warn()),
                     PlacementStatus::Failed | PlacementStatus::Suspect => {
-                        Span::styled(cut(&format!("{}: {}", p.status, p.error), w.saturating_sub(40)), warn())
+                        Span::styled(cut(&format!("{}: {}", p.status, p.error), w.saturating_sub(name_w + 16)), warn())
                     }
                 };
                 let on = i == z.csel && z.pane == Pane::Contents;
                 lines.push(Line::from(vec![
-                    Span::raw(format!(" {}{:<24}{:<12}", sel(on), short(&z.data.names, folder), human(*size))),
+                    Span::raw(format!(" {}{}{:>11}  ", sel(on), listed(&z.data, folder, name_w), human(*size))),
                     note,
                 ]));
             }
@@ -281,29 +285,19 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
 fn ops_pane(f: &mut Frame, area: Rect, z: &Zmags) {
     let w = area.width.saturating_sub(2) as usize;
     let d = &z.data;
-    let auto = match d.auto {
-        Auto::On => Line::from(vec![
-            Span::raw(" Auto-backup   "),
-            Span::styled("ON", good()),
-            Span::raw("  each mounted zmag receives the mags its role still needs"),
-        ]),
-        Auto::Off => {
-            Line::from(vec![Span::raw(" Auto-backup   "), Span::styled("off", dim()), Span::raw("  a turns it on")])
-        }
-    };
-    let mut lines = vec![auto];
+    let mut lines =
+        vec![Line::styled(cut(" Every mounted zmag receives the mags its role still needs, by itself.", w), dim())];
     match d.jobs.iter().find(|j| j.status == CopyJobStatus::Running) {
         Some(j) => {
             let (doing, done) = match j.step() {
                 CopyStep::Copying(n) => ("rsync · whole mag directory · hash check after copy", n),
                 CopyStep::Checking(n) => ("copied · checking every file's hash", n),
             };
-            let head = format!(" ▶ {} → {}   {doing}", short(&z.data.names, &j.folder), j.zmag_id);
+            let head = format!(" {} {} → {}   {doing}", look::NOW, short(&z.data.names, &j.folder), j.zmag_id);
             lines.push(Line::raw(cut(&head, w)));
             let pct = j.step().percent(j.bytes_total);
             let tail = format!("  {pct:>3}%  {} / {}", human(done.max(0) as u64), human(j.bytes_total.max(0) as u64));
-            let bw = w.saturating_sub(tail.chars().count() + 2);
-            lines.push(Line::raw(format!(" {}{tail}", bar(pct, bw))));
+            lines.push(progress(pct, w, tail.trim_start()));
         }
         None => {
             lines.push(checks_line(z, w));
@@ -320,7 +314,7 @@ fn checks_line(z: &Zmags, w: usize) -> Line<'static> {
     let of = |t: &Tab| (t.usable() && z.data.checks_of(&t.id) > 0).then(|| (t.id.clone(), z.data.checks_of(&t.id)));
     match z.data.tabs.iter().find_map(of) {
         Some((id, n)) => {
-            let text = format!(" ▶ Checking the copies on {id}: {n} to go · every file's hash · V there stops it");
+            let text = format!(" ● Checking the copies on {id}: {n} to go · every file's hash · V there stops it");
             Line::raw(cut(&text, w))
         }
         None => Line::styled(" No copy running.", dim()),
@@ -397,7 +391,7 @@ fn clear_lines(
     l.extend([
         Line::raw(format!("  Type yes to clear:  {}", text.with_cursor(30))),
         Line::raw(""),
-        Line::styled("  Enter clear · Esc cancel", dim()),
+        key_words("  Enter clear · Esc cancel"),
     ]);
     l
 }
@@ -426,7 +420,7 @@ fn ask(
                 Line::raw(""),
                 Line::raw(format!("  Type {zmag} to forget it:  {}", text.with_cursor(30))),
                 Line::raw(""),
-                Line::styled("  Enter forget · Esc cancel", dim()),
+                key_words("  Enter forget · Esc cancel"),
             ];
             popup_frame(f, area, "Forget a zmag", l, 76);
         }
@@ -443,7 +437,7 @@ fn ask(
                 Line::raw(""),
                 Line::raw(format!("  Password  {}▏", "•".repeat(text.0.chars().count()))),
                 Line::raw(""),
-                Line::styled("  Enter run · Esc or Ctrl-C cancel (nothing is run)", dim()),
+                key_words("  Enter run · Esc or Ctrl-C cancel (nothing is run)"),
                 Line::styled("  The password goes to sudo only; it is never logged.", dim()),
             ]);
             popup_frame(f, area, "sudo", l, 76);
@@ -457,7 +451,7 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
         Sub::Main => &[
             "",
             "  Left: online server mags (f cycles the project). copies = how many zmags hold",
-            "  the mag (0 or 1 in amber); a column per zmag: ● copy, … copying, ✗ failed.",
+            "  the mag (0 or 1 in amber); a column per zmag: ✓ copy, ● copying, ✖ failed.",
             "  Right: the selected zmag (← →): role, where it is, state, usage, its mags.",
             "  A remote station's zmag is status only here.",
             "",
@@ -467,16 +461,16 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
             "    V does it for every copy on that zmag, and pressed again stops the rest.",
             "    A copy found damaged is suspect: c copies the mag there again.",
             "  e evicts the selected mag to cold once it has verified copies on two zmags;",
-            "    it stays on the server (hot & cold) until b, the recycle bin, clears it.",
+            "    it stays on the server (warm & cold) until b, the recycle bin, clears it.",
             "  i imports the zmags on attached drives; x ejects the selected zmag, or forgets",
             "    one not plugged in (destroyed or retired): its copies stop counting.",
             "  A copy marked suspect does not count: folder missing (not on its mounted zmag),",
             "    pool made again (the zmag was re-created under its name), zmag forgotten.",
             "  A cold mag an export or a program asks for comes back by itself when its zmag is",
             "    docked; u lists them, with the zmag to dock.",
-            "  a turns auto-backup on or off: each mounted zmag receives the mags that",
-            "    have no copy on a zmag of its role yet (primary, then backup).",
-            "  s snapshots · p pool health · n new zmag (2 to 12 raw drives) · r read again",
+            "  Every mounted zmag receives, by itself, the mags that have no copy on a zmag of",
+            "    its role yet (primary, then backup); c copies one to a zmag of your choice.",
+            "  s snapshots · p pool health · n new zmag (2 to 12 raw drives) · r read again · Tab pane",
             "  Pool and drive actions ask for the sudo password every time.",
             "",
         ],
@@ -520,33 +514,31 @@ mod tests {
                 "[zmag-01]",
                 "zmag-01  primary · local · ONLINE",
                 "3.5 TB used of 15.0 TB · 5 mags",
-                "Auto-backup   ON",
-                "▶ Bamba_FX6_Mag02 → zmag-02   rsync · whole mag directory · hash check after copy",
+                "● Bamba · FX6 · Mag 02 → zmag-02   rsync · whole mag directory · hash check after copy",
                 " 41%  87.0 GB / 212.0 GB",
-                "queued  Bamba_FX6_Mag06 · Bamba_FX6_Mag05 → zmag-02",
-                "Cold pulls  Bamba_FX6_Mag05 for the export Bamba_Cutaways: dock zmag-03 · u lists them",
+                "queued  Bamba · FX6 · Mag 06 · Bamba · FX6 · Mag 05 → zmag-02",
+                "Cold pulls  Bamba · FX6 · Mag 05 for the export Bamba_Cutaways: dock zmag-03 · u lists them",
                 "zmag-03 is a remote station (SSH): status only",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
-            assert!(crate::tui::testing::row_has(&s, "▶ Bamba_FX6_Mag01  84.0 GB      0"), "{w}x{h}\n{s}");
+            assert!(crate::tui::testing::row_has(&s, "Bamba     FX6     01    84.0 GB    0"), "{w}x{h}\n{s}");
         }
         // A column per zmag where there is room: three at 150, two at 120 (and how many more).
-        assert!(screen(&a, 150, 42).contains("copies  01 02 03 "));
+        assert!(screen(&a, 150, 42).contains("COPIES 01 02 03 "));
         // Help is on the key line at both sizes.
-        assert!(screen(&a, 120, 36).contains("p health · F1 · Esc"));
-        assert!(screen(&a, 150, 42).contains("copies = placements across zmags. 0 or 1 shown in amber."));
+        assert!(screen(&a, 120, 36).contains("F1 all keys   Esc dashboard"));
         assert!(screen(&a, 120, 36).contains("copies = zmags holding it; 0 or 1 in amber."));
         let narrow = screen(&a, 120, 36);
-        assert!(narrow.contains("copies  01 02 +1"), "{narrow}");
-        assert!(crate::tui::testing::row_has(&narrow, "Bamba_FX6_Mag03  96.0 GB      2     ●  ●"), "{narrow}");
+        assert!(narrow.contains("COPIES 01 02 +1"), "{narrow}");
+        assert!(crate::tui::testing::row_has(&narrow, "Bamba     FX6     03    96.0 GB    2     ✓  ✓"), "{narrow}");
         // The columns follow the selected zmag; a forgotten one has none unless selected.
         let mut a = zmag_app();
         a.zmag.tab = 2;
-        assert!(screen(&a, 120, 36).contains("copies  02 03 +1"), "{}", screen(&a, 120, 36));
+        assert!(screen(&a, 120, 36).contains("COPIES 02 03 +1"), "{}", screen(&a, 120, 36));
         a.zmag.tab = 0;
         a.zmag.data.tabs[1].place = crate::zmag::view::Place::Away { station: crate::zmag::store::Station::Forgotten };
-        assert!(screen(&a, 150, 42).contains("copies  01 03 "), "{}", screen(&a, 150, 42));
+        assert!(screen(&a, 150, 42).contains("COPIES 01 03 "), "{}", screen(&a, 150, 42));
         // Nine zmags: the tab strip scrolls to the selected one and marks what is cut off.
         let mut a = zmag_app();
         let base = a.zmag.data.tabs[0].clone();

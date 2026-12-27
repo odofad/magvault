@@ -7,9 +7,9 @@ use crate::logview::Entry;
 use crate::tui::input::Focus;
 use crate::tui::server::view::{footer, header, Panel};
 use crate::tui::server::App;
-use crate::tui::widgets::{cut, dim, pane, sel, warn, wrap};
+use crate::tui::widgets::{chosen, cut, dim, next_keys, pane, sel, show_keys, warn, wrap};
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
@@ -50,7 +50,7 @@ fn choices(label: &str, items: &[String], at: usize, focus: Focus, w: usize) -> 
         spans.push(Span::styled("…  ", dim()));
     }
     for (i, it) in items.iter().enumerate().take(end).skip(start) {
-        let style = if i == at { Style::default().add_modifier(Modifier::REVERSED) } else { dim() };
+        let style = if i == at { chosen() } else { dim() };
         let text = if i == at && focus == Focus::On { format!("[{it}]") } else { it.clone() };
         spans.push(Span::styled(text, style));
         spans.push(Span::raw("  "));
@@ -143,12 +143,11 @@ fn entry_pane(f: &mut Frame, area: Rect, l: &Logs) {
         }
         lines.extend(e.context.iter().map(|c| Line::raw(cut(&format!("    {c}"), w))));
     }
-    let retention = if l.retention.is_empty() { "30 (default)".to_string() } else { l.retention.clone() };
+    let retention = if l.retention.is_empty() { "30".to_string() } else { l.retention.clone() };
     let foot = [
         Line::styled(" Reads logs/*.log files only,", dim()),
         Line::styled(" never the database.", dim()),
-        Line::styled(" Old day files are removed per", dim()),
-        Line::styled(format!(" log_retention_days: {retention}"), dim()),
+        Line::styled(format!(" A day's file is kept {retention} days."), dim()),
     ];
     let room = area.height.saturating_sub(2) as usize;
     lines.truncate(room.saturating_sub(foot.len() + 1));
@@ -164,9 +163,9 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     let follow = if app.logs.follow == super::Follow::On { "ON" } else { "off" };
     header(f, head, &format!("Logs  ·  follow: {follow}"), app);
     draw(f, body, &app.logs);
-    let text = " Tab pane · ↑↓ move · Enter select · f follow · m module · l level · r refresh · F1 · Esc dashboard";
-    f.render_widget(Paragraph::new(Line::styled(text, dim())), keys);
-    footer(f, foot, app, "");
+    let follow = if app.logs.follow == super::Follow::On { "f follow off" } else { "f follow the newest" };
+    show_keys(f, keys, &next_keys(&["m module", "l level", follow, "Tab pane"], "Esc dashboard"));
+    footer(f, foot, app);
 }
 
 pub(in crate::tui::server) fn help() -> Panel {
@@ -179,8 +178,6 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  m module · l level (round, all first) · in the Filter pane ↑↓ row, ←→ choice",
         "  f follow: the newest entry stays selected as lines arrive; moving ends it",
         "  Tab / Shift+Tab pane · ↑↓ entry · Enter next pane · r read again · Esc dashboard",
-        "  Old day files are removed per log_retention_days in magvault.conf (shown only;",
-        "  changed in magvault.conf, not here).",
         "",
     ];
     ("Help · Logs".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 84)
@@ -217,8 +214,8 @@ mod tests {
                 "Context (lines that follow)",
                 "    sdg   FAULTED  too many errors",
                 "Reads logs/*.log files only,",
-                "log_retention_days: 30",
-                "Tab pane · ↑↓ move · Enter select · f follow · m module · l level · r refresh · F1 · Esc dashboard",
+                "A day's file is kept 30 days.",
+                "m module   l level   f follow the newest   Tab pane   F1 all keys   Esc dashboard",
             ] {
                 assert!(crate::tui::testing::row_has(&t, want), "{w}x{h}: {want}\n{t}");
             }

@@ -11,7 +11,7 @@ use super::*;
 use crate::config::Config;
 use crate::readers::Access;
 use crate::tui::nav;
-use crate::tui::widgets::{good, wrap_line, Note};
+use crate::tui::widgets::{good, sel, wrap_line, Note};
 use crate::zmag::helper::{Give, May, Op};
 
 /// What the popup is doing.

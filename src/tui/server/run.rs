@@ -4,16 +4,16 @@
 
 use super::requests::{BatchEnd, UnwaitedEnd};
 use super::{
-    bins, clientkeys, draw, gather, library, logs, mag_clips, profiles, settings, zmag, Action, App, Screen,
-    ANSWER_WAIT, WAITING,
+    bins, clientkeys, draw, gather, library, logs, profiles, settings, zmag, Action, App, Screen, ANSWER_WAIT, WAITING,
 };
 use crate::cliplog::recent::Recent;
 use crate::config::Config;
 use crate::error::Result;
 use crate::projects;
 use crate::projects::Request;
-use crate::tui::logging;
+use crate::tui::splash::Splash;
 use crate::tui::widgets::Note;
+use crate::tui::{logging, look};
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::{Event, KeyEventKind};
 use std::time::{Duration, Instant};
@@ -23,11 +23,17 @@ pub fn run(cfg: &Config) -> Result<()> {
     // Not the admin (the account serve runs as): the Project manager only, as the producer.
     let mut app = App::new(&user, !projects::running_as_admin(cfg));
     app.recent_file = crate::cliplog::recent::on_server();
-    app.set_data(gather(cfg));
     let mut terminal = ratatui::init();
     let mut last_refresh = Instant::now();
     let mut last_readers = Instant::now();
     let res = (|| -> Result<()> {
+        let gone = |e: std::io::Error| crate::error::Error::new(format!("terminal: {e}"));
+        let splash = Splash::at_start(crate::tui::splash::opened());
+        if let Some(s) = &splash {
+            terminal.draw(|f| look::frame(f, |f| s.draw(f))).map_err(gone)?;
+        }
+        app.set_data(gather(cfg));
+        splash.map_or(Ok(()), |s| s.hold(&mut terminal)).map_err(gone)?;
         loop {
             take_answers(cfg, &mut app);
             log_answers(cfg, &mut app);
@@ -79,15 +85,7 @@ pub fn run(cfg: &Config) -> Result<()> {
                 Action::Profiles(act) => profiles::perform(cfg, &mut app, act),
                 Action::LogsLoad => logs::load(cfg, &mut app.logs),
                 Action::LogLoad | Action::LogSend(..) => log_action(cfg, &mut app, action),
-                Action::LoadClips(mag) => match mag_clips(cfg, &mag) {
-                    Ok(clips) => app.set_clips(clips),
-                    Err(e) => {
-                        app.popup = None;
-                        app.status = Some(Note::warn(format!("the mag's clips could not be read: {}", e.msg())));
-                    }
-                },
                 Action::Submit(reqs) => submit(cfg, &mut app, &reqs),
-                Action::PmZmags(project) => app.zmag_popup_open(&project, &crate::zmag::view::load(cfg)),
                 Action::Zmag(z) => {
                     // A root action can take a while (zpool create): "running" shows first.
                     if matches!(z, zmag::ZAct::Helper(..)) {
@@ -119,7 +117,7 @@ pub fn run(cfg: &Config) -> Result<()> {
 }
 
 fn show(terminal: &mut ratatui::DefaultTerminal, app: &App) -> Result<()> {
-    let drawn = terminal.draw(|f| draw(f, app));
+    let drawn = terminal.draw(|f| look::frame(f, |f| draw(f, app)));
     drawn.map(|_| ()).map_err(|e| crate::error::Error::new(format!("terminal: {e}")))
 }
 

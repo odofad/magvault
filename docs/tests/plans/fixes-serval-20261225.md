@@ -1,9 +1,9 @@
-# Test plan: short retest of the full test's fixes on serval
+# Test plan: short retest of the full test's fixes on the test server
 
 The fixes of issues 3, 4 and 5, and of the health check's tie, on real hardware. Run by the bot
 alone. **No drive is wiped.**
 
-- **Server:** serval. **Client:** claude_vm. **Commit under test:** the head of `dev2` on Forgejo (record it).
+- **Server:** The test server. **Client:** The test client. **Commit under test:** the head of `dev2` on Forgejo (record it).
 - **Rules:** `docs/testing-guidelines.md` §9–§11, and "The password", "Allowed, and not" and "Stop at once if" of `full-serval-20261225.md`, with these changes:
   - no real drive is erased; `zmags new`, `zmags replace` and the erase script are not used on one;
   - zmag-06 (the Seagate `ZC20L911` and the Toshiba `314AKTRKFWCC`) is copied to, read, ejected and imported, by Magvault only;

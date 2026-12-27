@@ -221,7 +221,7 @@ estimate of one focused session each.
    to the test routine.
 3. **One test entry point.** `tests/run.sh [unit|phase0|phase1|all]` that runs fmt check,
    clippy, unit tests and the e2e in order. Optional: a GitHub Actions workflow for fmt,
-   clippy, unit and Phase 0 (no root needed); Phase 1 stays a manual run on elever.
+   clippy, unit and Phase 0 (no root needed); Phase 1 stays a manual run on the alpha server.
 4. **Fix D1, D5 and D6**, each with a test:
    - **D1:** re-resolve ffmpeg/ffprobe while "not found" (cache only a found path).
    - **D5:** decide "admin" in one function (serve's rule, the uid) and use it in both
@@ -307,6 +307,6 @@ estimate of one focused session each.
 **Rules for doing it:**
 - One step per commit series.
 - Run the full suite (unit, Phase 0, Phase 1 as root) after each step.
-- Do a hardware retest on elever after steps 1 and 3, since they touch serve and the
+- Do a hardware retest on the alpha server after steps 1 and 3, since they touch serve and the
   encoder.
 - Do not mix refactoring with Slice 5 features in one commit.

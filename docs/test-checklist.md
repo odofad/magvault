@@ -1,9 +1,8 @@
 # Magvault test checklist
 
 Hardware:
-- Server: elever, Dell R710 (ZFS pools wildraid and the zmags, GPU encoder/decoder). The
-  first tests ran on courage, an HP DL385 G8, now retired.
-- Client: rafiki (Gen8 Intel i5)
+- Server: the test server, with its zmags. Its limits are in `docs/testing-guidelines.md` section 9.
+- Client: the test client, with the camera card images
 
 ## Both machines
 
@@ -92,7 +91,7 @@ Needs `zfsutils-linux` and `smartmontools`, the helper installed as root
 `sudo passwd -S magvault` must show `P`: a locked account (`L`) cannot sudo; set a password with `sudo passwd magvault`.
 Two to twelve spare drives (D33: a mirror of 2; four for the raidz1 steps below), or on a test machine
 loop devices with `/etc/magvault/allow-loop-devices`; everything on them is erased. Passed on
-16 December 2026 with a 2-drive mirror on serval (`docs/tests/serval-closeout-9b5eca9-20261216.md`).
+16 December 2026 with a 2-drive mirror on the test server (`docs/tests/serval-closeout-9b5eca9-20261216.md`).
 
 - [ ] restart serve (`magvault --config $CFG serve`); with no zmag it logs nothing new for zmags
 - [ ] `sudo -iu magvault tmux new -s zmag "magvault --config $CFG ui"`, `z` opens the Zmag manager:
@@ -118,7 +117,7 @@ loop devices with `/etc/magvault/allow-loop-devices`; everything on them is eras
 - [ ] the log has an INFO `zmag` line per action with `by magvault`, and no password
 - [ ] `x` + password: the zmag is exported (`zpool list` no longer shows it; the tab says not plugged in);
       `i` + password: it is imported again on by-id paths and its contents and copies are back
-- [ ] with copies on two zmags, `e` on a mag: it leaves the mag list, the contents pane says `hot & cold`,
+- [ ] with copies on two zmags, `e` on a mag: it leaves the mag list, the contents pane says `warm & cold`,
       `b` lists it; `u` puts it back online; `e` again, then `b`, `d`, `yes`, password: its folder is gone
       from mags/ (no `.clearing-` folder left), including a mag uploaded by a client
 - [ ] `x` on a zmag not plugged in, its name typed: the tab says forgotten; mags whose only other copy
@@ -128,7 +127,7 @@ loop devices with `/etc/magvault/allow-loop-devices`; everything on them is eras
       its folder is `0750` and serve's own, so `magvaultclient` cannot enter it (D36)
 - [ ] Library: leave it with an export open, come back, `a`: the name popup lists the project's exports;
       typing one's name adds the clip to it (one request, no refusal); another project's export name is
-      refused in the popup; a hot & cold mag shows `hot & cold`
+      refused in the popup; a warm & cold mag shows `warm & cold`
 - [ ] multipath drive (if one is fitted): listed once as `dm-N` with "multipath (sdX sdY)"; `zpool status -P`
       shows `/dev/disk/by-id/dm-uuid-mpath-…`; pool health shows the paths beside `dm-N`; `m` reads its SMART
       (through the first path)

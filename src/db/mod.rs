@@ -512,7 +512,7 @@ pub mod backups;
 mod meta;
 mod schema;
 pub use meta::EncoderLive;
-pub use schema::{ensure_schema, ensure_schema_logged, SCHEMA_VERSION};
+pub use schema::{ensure_schema, ensure_schema_logged, ensure_schema_of_copy, SCHEMA_VERSION};
 
 #[cfg(test)]
 mod tests {

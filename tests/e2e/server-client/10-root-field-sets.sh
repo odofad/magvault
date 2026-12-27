@@ -54,7 +54,7 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   mc ingest "$CARD" "${ING[@]}" --via set --set FIELD-L --no-sync > "$W/i8.out" 2>/dev/null || fail "ingest to loop set"
   F8=$(awk '/^ingested /{print $2}' "$W/i8.out")
   [ ! -e "$MM/.incoming" ] && [ ! -e "$MS/.incoming" ] || { ls -la "$MM" "$MS"; fail "ingest left an incoming/ folder on the set"; }
-  expect_fail "Prepare blocked while pending (Magvault)" "Prepare is blocked" mc usb prepare-master --device "$L64" --label FIELD-X --yes
+  expect_fail "Prepare blocked while pending (Magvault)" "Prepare waits until every mag is on the server" mc usb prepare-master --device "$L64" --label FIELD-X --yes
   expect_fail "Prepare blocked while pending (helper)" "pending server sync" "$HELPER" usb-format "$L64" FIELD-X_M 16384
   expect_fail "Clean refused while pending" "pending server sync" mc usb clean --set FIELD-L --yes
   grep -q "WARN   fieldset  Prepare of $L64 refused: FIELD-L (master) holds 1 mag(s) pending server sync" "$CLI"/logs/*.log \
@@ -80,31 +80,12 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   pass "cleaned set takes new mags without re-prepare"
 
   echo "== root: the TUI drives Prepare and Clean (same functions as the CLI; root needs no sudo prompt)"
-  cat > "$W/tui3.script" <<TUI
-wait 1 Modules
-send i
-wait 5 Targets
-wait FIELD-L  master + slave
-send \\t\\t\\t\\t
-down
-down
-send c
-wait Clean is not offered
-wait pending server sync
-send x
-send \\e
-wait 1 Modules
-send q
-exit 0
-TUI
-  python3 "$REPO/tests/tui_pty.py" "$W/tui3.script" -- "$MV" --config "$CCFG" ui > "$W/tui3.out" 2>&1 || { cat "$W/tui3.out"; fail "TUI clean refused while pending"; }
-  pass "TUI: Clean not offered while a mag is pending"
-  mc sync --set FIELD-L > /dev/null 2>&1 || fail "sync before TUI clean"
   cat > "$W/tui4.script" <<TUI
-wait 1 Modules
+wait Modules
 send i
-wait 5 Targets
-wait FIELD-L  master + slave
+wait Targets
+# The mag that waits on the set is sent by itself; then Clean is offered.
+wait 1 synced
 send \\t\\t\\t\\t
 down
 down
@@ -112,20 +93,20 @@ wait [ c Clean ]
 send c
 wait All mags on FIELD-L are on the server. Wipe master and slave?
 send \\r
-wait Clean FIELD-L: FIELD-L cleaned; set still valid and empty
+wait FIELD-L  master + slave 67.1 MB · valid · empty
 send \\e
-wait 1 Modules
+wait Modules
 send q
 exit 0
 TUI
   python3 "$REPO/tests/tui_pty.py" "$W/tui4.script" -- "$MV" --config "$CCFG" ui > "$W/tui4.out" 2>&1 || { cat "$W/tui4.out"; fail "TUI clean"; }
   [ -z "$(ls "$MM" | grep -E '^[0-9]{8}_')" ] && [ -z "$(ls "$MS" | grep -E '^[0-9]{8}_')" ] || fail "TUI clean left mag folders"
   grep -q "^set_id" "$MM/magvault-backup.txt" || fail "TUI clean removed the set file"
-  pass "TUI: Clean offered once synced; popup, Enter, mags removed, set kept"
+  pass "TUI: a waiting mag is sent by itself, then Clean is offered; popup, Enter, mags removed, set kept"
   truncate -s 64M "$W/t64.img"; truncate -s 96M "$W/t96.img"
   # Device names that are prefixes of each other (/dev/loopN, /dev/loopN0) when they are free:
   # the bot must pick drives by whole device name, not by a substring or screen position
-  # (hardware test 2026-12-02: on elever "/dev/loop1" matched the /dev/loop1x row).
+  # ("/dev/loop1" matched the /dev/loop1x row).
   LT64=; LT96=
   for n in 1 2 3 4 5 6 7 8 9; do
     losetup "/dev/loop$n" >/dev/null 2>&1 || losetup "/dev/loop${n}0" >/dev/null 2>&1 && continue
@@ -137,9 +118,9 @@ TUI
   LOOPS="$LOOPS $LT64 $LT96"
   echo "   (TUI Prepare drives: master $LT64, slave $LT96)"
   cat > "$W/tui5.script" <<TUI
-wait 1 Modules
+wait Modules
 send i
-wait 5 Targets
+wait Targets
 send \\t\\t\\t\\t
 send o
 wait Mount the smaller drive first and prepare it as master.
@@ -163,9 +144,9 @@ wait Will use 67.1 MB to match master. Rest unused.
 send \\r
 waitwith WILL BE DESTROYED. | $LT96
 send \\r
-wait slave of FIELD-T ready; set complete
+wait FIELD-T  master + slave 67.1 MB · valid · empty
 send \\e
-wait 1 Modules
+wait Modules
 send q
 exit 0
 TUI

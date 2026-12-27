@@ -36,15 +36,15 @@ New commands are additions and change no existing behaviour.
 
 | Key / pane | Action | CLI | Status |
 |---|---|---|---|
-| 1 Detected, Enter | pick a detected card (probe) | `magvault ingest [<card>]`, `--scan-root` | same |
-| 1 Detected, manual path | ingest a folder that is not detected | `magvault ingest <path>` | same |
-| 2 Card | card summary: clips, fps, resolution, GOP, dump state | `magvault cards --details` | same (G2 closed in wave 5) |
-| 3 Project, Enter | choose a project | `--project`, `--project-id` | same |
+| Detected, Enter | pick a detected card (probe) | `magvault ingest [<card>]`, `--scan-root` | same |
+| Detected, manual path | ingest a folder that is not detected | `magvault ingest <path>` | same |
+| Card | card summary: clips, fps, resolution, GOP, dump state | `magvault cards --details` | same (G2 closed in wave 5) |
+| Project, Enter | choose a project | `--project`, `--project-id` | same |
 | `n` | new temp project | `magvault projects new` | same |
-| `e` (3 Project) | edit a local temp | `magvault projects edit` | same |
-| Delete (3 Project) | delete a local temp (asks) | `magvault projects delete [--yes]` | same |
-| 4 Details | camera, format, gamma, gamut, shoot date, notes, model | `--camera --format --gamma --gamut --shoot-date --notes --model` | same |
-| 5 Targets | staging / server direct / field set (+ mirror) | `--via staging\|set\|direct`, `--set`, `--mirror-set` | same |
+| `e` (Project) | edit a local temp | `magvault projects edit` | same |
+| `x` (Project) | delete a local temp (asks) | `magvault projects delete [--yes]` | same |
+| Details | camera, shoot date, notes, model; format, gamma and gamut when neither the card nor the camera settles them (D63) | `--camera --format --gamma --gamut --shoot-date --notes --model` | same |
+| Targets | the screen takes everything that is there and has room (D63); Enter takes another field set | `--via staging\|set\|direct`, `--set`, `--mirror-set` | the command line still names the route |
 | `p` | pull (start the ingest) | `magvault ingest … --yes` | same |
 | `p` on a dumped card, confirm | ingest again as a new mag | `--force` | same |
 | `p` on a mixed card, confirm | accept a card that names several cameras | `--mixed-ok` | same |
@@ -53,7 +53,7 @@ New commands are additions and change no existing behaviour.
 | `x` / Ctrl+C while a step runs | cancel the step | Ctrl+C | same |
 | password popup | sudo password for Prepare / Clean | sudo's own prompt | same |
 | `l` | the screen's log of this session | the CLI prints the same lines to the terminal; the daily log file | same |
-| `r` | rescan | re-run the command | n/a |
+| `r` | read again | re-run the command | n/a |
 | Tab / arrows / Space | move, select | — | n/a |
 
 ### Job card screen
@@ -117,7 +117,7 @@ What the client may change in its own `path.conf` and `magvault.conf` (PLAN.md "
 | `a` | approve a temp (optionally renamed) | `projects approve [--name]` | same |
 | `m` | merge a temp into a real project | `projects merge --into` | same |
 | `c` | close / reopen (confirm) | `projects close`, `projects reopen` | same |
-| `l` | the locations and people lists (also Ctrl+L in Settings): `a` add, `r` retire a location (confirm), `c` correct a person's name | `magvault locations [add\|retire]`, `magvault people [add\|correct]` | same |
+| `l` | the locations and people lists (also Ctrl+L in Settings): `a` add, `x` retire a location (confirm), `c` correct a person's name | `magvault locations [add\|retire]`, `magvault people [add\|correct]` | same |
 
 ### Logging screen
 
@@ -139,7 +139,7 @@ request to serve, as in the Project manager; a client keeps it in its outbox unt
 | `u` | let the mag go, so another logger can go on with it (`log-release`) | `magvault logging release <mag>` | done |
 | `y` | the animals an outside tool offers, on the clip or the marked ones (`log-items`) | `magvault logging set <mag> <clip> animals=…` | done |
 | Mags pane, `i` | server: what a tool offers for the whole mag, looked through and applied (`log-import`) | `magvault logging imports [<mag>]`, `logging import <mag>` | done |
-| — | client: the changes that wait, and those serve refused with the reason (the screen names the last one) | `magvault logging outbox`, `outbox again <n>`, `outbox drop <n>` | the CLI lists them |
+| `f` | client: the changes serve refused, each with its reason, to send again (`Enter`) or drop (`x`) | `magvault logging outbox`, `outbox again <n>`, `outbox drop <n>` | the CLI also lists what still waits |
 | — | client: the catalogue is fetched when the screen opens, then every 2 minutes; what waits is sent by itself | `magvault logging fetch`, `logging send` | same |
 | `Space` `j` `k` `l` `←` `→` `[` `]` `.` | client: play the selected clip in the player's window, and the sound that is heard | — | n/a (screen only) |
 | — | client: proxies are fetched as Settings say; the pane shows how full the cache is | `magvault logging proxies` (the cache's mags), `logging proxies <mag>` (all of one mag's, now) | done |
@@ -150,7 +150,7 @@ request to serve, as in the Project manager; a client keeps it in its outbox unt
 
 The server TUI (PLAN.md "Library module"); the client's is above. `magvault mags` and
 `magvault exports` were added in Phase 5 (G8); Phase 8 extends them with the screen (D7:
-`mags move|copy|remove`, `mags search`; `z` is `magvault zmags project`).
+`mags move|copy|remove`, `mags search`).
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
@@ -158,12 +158,12 @@ The server TUI (PLAN.md "Library module"); the client's is above. `magvault mags
 | — | the selected mag's details: camera, shoot day, location, kind, frame rates, clips, size, the exports it is on, its folder | `magvault mags show <mag>` (its exports: `magvault exports show <export>`) | done |
 | `e` | export the selected mag, whole, into a folder in the bins the admin names (a name prompt offering the mag's name; a name of one of the project's exports adds to it): `export-create` when new, `export-add`; a cold mag gets its cold-pull request | `magvault exports new <name> --project <p>`, `exports add <export> <mag>` | done |
 | `/` | the basic search (D35): words ANDed over the logging and the mags' names, folder, camera, location and projects; the mags found with their project and count of matching clips; Enter opens one | `magvault mags search <word>…` (server) | done |
-| `Space`, `Shift+↑↓` | mark mags: `e`, `m`, `c`, `u` and `z` act on the marked ones; each as one request, all or none (D7) | several mags in one command (`mags move`, `copy`, `remove`, `exports add`) | done |
+| `Space`, `Shift+↑↓` | mark mags: `e`, `m`, `c` and `x` act on the marked ones; each as one request, all or none (D7) | several mags in one command (`mags move`, `copy`, `remove`, `exports add`) | done |
 | `m` | move the selected mag to another project (a popup of open real projects and Unassigned, filtered as typed; asks first): `mag-move` | `magvault mags move <mag>… --project <from> --into <project>` | done |
 | `c` | copy it to another project (it stays where it is): `mag-copy` | `magvault mags copy <mag>… --into <project>` | done |
-| `u` | remove it from the project browsed, asking first (how many of the project's exports it is on); its last project gone, it is in Unassigned: `mag-remove` | `magvault mags remove <mag>… --project <project>` | done |
-| `z` | send the marked mags, or the project, to a zmag (the Project manager's popup, D6) | `magvault zmags project <project> <zmag>`, `zmags copy <mag> <zmag>` | done |
-| `E` | export every mag of the project (the prompt offers the project's name) | `magvault exports new <name> --project <p>`, `exports add <export> --all` | done |
+| `x` | remove it from the project browsed, asking first (how many of the project's exports it is on); its last project gone, it is in Unassigned: `mag-remove` | `magvault mags remove <mag>… --project <project>` | done |
+| — | send a project to a zmag (backup is always on, so no key since D63) | `magvault zmags project <project> <zmag>` | command only |
+| `e` in the projects pane | export every mag of the project (the prompt offers the project's name) | `magvault exports new <name> --project <p>`, `exports add <export> --all` | done |
 | — | an export: its mags with their copy state, and its cold pulls | `magvault exports`, `exports show <export>` | done |
 
 ### Export bins screen
@@ -172,10 +172,10 @@ No key changes an export (PLAN.md "Export bins browser"). `magvault bins` was ad
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | the exports under `bins/`: name, project, created date, status (warm / cold / copying / done / failed / changed / removed) | `magvault bins` | done |
+| — | the exports under `bins/`: name, project, created date, status (waiting / cold / copying / done / failed / changed / removed) | `magvault bins` | done |
 | `v` | a full check: serve reads every copied file and checks its hash, asking first (admin; D38) | `magvault exports check <export>` | done |
-| Enter | an export's card with each clip's status, and its folder on disk | `magvault bins show <export>` | done |
-| `e` / `l` | open the export's project in the Library | — | n/a (navigation) |
+| — | the selected export's card with each mag's status, and its folder on disk | `magvault bins show <export>` | done |
+| Enter | open the export's project in the Library | — | n/a (navigation) |
 | — | an export being built (hidden from the share until every mag is in): dim, its card titled `(hidden: being built)` | `magvault bins` (`hidden until every mag is in`) | done |
 | — | the group `magvault-bins` may read and delete exports (the bins folder's ACL, D38) | `magvault bins grant` (the bins folder and the exports already there; exit 1 with what to do when the group, `setfacl` or ACLs are missing) | n/a (setup, run once; docs/sop/samba-exports.md) |
 | Tab, `r`, `d`, F1, Esc | panes, read again, details, help, dashboard | — | n/a |
@@ -219,15 +219,14 @@ through sudo (the password asked every time) and are logged as the screen logs t
 | `c` | copy the selected mag to the selected zmag (`zmag-copy` to serve: rsync, then the SHA-256 check) | `magvault zmags copy <mag> <zmag>` | done |
 | `v`, `V` | check the selected copy on the selected zmag again, or every copy on it (`zmag-check`); `V` while checks wait stops them (`zmag-check-stop`) | `magvault zmags check <zmag> [<mag>…]`, `zmags check <zmag> --stop` | done |
 | `e` | evict the selected mag to cold (`mag-evict`; needs copies on two zmags) | `magvault zmags evict <mag>` | done |
-| `b`: `u`, `d` | recycle bin: hot & cold mags; back online (`mag-unevict`); clear after a typed yes (`mag-purge`) | `magvault zmags bin`, `zmags unevict <mag>…`, `zmags purge <mag>… --yes` | done |
+| `b`: `u`, `x` | recycle bin: warm & cold mags; back online (`mag-unevict`); clear after a typed yes (`mag-purge`) | `magvault zmags bin`, `zmags unevict <mag>…`, `zmags purge <mag>… --yes` | done |
 | `i`, `x` | import the zmags on attached drives; eject the selected zmag | `magvault zmags import`, `zmags eject <zmag>` | done |
 | `x` on a zmag not plugged in | forget it (`zmag-forget`): its copies stop counting | `magvault zmags forget <zmag> --yes` | done |
-| `b`: `x` | delete the cleared mags' files waiting in the mags folder | `magvault zmags clear` | done |
+| `b`: `x`, when cleared mags still wait | delete their files, waiting in the mags folder | `magvault zmags clear` | done |
 | `u` | the mags asked back from a zmag: by which export or program (D36), and the zmag to dock; serve does the pull when it is docked | `magvault zmags pulls` | same |
 | `u`: `x` | cancel a request (`pull-cancel`; asks) | `magvault zmags cancel <mag>` (every request for the mag) | same |
-| `a` | auto-backup on / off (`zmag-auto`) | `magvault zmags auto on\|off` | done |
-| `s`: `h`, `d` | snapshots of a zmag or a mag; hold / release; destroy after a confirm | `magvault zmags snapshots <zmag>`, `zmags hold\|release\|destroy <snapshot>` | done |
-| `p`: `b`, `r`, `t`, `m` | pool state, drives, SMART; scrub, replace a drive, self-test, read SMART | `magvault zmags status <zmag>`, `zmags scrub\|replace\|selftest\|smart …` | done |
+| `s`: `h`, `x` | snapshots of a zmag or a mag; hold / release; destroy after a confirm | `magvault zmags snapshots <zmag>`, `zmags hold\|release\|destroy <snapshot>` | done |
+| `p`: `b`, `n`, `t`, `m` | pool state, drives, SMART; scrub, replace a drive, self-test, read SMART | `magvault zmags status <zmag>`, `zmags scrub\|replace\|selftest\|smart …` | done |
 | `n` | a new zmag from 2 to 12 raw drives, a role and a layout (D33) | `magvault zmags drives`, `zmags new <disk>… --role <r> [--layout <l>]` | done |
 | Tab, ←→, ↑↓, `f`, `r`, F1, Esc | panes, zmag, move, project filter, read again, help, back / dashboard | — | n/a |
 
@@ -269,13 +268,8 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 | — | queue: active with progress, waiting, failed with reason, latest done; backend; default profiles | `magvault encoder status` | same |
 | — | selected job details: output folder, runs, UUID, not-a-proxy note | `magvault encoder show <job>` | same (G5 closed in wave 5) |
 | `p` | pause / resume | `encoder pause`, `encoder resume` | same |
-| `R` | retry (asks first; `r` refreshes) | `encoder retry <job>` | same |
-| `c` | cancel (confirm) | `encoder cancel <job>` | same |
-| `u` | re-queue (confirm) | `encoder requeue <job>` | same |
-| `U` | every mag's 320p proxies again (confirm, with the counts) | `encoder requeue --all-320p` | same |
-| `+` / `-` | priority | `encoder priority <job> <n>` | same |
-| `n` | new ad-hoc job: mag → whole or files → profile | `encoder clips <mag>`, then `encoder new <mag> --profile <id> [--file <rel>]…` | same (G6 closed in wave 5) |
-| `e` | open the Profile Editor on the encoder profiles | `magvault profiles --type encoder` | see Profile Editor screen |
+| Enter | try a failed job again (asks first) | `encoder retry <job>` | same |
+| — | (command line only, PLAN.md D63) cancel, encode again, every 320p proxy again, a priority, a job of your own | `encoder cancel\|requeue <job>`, `encoder requeue --all-320p`, `encoder priority <job> <n>`, `encoder clips <mag>` and `encoder new <mag> --profile <id> [--file <rel>]…` | n/a |
 
 ## Gaps (closed in wave 5)
 
@@ -297,7 +291,7 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 | G9 | the Export bins browser (server) | `magvault bins [list]`, `bins show <export>` |
 | G10 | the Settings screens (server admin, client) | `magvault settings [show]`, `settings set <key> <value>…`: the server sends `settings-save` to serve; a client saves its own file, logged |
 | G12 | the Key module (server admin) | `magvault keys`: list, add, generate (`--out`), revoke, through the same requests |
-| G13 | the Zmag manager (server admin) | `magvault zmags`: list, mags, show, bin; copy, evict, unevict, purge, forget, auto (requests to serve); import, eject, clear, drives, new, status, scrub, replace, smart, selftest, snapshots, hold, release, destroy (the helper through sudo) |
+| G13 | the Zmag manager (server admin) | `magvault zmags`: list, mags, show, bin; copy, evict, unevict, purge, forget (requests to serve); import, eject, clear, drives, new, status, scrub, replace, smart, selftest, snapshots, hold, release, destroy (the helper through sudo) |
 | G11 | the Logs viewer (server) | `magvault logs` (newest first, `--module`, `--level`, `--lines`, `--context`, `--follow`); a client reads its own log |
 
 ## Gaps (open)

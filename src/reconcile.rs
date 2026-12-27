@@ -323,7 +323,13 @@ fn read_card(card_path: &Path, rep: &mut Report) -> Result<Card> {
 /// as it is: no new backup in place of the one before.
 pub fn rewrite_from_db(cfg: &Config, dir: &Path, rec: &MagRecord) -> Result<()> {
     let card_path = dir.join(magcard::FILE_NAME);
-    let text = std::fs::read_to_string(&card_path).ok();
+    let text = match std::fs::read_to_string(&card_path) {
+        Ok(t) => Some(t),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        // Damaged text is not a card: replaced below, and kept as the backup.
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => None,
+        Err(e) => crate::bail!("cannot read {}, so it is not written again: {e}", card_path.display()),
+    };
     if let Some(named) = text.as_deref().and_then(magcard::newer) {
         crate::bail!("{}", crate::textfile::newer_refusal(&card_path.display().to_string(), &named, magcard::FORMAT));
     }
@@ -568,6 +574,18 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap(), newer);
         assert_eq!(backups(&dir), 0);
         let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_card_that_cannot_be_read_is_not_written_again() {
+        let (s, dir, rec) = install("rec-unread");
+        let card = dir.join(magcard::FILE_NAME);
+        std::fs::remove_file(&card).unwrap();
+        // A folder in its place: a read error root gets too.
+        std::fs::create_dir(&card).unwrap();
+        let e = rewrite_from_db(&s.cfg, &dir, &rec).unwrap_err();
+        assert!(e.msg().contains("not written again"), "{}", e.msg());
+        assert!(card.is_dir() && backups(&dir) == 0);
     }
 
     #[test]

@@ -6,10 +6,8 @@ use super::common::print_lines as print;
 use super::logging::{run, Side};
 use crate::client::outbox::{Entry, Outbox, Sender, State};
 use crate::client::{logging, Transport};
-use crate::cliplog::view::MagRow;
 use crate::config::ClientConfig;
 use crate::error::{Error, Result};
-use crate::projects::RequestAction;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
@@ -28,7 +26,7 @@ pub(super) fn client_logging(cc: &ClientConfig, cli: &mut Cli) -> Result<ExitCod
         ["send"] => return send(cc, &server(cc)?, wait),
         ["outbox"] => {
             let mags = logging::load(cc).mags;
-            print(lines(&outbox.entries()?, &|e| about(cc, &mags, e)))?;
+            print(lines(&outbox.entries()?, &|e| logging::said(cc, &mags, e)))?;
         }
         ["outbox", "again", n] => {
             let e = entry(&outbox, n)?;
@@ -109,48 +107,15 @@ fn drop_one(outbox: &Outbox, e: &Entry, yes: Yes) -> Result<()> {
     outbox.drop_entry(e.seq)
 }
 
-/// The mag a change is about, by the name people see, and the numbers of its clips.
-fn about(cc: &ClientConfig, mags: &[MagRow], e: &Entry) -> (String, Vec<i64>) {
-    let Some(m) = mags.iter().find(|m| m.mag.id == e.mag) else { return (e.folder.clone(), Vec::new()) };
-    let items = e.request.logging().map(|b| b.items.as_slice()).unwrap_or_default();
-    // A copy that cannot be read costs the numbers, not the list.
-    let Ok(open) = logging::load_clips(cc, &m.mag) else { return (m.name.clone(), Vec::new()) };
-    let numbers = open.clips.iter().filter(|c| items.contains(&c.id)).map(|c| c.number).collect();
-    (m.name.clone(), numbers)
-}
-
-/// What a change does, in words.
-fn what(e: &Entry, clips: &[i64]) -> String {
-    let body = e.request.logging().ok();
-    let fields: Vec<&str> = body.iter().flat_map(|b| &b.values).map(|v| v.field().as_str()).collect();
-    let what = match e.request.action {
-        RequestAction::LogItems => fields.join(", "),
-        RequestAction::NoteAdd => format!("note {:?}", body.map(|b| b.text.as_str()).unwrap_or_default()),
-        RequestAction::ProxyFault => "report that its proxy does not play".into(),
-        RequestAction::LogMag => "camera operator".into(),
-        RequestAction::LogCard => "write the mag card".into(),
-        RequestAction::LogComplete => "mark complete".into(),
-        RequestAction::LogReopen => "open again".into(),
-        RequestAction::LogRelease => "let the mag go".into(),
-        other => other.to_string(),
-    };
-    let numbers: Vec<String> = clips.iter().map(i64::to_string).collect();
-    match numbers.as_slice() {
-        [] => what,
-        n => format!("clip {}: {what}", n.join(", ")),
-    }
-}
-
 /// A line for each change that waits or was refused.
-fn lines(entries: &[Entry], about: &dyn Fn(&Entry) -> (String, Vec<i64>)) -> Vec<String> {
+fn lines(entries: &[Entry], said: &dyn Fn(&Entry) -> String) -> Vec<String> {
     let line = |e: &Entry| {
         let state = match &e.state {
             State::Waiting => "waiting".to_string(),
             State::Refused(why) => format!("refused: {why}"),
             State::Done(_) => return None,
         };
-        let (mag, clips) = about(e);
-        Some(format!("{:<6}{mag}  {}  {state}", e.seq, what(e, &clips)))
+        Some(format!("{:<6}{}  {state}", e.seq, said(e)))
     };
     let out: Vec<String> = entries.iter().filter_map(line).collect();
     if out.is_empty() {
@@ -175,10 +140,10 @@ mod tests {
             state,
             request: Request::log_items(vec![id.into()], vec![Value::Type(Some(ClipType::BRoll))]).unwrap(),
         };
-        let about = |_: &Entry| ("2026_12_01_A".to_string(), vec![3]);
-        assert_eq!(lines(&[e(1, State::Done(5))], &about), ["nothing waits and nothing was refused"]);
+        let said = |e: &Entry| logging::words("2026_12_01_A", &[3], e);
+        assert_eq!(lines(&[e(1, State::Done(5))], &said), ["nothing waits and nothing was refused"]);
         assert_eq!(
-            lines(&[e(2, State::Waiting), e(3, State::Refused("no clip".into()))], &about),
+            lines(&[e(2, State::Waiting), e(3, State::Refused("no clip".into()))], &said),
             ["2     2026_12_01_A  clip 3: type  waiting", "3     2026_12_01_A  clip 3: type  refused: no clip"]
         );
     }

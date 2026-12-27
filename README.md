@@ -101,7 +101,7 @@ magvault ui            # the screens; F1 is help
 | For | Read |
 |---|---|
 | **A shoot** | [A field shoot](docs/sop/field-shoot.md): before, during and after |
-| **Running a server** | [Snapshots](docs/sop/snapshots.md) · [A lost database](docs/sop/lost-database.md) · [Exports over Samba](docs/sop/samba-exports.md) · [What a client's key can reach](docs/sop/client-gate.md) · [The event folder](docs/sop/event-folder.md) |
+| **Running a server** | [Server health](docs/sop/server-health.md) · [Zmags](docs/sop/zmags.md) · [Snapshots](docs/sop/snapshots.md) · [A lost database](docs/sop/lost-database.md) · [Exports over Samba](docs/sop/samba-exports.md) · [What a client's key can reach](docs/sop/client-gate.md) · [The event folder](docs/sop/event-folder.md) |
 | **Connecting a program** | [How read access works](docs/app-access.md) · [Set it up on the server](docs/sop/read-access.md) · [Set it up from another machine](docs/sop/reader-keys.md) · [File formats](docs/formats.md) |
 | **The words used** | [Glossary](docs/glossary.md) |
 

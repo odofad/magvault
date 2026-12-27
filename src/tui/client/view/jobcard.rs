@@ -2,6 +2,7 @@
 //! A producer key may change them (the Job card popup).
 
 use super::*;
+use crate::tui::widgets::{bold, dim, next_keys, sel};
 
 /// The Job card lines of a project's requirements (big, plain).
 fn card_lines(r: &crate::cardinfo::Requirements) -> Vec<Line<'static>> {
@@ -32,7 +33,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     f.render_widget(Paragraph::new(l).block(pane("Open projects", true)), left);
     let mut d = vec![Line::raw("")];
     if let Some(p) = list.get(app.jc_sel) {
-        d.push(Line::styled(format!("  {}", p.label()), Style::default().add_modifier(Modifier::BOLD)));
+        d.push(Line::styled(format!("  {}", p.label()), bold()));
         let kind = match p.lock {
             crate::client::temps::Lock::Real => "real project",
             crate::client::temps::Lock::OnServer => "temp project (T) on the server",
@@ -61,9 +62,9 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let d: Vec<Line> = d.iter().flat_map(|l| crate::tui::widgets::wrap_line(l, width)).collect();
     f.render_widget(Paragraph::new(d).block(pane("Job card", false)), right);
     // The key of a producer key only; `e` with another key says why it does nothing.
-    let change = if app.snap.producer == Some(true) { "e change · " } else { "" };
-    let keys = format!(" ↑↓ project · {change}r refresh · d details · Esc dashboard · F1 help");
-    f.render_widget(Paragraph::new(keys).style(dim()), foot);
+    let change = if app.snap.producer == Some(true) { "e change" } else { "" };
+    let keys = next_keys(&[change, "↑↓ project", "r refresh"], "Esc dashboard");
+    show_keys(f, foot, &keys);
 }
 
 #[cfg(test)]
@@ -80,6 +81,6 @@ mod tests {
         assert!(!d.contains("e change"), "{d}");
         assert!(d.contains("│  the project."), "the wrapped line keeps its indent\n{d}");
         app.snap.producer = Some(true);
-        assert!(screen(&app, 120, 36, "jobcard-producer").contains("· e change ·"));
+        assert!(screen(&app, 120, 36, "jobcard-producer").contains(" e change   "));
     }
 }

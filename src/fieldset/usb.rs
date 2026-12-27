@@ -4,7 +4,7 @@
 //! written or deleted until the sudo password for the helper is accepted.
 
 use crate::config::ClientConfig;
-use crate::error::{Error, ErrorKind, Result};
+use crate::error::{Context, Error, ErrorKind, Result};
 use crate::fieldset::{self, BackupFile, Disk, FieldSet, Role, SetStatus, Sudo};
 use crate::ingest::is_mag_folder;
 use crate::log::Log;
@@ -41,7 +41,7 @@ pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
             (SetStatus::Valid, 0, 0) => "empty, ready for new mags".to_string(),
             (SetStatus::Valid, 0, _) => "all synced · [usb clean] available".to_string(),
             (SetStatus::Valid, p, _) => {
-                format!("{p} pending · selectable · Prepare blocked until synced (`magvault sync`)")
+                format!("{p} pending · selectable · Prepare blocked until they are on the server")
             }
             (SetStatus::Incomplete(r), ..) if r == fieldset::SLAVE_NOT_PREPARED => {
                 "prepare the slave (`magvault usb prepare-slave --device <dev> --set <SET>`, or o in the TUI), or connect and mount it".to_string()
@@ -320,15 +320,19 @@ pub fn prepare_interactive(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Result<
 }
 
 /// Mag folders on a drive that are not in the set's list (could be unsynced data).
-fn unlisted(root: &Path, set: &FieldSet) -> Vec<String> {
-    std::fs::read_dir(root)
-        .map(|rd| {
-            rd.flatten()
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .filter(|n| is_mag_folder(n) && !set.mags.iter().any(|m| &m.folder == n))
-                .collect()
-        })
-        .unwrap_or_default()
+///
+/// # Errors
+/// The drive cannot be read: it is not known what a wipe would take.
+fn unlisted(root: &Path, set: &FieldSet) -> Result<Vec<String>> {
+    let cannot = || format!("cannot list {}; not cleaning", root.display());
+    let mut found = Vec::new();
+    for e in std::fs::read_dir(root).ctx(cannot())? {
+        let n = e.ctx(cannot())?.file_name().to_string_lossy().into_owned();
+        if is_mag_folder(&n) && !set.mags.iter().any(|m| m.folder == n) {
+            found.push(n);
+        }
+    }
+    Ok(found)
 }
 
 pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[PathBuf], sudo: Sudo) -> Result<()> {
@@ -337,7 +341,10 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
     let what = format!("Clean of {}", set.label);
     checked(&log, &what, fieldset::clean_allowed(&set))?;
     let (m, s) = set.roots()?;
-    let stray: Vec<String> = [m, s].iter().flat_map(|r| unlisted(r, &set)).collect();
+    let mut stray = Vec::new();
+    for r in [m, s] {
+        stray.extend(checked(&log, &what, unlisted(r, &set))?);
+    }
     if !stray.is_empty() {
         return checked(
             &log,
@@ -444,7 +451,7 @@ mod tests {
             set_size: 8 * GIB,
             label: label.into(),
             created: "2026-12-01T10:00:00Z".into(),
-            host: "rafiki".into(),
+            host: "field1".into(),
             mags: mags
                 .iter()
                 .map(|(f, st)| MagEntry { folder: f.to_string(), state: *st, updated: "2026-12-01T10:00:00Z".into() })

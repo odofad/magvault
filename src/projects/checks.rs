@@ -162,7 +162,7 @@ fn one_mag(r: &Request, also: &[String]) -> Result<()> {
 /// A Zmag manager request: `zmag-copy` names the mag (or several) and the zmag, `zmag-check` the
 /// zmag and maybe mags, `zmag-check-stop` and `zmag-forget` the zmag,
 /// `drive-failing` the serial and what the helper said; `mag-evict`, `mag-unevict` and
-/// `mag-purge` name the mag, `mag-pull` too, by folder or id; `pull-cancel` the pull. (`zmag-auto`'s on or off is checked as it is read.)
+/// `mag-purge` name the mag, `mag-pull` too, by folder or id; `pull-cancel` the pull.
 pub(super) fn check_zmag(r: &Request) -> Result<()> {
     let b = r.zmag()?;
     let mag_ok = || if crate::util::uuid_ok(&b.mag) { Ok(()) } else { Err(Error::new("mag is not a mag UUID".into())) };

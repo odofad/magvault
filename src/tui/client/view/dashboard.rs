@@ -1,61 +1,91 @@
-//! The dashboard: server status, field sets and staging with what waits for the server,
-//! the module menu, the recent activity from the daily logs and the next action.
+//! The dashboard: the module menu, what to do next, the checks before a shoot ("Ready for the
+//! field") and what happened to the mags lately.
 
 use super::*;
+use crate::tui::client::ready::{self, Stand};
+use crate::tui::look;
+use crate::tui::widgets::{bold, dim, key_words, next_keys, sel};
 
-/// A log entry for the screen: its line, then its context lines indented under it.
-fn activity(e: &LogEntry, tech: bool) -> Vec<Line<'static>> {
-    let mut out = vec![if tech { Line::raw(format!(" {}", e.line)) } else { entry_line(&e.line) }];
-    for c in &e.context {
-        let text = if tech { c.clone() } else { scrub(c, false) };
-        out.push(Line::styled(format!("          {text}"), dim()));
-    }
-    out
+/// A log entry as the log has it: its line, then its context lines indented under it.
+fn activity(e: &LogEntry) -> Vec<Line<'static>> {
+    let context = e.context.iter().map(|c| Line::styled(format!("          {c}"), dim()));
+    std::iter::once(Line::raw(format!(" {}", e.line))).chain(context).collect()
 }
 
-/// A log line `2026-11-26T23:33:41Z  INFO   ingest    message` for the screen.
-fn entry_line(raw: &str) -> Line<'static> {
-    let parts: Vec<&str> = raw.split_whitespace().collect();
-    if parts.len() < 4 || parts[0].len() < 16 || !parts[0].ends_with('Z') {
-        return Line::raw(format!(" {}", scrub(raw, false)));
-    }
-    let time = &parts[0][11..16];
-    let level = parts[1];
-    let after_level = raw.find(level).map(|i| i + level.len()).unwrap_or(0);
-    let after_module =
-        raw[after_level..].find(parts[2]).map(|i| after_level + i + parts[2].len()).unwrap_or(after_level);
-    let msg = scrub(raw[after_module..].trim(), false);
-    let mark = match level {
-        "WARN" => "⚠ ",
-        "ERROR" => "✖ ",
-        "DEBUG" => "· ",
-        _ => "",
-    };
-    let st = if matches!(level, "WARN" | "ERROR") { warn() } else { Style::default() };
-    Line::styled(format!(" {time}  {mark}{msg}"), st)
+/// What to do next, and what after that.
+fn next_pane(f: &mut Frame, area: Rect, app: &App) {
+    let mut waits = app.waiting().into_iter();
+    let first = waits.next().unwrap_or_else(|| "Insert a camera card, then press i to ingest.".into());
+    let mut l = vec![Line::styled(format!(" {first}"), bold())];
+    l.extend(waits.next().map(|then| Line::raw(format!(" Then: {then}"))));
+    f.render_widget(Paragraph::new(l).block(pane("Next", false)), area);
 }
 
-/// The one thing to do next, for the dashboard.
-fn dashboard_next(app: &App) -> String {
-    let pending = app.pending_total();
-    match (&app.snap.server, pending) {
-        (ServerState::CommitterDown(..), p) if p > 0 => {
-            format!("{p} mag(s) wait for the server. Its committer is down: ask for `magvault serve` to be started.")
+/// Words that lead nowhere in quiet, a key among them bold.
+fn quiet(text: &str) -> Vec<Span<'static>> {
+    key_words(text).spans.into_iter().map(|s| if s.style == Style::default() { s.style(dim()) } else { s }).collect()
+}
+
+/// "Ready for the field": each check on one line, or on two where it is long.
+fn ready_lines(app: &App, width: usize) -> Vec<Line<'static>> {
+    let checks = ready::checks(app);
+    // The first column is as wide as its longest line, within half of the pane.
+    let what_w = checks.iter().map(|c| c.what.chars().count()).max().unwrap_or(0).min(width / 2);
+    let mut l = Vec::new();
+    for c in &checks {
+        let (mark, style) = match c.stand {
+            Stand::Good => (look::DONE, good()),
+            Stand::ToDo => (look::LOOK, warn()),
+            Stand::Unknown => (look::NOT_YET, dim()),
+        };
+        let mut row = vec![Span::styled(format!(" {mark}  "), style)];
+        let pad = what_w.saturating_sub(c.what.chars().count());
+        if c.what.chars().count() + 7 + pad + c.says.chars().count() <= width {
+            row.push(Span::raw(format!("{}{}   ", c.what, " ".repeat(pad))));
+            row.extend(quiet(&c.says));
+            l.push(Line::from(row));
+            continue;
         }
-        (ServerState::CommitterDown(..), _) => {
-            "The server's committer is down: ingest still copies locally; sync waits.".into()
-        }
-        (ServerState::Offline(..), p) if p > 0 => {
-            format!("{p} mag(s) wait for the server. Connect, then press y to sync.")
-        }
-        (ServerState::Ready(_), p) if p > 0 => format!("{p} mag(s) wait for the server. Press y to sync."),
-        _ if !app.snap.cards.is_empty() => format!("{} card(s) detected. Press i to ingest.", app.snap.cards.len()),
-        _ => "Insert a camera card, then press i to ingest.".into(),
+        let what = wrap_indent(&c.what, width, "    ");
+        row.push(Span::raw(what[0].trim_start().to_string()));
+        l.push(Line::from(row));
+        l.extend(what.into_iter().skip(1).map(Line::raw));
+        l.extend(wrap_indent(&c.says, width, "      ").iter().map(|t| Line::from(quiet(t))));
     }
+    let left = checks.iter().any(|c| c.stand != Stand::Good);
+    l.push(Line::styled(format!(" {}", ready::verdict(&checks)), if left { dim() } else { good() }));
+    l
+}
+
+/// What happened to the mags, newest first; the log itself while the details are on.
+fn lately_pane(f: &mut Frame, area: Rect, app: &App) {
+    let width = usize::from(area.width.saturating_sub(2));
+    let today = crate::time::local_date(app.now());
+    let mut lines: Vec<Line> = Vec::new();
+    if app.show_tech {
+        lines.extend(app.snap.activity.iter().flat_map(activity));
+    } else {
+        lines.extend(app.snap.lately.iter().map(|e| {
+            let at = crate::time::when(e.at);
+            // The day only where it is not today's.
+            let at = if crate::time::local_date(e.at) == today { &at[at.len() - 5..] } else { &at };
+            let mark = if e.concern { look::LOOK } else { " " };
+            Line::from(vec![
+                Span::styled(format!(" {at}  "), dim()),
+                Span::styled(format!("{mark} "), warn()),
+                Span::raw(e.text.clone()),
+            ])
+        }));
+    }
+    if lines.is_empty() {
+        lines.push(Line::styled(" nothing yet", dim()));
+    }
+    // Wrapped, not cut at the pane's edge: the newest lines are the ones read.
+    let lines: Vec<Line> = lines.iter().flat_map(|l| crate::tui::widgets::wrap_line(l, width)).collect();
+    f.render_widget(Paragraph::new(lines).block(pane("Lately", false)), area);
 }
 
 pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
-    let tech = app.show_tech;
     let [head, body, foot] =
         Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
     header(f, head, "Dashboard", app);
@@ -63,167 +93,96 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let [menu, right] = Layout::horizontal([Constraint::Length(menu_w), Constraint::Fill(1)]).areas(body);
     modules_pane(f, menu, app);
 
-    let [next, top, recent] =
-        Layout::vertical([Constraint::Length(3), Constraint::Length(9), Constraint::Fill(1)]).areas(right);
-    f.render_widget(
-        Paragraph::new(Line::styled(
-            format!(" {}", dashboard_next(app)),
-            Style::default().add_modifier(Modifier::BOLD),
-        ))
-        .block(pane("Next", false)),
-        next,
-    );
-    let [srv, local] = Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(top);
-    server_pane(f, srv, app);
-
-    local_pane(f, local, app);
-    let lines: Vec<Line> = if app.snap.activity.is_empty() {
-        vec![Line::styled(" nothing logged yet", dim())]
-    } else {
-        // Wrapped, not cut at the pane's edge: the newest lines are the ones read.
-        let width = usize::from(recent.width.saturating_sub(2));
-        app.snap
-            .activity
-            .iter()
-            .flat_map(|a| activity(a, tech))
-            .flat_map(|l| crate::tui::widgets::wrap_line(&l, width))
-            .collect()
+    let checks = match ready::shown(&app.snap) {
+        true => ready_lines(app, usize::from(right.width.saturating_sub(2))),
+        false => Vec::new(),
     };
-    f.render_widget(Paragraph::new(lines).block(pane("4 Recent activity", false)), recent);
-    f.render_widget(
-        Paragraph::new(" ↑↓ Enter open · i ingest · g logging · y sync · r refresh · d details · h server · s settings · F1 help · q quit")
-            .style(dim()),
-        foot,
-    );
+    let ready_h = if checks.is_empty() { 0 } else { checks.len() as u16 + 2 };
+    let [next, field, recent] =
+        Layout::vertical([Constraint::Length(4), Constraint::Length(ready_h), Constraint::Fill(1)]).areas(right);
+    next_pane(f, next, app);
+    if !checks.is_empty() {
+        f.render_widget(Paragraph::new(checks).block(pane("Ready for the field", false)), field);
+    }
+    lately_pane(f, recent, app);
+    let clean = if app.clean_due().is_some() { "c empty the field drives" } else { "" };
+    let keys = next_keys(&["i ingest", "g logging", clean, "↑↓ Enter open"], "q quit");
+    show_keys(f, foot, &keys);
 }
 
-/// 1 Modules: the menu and the keys.
+/// Modules: the menu and the keys.
 fn modules_pane(f: &mut Frame, menu: Rect, app: &App) {
     let mut lines = vec![Line::raw("")];
     for (i, (k, name)) in MENU.iter().enumerate() {
         lines.push(Line::raw(format!("{}[{k}] {name}", sel(i == app.dash_sel))));
         lines.push(Line::raw(""));
     }
-    lines.push(Line::styled(" ↑↓ move   Enter open", dim()));
-    lines.push(Line::styled(" y sync   r refresh", dim()));
-    lines.push(Line::styled(" d details   F1 help", dim()));
-    lines.push(Line::styled(" q quit", dim()));
-    f.render_widget(Paragraph::new(lines).block(pane("1 Modules", true)), menu);
-}
-
-/// 2 Server: its state in plain words and what it means for the mags.
-fn server_pane(f: &mut Frame, srv: Rect, app: &App) {
-    let tech = app.show_tech;
-    let mut s = vec![
-        Line::raw(""),
-        Line::styled(format!(" {}", server_text(&app.snap.server, false)), server_style(&app.snap.server)),
-    ];
-    match &app.snap.server {
-        ServerState::Ready(_) => s.push(Line::raw(" Uploads are verified and committed.")),
-        ServerState::CommitterDown(_, why) => {
-            s.push(Line::raw(" The server answers but does not commit"));
-            s.push(Line::raw(" (magvault serve is not running)."));
-            if tech {
-                s.push(Line::styled(format!(" {why}"), dim()));
-            }
-        }
-        ServerState::Offline(_, why) => {
-            s.push(Line::raw(" Mags wait locally until it is back."));
-            if tech {
-                s.push(Line::styled(format!(" {why}"), dim()));
-            }
-        }
-        ServerState::NotConfigured => s.push(Line::raw(" Mags stay local (no server in the config).")),
-        ServerState::Connecting => s.push(Line::raw(" Asking the server; nothing is sent yet.")),
-    }
-    if tech {
-        s.push(Line::styled(format!(" host {}", app.snap.server.host()), dim()));
-        s.push(Line::styled(" queue depth not reported yet (Phase 2)", dim()));
-    }
-    f.render_widget(Paragraph::new(s).wrap(Wrap { trim: false }).block(pane("2 Server", false)), srv);
-}
-
-/// 3 Local media: staging (what it holds, its space), field sets and USB drives.
-fn local_pane(f: &mut Frame, local: Rect, app: &App) {
-    let tech = app.show_tech;
-    let n = app.snap.staging_pending.len();
-    let k = app.snap.staging_synced.len();
-    let staged = match (n, k) {
-        (0, 0) => " Local staging   empty".to_string(),
-        (n, 0) => format!(" Local staging   {n} mag(s) waiting for the server"),
-        (0, k) => format!(" Local staging   {k} on the server, kept"),
-        (n, k) => format!(" Local staging   {n} waiting for the server · {k} on the server, kept"),
-    };
-    let (used, free) = app.snap.staging_usage;
-    let mut l = vec![
-        Line::raw(""),
-        Line::raw(staged),
-        Line::raw(format!(
-            "                 {}  {} used / {} free",
-            space_bar(used, free, 16),
-            human(used),
-            human(free)
-        )),
-    ];
-    if tech {
-        l.push(Line::styled(format!("                 {}", app.snap.staging.display()), dim()));
-    }
-    for set in &app.snap.sets {
-        l.push(Line::raw(format!(" Field set {}  {} · {}", set.label, human(set.set_size), set_state(set))));
-    }
-    for d in &app.snap.drives {
-        l.push(Line::raw(format!(" USB  {}", drive_text(d, tech))));
-    }
-    if app.snap.sets.is_empty() && app.snap.drives.is_empty() {
-        l.push(Line::styled(" No field drive connected.", dim()));
-    }
-    let width = usize::from(local.width.saturating_sub(2));
-    let l: Vec<Line> = l.iter().flat_map(|l| crate::tui::widgets::wrap_line(l, width)).collect();
-    f.render_widget(Paragraph::new(l).block(pane("3 Local media", false)), local);
+    lines.push(key_words(" ↑↓ move   Enter open"));
+    lines.push(key_words(" r read again"));
+    lines.push(key_words(" d details   F1 help"));
+    lines.push(key_words(" q quit"));
+    f.render_widget(Paragraph::new(lines).block(pane("Modules", true)), menu);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::tui::client::tests::*;
+    use ratatui::crossterm::event::KeyCode;
 
     #[test]
     fn committer_down_is_never_shown_as_reachable() {
         let mut s = snapshot();
-        s.server = ServerState::CommitterDown("magvaultclient@courage".into(), "no heartbeat for 40 s".into());
+        s.server = ServerState::CommitterDown("magvaultclient@archive".into(), "no heartbeat for 40 s".into());
         s.staging_pending = vec![F1.into()];
         let mut app = App::new(s, Vec::new());
         let d = screen(&app, 150, 42, "dashboard-committer-down");
         for want in [
-            "◐ server up, committer down",
-            "1 mag(s) wait for the server. Its committer is down",
-            "The server answers but does not commit",
+            "◐ server not taking mags",
+            "Then: The server is not taking mags right now. They wait here, safely. Tell the admin.",
+            "The server is not taking mags",
         ] {
             assert!(d.contains(want), "dashboard misses {want:?}\n{d}");
         }
-        assert!(!d.contains("reachable") && !d.contains("● server ready"), "{d}");
+        assert!(!d.contains("reachable") && !d.contains("committer") && !d.contains("● server ready"), "{d}");
         press(&mut app, &[ch('i')]);
         let i = screen(&app, 150, 42, "ingest-committer-down");
         assert!(
-            crate::tui::testing::row_has(&i, "Server          server up, committer down — the mag waits locally"),
+            crate::tui::testing::row_has(&i, "Server          not taking mags right now: the mag waits here"),
             "{i}"
         );
-        assert!(i.contains("[!] No backup and server sync not confirmed"), "{i}");
+        assert!(i.contains("[!] No field backup, and the server does not answer"), "{i}");
         assert!(!i.contains("reachable"), "{i}");
         press(&mut app, &[ch('d')]);
-        assert!(screen(&app, 150, 42, "ingest-committer-down-details").contains("(magvaultclient@courage)"));
+        assert!(screen(&app, 150, 42, "ingest-committer-down-details").contains("(magvaultclient@archive)"));
     }
+
     #[test]
-    fn local_media_is_whole_at_both_sizes() {
+    fn the_checks_are_whole_at_both_sizes_and_c_empties_the_drives() {
         let mut s = snapshot();
-        s.staging_pending = Vec::new();
-        s.staging_synced = (0..19).map(|i| format!("mag-{i}")).collect();
-        s.staging_usage = (3_100_000_000, 10_700_000_000);
-        let app = App::new(s, Vec::new());
+        s.sets = vec![set("FIELD-A", Some(crate::fieldset::MagState::Synced))];
+        s.staging_usage = (3 * GB, 20 * GB);
+        let mut app = App::new(s, Vec::new());
         for (w, h) in [(120, 36), (150, 42)] {
-            let d = screen(&app, w, h, "dashboard-local-media");
-            assert!(d.contains("19 on the server, kept"), "{d}");
-            assert!(d.contains("3.1 GB") && d.contains("10.7 GB") && d.contains("free "), "{d}");
+            let d = screen(&app, w, h, "dashboard-ready");
+            for want in [
+                "Ready for the field",
+                "!  Projects, places and people are missing",
+                "✓  Nothing waits from the last shoot",
+                "20.0 GB free",
+                "!  FIELD-A still holds 1 mag",
+                "all safe on the server   c empties both drives",
+                "3 things to do before this computer is ready for the field.",
+                "Lately",
+                "c empty the field drives",
+            ] {
+                assert!(d.contains(want), "{w}x{h} misses {want:?}\n{d}");
+            }
         }
+        press(&mut app, &[ch('c')]);
+        assert!(screen(&app, 120, 36, "dashboard-clean").contains("All mags on FIELD-A are on the server."));
+        press(&mut app, &[key(KeyCode::Esc)]);
+        app.snap.sets.clear();
+        assert!(press(&mut app, &[ch('c')]).is_empty() && app.popup.is_none(), "nothing to empty");
     }
 }

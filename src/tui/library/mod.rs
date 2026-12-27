@@ -84,7 +84,7 @@ pub struct Library {
     pub projects: Vec<LibProject>,
     pub psel: usize,
     pub mags: Vec<MagState>,
-    /// Cold mags whose folder is still on the server ("hot & cold"), by id.
+    /// Cold mags whose folder is still on the server ("warm & cold"), by id.
     pub hot: BTreeSet<String>,
     /// Online mags whose folder is not on the server, by id.
     pub missing: BTreeSet<String>,
@@ -167,7 +167,7 @@ impl Library {
             let m = MagState { id: h.mag_id.clone(), folder: h.folder.clone(), status: h.status };
             return Some((m, h.name.clone()));
         }
-        self.mag().map(|m| (m.clone(), self.name_of(m).to_string()))
+        self.mag().map(|m| (m.clone(), self.name_of(m)))
     }
 
     /// No popup of the screen is open: it reads again by itself with the screen's refresh,
@@ -178,8 +178,8 @@ impl Library {
     }
 
     /// A mag's name in the project; its folder without one.
-    pub fn name_of<'a>(&'a self, m: &'a MagState) -> &'a str {
-        self.names.get(&m.id).map_or(m.folder.as_str(), String::as_str)
+    pub fn name_of(&self, m: &MagState) -> String {
+        self.names.get(&m.id).unwrap_or(&m.folder).clone()
     }
 
     /// The project's mags by their state on the server: (warm, cold, pulling).
@@ -220,9 +220,9 @@ impl Library {
         let marks = self.marks();
         match (marks.as_slice(), self.mag()) {
             ([], None) => (marks, String::new()),
-            ([], Some(m)) => (vec![m.id.clone()], self.name_of(m).to_string()),
+            ([], Some(m)) => (vec![m.id.clone()], self.name_of(m)),
             ([one], _) => {
-                let name = self.mags.iter().find(|m| m.id == *one).map(|m| self.name_of(m).to_string());
+                let name = self.mags.iter().find(|m| m.id == *one).map(|m| self.name_of(m));
                 (marks.clone(), name.unwrap_or_default())
             }
             (all, _) => {
@@ -307,6 +307,7 @@ impl Library {
     /// `m` / `c`: the project popup for the marked mags, or the selected one.
     pub fn pick(&mut self, sort: Sort) {
         let (mags, name) = self.acted_on();
+        let name = crate::mag::shown::on_screen(&name);
         let from = match self.project() {
             Some(p) if !mags.is_empty() => p.id.clone(),
             _ => {
@@ -373,6 +374,7 @@ impl Library {
     /// browsed, and its request.
     pub fn remove_ask(&mut self) -> Option<(Vec<String>, Vec<Request>)> {
         let (mags, name) = self.acted_on();
+        let name = crate::mag::shown::on_screen(&name);
         let (Some(p), Some((mag, also))) = (self.project(), mags.split_first()) else {
             self.note = Some("no mag to remove".into());
             return None;
@@ -702,7 +704,7 @@ mod tests {
         }
         assert_eq!(l.targets().len(), 1, "filtered, any case");
         let (text, reqs) = l.picker_key(k(KeyCode::Enter)).unwrap();
-        assert_eq!(text, ["Move 2025_05_17_Bamba_Cutaways_FX6_Mag01 from Bamba_Cutaways to Lions_At_Home?"]);
+        assert_eq!(text, ["Move 17 May 2025 · Bamba Cutaways · FX6 · Mag 01 from Bamba_Cutaways to Lions_At_Home?"]);
         let b = reqs[0].library().unwrap();
         assert_eq!(
             (reqs[0].action, b.mag.as_str(), b.project.as_str(), b.target.as_str()),

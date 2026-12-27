@@ -1,10 +1,10 @@
-# Test plan: Logging fixes and the proxy cache, on serval
+# Test plan: Logging fixes and the proxy cache, on the test server
 
 A short recheck of the findings of `logging-clients-serval-9d894c1-20261225` (issues 8, 9 and
 10), and the first fetch of proxies from a real server (PLAN D60 step 3). Run by the bot alone.
 **No drive is wiped.** The player itself is not tested: MagPlay needs a machine with a screen.
 
-- **Server:** serval. **Client:** claude_vm. **Commit under test:** the head of `dev2` on Forgejo (record it).
+- **Server:** The test server. **Client:** The test client. **Commit under test:** the head of `dev2` on Forgejo (record it).
 - **Rules:** those of `logging-clients-serval-20261225.md`. The proxies are only read on the server.
 - **Report:** `logging-recheck-serval-<commit>-<YYYYMMDD>` in `odofad/test-evidence`. No commits to `dev2` while the test is open.
 

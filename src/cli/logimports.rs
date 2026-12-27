@@ -35,7 +35,13 @@ pub(super) fn mag_lines(open: &MagClips, lists: &Lists) -> Vec<String> {
             let Some(c) = open.clips.iter().find(|c| c.id == o.clip) else { continue };
             let has = if c.saved.animals.contains(&o.animal) { "  logged" } else { "" };
             let name = lists.animal(&o.animal).unwrap_or(&o.animal);
-            out.push(format!("  {:03}  {:<32}{:<34}{:>5}{has}", c.number, c.rel, name, file::shown(o.confidence)));
+            out.push(format!(
+                "  {:03}  {:<33} {:<33} {:>5}{has}",
+                c.number,
+                util::cut_left(&c.rel, 33),
+                name,
+                file::shown(o.confidence)
+            ));
         }
     }
     if out.is_empty() {

@@ -7,7 +7,7 @@ use crate::config::roots::RootCheck;
 use crate::config::{AUTOPLAY, MIRROR_PROJECTS, PLAYING_KEYS, PROXY_CACHE, PROXY_CACHE_GB, PROXY_FETCH, SERVER_HOST};
 use crate::tui::client::settings::label;
 use crate::tui::settings::{Discard, Edit, Row};
-use crate::tui::widgets::{cut, popup_frame, wrap};
+use crate::tui::widgets::{cut, dim, key_words, next_keys, popup_frame, sel, show_keys, wrap};
 
 /// What the selected setting does.
 fn about(key: &str) -> &'static str {
@@ -78,22 +78,23 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     while l.len() + 4 < room {
         l.push(Line::raw(""));
     }
-    l.extend([Line::styled(" Ctrl+S saves · r reload from disk", dim()), Line::raw(""), Line::raw(""), Line::raw("")]);
+    l.extend([key_words(" Ctrl+S saves · r reload from disk"), Line::raw(""), Line::raw(""), Line::raw("")]);
     f.render_widget(Paragraph::new(l).block(pane("1 Client settings", true)), left);
     selected(f, right, s);
     let text = if s.editing.is_some() {
-        crate::tui::settings::TYPING_KEYS
+        crate::tui::settings::TYPING_KEYS.to_string()
     } else {
-        " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard"
+        let save = if s.dirty() { "Ctrl+S save" } else { "" };
+        next_keys(&[save, "↑↓ move", "Enter edit"], "Esc dashboard")
     };
-    f.render_widget(Paragraph::new(Line::styled(text, dim())), keys);
+    show_keys(f, keys, &text);
     if let Some(d) = s.asking {
         let what = if d == Discard::Leave { "leave Settings" } else { "read the files again" };
         let lines = vec![
             Line::raw(""),
             Line::raw(format!("  Discard changes and {what}?")),
             Line::raw(""),
-            Line::styled("  y discard · n / Esc keep editing", dim()),
+            key_words("  y discard · n / Esc keep editing"),
         ];
         popup_frame(f, area, "Discard changes?", lines, 56);
     }
@@ -142,7 +143,7 @@ fn selected(f: &mut Frame, area: Rect, s: &crate::tui::settings::Settings) {
         l.push(Line::raw(""));
     }
     let keys = if s.editing.is_some() { crate::tui::settings::TYPING_PANE } else { " Enter edit · Esc dashboard" };
-    l.push(Line::styled(keys, dim()));
+    l.push(key_words(keys));
     f.render_widget(Paragraph::new(l).block(pane("2 Selected setting", false)), area);
 }
 
@@ -176,9 +177,9 @@ mod tests {
                 "no server: offline only",
                 "✖ a user name",
                 "Not shown on the client",
-                "Ctrl+S saves · r reload from disk",
+                "Ctrl+S saves   r reload from disk",
                 "Holds the local 320p proxy",
-                "↑↓ move · Enter edit · Ctrl+S save · r reload from disk · F1 · Esc dashboard",
+                "↑↓ move   Enter edit   F1 all keys   Esc dashboard",
             ] {
                 assert!(s.contains(want), "{w}x{h}: {want}\n{s}");
             }
@@ -187,11 +188,11 @@ mod tests {
         press(&mut a, &[key(KeyCode::Esc)]);
         assert!(screen(&a, 120, 36, "client-settings-discard").contains("Discard changes and leave Settings?"));
         let long =
-            settings(vec![("proxy_cache", "/home/ubuntu/mvclient-serval/client-proxies/of-this-client", Edit::Free)]);
+            settings(vec![("proxy_cache", "/home/ubuntu/mvclient-remote/client-proxies/of-this-client", Edit::Free)]);
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&long, w, h, "client-settings-long");
             let pane: String = s.lines().filter_map(|l| l.rsplit('│').nth(1)).map(str::trim).collect();
-            assert!(pane.contains("/home/ubuntu/mvclient-serval/client-proxies/of-this-client"), "{w}x{h}: {s}");
+            assert!(pane.contains("/home/ubuntu/mvclient-remote/client-proxies/of-this-client"), "{w}x{h}: {s}");
         }
         let a = settings(vec![("proxy_cache", "client-proxies", Edit::Free)]);
         let s = screen(&a, 120, 36, "client-settings-local");

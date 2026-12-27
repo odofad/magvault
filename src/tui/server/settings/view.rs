@@ -5,7 +5,7 @@ use super::{Discard, Row, Settings};
 use crate::config::roots::RootCheck;
 use crate::tui::server::view::{footer, header, Panel};
 use crate::tui::server::App;
-use crate::tui::widgets::{cut, dim, good, pane, popup_frame, sel, warn};
+use crate::tui::widgets::{cut, dim, good, key_words, next_keys, pane, popup_frame, sel, show_keys, warn};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -28,7 +28,7 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Settings) {
             Line::raw(format!("  Discard changes and {what}?")),
             Line::styled("  The edited roots are not saved.", dim()),
             Line::raw(""),
-            Line::styled("  y discard · n / Esc keep editing", dim()),
+            key_words("  y discard · n / Esc keep editing"),
         ];
         popup_frame(f, area, "Discard changes?", lines, 56);
     }
@@ -61,10 +61,10 @@ fn roots_pane(f: &mut Frame, area: Rect, s: &Settings) {
         Line::raw(""),
         Line::raw(" magvault.conf (non-path settings)"),
         Line::raw("   changed in the file itself, not here (docs/formats.md)"),
-        Line::styled("   for example debug, the display formats, producer_keys", dim()),
+        Line::styled("   for example debug, producer_keys", dim()),
     ]);
     let foot = [
-        Line::styled(" Ctrl+S writes the files · r reload from disk", dim()),
+        key_words(" Ctrl+S writes the files · r reload from disk"),
         Line::styled(" Roots are read from path.conf.", dim()),
         Line::raw(""),
         Line::raw(""),
@@ -131,7 +131,7 @@ fn selected_pane(f: &mut Frame, area: Rect, s: &Settings) {
         lines.push(Line::raw(""));
     }
     let keys = if s.editing.is_some() { crate::tui::settings::TYPING_PANE } else { " Enter edit · Esc dashboard" };
-    lines.push(Line::styled(keys, dim()));
+    lines.push(key_words(keys));
     f.render_widget(Paragraph::new(lines).block(pane("2 Selected setting", false)), area);
 }
 
@@ -141,12 +141,13 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
     header(f, head, title, app);
     draw(f, body, &app.settings);
     let line = if app.settings.editing.is_some() {
-        crate::tui::settings::TYPING_KEYS
+        crate::tui::settings::TYPING_KEYS.to_string()
     } else {
-        " ↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · a apps · F1 · Esc dashboard"
+        let save = if app.settings.dirty() { "Ctrl+S save" } else { "" };
+        next_keys(&[save, "↑↓ move", "Enter edit"], "Esc dashboard")
     };
-    f.render_widget(Paragraph::new(Line::styled(line, dim())), keys);
-    footer(f, foot, app, "");
+    show_keys(f, keys, &line);
+    footer(f, foot, app);
 }
 
 pub(in crate::tui::server) fn help() -> Panel {
@@ -164,7 +165,7 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  path.conf and creates what is missing. Save is blocked while any root has",
         "  an error. A save moves no data: restart serve to use the new roots.",
         "  r reads path.conf again · Esc dashboard (both ask if something is unsaved)",
-        "  magvault.conf (debug, the display formats, producer_keys) is changed in the",
+        "  magvault.conf (debug, producer_keys) is changed in the",
         "  file itself; serve reads it at its start.",
         "  Ctrl+L the locations and people lists ingest picks from (also l in the",
         "  Project manager)",
@@ -203,13 +204,13 @@ mod tests {
                 "encoders",
                 "magvault.conf (non-path settings)",
                 "changed in the file itself, not here",
-                "Ctrl+S writes the files · r reload from disk",
+                "Ctrl+S writes the files   r reload from disk",
                 "on disk   /srv/magvault/logs",
                 "edited    /var/log/magvault",
                 "Save is blocked while any root",
                 "8 ✓ exist or can be created",
                 "not magvault.conf",
-                "↑↓ move · Enter edit · Ctrl+S save · r reload from disk · Ctrl+L lists · a apps · F1 · Esc dashboard",
+                "Ctrl+S save   ↑↓ move   Enter edit   F1 all keys   Esc dashboard",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }
@@ -227,7 +228,7 @@ mod tests {
         press(&mut a, &[key(KeyCode::Enter)]);
         let s = screen(&a, 120, 36);
         assert!(s.contains("/srv/magvault/mags▏"));
-        assert!(s.contains("Enter keep · Esc put back") && !s.contains("Esc dashboard"), "{s}");
+        assert!(s.contains("Enter keep   Esc put back") && !s.contains("Esc dashboard"), "{s}");
         // A path wider than the pane is whole, on two rows.
         press(&mut a, &[key(KeyCode::Esc)]);
         a.settings.rows[0].disk = "/srv/magvault/a-long-name/custom_encode_folder".into();

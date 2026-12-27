@@ -8,7 +8,7 @@ use super::*;
 use crate::config::Config;
 use crate::snapshots::{Choice, View, DAYS};
 use crate::tui::nav;
-use crate::tui::widgets::{good, wrap_line, Note};
+use crate::tui::widgets::{good, sel, wrap_line, Note};
 use crate::zmag::helper::Op;
 
 /// What the popup is doing.
@@ -143,7 +143,7 @@ pub(in crate::tui::server) fn dashboard_lines(v: &View, now: i64) -> Vec<Line<'s
     if v.kept.is_empty() {
         return Vec::new();
     }
-    // What is wrong comes first: read last, it was missed (serval).
+    // What is wrong comes first: read last, it was missed.
     let wrong = v.problems(now);
     let mut rows: Vec<(String, Style)> = wrong.into_iter().map(|p| (p, warn())).collect();
     if !rows.is_empty() {

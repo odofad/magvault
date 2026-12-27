@@ -3,6 +3,7 @@
 //! gamma, gamut, shoot day), mixed cameras, the project's requirements, the summary, and
 //! the free space.
 
+use super::picture::{Known, Settled};
 use super::*;
 
 pub fn require_tool(name: &str, args: &[&str], why: &str) -> Result<()> {
@@ -33,7 +34,7 @@ pub fn check_source(source: &Path, roots: &[&Path]) -> Result<PathBuf> {
     if src.join(magcard::FILE_NAME).exists() || src.join(mhl::DIR).is_dir() {
         crate::bail!(
             "source {} already contains {} or {}/ — it looks like a Magvault mag folder, not a card. \
-             Mags on a field backup set are sent to the server with `magvault sync`.",
+             Mags on a field backup set go to the server by themselves.",
             esc(&src.display().to_string()),
             magcard::FILE_NAME,
             mhl::DIR
@@ -72,6 +73,24 @@ pub fn probe_source(src: &Path, ui: &dyn Ui) -> Result<Probe> {
     Ok(probe)
 }
 
+/// The value given, or else the one found; only from the camera's own list.
+fn pick(
+    cam: &CameraProfile,
+    what: &str,
+    given: &Option<String>,
+    list: &[String],
+    found: Settled,
+) -> Result<(String, Known)> {
+    let (v, known) = match given {
+        Some(v) => (v.clone(), Known::Given),
+        None => (found.value, found.known),
+    };
+    if !list.contains(&v) {
+        crate::bail!("{what} {v:?} is not offered by camera profile {} (choose one of: {})", cam.id, list.join(", "));
+    }
+    Ok((v, known))
+}
+
 /// Camera, format, gamma, gamut, shoot day and notes: from flags, else guessed; values
 /// only from the camera profile (PLAN.md "Camera profiles").
 pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Path) -> Result<Details> {
@@ -89,20 +108,10 @@ pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Pat
         check_card_field("model hint", h)?;
     }
     let cam = choose_camera(a, probe, cams, &hints)?.clone();
-    let pick = |what: &str, given: &Option<String>, list: &[String], default: &str| -> Result<String> {
-        let v = given.clone().unwrap_or_else(|| default.to_string());
-        if !list.contains(&v) {
-            crate::bail!(
-                "{what} {v:?} is not offered by camera profile {} (choose one of: {})",
-                cam.id,
-                list.join(", ")
-            );
-        }
-        Ok(v)
-    };
-    let file_format = pick("format", &a.format, &cam.file_formats, &cam.default_format)?;
-    let gamma = pick("gamma", &a.gamma, &cam.gamma, &cam.default_gamma)?;
-    let gamut = pick("gamut", &a.gamut, &cam.gamut, &cam.default_gamut)?;
+    let says = super::picture::read(probe);
+    let (file_format, k_format) = pick(&cam, "format", &a.format, &cam.file_formats, says.format(&cam))?;
+    let (gamma, k_gamma) = pick(&cam, "gamma", &a.gamma, &cam.gamma, says.gamma(&cam))?;
+    let (gamut, k_gamut) = pick(&cam, "gamut", &a.gamut, &cam.gamut, says.gamut(&cam))?;
     let (shoot_date, shoot_src) = match &a.shoot_date {
         Some(d) => {
             if time::parse_date(d).is_none() {
@@ -123,6 +132,7 @@ pub fn choose_details(a: &Args, probe: &Probe, cams: &[CameraProfile], src: &Pat
         file_format,
         gamma,
         gamut,
+        known: [k_format, k_gamma, k_gamut],
         shoot_date,
         shoot_src,
         notes,
@@ -262,9 +272,9 @@ pub fn print_summary(
     if let Some(h) = &d.model_hint {
         ui.say(&format!("  model hint  {h}  — confirm, or pass --model <name>"));
     }
-    ui.say(&format!("  format      {}{}", d.file_format, guessed(a.format.is_some())));
-    ui.say(&format!("  gamma       {}{}", d.gamma, guessed(a.gamma.is_some())));
-    ui.say(&format!("  gamut       {}{}", d.gamut, guessed(a.gamut.is_some())));
+    ui.say(&format!("  format      {}{}", d.file_format, d.known[0].note()));
+    ui.say(&format!("  gamma       {}{}", d.gamma, d.known[1].note()));
+    ui.say(&format!("  gamut       {}{}", d.gamut, d.known[2].note()));
     ui.say(&format!(
         "  shoot day   {}{}",
         d.shoot_date,
@@ -423,6 +433,7 @@ mod tests {
         let src = card(&s.root);
         let probe = probe::probe(&src, false).unwrap();
         let ui = Recorder::default();
+        d.known[1] = Known::Guess;
         print_summary(&src, &probe, &Args::default(), &d, &existing(REAL, Kind::Real), &["route  x".into()], &ui);
         let lines = ui.lines.lock().unwrap().clone();
         assert_eq!((lines.first().map(String::as_str), lines.last().map(String::as_str)), (Some(""), Some("")));

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # TEST DOUBLE — NOT zpool. Used only by tests/contract/run.sh (the behaviour recording), so
-# the recording is the same on a machine with ZFS (serval) as on one without: a server with
+# the recording is the same on a machine with ZFS as on one without: a server with
 # no pools. Answers only the read-only queries Magvault makes (zmag/zfs.rs).
 import sys
 

@@ -70,7 +70,7 @@ mod tests {
             assert_eq!(put(&from, &mount).unwrap(), None, "once");
         }
         let there = backups::list(&mount.join(DIR)).unwrap();
-        assert_eq!((there.len(), there[0].taken), (3, T0 + 4 * DAY));
+        assert_eq!((there.len(), there[0].taken), (3, Some(T0 + 4 * DAY)));
         there.iter().for_each(|c| backups::check(&c.path).unwrap());
         assert_eq!(std::fs::read_dir(mount.join(DIR)).unwrap().count(), 3, "no temp file is left");
     }

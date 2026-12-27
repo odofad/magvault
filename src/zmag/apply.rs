@@ -4,11 +4,10 @@
 //!
 //! Evict (PLAN.md "Becoming cold", decided 2026-12-10): `mag-evict` marks a mag cold once it
 //! has complete, verified copies on two different zmags (no re-check: one may be offsite).
-//! Its folder stays on the server ("hot & cold", the recycle bin) until `mag-purge` clears
-//! it; `mag-unevict` puts a hot & cold mag back online.
+//! Its folder stays on the server ("warm & cold", the recycle bin) until `mag-purge` clears
+//! it; `mag-unevict` puts a warm & cold mag back online.
 
 use super::store::{self, PlacementStatus};
-use super::{set_auto_backup, Auto};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::{Error, Result};
@@ -54,14 +53,6 @@ fn apply(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Stri
             ));
         }
         _ => {}
-    }
-    if r.action == RequestAction::ZmagAuto {
-        let a = b.auto.unwrap_or_default();
-        set_auto_backup(&cfg.dir, a)?;
-        return Ok(match a {
-            Auto::On => "auto-backup on: each mounted zmag receives the mags its role still needs".into(),
-            Auto::Off => "auto-backup off: copies only when asked (c)".into(),
-        });
     }
     if b.also.is_empty() {
         return queue_copy(cfg, db, &b.mag, &b.zmag, by, now);
@@ -139,10 +130,10 @@ fn two_copies(db: &Db, m: &crate::mag::store::MagSize) -> Result<Vec<String>> {
     Ok(z)
 }
 
-/// The mag's state as the screens have it: an evicted one still on the server is `hot & cold`.
+/// The mag's state as the screens have it: an evicted one still on the server is `warm & cold`.
 fn state_of(cfg: &Config, m: &crate::mag::store::MagSize) -> String {
     if m.status == MagStatus::Cold && cfg.paths.mags.join(&m.folder).is_dir() {
-        return "hot & cold".into();
+        return "warm & cold".into();
     }
     m.status.to_string()
 }
@@ -156,7 +147,7 @@ fn evict(cfg: &Config, db: &Db, mag: &str, now: &str) -> Result<String> {
     let z = two_copies(db, &m)?;
     crate::mag::store::set_status(db, mag, MagStatus::Cold, now)?;
     Ok(format!(
-        "{} is hot & cold (copies on {}): its folder stays on the server until it is cleared from the recycle bin",
+        "{} is warm & cold (copies on {}): its folder stays on the server until it is cleared from the recycle bin",
         m.folder,
         z.join(", ")
     ))
@@ -192,7 +183,7 @@ fn forget(db: &Db, zmag: &str) -> Result<String> {
     Ok(format!("{zmag} forgotten: its {n} copy(ies) no longer count (they come back only by copying again)"))
 }
 
-/// `mag-purge`: clear a hot & cold mag's working copy. Checked against the database only
+/// `mag-purge`: clear a warm & cold mag's working copy. Checked against the database only
 /// (cold, two complete copies still recorded, no copy or pull of it under way); the folder
 /// name must be a mag folder name directly under the mags root. The folder is renamed in
 /// one step to `.clearing-<folder>` (nothing is half-deleted; Magvault sees it gone), and
@@ -249,14 +240,13 @@ mod tests {
     const M: &str = "cce28b9f-0000-4000-8000-0000000000b2";
     const N: &str = "cce28b9f-0000-4000-8000-0000000000b3";
 
-    /// A request of `action` on `mag`, with `name` as the action means it (a zmag, on or off,
-    /// or a serial).
+    /// A request of `action` on `mag`, with `name` as the action means it (a zmag or a
+    /// serial).
     fn req(action: RequestAction, mag: &str, name: &str) -> Request {
         let mut r = Request::new(action).unwrap();
         let b = r.zmag_mut();
         b.mag = mag.into();
         match action {
-            RequestAction::ZmagAuto => b.auto = Auto::parse_word(name),
             RequestAction::DriveFailing => b.serial = name.into(),
             _ => b.zmag = name.into(),
         }
@@ -278,19 +268,11 @@ mod tests {
         assert!(ap(&copy).unwrap_err().contains("already queued"));
         let off = ap(&req(RequestAction::ZmagCopy, N, "zmag-01")).unwrap_err();
         assert!(off.contains("is not in the mags folder on the server"), "{off}");
-        s.db.execute("UPDATE zmags SET station = 'elever-2' WHERE id = 'zmag-01'", &[]).unwrap();
+        s.db.execute("UPDATE zmags SET station = 'station-2' WHERE id = 'zmag-01'", &[]).unwrap();
         assert!(ap(&copy).unwrap_err().contains("remote zmags are status only here"));
-        // Auto-backup on and off, in magvault.conf.
-        assert!(ap(&req(RequestAction::ZmagAuto, "", "on")).unwrap().starts_with("auto-backup on"));
-        assert_eq!(super::super::auto_backup(&s.cfg.dir).unwrap(), Auto::On);
-        assert!(ap(&req(RequestAction::ZmagAuto, "", "off")).unwrap().starts_with("auto-backup off"));
-        assert_eq!(super::super::auto_backup(&s.cfg.dir).unwrap(), Auto::Off);
         // The request file checks the fields.
         let bad = Request::parse(&req(RequestAction::ZmagCopy, M, "tank").render()).unwrap_err().into_msg();
         assert!(bad.contains("is not a zmag name"), "{bad}");
-        let maybe = req(RequestAction::ZmagAuto, "", "on").render().replace("name: on", "name: maybe");
-        let bad = Request::parse(&maybe).unwrap_err().into_msg();
-        assert!(bad.contains("takes on or off"), "{bad}");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 
@@ -333,9 +315,9 @@ mod tests {
         store::placement_copying(&s.db, "p2", M, "zmag-02").unwrap();
         store::placement_complete(&s.db, M, "zmag-02", "t0").unwrap();
         let said = ap(RequestAction::MagEvict).unwrap();
-        assert!(said.ends_with("is hot & cold (copies on zmag-01, zmag-02): its folder stays on the server until it is cleared from the recycle bin"), "{said}");
+        assert!(said.ends_with("is warm & cold (copies on zmag-01, zmag-02): its folder stays on the server until it is cleared from the recycle bin"), "{said}");
         assert_eq!(status(), MagStatus::Cold);
-        assert!(dir.is_dir(), "hot & cold: still on disk");
+        assert!(dir.is_dir(), "warm & cold: still on disk");
         assert!(ap(RequestAction::MagEvict).unwrap_err().contains("is not online"));
         // Un-evict: back online with nothing copied; evict again.
         assert!(ap(RequestAction::MagUnevict).unwrap().ends_with("is online again (it was still on the server)"));

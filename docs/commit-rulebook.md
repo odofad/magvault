@@ -54,8 +54,8 @@ Examples:
 
 ## 7. Before the commit
 
-- Fast suite passes (unit tests, Phase 0 e2e, behaviour check) — coding rulebook §7 and testing guidelines §8.
-- `cargo fmt` and `cargo clippy --all-targets -- -D warnings` are clean once the formatting-only commit has landed.
+- `tests/run.sh fast` passes (testing guidelines section 8).
+- `cargo fmt` and `cargo clippy --all-targets -- -D warnings` are clean.
 - No new string literals for states, kinds or actions.
 - Relevant PLAN.md or phase docs updated if observable behaviour changed.
 

@@ -147,7 +147,7 @@ Num  Test_Description    Status                  Remaining  LifeTime(hours)  LBA
         assert_eq!(s.last_self_test, "Short offline Completed: read failure");
     }
 
-    /// `smartctl -i -H -A -l selftest` of a SAS drive (the HGST on elever, in smartctl's SAS wording).
+    /// `smartctl -i -H -A -l selftest` of a SAS drive (in smartctl's SAS wording).
     const SAS: &str = "smartctl 7.4 2023-08-01 r5530 [x86_64-linux-6.8.0] (local build)
 === START OF INFORMATION SECTION ===
 Vendor:               HGST

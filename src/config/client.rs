@@ -68,11 +68,6 @@ pub struct ClientConfig {
     /// How long ingest and sync wait for a server committer that is down
     /// (`committer_wait` seconds in magvault.conf, default 120).
     pub committer_wait: u64,
-    /// `staging_autoclean: yes|no` (default yes): remove a staged mag once two backups
-    /// exist (PLAN.md "Client staging cache"). Never when staging is the only copy.
-    pub staging_autoclean: bool,
-    /// `date_format` / `time_format` (PLAN.md "Time display").
-    pub display: crate::time::DisplayStyle,
     /// Unknown keys in `path.conf` and `magvault.conf`, one warning each (logged at start).
     pub unknown_keys: Vec<String>,
     /// The issue queue of this run, once the client command has started it (None when
@@ -95,8 +90,6 @@ impl ClientConfig {
             usb_helper: dir.join("helper"),
             debug: false,
             committer_wait: super::DEFAULT_COMMITTER_WAIT,
-            staging_autoclean: true,
-            display: Default::default(),
             unknown_keys: Vec::new(),
             issues: None,
         }
@@ -126,15 +119,12 @@ pub fn load_client(dir: &Path) -> Result<ClientConfig> {
         text = std::fs::read_to_string(&mv_conf).ctx(format!("cannot read {}", mv_conf.display()))?;
         unknown.extend(unknown_keys(&mv_conf, &text, CLIENT_SETTINGS_KEYS));
     }
-    let ClientSettings { debug, committer_wait, staging_autoclean, display, playing, ffprobe, ffmpeg } =
-        ClientSettings::parse(&text, &mv_conf)?;
+    let ClientSettings { debug, committer_wait, playing, ffprobe, ffmpeg } = ClientSettings::parse(&text, &mv_conf)?;
     crate::probe::configure_ffprobe(ffprobe.as_deref());
     crate::encoder::configure_ffmpeg(ffmpeg.as_deref());
     let cfg = ClientConfig {
         debug,
         committer_wait,
-        staging_autoclean,
-        display,
         staging: resolve(&dir, &staging),
         logs: resolve(&dir, &logs),
         cameras: resolve(&dir, &cameras),
@@ -326,20 +316,17 @@ mod tests {
     #[test]
     fn a_client_config_has_its_defaults_when_magvault_conf_is_silent() {
         let dir = crate::testkit::scratch("config-client");
-        write(&dir, "path.conf", &format!("{CLIENT_PATHS}server_host: courage\n"));
+        write(&dir, "path.conf", &format!("{CLIENT_PATHS}server_host: archive\n"));
         let cc = load_client(&dir).unwrap();
         assert_eq!(cc.staging, dir.join("staging"));
         match &cc.server {
             Some(ServerLink::Ssh { user, host, key: None }) => {
-                assert_eq!((user.as_str(), host.as_str()), ("magvaultclient", "courage"), "the gate account by default")
+                assert_eq!((user.as_str(), host.as_str()), ("magvaultclient", "archive"), "the gate account by default")
             }
-            other => panic!("expected ssh to courage, got {other:?}"),
+            other => panic!("expected ssh to archive, got {other:?}"),
         }
         assert_eq!(cc.usb_helper, PathBuf::from(DEFAULT_HELPER));
-        assert_eq!(
-            (cc.debug, cc.committer_wait, cc.staging_autoclean),
-            (false, super::super::DEFAULT_COMMITTER_WAIT, true)
-        );
+        assert_eq!((cc.debug, cc.committer_wait), (false, super::super::DEFAULT_COMMITTER_WAIT));
         write(&dir, "path.conf", CLIENT_PATHS);
         assert!(load_client(&dir).unwrap().server.is_none(), "no server_host: no server");
         let _ = std::fs::remove_dir_all(&dir);
@@ -349,10 +336,10 @@ mod tests {
     fn client_settings_are_read_and_a_bad_value_is_refused_not_defaulted() {
         let dir = crate::testkit::scratch("config-client-settings");
         write(&dir, "path.conf", CLIENT_PATHS);
-        write(&dir, "magvault.conf", "format: magvault/1\ndebug: yes\ncommitter_wait: 5\nstaging_autoclean: no\n");
+        write(&dir, "magvault.conf", "format: magvault/1\ndebug: yes\ncommitter_wait: 5\n");
         let cc = load_client(&dir).unwrap();
-        assert_eq!((cc.debug, cc.committer_wait, cc.staging_autoclean), (true, 5, false));
-        for bad in ["debug: maybe", "committer_wait: soon", "staging_autoclean: sometimes", "date_format: YY"] {
+        assert_eq!((cc.debug, cc.committer_wait), (true, 5));
+        for bad in ["debug: maybe", "committer_wait: soon"] {
             write(&dir, "magvault.conf", &format!("format: magvault/1\n{bad}\n"));
             assert!(load_client(&dir).is_err(), "{bad}");
         }
@@ -403,7 +390,7 @@ mod tests {
     #[test]
     fn the_client_settings_save_checks_first_and_keeps_the_rest() {
         use super::super::roots::RootCheck;
-        assert_eq!(check_host("elever.local"), RootCheck::Exists);
+        assert_eq!(check_host("archive.local"), RootCheck::Exists);
         assert_eq!(check_host(""), RootCheck::Exists, "no server: offline");
         for bad in ["-oProxyCommand=x", "a b", "host;rm", "user@host"] {
             assert!(!check_host(bad).ok(), "{bad}");
@@ -413,12 +400,12 @@ mod tests {
             assert!(!check_user(bad).ok(), "{bad}");
         }
         let dir = crate::testkit::scratch("config-client-save");
-        write(&dir, "path.conf", &format!("{CLIENT_PATHS}# a note\nserver_host: courage\n"));
+        write(&dir, "path.conf", &format!("{CLIENT_PATHS}# a note\nserver_host: archive\n"));
         let cc = load_client(&dir).unwrap();
         let shown = editable(&cc);
         assert_eq!(shown[0], (PROXY_CACHE, dir.join(DEFAULT_PROXY_CACHE).display().to_string()));
         assert_eq!(shown[1], (super::super::PROXY_FETCH, "as-you-play".into()));
-        assert_eq!(shown[5..], [(SERVER_HOST, "courage".into()), (SERVER_USER, "magvaultclient".to_string())]);
+        assert_eq!(shown[5..], [(SERVER_HOST, "archive".into()), (SERVER_USER, "magvaultclient".to_string())]);
         let e = save_settings(&cc, &[(SERVER_USER.into(), "Bad".into())]).unwrap_err();
         assert!(e.msg().contains("server_user: a user name"), "{}", e.msg());
         assert!(save_settings(&cc, &[("staging".into(), "x".into())])
@@ -430,7 +417,7 @@ mod tests {
         assert_eq!(said[1], "server_user: magvaultclient → dit");
         assert!(dir.join("px").is_dir(), "created");
         let text = std::fs::read_to_string(dir.join("path.conf")).unwrap();
-        assert!(text.contains("# a note\nserver_host: courage\nproxy_cache: px\nserver_user: dit\n"), "{text}");
+        assert!(text.contains("# a note\nserver_host: archive\nproxy_cache: px\nserver_user: dit\n"), "{text}");
         assert_eq!(editable(&load_client(&dir).unwrap())[0].1, "px", "as path.conf has it");
         // How it plays is in the other file, which may not be there yet.
         let said = save_settings(&cc, &[("proxy_cache_gb".into(), "9".into())]).unwrap();

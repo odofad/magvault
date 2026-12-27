@@ -48,7 +48,6 @@ crate::text_enum! {
         ReaderKeyAdd = "reader-key-add",
         ReaderKeySet = "reader-key-set",
         ZmagCopy = "zmag-copy",
-        ZmagAuto = "zmag-auto",
         MagEvict = "mag-evict",
         MagUnevict = "mag-unevict",
         MagPurge = "mag-purge",
@@ -157,7 +156,7 @@ impl RequestAction {
             KeyAdd => &[K::Name, K::PublicKey],
             ReaderKeyAdd => &[K::Name, K::PublicKey, K::Folders, K::Limit, K::Pulls],
             ReaderKeySet => &[K::Name, K::Folders, K::Limit, K::Pulls],
-            KeyRevoke | ZmagAuto | ZmagForget | ZmagCheckStop => &[K::Name],
+            KeyRevoke | ZmagForget | ZmagCheckStop => &[K::Name],
             ZmagCopy | ZmagCheck => &[K::Mag, K::Name],
             MagEvict | MagUnevict | MagPurge => &[K::Mag],
             MagPull => &[K::Mag, K::Reason],
@@ -182,7 +181,7 @@ impl RequestAction {
             ExportCreate | ExportAdd | ExportCheck | MagMove | MagCopy | MagRemove => Group::Library,
             SettingsSave => Group::Settings,
             KeyAdd | KeyRevoke | ReaderKeyAdd | ReaderKeySet => Group::Keys,
-            ZmagCopy | ZmagAuto | MagEvict | MagUnevict | MagPurge | MagPull | PullCancel | ZmagForget | ZmagCheck
+            ZmagCopy | MagEvict | MagUnevict | MagPurge | MagPull | PullCancel | ZmagForget | ZmagCheck
             | ZmagCheckStop | DriveFailing => Group::Zmag,
             ProfileSave | ProfileDelete => Group::Profiles,
             LocationAdd | LocationRetire | PersonAdd | PersonRename => Group::Lists,
@@ -338,7 +337,7 @@ mod tests {
                 ("profiles", true, 2),
                 ("project", false, 7),
                 ("settings", true, 1),
-                ("zmag", true, 11),
+                ("zmag", true, 10),
             ]
         );
     }

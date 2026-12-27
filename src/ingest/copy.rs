@@ -127,7 +127,7 @@ fn rsync_cmd(list_file: &Path, extra: &[String], src_arg: &std::ffi::OsStr, dst_
         .arg("--no-devices")
         .arg("--no-specials")
         // New folders 0770 and files 0660 (then the umask: 007 under the gate, so a client's
-        // upload is group-writable all the way down; serval first run, finding 1). Without
+        // upload is group-writable all the way down). Without
         // --perms rsync takes these as the source's modes, so a card's 0755 is not kept.
         .arg("--chmod=Dug=rwx,Fug=rw,o=")
         .arg("--from0")

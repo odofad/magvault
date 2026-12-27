@@ -92,8 +92,8 @@ pass "card picked by discovery (no TTY), staged, verified, committed by serve (j
 
 expect_fail "an unknown option at the end is named as unknown" "unknown option --bogus for \`ingest\`" mc ingest "$CARD" "${ING[@]}" --bogus
 echo "== already dumped: --yes refuses, --force re-ingests and logs it; a copy of the card is yellow, never green"
-grep -q "dump: 2 copies · on server$" <<<"$(mc cards --scan-root "$ONE")" || { mc cards --scan-root "$ONE"; fail "dumped card not shown as safe"; }
-expect_fail "--yes refuses a card this client already dumped" "already dumped: this card was ingested here as mag $F1 (2 copies · on server). Nothing copied. Ingesting again makes a second mag of the same files; pass --force" \
+grep -q "dump: safe to format · on the server$" <<<"$(mc cards --scan-root "$ONE")" || { mc cards --scan-root "$ONE"; fail "dumped card not shown as safe"; }
+expect_fail "--yes refuses a card this client already dumped" "already dumped: this card was ingested here as mag $F1 (safe to format · on the server). Nothing copied. Ingesting again makes a second mag of the same files; pass --force" \
   mc ingest "$CARD" "${ING[@]}"
 expect_fail "already dumped: no TTY, no --yes: asked, not copied" "confirmation needed" mc ingest --location E2E-Field "$CARD" --project Field --camera sony-a7siii --shoot-date 2026-11-20 </dev/null
 [ "$(ls "$CLI/staging" | grep -cE '^[0-9]{8}_')" = 1 ] || fail "a refused re-ingest copied something"
@@ -119,7 +119,7 @@ pass "already dumped: green card refused with --yes (and asked without), copy of
 
 echo "== the keyboard bot itself: seek waits for a settled screen and moves one confirmed row at a time"
 # A stand-in list (not Magvault) that starts mid-list, redraws the old selection once more
-# after each key and the new one only later, with prefix device names: the elever Prepare
+# after each key and the new one only later, with prefix device names: the Prepare
 # flake (2026-12-02) in a few seconds, on any machine. The old seek picked /dev/loop7 here.
 cat > "$W/seek.script" <<'TUI'
 wait Prepare: pick a drive

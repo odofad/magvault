@@ -290,6 +290,10 @@ MEASURES = {
                        lambda: grep(r"""['"](queued|running|done|failed|cancelled|pending|ready)['"]""", exclude=SCHEMA, in_strings=True)),
     "kind_literals": ("§14", "project kinds as string literals",
                       lambda: grep(r"""['"](real|temp)['"]""", exclude=SCHEMA, in_strings=True)),
+    "colours_outside_look": ("§2", "a colour or a reversed cell named outside tui/look.rs",
+                             lambda: grep(r"\bColor::|\bREVERSED\b", exclude=("src/tui/look.rs", "src/tui/widgets.rs"))),
+    "marks_outside_look": ("§2", "a state's mark on a screen that is not one of tui/look.rs's",
+                           lambda: grep(r"[⚠✗✘✔◉☑☒★☆◐]|(?<!\} )▶", files=[p for p in rust_files() if p.startswith("src/tui/") and p not in ("src/tui/look.rs", "src/tui/widgets.rs")], in_strings=True)),
     "action_literals": ("§14", "request actions as string literals",
                         # A column read by name (`text("requirements")`) is not an action, nor is a
                         # word of the player's own protocol (`close`).

@@ -63,7 +63,7 @@ grep -q "job ${J320:0:8} for $EF started" <<<"$(grep -m1 -E "320p job [0-9a-f]{8
 pass "320p proxies: priority first, height 320, aspect kept (even width), exact fps and frame count, every audio channel its own mono stream (1 + 4 ch), <name>.mp4, proxy_status ready, logged"
 [ "$GPU" = 0 ] && grep -q "WARN   encoder   GPU not used, 320p jobs run on the CPU profile default-320p: /dev/dri/renderD128" "$SRV"/logs/*.log && pass "GPU not usable at start: CPU profile, one WARN"
 # An interlaced clip with motion (720x576, top field first): stored as 25/1i, its proxy
-# deinterlaced one frame per frame, progressive, with every frame (serval close-out a6e31e8).
+# deinterlaced one frame per frame, progressive, with every frame.
 E2="$W/enc/A7SIII_I"; mkdir -p "$E2/PRIVATE/M4ROOT/CLIP"
 ffmpeg -v error -y -f lavfi -i testsrc2=size=720x576:rate=25 -t 2 -vf setfield=tff -c:v libx264 -flags +ilme+ildct \
   -x264-params tff=1 -g 25 -f mov "$E2/PRIVATE/M4ROOT/CLIP/C0001.MP4"
@@ -304,7 +304,7 @@ grep -q "INFO   encoder   320p job ${J320:0:8} for $EF done: 2 clip(s) on the GP
 grep -q "^${J320:0:8}  320p   $(name_of "$EF" 320p)  .*  default-320p-gpu  " <<<"$(ms encoder status)" || { ms encoder status; fail "finished job: the profile it ran with"; }
 # A format the card cannot decode: decoded on the CPU, still encoded on the GPU. The card
 # is tried once per format while serve runs (one INFO line, a fixed limit, not a fault);
-# a later job goes straight to CPU decoding (serval retest 5a74744, finding 1).
+# a later job goes straight to CPU decoding.
 touch "$W/ffgpuok" "$W/ffnodecode"; rm -f "$W/ffhw.count"
 ms encoder requeue "${J320:0:8}" >/dev/null
 wait_job "$J320" done
@@ -360,23 +360,17 @@ grep -qF "INFO   encoder   encoder: GPU · default-320p-gpu · /dev/null" "$SRV"
 grep -q "see the next line" "$SRV"/logs/*.log && fail "start-up line points to another line"
 pass "serve's start-up line: the backend as encoder status shows it, reason included ($bl)"
 
-# Server TUI: t opens the Encoder; + twice raises the same job although the queue re-sorts
-# (hardware test 2026-12-03); p pauses and resumes; n starts an ad-hoc job.
+# Server TUI: t opens the Encoder, p pauses and resumes. A job of your own is made on the
+# command line only.
 ms encoder pause >/dev/null
 ms encoder new "$EF" --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0001.MP4 >/dev/null; JX=$(job_of "$EF" custom)
 sleep 1.1
 ms encoder new "$EF" --profile default-320p --file PRIVATE/M4ROOT/CLIP/C0002.MP4 >/dev/null; JY=$(job_of "$EF" custom)
-EN=$(name_of "$EF" custom)   # the mag as the screens name it (PLAN.md D2)
 cat > "$W/enc.script" <<TUI
 wait t  Encoder
 send t
 wait Queue · PAUSED · depth 2
 wait Rules: aspect kept, exact fps,
-down
-send +
-wait for $EF: priority 1
-send +
-wait for $EF: priority 2
 send p
 wait encoder queue resumed
 wait Queue · running
@@ -384,31 +378,13 @@ send p
 wait encoder queue paused
 send p
 wait encoder queue resumed
-send n
-wait New job · 1 of 3 · mag
-# In display-name order (D2): EncTest's 2-clip mag has the newest shoot date, so it is last
-# (the interlaced one is a day older). ↓ stops at the last.
-$(for _ in $(seq 40); do echo down; done)
-wait ▶ $EN  EncTest  · 2 clip(s)
-send \\r
-wait New job · 2 of 3 · files
-wait [x] whole mag (2 clip(s))
-send \\r
-wait New job · 3 of 3 · profile
-# Profiles by file name: default-320p-gpu, default-320p, hevc-hq.
-wait ▶ default-320p-gpu  (320p)
+send \\e
+wait p  Profile Editor
+send p
+wait Profile Editor  ·  camera profiles
+# The Type pane is three Tabs on; its second row is the encoder profiles.
+send \\t\\t\\t
 down
-wait ▶ default-320p  (320p)
-send \\r
-# The folder name is long (D37): the destination may wrap after its label.
-wait Destination (fixed):
-wait custom_encode/$EF/default-320p/
-send y
-wait custom job
-# One status row: the folder's UUID is shortened and the middle cut, so its end stays.
-wait ${EF: -36:8}… queued:
-wait default-320p/ (not a proxy)
-send e
 wait Profile Editor  ·  encoder profiles
 wait default-320p.enc
 wait ✓ required fields present
@@ -420,11 +396,9 @@ exit 0
 TUI
 rm -f "$ENC/broken.enc"
 python3 "$REPO/tests/tui_pty.py" "$W/enc.script" -- "$MV" --config "$SCFG" ui > "$W/enc.out" 2>&1 || { cat "$W/enc.out"; fail "Encoder TUI"; }
-[ "$(sql "select priority from encoder_jobs where id='$JY'")|$(sql "select priority from encoder_jobs where id='$JX'")" = "2|0" ] || fail "TUI: the second + changed another job"
-JT=$(job_of "$EF" custom); wait_job "$JT" done; wait_job "$JX" done; wait_job "$JY" done
-[ "$(sql "select clips_total, requested_by from encoder_jobs where id='$JT'")" = "2|$ME" ] || fail "TUI job"
+wait_job "$JX" done; wait_job "$JY" done
 grep -q "INFO   encoder   encoder-pause by $ME: encoder queue paused" "$SRV"/logs/*.log || fail "TUI pause not logged"
-pass "Encoder TUI: t opens the queue; + + raises the same job across the re-sort; p pause / resume; n mag → files → profile → custom job through serve; e opens the encoder profiles"
+pass "Encoder TUI: t opens the queue; p pause / resume; the Profile Editor opens from the dashboard"
 else
   echo "   (ffmpeg / ffprobe not installed: Encoder section not run)"
   ms encoder resume >/dev/null

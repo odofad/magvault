@@ -455,31 +455,6 @@ pub fn clips_of(db: &Db, mag: &str) -> Result<Vec<Clip>> {
     )
 }
 
-/// Online mags that hold clips, newest folder first, with their clip count (the ad-hoc
-/// job's mag list).
-///
-/// # Errors
-/// A database error.
-pub fn online_with_clips(db: &Db) -> Result<Vec<(MagRef, i64)>> {
-    struct Row {
-        mag: MagRef,
-        n: i64,
-    }
-    impl FromRow for Row {
-        fn from_row(r: &NamedRow) -> Result<Self> {
-            Ok(Row { mag: MagRef::from_row(r)?, n: r.int("n")? })
-        }
-    }
-    let rows: Vec<Row> = db.query_as(
-        &format!(
-            "SELECT m.id, m.folder, {FIRST_PROJECT}, (SELECT COUNT(*) FROM clips c WHERE c.mag_id = m.id) AS n
-               FROM mags m WHERE m.status = ?1 AND n > 0 ORDER BY m.folder DESC"
-        ),
-        &[s(MagStatus::Online)],
-    )?;
-    Ok(rows.into_iter().map(|r| (r.mag, r.n)).collect())
-}
-
 /// A clip to insert (ingest's commit).
 pub struct NewClip<'a> {
     pub id: &'a str,
@@ -689,10 +664,6 @@ mod tests {
         assert_eq!(
             (clips[1].fps.as_deref(), clips[1].width, clips[0].fps.as_deref()),
             (Some("25/1"), Some(1920), None)
-        );
-        assert_eq!(
-            online_with_clips(&db).unwrap().iter().map(|(m, n)| (m.id.as_str(), *n)).collect::<Vec<_>>(),
-            [("m1", 2)]
         );
         assert_eq!(count_by_project(&db).unwrap().get("p1"), Some(&1));
         assert_eq!(get(&db, "m2").unwrap().unwrap().facts.primary_project, "p2", "the project it came in with");

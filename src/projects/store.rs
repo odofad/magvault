@@ -561,7 +561,7 @@ mod tests {
         assert_eq!(open, ["ACME real", "Night Shoot real"]);
         assert_eq!(open_with_requirements(&db).unwrap().len(), 1, "Night Shoot sets none");
         assert_eq!(merged_into(&db, "t1").unwrap(), None);
-        close_merged(&db, "t1", "r1", "t5", "wium").unwrap();
+        close_merged(&db, "t1", "r1", "t5", "anna").unwrap();
         assert!(!get(&db, "t1").unwrap().open);
         assert_eq!(merged_into(&db, "t1").unwrap().as_deref(), Some("r1"), "D48: the target is kept");
         assert!(find(&db, "nope").is_err());
@@ -598,7 +598,7 @@ mod tests {
             .unwrap();
         assert_eq!(warning_count(&db, "t1").unwrap(), 1);
         let target = "cce28b9f-0000-4000-8000-0000000000d2";
-        add_log(&db, "t1", None, Level::Info, &format!("Merged into ACME [{target}] by wium: 1 mag(s)"), "t3").unwrap();
+        add_log(&db, "t1", None, Level::Info, &format!("Merged into ACME [{target}] by anna: 1 mag(s)"), "t3").unwrap();
         let last = log_lines(&db, "t1", 2).unwrap();
         assert_eq!(last.iter().map(|l| l.at.as_str()).collect::<Vec<_>>(), ["t2", "t3"], "the newest, oldest first");
         assert_eq!(last[0].level, "WARN");
@@ -649,7 +649,7 @@ mod tests {
         crate::testkit::mag(&s.db, late, temp, &[]);
         crate::testkit::mag(&s.db, early, temp, &[]);
         s.db.execute("UPDATE mags SET shoot_date = '2026-11-01' WHERE id = ?1", &[early.into()]).unwrap();
-        crate::mag::store::move_project(&s.db, temp, real, "t", "wium").unwrap();
+        crate::mag::store::move_project(&s.db, temp, real, "t", "anna").unwrap();
         assert_eq!(mag_number(&s.db, early, real).unwrap(), Some(2), "the earlier shoot day first");
         assert_eq!(mag_number(&s.db, late, real).unwrap(), Some(3));
         assert_eq!(mag_number(&s.db, early, temp).unwrap(), None, "unlinked from the temp");

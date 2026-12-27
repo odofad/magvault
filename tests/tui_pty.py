@@ -136,6 +136,10 @@ def main():
     pid, fd = pty.fork()
     if pid == 0:
         os.environ["TERM"] = "xterm-256color"
+        # Without colour the pane in use shows in the characters: its border is double.
+        os.environ["NO_COLOR"] = "1"
+        # The splash is off, so a script is not held up; one that tests it sets the variable empty.
+        os.environ.setdefault("MAGVAULT_NO_SPLASH", "1")
         os.execvp(cmd[0], cmd)
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", H, W, 0, 0))
     os.kill(pid, signal.SIGWINCH)

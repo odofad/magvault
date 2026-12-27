@@ -1,6 +1,6 @@
 //! Keys of the Library screen: the four panes, `Space` and `Shift+↑↓` mark mags, `e` export
-//! the marked mags (none marked: the selected one) and `E` every mag
-//! of the project (with the name prompt; serve queues the copies), `Esc` dashboard.
+//! the marked mags or the selected one, and in the projects pane the whole project (with the
+//! name prompt; serve queues the copies), `Esc` dashboard.
 
 use crate::tui::library::{Pane, Sort, Waiting};
 use crate::tui::nav;
@@ -36,12 +36,12 @@ impl App {
                 self.lib.search_open();
                 None
             }
-            KeyCode::Char('e' | 'E' | 'm' | 'c' | 'u' | 'z') if self.producer => {
+            KeyCode::Char('e' | 'm' | 'c' | 'x') if self.producer => {
                 self.lib.note = Some("admin only: you can browse".into());
                 None
             }
             // A request: one at a time.
-            KeyCode::Char('e' | 'E' | 'm' | 'c' | 'u' | 'z') if self.busy() => None,
+            KeyCode::Char('e' | 'm' | 'c' | 'x') if self.busy() => None,
             KeyCode::Char('m') => {
                 self.lib.pick(Sort::Move);
                 None
@@ -50,19 +50,16 @@ impl App {
                 self.lib.pick(Sort::Copy);
                 None
             }
-            KeyCode::Char('u') => {
+            KeyCode::Char('x') => {
                 let (text, reqs) = self.lib.remove_ask()?;
                 self.popup = Some(crate::tui::server::Popup::Confirm { text, reqs });
                 None
             }
-            // The marked mags, or the whole project, through the Project manager's popup (D6).
-            KeyCode::Char('z') => Some(Action::PmZmags(self.lib.project()?.id.clone())),
             KeyCode::Char('e') => {
-                self.lib.export_mag();
-                None
-            }
-            KeyCode::Char('E') => {
-                self.lib.export_project();
+                match self.lib.pane() {
+                    Pane::Projects if self.lib.marked.is_empty() => self.lib.export_project(),
+                    _ => self.lib.export_mag(),
+                }
                 None
             }
             _ => None,
@@ -150,7 +147,7 @@ mod tests {
     #[test]
     fn the_name_is_typed_into_its_prompt_and_esc_gives_up() {
         let mut a = library();
-        assert!(press(&mut a, &[ch('e')]).is_empty());
+        assert!(press(&mut a, &[key(KeyCode::Tab), ch('e')]).is_empty());
         a.lib.naming.as_mut().unwrap().input.set("");
         press(&mut a, &[ch('C'), ch('u'), ch('t'), ch('s')]);
         assert_eq!(a.lib.naming.as_ref().unwrap().input.text(), "Cuts");
@@ -159,8 +156,8 @@ mod tests {
         assert!(
             matches!(acts.as_slice(), [Action::Submit(r)] if r.len() == 2 && r[0].library().unwrap().name == "Cuts")
         );
-        press(&mut a, &[ch('E')]);
-        assert_eq!(a.lib.naming.as_ref().unwrap().mags.len(), 2, "every mag of the project");
+        press(&mut a, &[key(KeyCode::BackTab), ch('e')]);
+        assert_eq!(a.lib.naming.as_ref().unwrap().mags.len(), 2, "in the projects pane: every mag of the project");
         press(&mut a, &[key(KeyCode::Esc)]);
         assert!(a.lib.naming.is_none() && a.screen == Screen::Library);
     }
@@ -170,7 +167,7 @@ mod tests {
         let mut a = app();
         press(&mut a, &[ch('l')]);
         crate::tui::library::fixtures::fill(&mut a.lib);
-        for c in ['e', 'E', 'm', 'c', 'u', 'z'] {
+        for c in ['e', 'm', 'c', 'x'] {
             a.lib.note = None;
             assert!(press(&mut a, &[ch(c)]).is_empty(), "{c}");
             assert!(a.lib.naming.is_none() && a.lib.picker.is_none() && a.popup.is_none(), "{c}");
@@ -179,12 +176,12 @@ mod tests {
         for (w, h) in [(120, 36), (150, 42)] {
             let s = screen(&a, w, h);
             assert!(s.contains("admin only: you can browse"), "whole\n{s}");
-            assert!(!s.contains("e/E export") && !s.contains("e export the mag") && s.contains("/ search"), "{s}");
+            assert!(!s.contains("e export") && s.contains("/ search"), "{s}");
         }
     }
 
     #[test]
-    fn m_picks_a_project_then_asks_u_asks_and_z_sends_the_project_to_a_zmag() {
+    fn m_picks_a_project_then_asks_and_x_asks() {
         use crate::tui::server::Popup;
         let mut a = library();
         assert!(press(&mut a, &[ch('m')]).is_empty());
@@ -197,13 +194,12 @@ mod tests {
         press(&mut a, &[key(KeyCode::Esc)]);
         assert!(a.lib.picker.is_none());
         let (text, _) = a.lib.remove_ask().unwrap();
-        press(&mut a, &[ch('u')]);
+        press(&mut a, &[ch('x')]);
         assert!(
             matches!(&a.popup, Some(Popup::Confirm { text: t, reqs }) if *t == text && reqs[0].action == RequestAction::MagRemove)
         );
         let acts = press(&mut a, &[ch('y')]);
         assert!(matches!(acts.as_slice(), [Action::Submit(r)] if r[0].action == RequestAction::MagRemove));
-        assert_eq!(press(&mut a, &[ch('z')]), [Action::PmZmags(crate::tui::library::fixtures::P.into())]);
     }
 
     #[test]

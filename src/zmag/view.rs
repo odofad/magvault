@@ -10,7 +10,7 @@ use crate::library::store::OpenPull;
 use crate::mag::store::{MagSize, MagStatus};
 use crate::zmag::store::{self, CopyJob, CopyJobStatus, Placement, PlacementStatus};
 use crate::zmag::zfs::Pool;
-use crate::zmag::{Auto, Role};
+use crate::zmag::Role;
 
 /// Where a zmag is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,7 +67,7 @@ pub struct ZData {
     pub mags: Vec<MagSize>,
     /// Every mag (a zmag also holds mags that are cold on the server now).
     pub all_mags: Vec<MagSize>,
-    /// Cold mags whose folder is still on the server ("hot & cold": the recycle bin), newest first.
+    /// Cold mags whose folder is still on the server ("warm & cold": the recycle bin), newest first.
     pub bin: Vec<MagSize>,
     /// Cleared mags whose files wait for the root helper to delete them (their folder names).
     pub waiting: Vec<String>,
@@ -82,7 +82,6 @@ pub struct ZData {
     /// Copies queued or running, then the last few finished.
     pub jobs: Vec<CopyJob>,
     pub pulls: Vec<OpenPull>,
-    pub auto: Auto,
     /// Pools on the system that are not zmags (never touched).
     pub others: Vec<String>,
     /// Serials of drives SMART called failing (the helper refused them).
@@ -131,11 +130,11 @@ impl ZData {
         (n > 0).then(|| format!("{zmag} is being checked ({n} to go); eject it when that ends, or stop the checks"))
     }
 
-    /// What the contents pane says of a mag that is not online: `hot & cold` (evicted, still
+    /// What the contents pane says of a mag that is not online: `warm & cold` (evicted, still
     /// on the server), `cold`, `pulling`; empty when it is online.
     pub fn state_word(&self, mag: &str) -> &'static str {
         match self.all_mags.iter().find(|m| m.id == mag).map(|m| m.status) {
-            Some(MagStatus::Cold) if self.bin.iter().any(|b| b.id == mag) => "hot & cold",
+            Some(MagStatus::Cold) if self.bin.iter().any(|b| b.id == mag) => "warm & cold",
             Some(MagStatus::Cold) => "cold",
             Some(MagStatus::Pulling) => "pulling",
             _ => "",
@@ -229,10 +228,6 @@ pub fn on_zmags(z: &ZData, mags: &[String]) -> Vec<OnZmag> {
 /// Read everything the main view shows.
 pub fn load(cfg: &Config) -> ZData {
     let mut d = ZData::default();
-    match crate::zmag::auto_backup(&cfg.dir) {
-        Ok(a) => d.auto = a,
-        Err(e) => d.error = Some(format!("auto-backup not read: {}", e.msg())),
-    }
     let pools = match crate::zmag::zfs::pools() {
         Ok(p) => {
             d.others = p.others;
@@ -454,7 +449,7 @@ mod tests {
         };
         let t = tabs(
             &[pool("zmag-02", true), pool("zmag-01", false)],
-            &[known("zmag-02", "local"), known("zmag-03", "elever-2"), known("zmag-04", "local")],
+            &[known("zmag-02", "local"), known("zmag-03", "station-2"), known("zmag-04", "local")],
         );
         let ids: Vec<&str> = t.iter().map(|x| x.id.as_str()).collect();
         assert_eq!(ids, ["zmag-01", "zmag-02", "zmag-03", "zmag-04"]);

@@ -12,8 +12,18 @@ const SIDECAR_MAX: u64 = 1 << 20;
 /// fifty fields a second). `None`: the file does not say, or cannot be read. A best-effort
 /// fact: an ingest never stops for it.
 pub fn of_sidecar(xml: &Path) -> Option<String> {
-    let small = std::fs::metadata(xml).ok()?.len() <= SIDECAR_MAX;
-    small.then(|| std::fs::read(xml).ok()).flatten().and_then(|b| capture_fps(&String::from_utf8_lossy(&b)))
+    text(xml).ok().flatten().and_then(|t| capture_fps(&t))
+}
+
+/// A sidecar's text; `None` when it is too big to be one.
+///
+/// # Errors
+/// It cannot be read.
+pub fn text(xml: &Path) -> std::io::Result<Option<String>> {
+    if std::fs::metadata(xml)?.len() > SIDECAR_MAX {
+        return Ok(None);
+    }
+    std::fs::read(xml).map(|b| Some(String::from_utf8_lossy(&b).into_owned()))
 }
 
 /// Whether a file is such a sidecar, by its name.

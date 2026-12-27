@@ -73,6 +73,60 @@ pub fn mirrored(cc: &ClientConfig) -> Result<Vec<String>> {
     copy::proxies_of_projects(&copy::open(&state::CATALOGUE.at(cc))?, &cc.playing.mirror)
 }
 
+/// A change serve refused.
+#[derive(Debug, Clone)]
+pub struct Refused {
+    pub entry: Entry,
+    /// The mag, the clip and what was changed, in words.
+    pub what: String,
+    pub why: String,
+}
+
+/// The changes serve refused, the oldest first.
+///
+/// # Errors
+/// The outbox cannot be read.
+pub fn refused(cc: &ClientConfig, mags: &[MagRow]) -> Result<Vec<Refused>> {
+    let one = |e: Entry| match e.state.clone() {
+        State::Refused(why) => Some(Refused { what: said(cc, mags, &e), why, entry: e }),
+        _ => None,
+    };
+    Ok(Outbox::of(cc).entries()?.into_iter().filter_map(one).collect())
+}
+
+/// A change in words: `<mag>  clip 3: type`. The mag has the name people see.
+pub fn said(cc: &ClientConfig, mags: &[MagRow], e: &Entry) -> String {
+    let Some(m) = mags.iter().find(|m| m.mag.id == e.mag) else { return words(&e.folder, &[], e) };
+    let items = e.request.logging().map(|b| b.items.as_slice()).unwrap_or_default();
+    // A copy that cannot be read costs the numbers, not the words.
+    let clips = load_clips(cc, &m.mag).map(|o| o.clips).unwrap_or_default();
+    let numbers: Vec<i64> = clips.iter().filter(|c| items.contains(&c.id)).map(|c| c.number).collect();
+    words(&m.name, &numbers, e)
+}
+
+pub(crate) fn words(mag: &str, clips: &[i64], e: &Entry) -> String {
+    let body = e.request.logging().ok();
+    let what = match e.request.action {
+        RequestAction::LogItems => {
+            let fields: Vec<&str> = body.iter().flat_map(|b| &b.values).map(|v| v.field().as_str()).collect();
+            fields.join(", ")
+        }
+        RequestAction::NoteAdd => format!("note {:?}", body.map(|b| b.text.as_str()).unwrap_or_default()),
+        RequestAction::ProxyFault => "report that its proxy does not play".into(),
+        RequestAction::LogMag => "camera operator".into(),
+        RequestAction::LogCard => "write the mag card".into(),
+        RequestAction::LogComplete => "mark complete".into(),
+        RequestAction::LogReopen => "open again".into(),
+        RequestAction::LogRelease => "let the mag go".into(),
+        other => other.to_string(),
+    };
+    let numbers: Vec<String> = clips.iter().map(i64::to_string).collect();
+    match numbers.as_slice() {
+        [] => format!("{mag}  {what}"),
+        n => format!("{mag}  clip {}: {what}", n.join(", ")),
+    }
+}
+
 /// The outbox without what serve refused: that is not logged.
 fn applying(cc: &ClientConfig) -> Result<Vec<Entry>> {
     let mut v = Outbox::of(cc).entries()?;

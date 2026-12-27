@@ -1,5 +1,7 @@
 === <W>/cli/staging/.magvault/.synced.lock  (1 file(s))
 
+=== <W>/cli/staging/.magvault/sync.lock  (1 file(s))
+
 === <W>/cli/staging/.magvault/synced  (1 file(s))
 format: magvault-synced/1
 20250521_E2E-Field_A7SIII_mixed_<UUID>
@@ -302,6 +304,8 @@ PRIVATE/M4ROOT/CLIP/C0002.MP4 | 150000 | 8c11d15924b3bb6f27bfefdec42670e9d626684
 === <W>/client/.cameras.cache.lock  (1 file(s))
 
 === <W>/client/.dumps.txt.lock  (1 file(s))
+
+=== <W>/client/.lately.txt.lock  (1 file(s))
 
 === <W>/client/.locations.cache.lock  (1 file(s))
 
@@ -615,6 +619,17 @@ format: magvault-dumps/1
 8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250522_E2E-Field_A7SIII_mixed_<UUID> | server | - | folder:<W>/cards/vol/A7SIII_128
 8f618c9843b951e23fc982490de29ea9810799dd8f1d7b009a6271f41e4ab14f | 20250523_E2E-Field_A7SIII_mixed_<UUID> | server | FIELD-B | folder:<W>/cards/vol/A7SIII_128
 
+=== <W>/client/lately.txt  (1 file(s))
+format: magvault-lately/1
+<TIME> | dumped | 20250521_E2E-Field_A7SIII_mixed_<UUID> | 
+<TIME> | not-as-asked | 20250521_E2E-Field_A7SIII_mixed_<UUID> | resolution 4K  mixed (project requires HD)
+<TIME> | on-server | 20250521_E2E-Field_A7SIII_mixed_<UUID> | 
+<TIME> | dumped | 20250522_E2E-Field_A7SIII_mixed_<UUID> | 
+<TIME> | on-server | 20250522_E2E-Field_A7SIII_mixed_<UUID> | 
+<TIME> | dumped-to-set | 20250523_E2E-Field_A7SIII_mixed_<UUID> | 
+<TIME> | not-as-asked | 20250523_E2E-Field_A7SIII_mixed_<UUID> | resolution 4K  mixed (project requires HD)
+<TIME> | on-server | 20250523_E2E-Field_A7SIII_mixed_<UUID> | 
+
 === <W>/client/locations.cache  (1 file(s))
 format: magvault-locations/1
 # name | state | added_at | added_by
@@ -633,11 +648,6 @@ proxy_fetch: as-you-play
 proxy_cache_gb: 50
 # mirror_projects: Project-A, Project-B
 logging_autoplay_seconds: 0
-# Remove a staged mag once two backups exist (server + field set); never the only copy.
-staging_autoclean: yes
-# What the operator sees (stored values stay ISO / UTC).
-date_format: DD/MM/YYYY
-time_format: 24h
 # ffprobe when it is not on PATH (non-interactive sessions, services):
 # ffprobe: /usr/bin/ffprobe
 
@@ -1057,7 +1067,6 @@ debug: no
 claim_hours: 4
 encoder: cpu
 producer_keys: dit-a
-zmag_auto_backup: off
 
 === <W>/server/path.conf  (1 file(s))
 format: magvault-path/1
@@ -1218,17 +1227,7 @@ notes:
 
 === <W>/srv/db/exports.lock  (1 file(s))
 
-=== <W>/srv/event_folder/answers/admin/<UUID>.result  (47 file(s))
-format: magvault-outcome/1
-status: ok
-project: 
-message: auto-backup off: copies only when asked (c)
---- next copy
-format: magvault-outcome/1
-status: ok
-project: 
-message: auto-backup on: each mounted zmag receives the mags its role still needs
---- next copy
+=== <W>/srv/event_folder/answers/admin/<UUID>.result  (45 file(s))
 format: magvault-outcome/1
 status: ok
 project: 
@@ -1735,7 +1734,7 @@ mags: 1
 
 === <W>/srv/event_folder/inbox/admin/seq  (1 file(s))
 format: magvault-seq/1
-47
+45
 
 === <W>/srv/event_folder/inbox/dit-a/seq  (1 file(s))
 format: magvault-seq/1

@@ -18,7 +18,11 @@ impl App {
         };
         let Some((id, folder)) = mag else { return self.no_check("select a mag first".into()) };
         if !z.data.placement(&id, &t.id).is_some_and(|p| p.status == PlacementStatus::Complete) {
-            let why = format!("{} has no complete copy on {}: nothing to check", z.data.name(&folder), t.id);
+            let why = format!(
+                "{} has no complete copy on {}: nothing to check",
+                crate::mag::shown::on_screen(z.data.name(&folder)),
+                t.id
+            );
             return self.no_check(why);
         }
         let r = Request::zmag_check(&t.id, &[id]).ok()?;

@@ -63,7 +63,7 @@ Clip 005 is selected and not logged. The grey values are the previous clip's Typ
 ║ 4 of 11 logged                                     ║│ Space  j k l play · ←/→ frame · [ ] 5 s · . sound · the same keys work in the player window  │
 ║ n next unlogged · m mark · Shift+↓ marks a run     ║│ Fetch as you play · cache 41 of 200 GB · the player window sits beside this terminal         │
 ╚════════════════════════════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────┘
- Tab pane · ↑↓ move · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · x note · m mark · n next · c complete · F1 · Esc back
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Client, carry-forward, 120x36 (minimum)
@@ -104,7 +104,7 @@ Clip 005 is selected and not logged. The grey values are the previous clip's Typ
 ║ 4 of 11 logged                             ║│ Space  j k l play · ←/→ frame · [ ] 5 s · . sound                      │
 ║ n next unlogged · m mark · Shift+↓ run     ║│ Fetch as you play · cache 41 of 200 GB                                 │
 ╚════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────┘
- Tab · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · m mark · n next · c complete · F1 · Esc
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Animals picker, 150x42
@@ -153,7 +153,7 @@ Type and size are set. The Animals picker is open and `wil` is typed. The projec
 │ 4 of 11 logged                                     ││ Space  j k l play · ←/→ frame · [ ] 5 s · . sound · the same keys work in the player window  │
 │ n next unlogged · m mark · Shift+↓ marks a run     ││ Fetch as you play · cache 41 of 200 GB · the player window sits beside this terminal         │
 └────────────────────────────────────────────────────┘└──────────────────────────────────────────────────────────────────────────────────────────────┘
- Tab pane · ↑↓ move · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · x note · m mark · n next · c complete · F1 · Esc back
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Animals picker, 120x36 (minimum)
@@ -194,7 +194,7 @@ Type and size are set. The Animals picker is open and `wil` is typed. The projec
 │ 4 of 11 logged                             ││ Space  j k l play · ←/→ frame · [ ] 5 s · . sound                      │
 │ n next unlogged · m mark · Shift+↓ run     ││ Fetch as you play · cache 41 of 200 GB                                 │
 └────────────────────────────────────────────┘└────────────────────────────────────────────────────────────────────────┘
- Tab · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · m mark · n next · c complete · F1 · Esc
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Several clips at once, 150x42
@@ -243,7 +243,7 @@ Clips 006 to 009 are marked. `b` and `2` were pressed once and applied to all fo
 ║ 8 of 11 logged · 4 marked                          ║│ Space  j k l play · ←/→ frame · [ ] 5 s · . sound · the same keys work in the player window  │
 ║ n next unlogged · m mark · Shift+↓ marks a run     ║│ Fetch as you play · cache 41 of 200 GB · the player window sits beside this terminal         │
 ╚════════════════════════════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────┘
- Tab pane · ↑↓ move · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · x note · m mark · n next · c complete · F1 · Esc back
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Several clips at once, 120x36 (minimum)
@@ -284,7 +284,7 @@ Clips 006 to 009 are marked. `b` and `2` were pressed once and applied to all fo
 ║ 8 of 11 logged · 4 marked                  ║│ Space  j k l play · ←/→ frame · [ ] 5 s · . sound                      │
 ║ n next unlogged · m mark · Shift+↓ run     ║│ Fetch as you play · cache 41 of 200 GB                                 │
 ╚════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────┘
- Tab · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · m mark · n next · c complete · F1 · Esc
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Complete offer, 150x42
@@ -333,7 +333,7 @@ The last clip is logged, so the screen offers Complete. Complete is a manual sig
 ║ 11 of 11 logged                                    ║│ Space  j k l play · ←/→ frame · [ ] 5 s · . sound · the same keys work in the player window  │
 ║ n next unlogged · m mark · Shift+↓ marks a run     ║│ Fetch as you play · cache 41 of 200 GB · the player window sits beside this terminal         │
 ╚════════════════════════════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────┘
- Tab pane · ↑↓ move · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · x note · m mark · n next · c complete · F1 · Esc back
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Complete offer, 120x36 (minimum)
@@ -374,7 +374,7 @@ The last clip is logged, so the screen offers Complete. Complete is a manual sig
 ║ 11 of 11 logged                            ║│ Space  j k l play · ←/→ frame · [ ] 5 s · . sound                      │
 ║ n next unlogged · m mark · Shift+↓ run     ║│ Fetch as you play · cache 41 of 200 GB                                 │
 ╚════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────┘
- Tab · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · m mark · n next · c complete · F1 · Esc
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Being logged by another, 150x42
@@ -423,7 +423,7 @@ Another logger is logging the selected mag. Its fields are read only. Notes can 
 ║ 0 of 38 logged                                     ║│ Space  j k l play · ←/→ frame · [ ] 5 s · . sound · the same keys work in the player window  │
 ║ n next unlogged · m mark · Shift+↓ marks a run     ║│ Fetch as you play · cache 41 of 200 GB · the player window sits beside this terminal         │
 ╚════════════════════════════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────┘
- Tab pane · ↑↓ move · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · x note · m mark · n next · c complete · F1 · Esc back
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Being logged by another, 120x36 (minimum)
@@ -464,7 +464,7 @@ Another logger is logging the selected mag. Its fields are read only. Notes can 
 ║ 0 of 38 logged                             ║│ Space  j k l play · ←/→ frame · [ ] 5 s · . sound                      │
 ║ n next unlogged · m mark · Shift+↓ run     ║│ Fetch as you play · cache 41 of 200 GB                                 │
 ╚════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────┘
- Tab · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · m mark · n next · c complete · F1 · Esc
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Client offline, 150x42
@@ -513,7 +513,7 @@ The client reads its catalogue copy and plays from the proxy cache. Changes wait
 ║ 4 of 11 logged                                     ║│ Space  j k l play · ←/→ frame · [ ] 5 s · . sound · the same keys work in the player window  │
 ║ n next unlogged · m mark · Shift+↓ marks a run     ║│ Fetch whole mag · cache 41 of 200 GB · proxies play from the cache                           │
 ╚════════════════════════════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────┘
- Tab pane · ↑↓ move · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · x note · m mark · n next · c complete · F1 · Esc back
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Client offline, 120x36 (minimum)
@@ -554,7 +554,7 @@ The client reads its catalogue copy and plays from the proxy cache. Changes wait
 ║ 4 of 11 logged                             ║│ Space  j k l play · ←/→ frame · [ ] 5 s · . sound                      │
 ║ n next unlogged · m mark · Shift+↓ run     ║│ Fetch whole mag · cache 41 of 200 GB · proxies play from the cache     │
 ╚════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────┘
- Tab · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · m mark · n next · c complete · F1 · Esc
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Server, import preview, 150x42
@@ -603,7 +603,7 @@ The server has no display, so there is no player. The mag has an import file. Th
 ║ 0 of 38 logged                                     ║│ Logging works without the player. Loggers use a client workstation with MagPlay.             │
 ║ n next unlogged · m mark · Shift+↓ marks a run     ║│                                                                                              │
 ╚════════════════════════════════════════════════════╝└──────────────────────────────────────────────────────────────────────────────────────────────┘
- Tab pane · ↑↓ move · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · x note · m mark · n next · c complete · F1 · Esc back
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Server, import preview, 120x36 (minimum)
@@ -644,7 +644,7 @@ The server has no display, so there is no player. The mag has an import file. Th
 ║ 0 of 38 logged                             ║│ Logging works without the player.                                      │
 ║ n next unlogged · m mark · Shift+↓ run     ║│                                                                        │
 ╚════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────┘
- Tab · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · m mark · n next · c complete · F1 · Esc
+ <what the clip still needs, in words> · F1 all keys · Esc
 ```
 
 ## Panes
@@ -679,6 +679,10 @@ A clip is logged when it has its Type, a size and the subject its Type needs. Th
 
 Every key of this screen is a small letter or a digit; none needs Shift.
 
+The line at the foot says what comes next, in words and in the order the work is done (PLAN.md
+D63): the types, then the sizes, then the person or animal that the type needs, then `Enter next
+clip`. With values suggested it says that `Enter` keeps them. All the keys are in F1.
+
 | Key | Action |
 |-----|--------|
 | `i` `p` `w` `b` `e` `o` `t` | Set the Type |
@@ -688,6 +692,7 @@ Every key of this screen is a small letter or a digit; none needs Shift.
 | `d` | Description |
 | `x` | Add a note |
 | `r` then `1` to `5` (`0` clears) | Rating |
+| `f` | On a client: the changes the server refused, to send again or drop |
 | `Enter` | Accept the carried-forward values and move to the next unlogged clip |
 | `y` | Accept the animal SpeciesNet suggests for this clip |
 | `n` | Next unlogged clip, in the next mag when this one has none |

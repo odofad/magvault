@@ -314,8 +314,8 @@ $ magvault help bins
 magvault bins — the exports under bins/ (server)
 
 What Export bins shows; exports are made in the Library. An export being built is hidden.
-Status: warm, cold (a mag comes back from a zmag first), copying, done, failed; changed (a
-copied mag is missing or has other files) and removed (its folder was deleted).
+Status: waiting, cold (a mag comes back from a zmag first), copying, done, failed; changed
+(a copied mag is missing or has other files) and removed (its folder was deleted).
 
 USAGE
   magvault bins [list]            each export: name, project, card date, status, mag counts
@@ -719,7 +719,7 @@ name or UUID. move, copy and remove are the server admin's; a mag whose last pro
 goes returns to Unassigned, and a closed project keeps its mags and takes none.
 
 USAGE
-  magvault mags [list] [--project <p>]    each mag: state (warm, cold, hot & cold, pulling, missing)
+  magvault mags [list] [--project <p>]    each mag: state (warm, cold, warm & cold, pulling, missing)
   magvault mags show <mag>                its frame rates, its clips and their 320p
   magvault mags search <word>...          words ANDed over logging, names, camera, location
   magvault mags move <mag>... --project <from> --into <project>
@@ -983,9 +983,9 @@ magvault staging — local staging (client)
 
 Lists the mags in local staging: pending (waiting for the server; staging is the only
 copy besides the card), or on the server (kept until a second backup exists). Autoclean
-removes a staged mag once two backups exist (server + field set); `staging_autoclean: no`
-in magvault.conf turns that off. `clean` removes by hand: every mag with two backups, or
-one named mag that the server has confirmed (asks first). A pending mag is never removed.
+removes a staged mag once two backups exist (server + field set). `clean` removes by hand:
+every mag with two backups, or one named mag that the server has confirmed (asks first).
+A pending mag is never removed.
 
 USAGE
   magvault staging
@@ -1059,8 +1059,7 @@ and logs with the account (the admin sees the same screens). Project manager key
 n new real project, e edit name / requirements, a approve a temp (T) as real, m merge a
 temp into a real project, c close / reopen, r refresh, d details, Esc dashboard, F1 help.
 The admin also has the Encoder (t; not the producer): the queue with progress, waiting and
-failed jobs and the default profiles; p pause / resume, r retry, c cancel, u re-queue,
-+/- priority, n new ad-hoc job (mag → whole or files → profile), e Profile Editor.
+failed jobs and the default profiles; p pause / resume, Enter try a failed job again.
 The other modules: Logging (g), Library (l), Export bins (e), Logs (v); the admin's Settings
 (s), Key module (k), Zmag manager (z) and Profile Editor (p). Each has its command.
 
@@ -1081,7 +1080,7 @@ KEYS
   job card: ↑↓ project, e change it (producer key only), r refresh
   ingest: n new temp project (name + frame rate; resolution, GOP, notes optional),
           r rescan, p pull, o Prepare, c Clean, l log; in 3 Project (or its list):
-          e edit, Del delete a local temp that has no mags (delete asks first)
+          e edit, x delete a local temp that has no mags (delete asks first)
   both: y sync pending mags, d show / hide details (paths, UUIDs, device names)
   while a pull runs: x or Ctrl-C aborts it
 
@@ -1135,7 +1134,7 @@ by its name.
 
 USAGE
   magvault zmags [list]               each zmag: role, where, health, used / size, copies;
-                                      auto-backup, copies under way, open pulls, the bin
+                                      the copies under way, open pulls, the bin
   magvault zmags mags [--project <p>] online mags with the zmags that hold a copy
   magvault zmags show <zmag>          the mags on a zmag, each copy's state
   magvault zmags copy <mag> <zmag>    copy a mag to a zmag plugged in here, then check it
@@ -1149,7 +1148,7 @@ USAGE
                                       mags are there); with a zmag, copy the missing ones
                                       there once the whole set fits (cold mags skipped)
   magvault zmags evict <mag>          to cold: needs copies on two different zmags; the folder
-                                      stays (hot & cold) in the recycle bin until cleared
+                                      stays (warm & cold) in the recycle bin until cleared
   magvault zmags bin                  the recycle bin, and cleared mags waiting to be deleted
   magvault zmags unevict <mag>...     back online from the recycle bin
   magvault zmags purge <mag>...       clear from the recycle bin (the zmag copies stay)
@@ -1157,7 +1156,6 @@ USAGE
   magvault zmags pulls                mags asked back from a zmag: by which export or program,
                                       and the zmag to dock (serve then copies it back)
   magvault zmags cancel <mag>         cancel what is asked for this mag
-  magvault zmags auto on|off          auto-backup of new mags to the zmags plugged in
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 ROOT ACTIONS (magvault-helper through sudo; the password is asked every time, on the
@@ -1598,7 +1596,7 @@ $ mc cards --details --scan-root <W>/cards/vol
 --- stdout
  1  <W>/cards/vol/A7SIII_128  ·  Sony XAVC (PRIVATE/M4ROOT)  ·  camera not guessed  ·  6 files · 380.0 KB  ·  - directory
     dump: not dumped
-    shoot date  20/05/2025  14:02 – 15:30
+    shoot date  20 May 2025  14:02 – 15:30
     clips       2
     total size  380.0 KB
     frame rate  25 fps
@@ -1672,14 +1670,14 @@ probing <W>/cards/vol/A7SIII_128 …
   kind        mixed
   folder      20250521_E2E-Field_A7SIII_mixed_<UUID>/  (fixed for good)
 
-WARNING: already dumped: this card was ingested here as mag 20250521_E2E-Field_A7SIII_mixed_<UUID> (2 copies · on server).
-error: already dumped: this card was ingested here as mag 20250521_E2E-Field_A7SIII_mixed_<UUID> (2 copies · on server). Nothing copied. Ingesting again makes a second mag of the same files; pass --force to do it anyway.
+WARNING: already dumped: this card was ingested here as mag 20250521_E2E-Field_A7SIII_mixed_<UUID> (safe to format · on the server).
+error: already dumped: this card was ingested here as mag 20250521_E2E-Field_A7SIII_mixed_<UUID> (safe to format · on the server). Nothing copied. Ingesting again makes a second mag of the same files; pass --force to do it anyway.
 --- exit 1
 
 ### client staging
 $ mc staging
 --- stdout
-local staging <W>/cli/staging  ·  <SIZE> used / <SIZE> free  ·  autoclean on (two backups)
+local staging <W>/cli/staging  ·  <SIZE> used / <SIZE> free  ·  cleaned once two backups exist
   20250521_E2E-Field_A7SIII_mixed_<UUID>  on the server; kept in staging until a second backup exists (field set)
 --- stderr
 --- exit 0
@@ -1731,7 +1729,7 @@ probing <W>/cards/vol/A7SIII_128 …
   kind        mixed
   folder      20250522_E2E-Field_A7SIII_mixed_<UUID>/  (fixed for good)
 
-WARNING: already dumped: this card was ingested here as mag 20250521_E2E-Field_A7SIII_mixed_<UUID> (2 copies · on server).
+WARNING: already dumped: this card was ingested here as mag 20250521_E2E-Field_A7SIII_mixed_<UUID> (safe to format · on the server).
 copying with rsync → <W>/cli/staging/.incoming/20250522_E2E-Field_A7SIII_mixed_<UUID>/
 WARNING: no field-set backup and the server has not confirmed 20250522_E2E-Field_A7SIII_mixed_<UUID>: the only copies are <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID> and the card. Keep the card until `magvault sync` succeeds.
 --- exit 0
@@ -1792,7 +1790,7 @@ probing <W>/cards/vol/A7SIII_128 …
   kind        mixed
   folder      20250523_E2E-Field_A7SIII_mixed_<UUID>/  (fixed for good)
 
-WARNING: already dumped: this card was ingested here as mag 20250522_E2E-Field_A7SIII_mixed_<UUID> (2 copies · on server).
+WARNING: already dumped: this card was ingested here as mag 20250522_E2E-Field_A7SIII_mixed_<UUID> (safe to format · on the server).
 copying with rsync → <W>/usb/FIELD-B_M/.incoming/20250523_E2E-Field_A7SIII_mixed_<UUID>/
 copying with rsync → <W>/usb/FIELD-B_S/.incoming/20250523_E2E-Field_A7SIII_mixed_<UUID>/
 --- exit 0
@@ -1801,7 +1799,7 @@ copying with rsync → <W>/usb/FIELD-B_S/.incoming/20250523_E2E-Field_A7SIII_mix
 $ mc usb status --scan-root <W>/usb
 --- stdout
 USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  1 mag(s): 1 pending, 0 synced
-    set id <UUID>  ·  1 pending · selectable · Prepare blocked until synced (`magvault sync`)
+    set id <UUID>  ·  1 pending · selectable · Prepare blocked until they are on the server
     master <W>/usb/FIELD-B_M  (<SIZE> free)
     slave  <W>/usb/FIELD-B_S  (<SIZE> free)
 --- stderr
@@ -1876,6 +1874,7 @@ $ gate ping dit-a
 --- stdout
 magvault-gate ok dit-a
 serve alive
+time <TIME>
 --- stderr
 --- exit 0
 
@@ -2152,11 +2151,10 @@ $ ms zmags
 zmag      role     where            health    used / size           copies
 no zmags yet (`magvault zmags drives`, then `zmags new`)
 
-auto-backup  off
 copies       none under way
 checks       none asked for
 pulls        none open
-bin          0 hot & cold mag(s); 0 cleared mag(s) wait to be deleted
+bin          0 warm & cold mag(s); 0 cleared mag(s) wait to be deleted
 --- stderr
 --- exit 0
 
@@ -2198,20 +2196,6 @@ $ ms zmags check zmag-09 nope --stop
 --- stderr
 error: --stop drops every check of the zmag: name no mag
 --- exit 1
-
-### zmags auto on (serve applies it)
-$ ms zmags auto on
---- stdout
-auto-backup on: each mounted zmag receives the mags its role still needs
---- stderr
---- exit 0
-
-### zmags auto off
-$ ms zmags auto off
---- stdout
-auto-backup off: copies only when asked (c)
---- stderr
---- exit 0
 
 ### zmags: unknown action
 $ ms zmags frobnicate
@@ -2422,7 +2406,7 @@ project  Field
 location E2E-Field
 operator none
 logged   1 of 2 clips
-claim    being logged by <USER>, until <TIME> UTC at the latest
+claim    being logged by <USER>, until <TIME> at the latest
   note              <TIME> root: wind all day
 
 PRIVATE/M4ROOT/CLIP/C0001.MP4  (1920x1080 · 25 fps · 0:10 · proxy pending)
@@ -2458,8 +2442,8 @@ $ ms logging imports
 $ ms logging imports 20250520_E2E-Field_A7SIII_mixed_<UUID>
 --- stdout
 speciesnet · 2 value(s) for 1 item(s) · created <TIME>
-  001  PRIVATE/M4ROOT/CLIP/C0001.MP4   Lion                               0.99  logged
-  001  PRIVATE/M4ROOT/CLIP/C0001.MP4   Cheetah                            0.91
+  001  PRIVATE/M4ROOT/CLIP/C0001.MP4     Lion                               0.99  logged
+  001  PRIVATE/M4ROOT/CLIP/C0001.MP4     Cheetah                            0.91
 --- stderr
 --- exit 0
 

@@ -2,11 +2,14 @@
 //! probe a card and run a step (Pull, Sync, Prepare, Clean, a Job card change) while the
 //! TUI stays on screen.
 
+use super::autosync::Stop;
 use super::playlink::{Out, PlayLink};
 use super::*;
 use crate::cardinfo::Requirements;
 use crate::client::client_ingest::ClientArgs;
 use crate::fieldset::{Disk, Sudo};
+use crate::tui::look;
+use crate::tui::splash::{Loading, Splash};
 use std::ops::ControlFlow;
 
 enum Bg {
@@ -45,6 +48,8 @@ struct Looks {
     /// Staging as last seen: a change (a pull or sync here or in another session) reads the
     /// data again, so the Targets counts follow.
     stamp: (Option<std::time::SystemTime>, Option<std::time::SystemTime>),
+    /// The mounted volumes as last seen: a card put in or pulled out shows by itself.
+    mounts: Option<Vec<u8>>,
     looked: std::time::Instant,
     read_at: std::time::Instant,
 }
@@ -52,7 +57,12 @@ struct Looks {
 impl Looks {
     fn new(cc: &ClientConfig) -> Self {
         let now = std::time::Instant::now();
-        Self { stamp: crate::client::staging::stamp(&cc.staging), looked: now, read_at: now }
+        Self {
+            stamp: crate::client::staging::stamp(&cc.staging),
+            mounts: crate::discover::mounts_stamp(),
+            looked: now,
+            read_at: now,
+        }
     }
 
     /// Staging changed, or the dashboard is due its own read.
@@ -63,6 +73,9 @@ impl Looks {
             let now = crate::client::staging::stamp(&cc.staging);
             due |= now != self.stamp;
             self.stamp = now;
+            let mounts = crate::discover::mounts_stamp();
+            due |= mounts != self.mounts && matches!(app.screen, app::Screen::Dashboard | app::Screen::Ingest);
+            self.mounts = mounts;
         }
         if due {
             self.read_at = std::time::Instant::now();
@@ -71,14 +84,15 @@ impl Looks {
     }
 }
 
-/// The dashboard is due a read of its own: shown with nothing on top, nothing running, the
-/// last read [`DASHBOARD_LOOK`] ago.
+/// The dashboard is due a read of its own, and Ingest while mags wait for the server: shown
+/// with nothing on top, nothing running, the last read [`DASHBOARD_LOOK`] ago.
 fn dashboard_due(app: &App, since: Duration) -> bool {
-    since >= DASHBOARD_LOOK
-        && app.screen == app::Screen::Dashboard
-        && app.popup.is_none()
-        && !app.refreshing
-        && app.job.is_none()
+    let shown = match app.screen {
+        app::Screen::Dashboard => true,
+        app::Screen::Ingest => app.pending_total() > 0,
+        _ => false,
+    };
+    since >= DASHBOARD_LOOK && shown && app.popup.is_none() && !app.refreshing && app.job.is_none()
 }
 
 fn spawn_probe(
@@ -141,63 +155,124 @@ fn spawn_link(tx: &Sender<Bg>, cc: &ClientConfig) -> Option<Sender<loglink::Ask>
     Some(ask)
 }
 
+/// How the screens ended.
+enum End {
+    Quit,
+    /// Settings were saved, with what was said about it: the screens start again on them.
+    NewSettings(String, app::Screen),
+}
+
 pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
-    let (tx, rx): (Sender<Bg>, Receiver<Bg>) = channel();
-    let (otx, orx) = channel::<out::Msg>();
-    let log = Log::new(&cc.logs);
-    crate::client::sweep_temps(cc, &log);
-    let mut app = App::new(Snapshot::empty(cc.staging.clone()), scan_roots.clone());
-    app.refreshing = true;
-    app.needs_sudo = !fieldset::is_root();
-    if cc.server.is_some() {
-        app.use_server = true;
-    }
-    // Everything the shared code prints goes to the TUI while it runs.
-    out::set_sink(Some(otx.clone()));
     interrupt::install();
     // A player that goes while it is written to is an error on the screen, not the end of the TUI.
     interrupt::ignore_sigpipe();
-    let link = spawn_link(&tx, cc);
-    let s = Session { cc, scan_roots, log, tx, otx, orx, link };
-    spawn_refresh(&s.tx, cc, &s.scan_roots, None);
     let mut terminal = ratatui::init();
-    let mut looks = Looks::new(cc);
-    let mut play = PlayLink::new(cc, Log::new(&cc.logs));
-    let res = (|| -> Result<()> {
-        loop {
-            if looks.due(&app, cc) {
-                s.refresh(&mut app);
-            }
-            while let Ok(m) = s.orx.try_recv() {
-                app.job_msg(m);
-            }
-            while let Ok(m) = rx.try_recv() {
-                if matches!(m, Bg::Logging(loglink::Heard::Fetched(Ok(())))) {
-                    play.new_catalogue();
-                }
-                s.background(&mut app, m);
-            }
-            if s.player(&mut app, &mut play).is_break() {
-                return Ok(());
-            }
-            terminal.draw(|f| view::draw(f, &app))?;
-            if !event::poll(Duration::from_millis(100))? {
-                continue;
-            }
-            let Event::Key(k) = event::read()? else { continue };
-            if k.kind != KeyEventKind::Press {
-                continue;
-            }
-            let Some(action) = app.on_key(k) else { continue };
-            if s.act(&mut app, &mut play, action).is_break() {
-                return Ok(());
-            }
+    let mut cc = cc.clone();
+    let mut saved = None;
+    let mut splash = Splash::at_start(crate::tui::splash::opened());
+    let res = loop {
+        match screens(&cc, &scan_roots, &mut terminal, saved.take(), splash.take()) {
+            Ok(End::NewSettings(said, at)) => match crate::config::load_client(&cc.dir) {
+                Ok(new) => (cc, saved) = (new, Some((said, at))),
+                Err(e) => break Err(e),
+            },
+            Ok(End::Quit) => break Ok(()),
+            Err(e) => break Err(e),
         }
-    })();
+    };
     ratatui::restore();
     interrupt::default_sigpipe();
     out::set_sink(None);
     res
+}
+
+/// The screens as they open, before anything is read.
+fn fresh(cc: &ClientConfig, scan_roots: &[PathBuf], saved: Option<(String, app::Screen)>) -> App {
+    let mut app = App::new(Snapshot::empty(cc.staging.clone()), scan_roots.to_vec());
+    app.refreshing = true;
+    app.needs_sudo = !fieldset::is_root();
+    if let Some((said, app::Screen::Settings)) = saved {
+        app.open_settings();
+        super::settings::load(cc, &mut app.settings);
+        app.settings_in_use(&said);
+    }
+    app
+}
+
+/// Draw the screen, or the splash while it is on.
+fn show(terminal: &mut ratatui::DefaultTerminal, splash: &mut Option<Splash>, app: &App) -> Result<()> {
+    let loading = if app.refreshing { Loading::Running } else { Loading::Done };
+    *splash = splash.take().filter(|s| !s.over(loading));
+    terminal.draw(|f| {
+        look::frame(f, |f| match splash {
+            Some(s) => s.draw(f),
+            None => view::draw(f, app),
+        });
+    })?;
+    Ok(())
+}
+
+/// The screens on one set of settings; `saved` is what was said when these were saved, and
+/// the screen that was open.
+fn screens(
+    cc: &ClientConfig,
+    scan_roots: &[PathBuf],
+    terminal: &mut ratatui::DefaultTerminal,
+    saved: Option<(String, app::Screen)>,
+    mut splash: Option<Splash>,
+) -> Result<End> {
+    let (tx, rx): (Sender<Bg>, Receiver<Bg>) = channel();
+    let (otx, orx) = channel::<out::Msg>();
+    let log = Log::new(&cc.logs);
+    crate::client::sweep_temps(cc, &log);
+    let mut app = fresh(cc, scan_roots, saved);
+    // Everything the shared code prints goes to the TUI while it runs.
+    out::set_sink(Some(otx.clone()));
+    let link = spawn_link(&tx, cc);
+    let s = Session { cc, scan_roots: scan_roots.to_vec(), log, tx, otx, orx, link };
+    spawn_refresh(&s.tx, cc, &s.scan_roots, None);
+    let mut looks = Looks::new(cc);
+    let mut play = PlayLink::new(cc, Log::new(&cc.logs));
+    loop {
+        // A step that runs ends on the settings it began with.
+        if let Some(said) = app.settings_due() {
+            return Ok(End::NewSettings(said, app.screen));
+        }
+        if looks.due(&app, cc) {
+            s.refresh(&mut app);
+        }
+        if app.sync_due() {
+            app.start_quiet_sync();
+            s.send_waiting();
+        }
+        while let Ok(m) = s.orx.try_recv() {
+            app.job_msg(m);
+        }
+        while let Ok(m) = rx.try_recv() {
+            if matches!(m, Bg::Logging(loglink::Heard::Fetched(Ok(())))) {
+                play.new_catalogue();
+            }
+            if s.background(&mut app, m).is_break() {
+                return Ok(End::Quit);
+            }
+        }
+        if s.player(&mut app, &mut play).is_break() {
+            return Ok(End::Quit);
+        }
+        show(terminal, &mut splash, &app)?;
+        if !event::poll(Duration::from_millis(100))? {
+            continue;
+        }
+        let Event::Key(k) = event::read()? else { continue };
+        // The key that ends the splash does nothing else.
+        if k.kind != KeyEventKind::Press || splash.take().is_some() {
+            continue;
+        }
+        let Some(action) = app.on_key(k) else { continue };
+        if s.act(&mut app, &mut play, action).is_break() {
+            return Ok(End::Quit);
+        }
+    }
 }
 
 impl Session<'_> {
@@ -206,13 +281,16 @@ impl Session<'_> {
         spawn_refresh(&self.tx, self.cc, &self.scan_roots, None);
     }
 
-    /// A background result arrived.
-    fn background(&self, app: &mut App, m: Bg) {
+    /// A background result arrived. `Break` ends the TUI.
+    fn background(&self, app: &mut App, m: Bg) -> ControlFlow<()> {
         match m {
             Bg::Snapshot(s, then) => {
                 app.set_snapshot(s);
                 if let Some(label) = then {
                     app.master_prepared(&label);
+                }
+                if let Some(read) = app.lone_card() {
+                    return self.perform(app, read);
                 }
             }
             Bg::JobCard(label, r) => {
@@ -225,6 +303,18 @@ impl Session<'_> {
             }
             Bg::Preview(p, r) => app.set_preview(p, r),
             Bg::Logging(h) => super::logging::heard(self.cc, app, &self.log, h),
+            Bg::Done(r, _) if app.quiet() => {
+                while let Ok(m) = self.orx.try_recv() {
+                    app.job_msg(m);
+                }
+                return match app.quiet_done(&r) {
+                    Some(held) => self.perform(app, held),
+                    None => {
+                        self.refresh(app);
+                        ControlFlow::Continue(())
+                    }
+                };
+            }
             Bg::Done(r, prepared) => {
                 while let Ok(m) = self.orx.try_recv() {
                     app.job_msg(m);
@@ -242,6 +332,7 @@ impl Session<'_> {
                 }
             }
         }
+        ControlFlow::Continue(())
     }
 
     /// The player's turn: what it said, a key pressed in its window among it. `Break` ends the TUI.
@@ -266,6 +357,15 @@ impl Session<'_> {
 
     /// Do what a key asked for. `Break` ends the TUI.
     fn perform(&self, app: &mut App, action: Action) -> ControlFlow<()> {
+        let action = match app.after_quiet(action) {
+            Err(action) => *action,
+            Ok(stop) => {
+                if stop == Stop::Now {
+                    interrupt::request();
+                }
+                return ControlFlow::Continue(());
+            }
+        };
         match action {
             Action::Quit => return ControlFlow::Break(()),
             Action::Refresh => self.refresh(app),
@@ -354,7 +454,12 @@ impl Session<'_> {
     }
 
     fn sync(&self, app: &mut App) {
-        app.start_job("Sync pending mags");
+        app.start_job("Send waiting mags");
+        self.send_waiting();
+    }
+
+    /// Send every mag that waits to the server, on a thread; its end is a `Bg::Done`.
+    fn send_waiting(&self) {
         let (cc2, roots) = (self.cc.clone(), self.scan_roots.clone());
         spawn_job(&self.tx, None, move || {
             let r = sync::run(&cc2, &roots, None)?;

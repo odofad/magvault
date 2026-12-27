@@ -10,7 +10,7 @@
 #
 # Server and client run on this machine. The client uses `server_transport: local` (the
 # gate runs as a local process and rsync writes straight into the spool); SSH, rrsync and
-# the sudo prompt are covered by the courage checklist in docs/phase1.md.
+# the sudo prompt are covered by the hardware checklist in docs/phase1.md.
 #
 # Uses the real rsync when installed, else tests/fake-bin/rsync. Root section needs
 # losetup, mkfs.ext4, wipefs, mount (it creates /etc/magvault/allow-loop-devices for the

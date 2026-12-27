@@ -252,7 +252,7 @@ Size M–L.
 - Children use `use super::*` to pull in `server/mod.rs`'s import list (`mod.rs:27-44`): `app.rs:4`, `keys.rs:4`, `view.rs:4`, `run.rs:4`, `data.rs:3`. A reader cannot see where a name comes from.
 - `app.rs:29` re-exports `projects::Counts` as if it were a TUI type.
 - `widgets.rs:117-129`: the doc line of `cut` sits on `cut_left`.
-- 15 comments in `src/tui` cite hardware tests or commits ("hardware test 2026-12-03", "serval retest 5a74744"). The rulebook (§6) says no test dates in comments.
+- 15 comments in `src/tui` cite hardware tests or commits ("hardware test 2026-12-03", "the test server retest 5a74744"). The rulebook (§6) says no test dates in comments.
 - Fix: explicit imports, move the doc line, and move the history to the commit messages. Size S.
 
 ## Done well (keep)

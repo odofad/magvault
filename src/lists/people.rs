@@ -194,7 +194,7 @@ mod tests {
         let s = testkit::server("lists-people");
         assert!(people(&s.cfg).unwrap().is_empty(), "no file yet: none");
         assert_eq!(
-            add_person(&s.cfg, "John  Smith", "wium", "2026-12-21T09:00:00Z").unwrap(),
+            add_person(&s.cfg, "John  Smith", "anna", "2026-12-21T09:00:00Z").unwrap(),
             "person John Smith added"
         );
         add_person(&s.cfg, "Anna Kirui", "producer-anna", "t").unwrap();
@@ -234,7 +234,7 @@ mod tests {
         assert_eq!(said, "person John Smith added");
         let id = people(&s.cfg).unwrap()[0].id.clone();
         let rename = Request::person_rename(&id, "John Smyth").unwrap();
-        let (said, _) = crate::projects::apply(&s.cfg, &s.db, &log, &rename, "wium").unwrap();
+        let (said, _) = crate::projects::apply(&s.cfg, &s.db, &log, &rename, "anna").unwrap();
         assert_eq!(said, "person John Smith is now John Smyth");
         assert_eq!(people(&s.cfg).unwrap()[0].added_by, "producer-anna", "a rename keeps who added them");
         let no_id = Request::person_rename("John", "X").unwrap();

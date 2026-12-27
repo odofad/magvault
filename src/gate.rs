@@ -31,7 +31,8 @@
 //!   locations          the shoot locations (`magvault-locations/1`, PLAN.md D37)
 //!   people             the people list (`magvault-people/1`, PLAN.md D39)
 //!   ping               `magvault-gate ok <client>`, then `serve alive` or `serve down: …`
-//!                      (the heartbeat `magvault serve` writes while it accepts commits)
+//!                      (the heartbeat `magvault serve` writes while it accepts commits),
+//!                      then `time <UTC>`, the server's clock
 //!   log                client issue / debug lines on stdin (`LEVEL message`), queued for
 //!                      the server log (PLAN.md "Client issues on the server log")
 //!   log-claim <mag folder>, log-send, log-answers <id> …
@@ -297,6 +298,8 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
         ["ping"] => {
             reply_line(&format!("magvault-gate ok {client}"))?;
             reply_line(&serve_state(results).to_string())?;
+            // The client compares its clock with it.
+            reply_line(&format!("time {}", crate::time::iso_utc(crate::time::now_secs())))?;
             Ok(())
         }
         ["log"] => log_lines(&mine),

@@ -7,8 +7,8 @@
 use super::view::health_style;
 use super::{Action, App, Place, Sub, Tab, ZAct, ZData};
 use crate::tui::nav;
-use crate::tui::widgets::Note;
-use crate::tui::widgets::{bad, cut, dim, pane, popup_frame, sel, warn, wrap};
+use crate::tui::widgets::{bad, key_words, next_keys, sel, Note};
+use crate::tui::widgets::{cut, dim, pane, popup_frame, warn, wrap};
 use crate::util::human;
 use crate::zmag::drives::RawDrive;
 use crate::zmag::helper::Op;
@@ -67,15 +67,19 @@ pub const HELP: &[&str] = &[
     "  A multipath drive (dm-N) shows its paths; one that is down is amber (n of 2 paths up)",
     "  and logged as a WARN. SMART reads the disk through the first path.",
     "",
-    "  b scrub the pool · r replace the selected drive with a raw one (resilver runs by",
-    "  itself) · t SMART self-test · m read SMART. Each asks for the sudo password.",
+    "  b scrub the pool · n put a new, raw drive in the selected one's place (resilver runs",
+    "  by itself) · t SMART self-test · m read SMART. Each asks for the sudo password.",
     "  Local pools only: a remote station's zmag is not managed here.",
     "",
-    "  Tab pane · ↑↓ move · Esc back to the zmag manager",
+    "  Tab pane · ↑↓ move · r read again · Esc back to the zmag manager",
 ];
 
-pub fn keys_line() -> &'static str {
-    " ↑↓ move · b scrub · r replace drive · t self-test · m refresh SMART · Tab pane · F1 · Esc back to zmag manager"
+pub fn keys_line(h: &Health) -> String {
+    let now: &[&str] = match h.pane {
+        Pane::Drives => &["n new drive in its place", "t self-test", "m read SMART", "Tab pane"],
+        _ => &["b scrub", "Tab pane", "r refresh"],
+    };
+    next_keys(now, "Esc back")
 }
 
 impl Health {
@@ -136,6 +140,7 @@ impl App {
         let here = h.tab(&tabs).filter(|t| matches!(t.place, Place::Local { .. })).map(|t| t.id.clone());
         match k.code {
             KeyCode::Esc => self.zmag.sub = super::Sub::Main,
+            KeyCode::Char('r') => return Some(Action::Zmag(ZAct::Load)),
             KeyCode::Tab | KeyCode::BackTab => h.pane = if h.pane == Pane::Pools { Pane::Drives } else { Pane::Pools },
             c if nav::moves(c) && h.pane == Pane::Pools => {
                 let at = nav::step(c, h.psel, tabs.len());
@@ -147,7 +152,7 @@ impl App {
             c if nav::moves(c) => {
                 h.dsel = nav::step(c, h.dsel, h.status.as_ref().map_or(0, |s| s.drives.len()));
             }
-            KeyCode::Char('b' | 'r' | 't' | 'm') if here.is_none() => {
+            KeyCode::Char('b' | 'n' | 't' | 'm') if here.is_none() => {
                 self.status = Some(Note::warn("not managed here: pool actions are for local zmags only".into()));
             }
             KeyCode::Char('b') => return self.zmag.sudo_step(Op::Scrub(here?)),
@@ -158,7 +163,7 @@ impl App {
                 };
                 return self.zmag.sudo_step(if c == 't' { Op::SelfTest(d) } else { Op::Smart(d) });
             }
-            KeyCode::Char('r') if h.drive().is_none() || h.usable().is_empty() => {
+            KeyCode::Char('n') if h.drive().is_none() || h.usable().is_empty() => {
                 let why = if h.drive().is_none() {
                     "select the drive to replace first".to_string()
                 } else {
@@ -167,7 +172,7 @@ impl App {
                 };
                 self.status = Some(Note::warn(why));
             }
-            KeyCode::Char('r') => {
+            KeyCode::Char('n') => {
                 let usable = h.usable();
                 h.pick = Some(if usable.len() == 1 { Pick::At(usable[0]) } else { Pick::Nothing });
             }
@@ -237,7 +242,7 @@ pub fn draw(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
             l.push(Line::styled(" Nothing chosen yet: check the serial, then ↑↓.", warn()));
         }
         l.push(Line::styled(" Red: SMART failing; skipped, never chosen.", dim()));
-        l.push(Line::styled(" ↑↓ choose · Enter replace (asks sudo password) · Esc cancel", dim()));
+        l.push(key_words(" ↑↓ choose · Enter replace (asks sudo password) · Esc cancel"));
         popup_frame(f, area, "Replace drive", l, 70);
     }
 }
@@ -352,7 +357,7 @@ fn smart_pane(f: &mut Frame, area: Rect, h: &Health) {
             format!("3 SMART · selected drive {drive}")
         }
         _ => {
-            l.push(Line::styled(" m reads SMART for the selected drive (sudo password).", dim()));
+            l.push(key_words(" m reads SMART for the selected drive (sudo password)."));
             format!("3 SMART · selected drive {}", h.drive().unwrap_or("-"))
         }
     };
@@ -436,7 +441,7 @@ mod tests {
             "{s}"
         );
         // r: nothing is chosen until ↑↓ (two drives of one model, told apart by serial).
-        press(&mut a, &[ch('r')]);
+        press(&mut a, &[ch('n')]);
         let s = screen(&a, 120, 36);
         for want in ["Replace sdg with:", "sdm     WD40EFAX         WD-A1", "WD-B2", "Nothing chosen yet"] {
             assert!(crate::tui::testing::row_has(&s, want), "{want}\n{s}");
@@ -480,7 +485,7 @@ mod tests {
         h.left_out = crate::zmag::drives::left_out(
             "NAME=\"sdr\" SIZE=\"4000787030016\" TYPE=\"disk\" FSTYPE=\"\" PTTYPE=\"gpt\" MOUNTPOINT=\"\" PKNAME=\"\"\n",
         );
-        press(&mut a, &[ch('r')]);
+        press(&mut a, &[ch('n')]);
         for (w, hh) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, hh);
             assert!(s.contains("WD-A1") && s.contains("SMART failing") && s.contains("▶ sdq"), "{w}x{hh}\n{s}");
@@ -494,7 +499,7 @@ mod tests {
         press(&mut a, &[key(KeyCode::Esc)]);
         let Sub::Health(h) = &mut a.zmag.sub else { panic!("health") };
         h.raw[1].failing = true;
-        press(&mut a, &[ch('r')]);
+        press(&mut a, &[ch('n')]);
         assert!(a.status.as_ref().unwrap().text.contains("no raw drive to replace it with (2 SMART failing"));
     }
 

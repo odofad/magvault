@@ -6,6 +6,8 @@ functions_over_60_lines 26
 files_over_800_lines 0
 state_literals 0
 kind_literals 0
+colours_outside_look 0
+marks_outside_look 0
 action_literals 0
 meta_key_literals 0
 positional_row_reads 0
@@ -15,14 +17,14 @@ ignored_results 0
 ignored_db_writes 0
 unwrap_calls 0
 cli_uses_tui 0
-read_errors_as_defaults 71
+read_errors_as_defaults 66
 errors_matched_by_text 6
 prints_in_core 3
 commands_outside_cmd 0
 unsafe_outside_sys_db 0
 extern_c_outside_sys_db 0
 global_statics 9
-dated_comments 72
+dated_comments 66
 modules_without_doc 1
 modules_without_unit_tests 0
 e2e_fixed_sleeps 11
@@ -32,4 +34,4 @@ list_moves_by_hand 26
 requests_outside_tracker 0
 requests_built_by_hand 0
 text_decisions 4
-bool_parameters 32
+bool_parameters 31

@@ -5,8 +5,8 @@
 
 use super::{Action, App, Ask, Sub, Tab, ZAct, ZData};
 use crate::tui::nav;
-use crate::tui::widgets::Note;
-use crate::tui::widgets::{cut, dim, pane, sel, warn};
+use crate::tui::widgets::{cut, dim, next_keys, pane, warn};
+use crate::tui::widgets::{sel, Note};
 use crate::util::human;
 use crate::zmag::helper::Op;
 use crate::zmag::store::{Placement, PlacementStatus};
@@ -52,15 +52,20 @@ pub const HELP: &[&str] = &[
     "  the snapshots taken since its copy, on each zmag that holds it.",
     "",
     "  h holds or releases the selected snapshot (hold tag magvault).",
-    "  d destroys it after you confirm (y); it frees about its used space.",
+    "  x destroys it after you confirm (y); it frees about its used space.",
     "  Held snapshots cannot be destroyed until released. Both ask for the sudo password.",
     "  Remote stations' zmags are status only here.",
     "",
-    "  Tab pane · Esc back to the zmag manager",
+    "  Tab pane · r read again · Esc back to the zmag manager",
 ];
 
-pub fn keys_line() -> &'static str {
-    " ↑↓ move · h hold/release · d destroy · m mag · z zmag · Tab pane · r refresh · F1 · Esc back to zmag manager"
+pub fn keys_line(s: &Snaps) -> String {
+    let now: &[&str] = match s.selected() {
+        Some(x) if x.held() => &["h release", "m mag snapshots", "z zmag snapshots"],
+        Some(_) => &["h hold", "x destroy (asks)", "m mag snapshots", "z zmag snapshots"],
+        None => &["m mag snapshots", "z zmag snapshots"],
+    };
+    next_keys(now, "Esc back")
 }
 
 impl Snaps {
@@ -80,7 +85,7 @@ impl Snaps {
     pub fn title(&self) -> String {
         match &self.scope {
             Scope::Zmag(z) => z.clone(),
-            Scope::Mag(_, name) => crate::util::cut_name(name, 24),
+            Scope::Mag(_, name) => crate::mag::shown::fitted(name, 24),
         }
     }
 }
@@ -165,7 +170,7 @@ impl App {
                 let op = if snap.held() { Op::Release(snap.name.clone()) } else { Op::Hold(snap.name.clone()) };
                 return self.zmag.sudo_step(op);
             }
-            KeyCode::Char('d') => {
+            KeyCode::Char('x') => {
                 let snap = s.selected()?.clone();
                 if snap.held() {
                     self.status = Some(Note::warn(format!("{} is held; release it first (h)", snap.name)));
@@ -206,7 +211,7 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Snaps, d: &ZData) {
     }
     l.push(Line::raw(""));
     l.push(Line::raw(" selected mag"));
-    l.push(Line::raw(format!(" {}", s.mag.as_ref().map_or("none".into(), |(_, n)| crate::util::cut_name(n, 16)))));
+    l.push(Line::raw(format!(" {}", s.mag.as_ref().map_or("none".into(), |(_, n)| crate::mag::shown::fitted(n, 25)))));
     l.push(Line::raw(""));
     l.push(Line::raw(" m mag snapshots"));
     l.push(Line::raw(" z zmag snapshots"));
@@ -218,16 +223,15 @@ fn list(f: &mut Frame, area: Rect, s: &Snaps) {
     let w = area.width.saturating_sub(2) as usize;
     let nw = w.saturating_sub(40).clamp(20, 44);
     let mut l =
-        vec![Line::raw(""), Line::styled(format!(" {:<nw$}{:<18}{:<10}hold", "  snapshot", "created", "used"), dim())];
+        vec![Line::raw(""), Line::styled(format!(" {:<nw$}{:<18}{:<10}HOLD", "  SNAPSHOT", "CREATED", "USED"), dim())];
     let room = (area.height as usize).saturating_sub(2 + 2 + 5);
     let start = (s.sel + 1).saturating_sub(room);
     for (i, x) in s.list.iter().enumerate().skip(start).take(room) {
-        let created = crate::time::iso_utc(x.created).replace('T', " ");
         l.push(Line::raw(format!(
             " {}{:<w2$}{:<18}{:<10}{}",
             sel(i == s.sel && s.pane == Pane::List),
             cut(&x.name, nw.saturating_sub(3)),
-            created.get(..16).unwrap_or(&created),
+            crate::time::when(x.created),
             human(x.used),
             if x.held() { "yes" } else { "no" },
             w2 = nw.saturating_sub(2)
@@ -239,7 +243,7 @@ fn list(f: &mut Frame, area: Rect, s: &Snaps) {
         _ => {}
     }
     l.push(Line::raw(""));
-    l.push(Line::raw(" h  hold / release      d  destroy (asks)"));
+    l.push(Line::raw(" h  hold / release      x  destroy (asks)"));
     let room = (area.height as usize).saturating_sub(2);
     l.truncate(room.saturating_sub(2));
     while l.len() + 2 < room {
@@ -279,14 +283,14 @@ mod tests {
                 "1 Scope",
                 "2 Snapshots · zmag-02",
                 "zmag-02@auto-20251122-0200",
-                "2025-11-22 02:00",
+                "22 Nov 2025 0",
                 "1.2 GB",
                 "remote",
                 "zmag-01   here",
                 "selected mag",
-                "Bamba_FX6_Mag01",
+                "Bamba · FX6 · Mag 01",
                 "Held snapshots cannot be destroyed until released.",
-                "Esc back to zmag manager",
+                "F1 all keys   Esc back",
             ] {
                 assert!(crate::tui::testing::row_has(&sc, want), "{w}x{h}: {want}\n{sc}");
             }
@@ -301,7 +305,7 @@ mod tests {
             Some(Action::Zmag(ZAct::Helper(Op::Hold("zmag-02@auto-20251122-0200".into()), Some(Pw("pw".into())))))
         );
         // d on the second: confirm (with the space it frees), then the password; n cancels.
-        press(&mut a, &[key(KeyCode::Down), ch('d')]);
+        press(&mut a, &[key(KeyCode::Down), ch('x')]);
         let sc = screen(&a, 150, 42);
         for want in [
             "Confirm destroy",
@@ -313,13 +317,13 @@ mod tests {
         }
         assert_eq!(one(&mut a, ch('n')), None);
         assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().text.ends_with("cancelled"));
-        press(&mut a, &[ch('d'), ch('y'), ch('x')]);
+        press(&mut a, &[ch('x'), ch('y'), ch('x')]);
         assert_eq!(
             one(&mut a, key(KeyCode::Enter)),
             Some(Action::Zmag(ZAct::Helper(Op::Destroy("zmag-02@auto-20251115-0200".into()), Some(Pw("x".into())))))
         );
         // A held snapshot is not destroyed; h releases it.
-        press(&mut a, &[key(KeyCode::Down), ch('d')]);
+        press(&mut a, &[key(KeyCode::Down), ch('x')]);
         assert!(a.zmag.ask.is_none() && a.status.as_ref().unwrap().text.contains("is held; release it first"));
         press(&mut a, &[ch('h')]);
         assert!(matches!(&a.zmag.ask, Some(Ask::Password { op: Op::Release(_), .. })));

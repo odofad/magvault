@@ -8,7 +8,7 @@ is not in the repository and was not audited. No code was changed; PLAN.md was n
 > **Update 2026-11-28 (must-fix batch):** §8 items 1–6 are implemented and PLAN.md
 > corrected for C1, C3, C4, C6, C7, C8 and C5 (server dashboard is `h`; Clean is `c`).
 > Also built: card summary (Block 2), System time, dump colours, staging bar (M2, M3, M4,
-> M5, M6, M8 `x` / `l`, M18). Item 7 (real `sudo -S` on rafiki) is still a human test.
+> M5, M6, M8 `x` / `l`, M18). Item 7 (real `sudo -S` on the field client) is still a human test.
 > See docs/phase1.md. The rest of this audit is left as written.
 
 ## 1. Verdict
@@ -50,7 +50,7 @@ asked for (no junk filter, camera identification); docs/phase0.md is now stale o
 | M11 | Client dashboard: "simple queue depth number when connected"; "open the full server dashboard over SSH". | Queue depth shown as "not reported yet"; server dashboard is a stub. | `src/tui/view.rs` dashboard; `src/gate.rs` (no queue verb) |
 | M12 | Logs retention: `log_retention_days` (default 30); "On startup and daily, files older than the retention period are deleted." | Setting is written by `init` but nothing reads it; no log is ever deleted. | `src/init.rs:55`; `src/log.rs` (no pruning) |
 | M13 | Threat model: "No keys, passwords, or full paths that leave the system in logs." | Logs contain full paths (source card path, staging, rsync destinations in DEBUG, helper mount paths). Client issue lines and client DEBUG lines carry them to the server log. No secrets are logged. | `src/ingest.rs` `log_failure`, `rsync_to`; `src/client.rs` `queue_issue`; `src/fieldset.rs:708` |
-| M14 | Security default: client keys served via `AuthorizedKeysCommand` from a Magvault-managed file, not a hand-edited `authorized_keys`. | Hand-written `authorized_keys` forced-command line (documented temporary). | docs/phase1.md "Setup on courage" |
+| M14 | Security default: client keys served via `AuthorizedKeysCommand` from a Magvault-managed file, not a hand-edited `authorized_keys`. | Hand-written `authorized_keys` forced-command line (documented temporary). | docs/phase1.md "Setup on the second server" |
 | M15 | Process: `magvaultd` daemon. | `magvault serve` started by hand; no service unit. Documented as "first piece of magvaultd". | `src/serve.rs` |
 | M16 | Ingest flow: automatic discovery "watch for newly mounted volumes". | Scans on demand (TUI refresh / `r`, CLI `cards`); no watching. | `src/discover.rs` `volumes` |
 | M17 | Ingest flow: recognise ARRI and Fujifilm layouts. | No ARRI layout; Fujifilm only as generic DCIM. | `src/discover.rs:202` `MEDIA_TREES`, `layout_of` |
@@ -174,7 +174,7 @@ docs/phase0-report.md is a historical record and can stay as it is.
 | Item | State |
 |---|---|
 | Card discovery (manual path, scan of `/media`, `/run/media`, `/mnt`, camera layouts, operator pick) | **Built.** No volume watching (M16). |
-| Field backup sets: Prepare (ext4, smaller first, slave refused / limited, blocked while pending), Clean (only when all synced, keeps the set) | **Built** (CLI + TUI popups). Real USB tested on rafiki (TESTSET1). |
+| Field backup sets: Prepare (ext4, smaller first, slave refused / limited, blocked while pending), Clean (only when all synced, keeps the set) | **Built** (CLI + TUI popups). Real USB tested on the field client (TESTSET1). |
 | Prepare refusals (ZFS / LVM / RAID / LUKS message; `TRAN=usb` accepted; camera cards never targets) | **Built.** |
 | Copy options: staging, set as staging, direct, mirror; no-backup warning | **Built.** Mirror only at ingest, one set (M9). |
 | Reconnect-and-sync, verify against stored SHA-256, synced only after server confirms | **Built.** |
@@ -229,7 +229,7 @@ docs/phase0-report.md is a historical record and can stay as it is.
 2. **Profile mismatch after a full upload (M10).** The server checks camera values
    against *its* profiles only after the whole upload has arrived (`src/serve.rs:352`).
    It deletes the spool on refusal. The local copy stays pending, so nothing is lost. But
-   every retry repeats the full transfer until the profiles agree. rafiki's client config
+   every retry repeats the full transfer until the profiles agree. The field client's client config
    still has only `sony-a7siii`, because `init` copies profiles only into an empty folder.
 
 **Mislabelled camera**
@@ -296,7 +296,7 @@ docs/phase0-report.md is a historical record and can stay as it is.
    (expected `ILCE-7SM3`; confirm from a real card) alongside or instead of `A7S III`.
    Check the other shipped profiles the same way.
 3. **Camera profiles on clients.**
-   - Copy the current `share/cameras/*.cam` set to rafiki's client config.
+   - Copy the current `share/cameras/*.cam` set to the field client's client config.
    - Before copying a card, check that the chosen profile exists on the server (or fetch
      the server's list through the gate), so a mismatch is caught before the upload, not
      after it.
@@ -313,7 +313,7 @@ docs/phase0-report.md is a historical record and can stay as it is.
    - the warning;
    - the mismatch logged to the project log and the mag. Define "project log" first:
      PLAN logs are daily files, not per project.
-7. **Run the TUI sudo path for real** on rafiki: wrong password, Esc, and a real Clean of a
+7. **Run the TUI sudo path for real** on the field client: wrong password, Esc, and a real Clean of a
    test mag on TESTSET1. Then remove "untested" from docs/phase1.md.
 
 ## 9. Nice-to-fix

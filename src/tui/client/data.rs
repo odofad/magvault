@@ -10,8 +10,7 @@ use crate::discover::{self, Card};
 use crate::fieldset::{self, Candidate, FieldSet};
 use crate::probe;
 use crate::profiles::{self, CameraProfile};
-use crate::time::DisplayStyle;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// PLAN.md "Client ↔ server status": ready only when the committer answers.
@@ -33,7 +32,7 @@ impl ServerState {
     pub fn plain(&self) -> &'static str {
         match self {
             ServerState::Ready(_) => "server ready",
-            ServerState::CommitterDown(..) => crate::client::COMMITTER_DOWN,
+            ServerState::CommitterDown(..) => "server not taking mags",
             ServerState::Offline(..) => "server offline",
             ServerState::NotConfigured => "no server configured",
             ServerState::Connecting => "connecting…",
@@ -66,12 +65,12 @@ pub struct Snapshot {
     pub staging_synced: Vec<String>,
     /// Bytes used by staging and free on its filesystem.
     pub staging_usage: (u64, u64),
-    /// `staging_autoclean` (PLAN.md "Client staging cache").
-    pub autoclean: bool,
     pub cards: Vec<Card>,
     /// Dump status per card (same order as `cards`).
     pub dump: Vec<DumpStatus>,
     pub sets: Vec<FieldSet>,
+    /// Free bytes of each whole field set (label → the fuller drive's); none: not read.
+    pub set_free: BTreeMap<String, u64>,
     pub drives: Vec<DriveRow>,
     /// Open projects (real, temp on the server, local temps), each with its lock state.
     pub projects: Vec<crate::client::temps::Known>,
@@ -85,10 +84,24 @@ pub struct Snapshot {
     /// The locations and people this client has (synced copies, D37, D39), with why a list
     /// may be short (never synced, or synced when).
     pub lists: crate::ingest::PickLists,
-    /// The newest entries of the newest daily log, newest first.
+    /// When the oldest of the projects, places and people was read from the server; none: one
+    /// of them never was.
+    pub lists_at: Option<i64>,
+    /// The server's clock against this computer's, in seconds; none: not compared.
+    pub clock_off: Option<i64>,
+    /// A card was dumped on this computer before.
+    pub dumped_here: bool,
+    /// The most bytes this computer dumped of one shoot day; 0: not known.
+    pub busiest_day: u64,
+    /// Why the catalogue's copy, which is here, cannot be read: `busiest_day` and `to_log` are
+    /// then not known.
+    pub catalogue_unread: Option<String>,
+    /// Mags of the catalogue's copy that are not signed off as logged.
+    pub to_log: usize,
+    /// The newest entries of the newest daily log, newest first (shown with the details).
     pub activity: Vec<LogEntry>,
-    /// How dates and times are shown (magvault.conf).
-    pub display: DisplayStyle,
+    /// What happened to the mags lately, newest first.
+    pub lately: Vec<super::lately::Event>,
 }
 
 impl Snapshot {
@@ -99,10 +112,10 @@ impl Snapshot {
             staging_pending: Vec::new(),
             staging_synced: Vec::new(),
             staging_usage: (0, 0),
-            autoclean: true,
             cards: Vec::new(),
             dump: Vec::new(),
             sets: Vec::new(),
+            set_free: BTreeMap::new(),
             drives: Vec::new(),
             projects: Vec::new(),
             requirements: BTreeMap::new(),
@@ -110,8 +123,14 @@ impl Snapshot {
             producer: None,
             cameras: Vec::new(),
             lists: crate::ingest::PickLists::default(),
+            lists_at: None,
+            clock_off: None,
+            dumped_here: false,
+            busiest_day: 0,
+            catalogue_unread: None,
+            to_log: 0,
             activity: Vec::new(),
-            display: DisplayStyle::default(),
+            lately: Vec::new(),
         }
     }
     /// The server can commit now.
@@ -139,6 +158,8 @@ pub struct Preview {
     pub ffprobe: bool,
     /// What the card holds (D40): `video`, `photo` or `mixed`.
     pub kind: String,
+    /// Its format, gamma and gamut, as far as it says.
+    pub says: crate::ingest::picture::CardSays,
     /// Whether this card was dumped here, from its files and its volume: a typed path is
     /// checked as a detected card is ([`with_dump`]).
     pub dump: Option<DumpStatus>,
@@ -146,16 +167,63 @@ pub struct Preview {
     pub fingerprint: String,
 }
 
+/// Ask the server how it is, and what time it has.
+fn ask(t: Option<&Transport>) -> (ServerState, Option<i64>) {
+    use crate::client::ServerStatus;
+    let Some(t) = t else { return (ServerState::NotConfigured, None) };
+    match t.hello() {
+        Ok(h) => match h.status {
+            ServerStatus::Ready => (ServerState::Ready(t.describe()), h.clock_off),
+            ServerStatus::CommitterDown(why) => (ServerState::CommitterDown(t.describe(), why), h.clock_off),
+        },
+        Err(e) => (ServerState::Offline(t.describe(), e.msg().lines().next().unwrap_or("").to_string()), None),
+    }
+}
+
+/// What the catalogue's copy tells the dashboard; empty while this computer has no copy.
+#[derive(Default)]
+struct Past {
+    /// The most this computer dumped of one shoot day.
+    busiest_day: u64,
+    /// Mags that wait to be logged.
+    to_log: usize,
+    /// A mag's id and its name.
+    names: BTreeMap<String, String>,
+}
+
+fn from_catalogue(copy: &Path, ledger: &[staging::Dump], cameras: &[CameraProfile]) -> crate::error::Result<Past> {
+    if !copy.exists() {
+        return Ok(Past::default());
+    }
+    let db = crate::catalogue::copy::open(copy)?;
+    let mine: BTreeSet<&str> = ledger.iter().map(|d| d.folder.as_str()).collect();
+    let mut days: BTreeMap<String, u64> = BTreeMap::new();
+    for m in crate::catalogue::copy::sizes(&db)?.into_iter().filter(|m| mine.contains(m.folder.as_str())) {
+        *days.entry(m.day).or_default() += m.bytes;
+    }
+    let names = crate::mag::names::Names::load(&db, cameras)?;
+    Ok(Past {
+        busiest_day: days.into_values().max().unwrap_or(0),
+        to_log: crate::catalogue::copy::to_log(&db)?,
+        names: names.rows().filter(|(.., first)| *first).map(|(mag, _, n, _)| (mag.into(), n.into())).collect(),
+    })
+}
+
+/// The dashboard's "Lately"; a list that cannot be read shows nothing and is a line in the log.
+fn lately(cc: &ClientConfig, names: &BTreeMap<String, String>) -> Vec<super::lately::Event> {
+    match client::lately::read(cc) {
+        Ok(entries) => super::lately::events(&entries, names, 12),
+        Err(e) => {
+            let why = format!("the dashboard's list was not read: {}", e.msg());
+            crate::log::Log::new(&cc.logs).warn_daily("system", &why);
+            Vec::new()
+        }
+    }
+}
+
 pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
     let t = Transport::new(cc);
-    let server = match &t {
-        None => ServerState::NotConfigured,
-        Some(t) => match t.ping() {
-            Ok(crate::client::ServerStatus::Ready) => ServerState::Ready(t.describe()),
-            Ok(crate::client::ServerStatus::CommitterDown(why)) => ServerState::CommitterDown(t.describe(), why),
-            Err(e) => ServerState::Offline(t.describe(), e.msg().lines().next().unwrap_or("").to_string()),
-        },
-    };
+    let (server, clock_off) = ask(t.as_ref());
     let online = matches!(server, ServerState::Ready(_) | ServerState::CommitterDown(..));
     let t_online = if online { t.as_ref() } else { None };
     let projects = client::projects(cc, t_online);
@@ -166,9 +234,14 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
     let all_drives = fieldset::drives(scan_roots);
     let sets = fieldset::sets(&all_drives);
     let ledger = staging::dumps(cc);
+    let past = from_catalogue(&client::state::CATALOGUE.at(cc), &ledger, &cameras);
+    let (past, catalogue_unread) = match past {
+        Ok(known) => (known, None),
+        Err(e) => (Past::default(), Some(e.into_msg())),
+    };
     let dump = cards
         .iter()
-        .map(|c| staging::card_status(&ledger, c.fingerprint.as_deref(), c.identity.as_deref(), &cc.staging, &sets))
+        .map(|c| staging::card_status(&ledger, c.fingerprint.as_deref(), c.identity.as_deref(), &sets))
         .collect();
     let drives = if scan_roots.is_empty() {
         fieldset::candidates()
@@ -186,9 +259,9 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
         staging_pending: staging::pending(&cc.staging),
         staging_synced: staging::synced(&cc.staging).into_iter().collect(),
         staging_usage: staging::usage(&cc.staging),
-        autoclean: cc.staging_autoclean,
         cards,
         dump,
+        set_free: set_free(&sets),
         sets,
         drives,
         projects,
@@ -196,10 +269,25 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
         temp_notes: crate::client::temps::load(cc).into_iter().map(|t| (t.id, t.notes)).collect(),
         producer: client::producer_role(cc, t_online),
         cameras,
+        lists_at: lists.synced.zip(client::projects_read_at(cc)).map(|(l, p)| l.min(p)),
         lists,
+        clock_off,
+        dumped_here: !ledger.is_empty(),
+        busiest_day: past.busiest_day,
+        catalogue_unread,
+        to_log: past.to_log,
         activity: recent_log(&cc.logs, 12),
-        display: cc.display,
+        lately: lately(cc, &past.names),
     }
+}
+
+/// Room for a mag is needed on both drives of a set.
+fn set_free(sets: &[FieldSet]) -> BTreeMap<String, u64> {
+    let room = |s: &FieldSet| {
+        let (m, sl) = s.roots().ok()?;
+        Some(crate::util::free_bytes(m).ok()?.min(crate::util::free_bytes(sl).ok()?))
+    };
+    sets.iter().filter_map(|s| Some((s.label.clone(), room(s)?))).collect()
 }
 
 /// One entry of a daily log: its line, and the indented context lines written under it.
@@ -210,7 +298,7 @@ pub struct LogEntry {
 }
 
 /// A daily log file's name: `YYYY-MM-DD.log` (what `log::Log` writes). Any other `*.log` in
-/// the folder is not Magvault's (Wave 2 item H: such a file was shown as "Recent activity").
+/// the folder is not Magvault's (Wave 2 item H: such a file was shown as activity).
 pub fn is_daily_log(name: &str) -> bool {
     let b = name.as_bytes();
     b.len() == 14
@@ -290,7 +378,7 @@ pub fn with_dump(mut p: Preview, path: &Path, cc: &ClientConfig, roots: &[PathBu
     let ledger = staging::dumps(cc);
     let sets = fieldset::sets(&fieldset::drives(roots));
     let identity = discover::identity_of_path(path, roots);
-    p.dump = Some(staging::card_status(&ledger, Some(&p.fingerprint), Some(&identity), &cc.staging, &sets));
+    p.dump = Some(staging::card_status(&ledger, Some(&p.fingerprint), Some(&identity), &sets));
     p
 }
 
@@ -315,6 +403,7 @@ pub fn preview(path: &Path, cameras: &[CameraProfile]) -> Result<Preview, String
         mixed,
         ffprobe,
         kind: crate::ingest::card_facts(&p).kind,
+        says: crate::ingest::picture::read(&p),
         dump: None,
         fingerprint: crate::probe::card_fingerprint(&p.files),
     })
@@ -325,6 +414,15 @@ mod tests {
     use super::*;
     use crate::tui::client::app::App;
     use crate::tui::client::tests::{screen, snapshot};
+
+    #[test]
+    fn a_catalogue_that_is_here_and_cannot_be_read_is_a_failure_and_none_is_not() {
+        let root = crate::testkit::scratch("catalogue-unread");
+        let copy = root.join("catalogue-1.sqlite");
+        assert!(from_catalogue(&copy, &[], &[]).unwrap().names.is_empty(), "no copy yet");
+        std::fs::write(&copy, "not a database").unwrap();
+        assert!(from_catalogue(&copy, &[], &[]).is_err());
+    }
 
     #[test]
     fn a_volume_offered_as_a_card_is_not_offered_as_a_drive() {
@@ -396,13 +494,15 @@ mod tests {
         assert_eq!(entries[1].context, vec!["rsync: connection unexpectedly closed".to_string()]);
         assert!(is_daily_log("2026-12-03.log") && !is_daily_log("check.log"));
         assert!(!is_daily_log("2026-12-03.log.1") && !is_daily_log("2026-1-03.log"));
-        // On screen: the context line sits right under its entry, indented, never on its own.
+        // With the details on: the context line sits right under its entry, never on its own.
         let mut s = snapshot();
         s.activity = entries;
-        let app = App::new(s, Vec::new());
+        let mut app = App::new(s, Vec::new());
+        assert!(!screen(&app, 150, 42, "activity").contains("nothing committed"), "the log is not Lately");
+        app.show_tech = true;
         let sc = screen(&app, 150, 42, "activity-context");
         let rows: Vec<&str> = sc.lines().collect();
-        let at = rows.iter().position(|r| r.contains("10:05  ✖ Ingest of CARD failed; nothing committed")).expect(&sc);
+        let at = rows.iter().position(|r| r.contains("Ingest of /media/op/CARD failed; nothing committed")).expect(&sc);
         assert!(rows[at + 1].contains("          rsync: connection unexpectedly closed"), "{sc}");
         for raw in ["Sony-PXW-FS7.img: OK", "Filesystem 1K-blocks", "older day"] {
             assert!(!sc.contains(raw), "{raw} shown\n{sc}");

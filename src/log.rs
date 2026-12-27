@@ -131,6 +131,17 @@ impl Log {
     pub fn warn(&self, module: &str, msg: &str) {
         self.write(Level::Warn, module, msg, &[]);
     }
+    /// A WARN that every command would say again: once in a day's log. A log that cannot be
+    /// read gets the line, as a doubled line is better than a missing one.
+    pub fn warn_daily(&self, module: &str, msg: &str) {
+        let said = format!("  {:<5}  {module:<8}  {}", Level::Warn.as_str(), crate::util::esc(msg));
+        let today = self.dir.join(format!("{}.log", time::utc_date(time::now_secs())));
+        let there = std::fs::read(today)
+            .is_ok_and(|log| String::from_utf8_lossy(&log).lines().any(|l| l.ends_with(said.as_str())));
+        if !there {
+            self.warn(module, msg);
+        }
+    }
     pub fn error(&self, module: &str, msg: &str, context: &[String]) {
         self.write(Level::Error, module, msg, context);
     }
@@ -186,6 +197,17 @@ mod tests {
         assert_eq!(&lines[2..], ["  upload failed", "  rsync: reset"]);
         assert!(dir.join(format!("{}.log", time::utc_date(time::now_secs()))).is_file(), "one file per UTC day");
         let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+    }
+
+    #[test]
+    fn a_line_every_command_would_say_is_once_in_a_days_log() {
+        let dir = testkit::scratch("log-daily").join("logs");
+        let log = Log::new(&dir);
+        for _ in 0..3 {
+            log.warn_daily("config", "magvault.conf: a key is not used any more");
+        }
+        log.warn_daily("config", "magvault.conf: another key");
+        assert_eq!(testkit::log_text(&dir).lines().count(), 2);
     }
 
     #[test]

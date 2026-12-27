@@ -368,7 +368,7 @@ pub fn prepare_allowed(existing: Option<&BackupFile>) -> Result<()> {
         let p = b.pending();
         if p > 0 {
             crate::bail!(
-                "{} ({}) holds {p} mag(s) pending server sync; Prepare is blocked until every mag is synced (run `magvault sync`)",
+                "{} ({}) holds {p} mag(s) pending server sync; Prepare waits until every mag is on the server (they are sent by themselves)",
                 b.label,
                 b.role.as_str()
             );
@@ -382,7 +382,7 @@ pub fn prepare_allowed_set(set: &FieldSet) -> Result<()> {
     let p = set.pending().len();
     if p > 0 {
         crate::bail!(
-            "{} holds {p} mag(s) pending server sync; Prepare is blocked until every mag is synced (run `magvault sync`)",
+            "{} holds {p} mag(s) pending server sync; Prepare waits until every mag is on the server (they are sent by themselves)",
             set.label
         );
     }
@@ -456,7 +456,7 @@ mod tests {
         assert!(prepare_allowed(None).is_ok());
         assert!(prepare_allowed(Some(&bf(Role::Master, &[(F1, MagState::Synced)]))).is_ok());
         let e = prepare_allowed(Some(&bf(Role::Slave, &[(F1, MagState::Pending)]))).unwrap_err();
-        assert!(e.msg().contains("Prepare is blocked"));
+        assert!(e.msg().contains("Prepare waits until"));
     }
 
     fn drive(name: &str, b: BackupFile) -> Drive {

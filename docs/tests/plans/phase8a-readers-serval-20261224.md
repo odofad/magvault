@@ -1,12 +1,12 @@
-# Test plan: programs with read access on serval (D36, step 3)
+# Test plan: programs with read access on the test server (D36, step 3)
 
 Another program on the server may read the mags, the proxies, the exports and the catalogue,
 and can change nothing. Settings has a popup for it, the command line has `magvault readers`,
 and the root helper sets the rights. The fixes of the last test (sealing, Settings' key lines)
 are checked too.
 
-- **Server:** serval (`ssh serval`). **Client:** claude_vm. Read `/home/ubuntu/MAGVAULT_SERVAL_BRIEF.md` on claude_vm first.
-- **Tester:** a Claude bot on claude_vm that runs and checks every step itself.
+- **Server:** The test server (`ssh <test-server>`). **Client:** The test client. Read `the test server's brief` on the test client first.
+- **Tester:** a Claude bot on the test client that runs and checks every step itself.
 - **Commit under test:** the head of `main` (record it; it must include `45063c4`). **Before:** `a8159dc`.
 - **Report:** `docs/tests/phase8a-readers-serval-<commit>-<YYYYMMDD>.md`, captures in `docs/tests/assets/<same name>/` (testing guidelines §10, §11), committed to its own branch, `claude/phase8a-readers-serval-<commit>-<YYYYMMDD>`, not to `main`.
 - **Rules:** every rule in `docs/testing-guidelines.md` §9–§11. No commits to `main` while the test is open.
@@ -49,12 +49,12 @@ its parents, and report.
 5. For every file below `mags/`: inode, size, mtime, owner, mode, sorted into one file (`find … -printf`). dmesg's SATA and amdgpu lines.
 
 ### A01 The two accounts
-As `serval`: `sudo useradd --system --no-create-home --shell /usr/sbin/nologin mvtestreader`, and the same for `mvtestlib`. Record both `id`s. Below, "as mvtestreader" is `sudo -u mvtestreader …`, run by `serval`.
+As the test server: `sudo useradd --system --no-create-home --shell /usr/sbin/nologin mvtestreader`, and the same for `mvtestlib`. Record both `id`s. Below, "as mvtestreader" is `sudo -u mvtestreader …`, run by the test server.
 
 ### A02 Build and install; the last test's fixes
-1. Build; install `magvault` and `magvault-helper` on serval and `magvault` on claude_vm, the same build on both. Restart serve. Record the sha256s. No ERROR and no new WARN in the log.
+1. Build; install `magvault` and `magvault-helper` on the test server and `magvault` on the test client, the same build on both. Restart serve. Record the sha256s. No ERROR and no new WARN in the log.
 2. `magvault readers`: no program has read access. The Settings popup says the same (`a`, then Esc).
-3. Settings on serval (120x36, 150x42) and on claude_vm: Enter on a path and type: both key lines say what Enter and Esc do then. Esc. A long path of the selected line is whole on the row below. Save nothing.
+3. Settings on the test server (120x36, 150x42) and on the test client: Enter on a path and type: both key lines say what Enter and Esc do then. Esc. A long path of the selected line is whole on the row below. Save nothing.
 4. The Library's `z` says it sends the project.
 5. As `mvtestreader`: listing a mag folder and reading `event_folder/readers/share.txt` are `Permission denied`. Record what the database, the logs and the config answer.
 
@@ -64,7 +64,7 @@ As `serval`: `sudo useradd --system --no-create-home --shell /usr/sbin/nologin m
 3. The popup lists `mvtestreader`, `archive and catalogue`, and no amber line. `magvault readers` says the same.
 4. A00.3 again. New: the entry `group:magvault-readers`: `r-x` on `mags`, `proxies` and `bins` with a default entry; `---` on `mags/.incoming`, `db`, `logs` and the config folder. `event_folder/readers` has the group `magvault-readers`, `event_folder/library` the group `magvault-library`. Every other entry, owner and mode is as before, those of `magvault-bins`, `magvaultclient`, `magvault-producer` and `llmtest` too. **Compare effective rights, the mask counted,** not the entries alone.
 5. A00.5 again: the same inodes, sizes, times and owners. Record any mode that shows differently (a new mask shows as the group's mode) with one example.
-6. serve still works: `magvault status`, `magvault reconcile --all` with the known findings only. claude_vm: `magvault status`, `magvault projects`, `magvault mags show <one>`. As `magvault-producer`: `magvault projects --all`.
+6. serve still works: `magvault status`, `magvault reconcile --all` with the known findings only. The test client: `magvault status`, `magvault projects`, `magvault mags show <one>`. As `magvault-producer`: `magvault projects --all`.
 
 ### A04 Refusals
 1. The one wrong password on purpose, in the popup (`s`): refused, nothing run.
@@ -73,7 +73,7 @@ As `serval`: `sudo useradd --system --no-create-home --shell /usr/sbin/nologin m
 4. `magvault readers add mvtestreader </dev/null`: refused, nothing run.
 
 ### A05 What the program can and cannot do
-As `mvtestreader`. Take one mag uploaded from claude_vm, one from before Phase 8a, and one ingested on serval if there is one.
+As `mvtestreader`. Take one mag uploaded from the test client, one from before Phase 8a, and one ingested on the test server if there is one.
 1. **Reads:** list each mag; copy one media file of each to `/tmp/mvtest-<n>` and compare its SHA-256 with `files.sha256` in the catalogue; read `magcard.txt`; one 320p proxy; one file of an export; `readers/share.txt` and each path it names; the catalogue through `python3` with `mode=ro&immutable=1`. Then delete `/tmp/mvtest-*`.
 2. **Count:** every file of every mag in the catalogue is readable (`find <mag> -type f ! -readable` is empty but for `.magvault`). Every proxy with `done`, and every file in the bins too.
 3. **Closed:** `mags/.incoming` and what is below, by full path too; `db/` and the database file by full path; `logs/`; the config folder and `path.conf` by full path; `event_folder/inbox/admin`, `answers/admin`, a client's inbox; `event_folder/library/`; `.magvault/` in a mag that has one: all `Permission denied`.
@@ -81,14 +81,14 @@ As `mvtestreader`. Take one mag uploaded from claude_vm, one from before Phase 8
 5. `llmtest` and `magvaultclient` still cannot list a mag folder.
 
 ### A06 New mags, exports, pulls
-1. Ingest a small card on claude_vm (`--force` if needed) and sync. After the commit, with no step in between, `mvtestreader` reads every file of the new mag. No `readers` WARN. While it uploads, the upload folder is `Permission denied`.
+1. Ingest a small card on the test client (`--force` if needed) and sync. After the commit, with no step in between, `mvtestreader` reads every file of the new mag. No `readers` WARN. While it uploads, the upload folder is `Permission denied`.
 2. When its proxies are done, `mvtestreader` reads them.
 3. Export that mag from the Library to a new export `P8a-Readers`: when it is `done`, `mvtestreader` reads it, and the group `magvault-bins` has the same rights there as in older exports (`getfacl`).
 4. If a cold mag has its copy on zmag-02, ask for its pull: readable when it is back. Else SKIPPED; do not clear a mag for it.
 5. Restart serve: no `readers` WARN; A05.1 once more on one mag.
 
 ### A07 A program with the names, mending, changing
-1. **Mending:** as `serval`, take the entry away from the bins folder alone, not from what is in it: `sudo setfacl -x g:magvault-readers -x d:g:magvault-readers <bins>`. `magvault readers` and the popup have the amber line about `bins`. `s` with the password: gone, and `getfacl` of the bins folder is as in A03.4. If `setfacl` is not there: SKIPPED.
+1. **Mending:** as the test server, take the entry away from the bins folder alone, not from what is in it: `sudo setfacl -x g:magvault-readers -x d:g:magvault-readers <bins>`. `magvault readers` and the popup have the amber line about `bins`. `s` with the password: gone, and `getfacl` of the bins folder is as in A03.4. If `setfacl` is not there: SKIPPED.
 2. `magvault readers add mvtestlib --people` at the hidden prompt: listed with the names of people. As `mvtestlib`: `event_folder/library/` and both catalogues are readable, and `people` has rows. It was quicker than A03.2: record the time and the entries set (0 or nearly).
 3. The popup, `mvtestlib`, `p`, the password: only the general catalogue is left. As a new process `library/` is `Permission denied`.
 4. `p` again: the names are back.
@@ -99,6 +99,6 @@ Every state of the popup at 120x36 and 150x42: empty, two programs, the account,
 ### A09 Taking away, end state
 1. The popup, `mvtestlib`, `x`, `n`: kept. `x`, `y`, the password: gone. `magvault readers remove mvtestreader --yes` with the password at the prompt: gone. A second remove is refused.
 2. As each, in a new process: a mag folder, both catalogues: `Permission denied`.
-3. `sudo userdel mvtestreader`, `sudo userdel mvtestlib` (as `serval`). The two groups stay, empty.
+3. `sudo userdel mvtestreader`, `sudo userdel mvtestlib` (as the test server). The two groups stay, empty.
 4. The state as in A00.2 and A00.3. The entries stay: that is meant. zmag-02 ONLINE. dmesg: nothing new. No ERROR in the log. The failed sudo logins of `magvault` are the one of A04.1 and no more.
 5. Write the report (§10): status line, rules kept, a PASS / FAIL / SKIPPED table per step, evidence, the screen review (§11), numbered findings with a suggested fix, sha256s, the backup location. Search the report and every capture for the password as the sudo plan says, for secrets and for `PRIVATE KEY`, and say so. Leave the names of people out of the report.

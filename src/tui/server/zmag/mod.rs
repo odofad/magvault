@@ -4,7 +4,7 @@
 //! backup, the copy running, the queue, the cold-pull requests). From there: snapshots
 //! (`s`), pool health (`p`) and a new zmag from 2 to 12 raw drives (`n`).
 //!
-//! Copies and auto-backup are requests to serve (`zmag-copy`, `zmag-auto`). What needs root
+//! Copies are requests to serve (`zmag-copy`). What needs root
 //! (create, scrub, replace, SMART, snapshot hold / release / destroy) runs the root helper
 //! through sudo with the password asked here, every time; each is logged under `zmag`.
 //!
@@ -19,7 +19,6 @@ use crate::tui::input::{typed_key, TextInput, Typed};
 use crate::tui::nav;
 use crate::tui::widgets::Note;
 use crate::zmag::helper::Op;
-use crate::zmag::Auto;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::text::Line;
 
@@ -48,7 +47,7 @@ pub enum Sub {
     Snaps(snaps::Snaps),
     Health(Box<health::Health>),
     Create(create::Create),
-    /// Cold mags still on the server (hot & cold): un-evict or clear.
+    /// Cold mags still on the server (warm & cold): un-evict or clear.
     Bin(bin::Bin),
     /// The mags asked back from a zmag.
     Pulls(pulls::Pulls),
@@ -325,11 +324,6 @@ impl App {
                 z.msel = 0;
             }
             KeyCode::Char('c') => return self.copy_request(),
-            KeyCode::Char('a') => {
-                let to = if z.data.auto == Auto::On { Auto::Off } else { Auto::On };
-                let r = Request::zmag_auto(to).ok()?;
-                return self.zmag_submit(r);
-            }
             KeyCode::Char('e') => return self.evict_request(),
             KeyCode::Char('v') => return self.check_one(),
             KeyCode::Char('V') => return self.check_all_or_stop(),
@@ -494,7 +488,7 @@ pub fn perform(cfg: &Config, app: &mut App, act: ZAct) {
 }
 
 /// serve's "queued" answer to the copy sent from here ([`Zmags::watch`]) gives way to that
-/// copy's result once it has finished (serval close-out a6e31e8, finding 11). The copy is the
+/// copy's result once it has finished. The copy is the
 /// newest job of that mag to that zmag: serve made it before it answered, so it is listed by
 /// now. Other copies, an auto-backup's for one, do not hold the line back or take its place
 ///. A refusal, or a line a key has cleared, ends the watch. Every reload of the screen
@@ -607,14 +601,28 @@ mod tests {
     }
 
     #[test]
-    fn zmags_projects_copies_and_auto_backup_from_the_keys() {
+    fn the_zmag_screens_keys_are_in_the_table_of_letters() {
+        let line = |open: &[char]| {
+            let mut a = zmag_app();
+            press(&mut a, &open.iter().map(|c| ch(*c)).collect::<Vec<_>>());
+            let shot = screen(&a, 120, 36);
+            shot.lines().rev().find(|l| l.contains("F1 all keys")).unwrap().replace("   ", " · ")
+        };
+        for line in [&[][..], &['s'], &['b'], &['u'], &['p'], &['n']].map(line) {
+            assert_eq!(crate::tui::testing::unlisted_letters(&line), Vec::<String>::new(), "{line}");
+            assert!((2..=6).contains(&line.trim_matches([' ', '·']).split(" · ").count()), "{line}");
+        }
+    }
+
+    #[test]
+    fn zmags_projects_and_copies_from_the_keys() {
         let mut a = zmag_app();
         // → to zmag-02 (backup): its mags, the remote zmag-03 status only.
         press(&mut a, &[key(KeyCode::Right)]);
         assert_eq!(a.zmag.zmag().unwrap().id, "zmag-02");
         press(&mut a, &[key(KeyCode::Right)]);
         let s = screen(&a, 150, 42);
-        assert!(s.contains("zmag-03  backup · remote station elever-2 · status only"), "{s}");
+        assert!(s.contains("zmag-03  backup · remote station station-2 · status only"), "{s}");
         // c on the remote zmag: refused here.
         assert_eq!(one(&mut a, ch('c')), None);
         assert!(a.status.as_ref().unwrap().text.contains("remote station's zmag: status only"));
@@ -635,16 +643,13 @@ mod tests {
         assert!(a.zmag.mag().unwrap().folder.starts_with("20250410_11ab90"));
         let watch = Some(CopyWatch { mag_id: r[0].zmag().unwrap().mag.clone(), zmag_id: "zmag-01".into() });
         assert_eq!(a.zmag.watch, watch, "the line follows this copy");
-        // a: auto-backup is on, so off is asked.
-        let Some(Action::Submit(r)) = one(&mut a, ch('a')) else { panic!("an auto-backup request") };
-        assert_eq!((r[0].action, r[0].zmag().unwrap().auto), (RequestAction::ZmagAuto, Some(Auto::Off)));
         // A request still waiting: nothing more is sent now; it is kept and goes after.
         a.requests.sent(r, None);
-        assert_eq!(one(&mut a, ch('a')), None);
+        assert_eq!(one(&mut a, ch('c')), None);
         assert_eq!(one(&mut a, ch('c')), None);
         assert_eq!(
             a.requests.kept().iter().map(|r| r.action).collect::<Vec<_>>(),
-            [RequestAction::ZmagAuto, RequestAction::ZmagCopy]
+            [RequestAction::ZmagCopy, RequestAction::ZmagCopy]
         );
         assert!(a.status.as_ref().unwrap().text.contains("kept: sent when serve has answered (2 kept)"));
         (a.requests, a.status) = (Default::default(), None);
@@ -664,7 +669,7 @@ mod tests {
         for (w, h) in [(150, 42), (120, 36)] {
             let sc = screen(&n, w, h);
             assert!(
-                sc.contains("║  used") || sc.contains("it is not used  "),
+                sc.contains("│  used") || sc.contains("it is not used  "),
                 "whole, inside the margin: {w}x{h}\n{sc}"
             );
         }
@@ -727,14 +732,9 @@ mod tests {
         assert_eq!((d.tabs.len(), d.tabs[0].id.as_str()), (1, "zmag-07"), "known to the database, not plugged in");
         let sc = screen(&a, 120, 36);
         assert!(sc.contains("zmag-07  backup · not plugged in"), "{sc}");
-        assert!(sc.contains("queued  ACME_Campaign_20…Mag01 → zmag-07 (waits until it is mounted)"), "{sc}");
-        // Filtered on its project, a mag reads inside it: day, camera, number.
-        a.zmag.project = 1;
-        let name = a.zmag.data.names.values().next().unwrap().clone();
-        let inside = crate::util::name_in_project(&name);
-        assert!(inside.ends_with(" Mag01") && !inside.contains("ACME"), "{inside}");
-        assert!(screen(&a, 120, 36).contains(&inside), "{name}");
-        a.zmag.project = 0;
+        assert!(sc.contains("queued  ACME Campaign 2025 · Mag 01 → zmag-07 (waits until it is mounted)"), "{sc}");
+        let row = "1 Dec 2026  ACME Cam… FS5     01";
+        assert!(sc.contains(row) && sc.contains("DAY         PROJECT   CAM    MAG"), "{sc}");
         // The helper is not installed here: it did not run; said on screen and in the log.
         perform(&s.cfg, &mut a, ZAct::Helper(Op::Scrub("zmag-07".into()), Some(Pw("pw".into()))));
         assert!(matches!(&a.popup, Some(Popup::Failed(t, _)) if t == "Scrub zmag-07 did not run"), "{:?}", a.popup);

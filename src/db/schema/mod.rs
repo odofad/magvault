@@ -21,15 +21,20 @@ fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
 /// The database is in rollback-journal mode (PLAN.md "Producer key": `magvault-producer`
 /// opens it read-only, which WAL does not allow without write access to the folder).
 pub fn ensure_schema(db: &Db) -> Result<()> {
+    super::backups::before_upgrade(db)?;
+    ensure_schema_of_copy(db)
+}
+
+/// [`ensure_schema`] for a file that is a copy itself (a restore): it is not copied again.
+/// That copy would have today's name with yesterday's content, and be the newest one.
+pub fn ensure_schema_of_copy(db: &Db) -> Result<()> {
     ensure_schema_from(db).map(drop)
 }
 
 /// [`ensure_schema`], logging an upgrade (INFO `system`: `database upgraded: schema 9 → 10`)
 /// so the daily log says when the database changed shape.
-///
-/// # Errors
-/// As [`ensure_schema`].
 pub fn ensure_schema_logged(db: &Db, log: &crate::log::Log) -> Result<()> {
+    super::backups::before_upgrade(db)?;
     if let Some(from) = ensure_schema_from(db)? {
         log.info("system", &format!("database upgraded: schema {from} → {SCHEMA_VERSION}"));
     }
@@ -39,12 +44,6 @@ pub fn ensure_schema_logged(db: &Db, log: &crate::log::Log) -> Result<()> {
 /// The version the database was upgraded from, if it was.
 fn ensure_schema_from(db: &Db) -> Result<Option<i64>> {
     db.exec("PRAGMA journal_mode = DELETE;")?;
-    // An older database is copied before anything in it changes (PLAN.md D62).
-    let made = db.query_one("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'", &[])?.is_some();
-    let old = if made { db.schema_version()? } else { 0 };
-    if (1..SCHEMA_VERSION).contains(&old) {
-        super::backups::before_upgrade(db, old)?;
-    }
     db.exec(SCHEMA)?;
     db.init_meta(SCHEMA_VERSION)?;
     let mut v = db.schema_version()?;
@@ -531,10 +530,10 @@ mod tests {
                ('t1','Twice','closed','t','t','temp'), ('t2','Lost','closed','t','t','temp'),
                ('t3','Open','open','t','t','temp');
              INSERT INTO project_log(project_id,at,level,message) VALUES
-               ('t1','t','INFO','Merged into Night [B] [{r1}] by wium: 2 mag(s)'),
-               ('t1','t','INFO','Merged into ACME [{r2}] by wium: 1 mag(s)'),
-               ('t2','t','INFO','Merged into Gone [{gone}] by wium: 1 mag(s)'),
-               ('{r1}','t','INFO','Merged into ACME [{r2}] by wium: written on a real project'),
+               ('t1','t','INFO','Merged into Night [B] [{r1}] by anna: 2 mag(s)'),
+               ('t1','t','INFO','Merged into ACME [{r2}] by anna: 1 mag(s)'),
+               ('t2','t','INFO','Merged into Gone [{gone}] by anna: 1 mag(s)'),
+               ('{r1}','t','INFO','Merged into ACME [{r2}] by anna: written on a real project'),
                ('t3','t','INFO','Temp project created with mag x (by a@b)');
              INSERT INTO mags(id,project_id,folder,shoot_date,file_format,gamma,gamut,status,size_bytes,file_count,
                ingested_by,ingested_at,updated_at,seq) VALUES ('m1','{r1}','f','2026-01-01','a','b','c','online',0,0,'x','t','t',7);
@@ -573,8 +572,8 @@ mod tests {
     #[test]
     fn a_merge_line_names_its_target() {
         let id = "cce28b9f-0000-4000-8000-0000000000d2";
-        assert_eq!(merge_target(&format!("Merged into Night [B] [{id}] by wium: 2 mag(s)")), Some(id));
-        assert_eq!(merge_target("Merged into Night [not-a-uuid] by wium: 1 mag(s)"), None);
+        assert_eq!(merge_target(&format!("Merged into Night [B] [{id}] by anna: 2 mag(s)")), Some(id));
+        assert_eq!(merge_target("Merged into Night [not-a-uuid] by anna: 1 mag(s)"), None);
         assert_eq!(merge_target("Merged into Night"), None);
     }
 
@@ -719,7 +718,7 @@ mod tests {
                file_count INTEGER NOT NULL, source_label TEXT, ingested_by TEXT NOT NULL, ingested_at TEXT NOT NULL,
                notes TEXT, updated_at TEXT NOT NULL, seq INTEGER NOT NULL DEFAULT 0);
              INSERT INTO projects(id,name,status,created_at,updated_at,kind,approved_by) VALUES
-               ('pa','Field','open','t','t','real','wium'), ('pb','Night','open','t','t','temp',NULL),
+               ('pa','Field','open','t','t','real','anna'), ('pb','Night','open','t','t','temp',NULL),
                ('pc','Empty','closed','t','t','real',NULL);
              INSERT INTO mags(id,project_id,folder,shoot_date,file_format,gamma,gamut,status,size_bytes,file_count,
                ingested_by,ingested_at,updated_at) VALUES
@@ -753,7 +752,7 @@ mod tests {
             assert!(db.query_one("PRAGMA foreign_key_check", &[]).unwrap().is_none());
             assert_eq!(
                 db.query_one("SELECT approved_by FROM projects WHERE id = 'pa'", &[]).unwrap().unwrap()[0].s(),
-                "wium",
+                "anna",
                 "every column kept by the rebuild"
             );
             assert!(db.execute("UPDATE projects SET kind = 'other' WHERE id = 'pc'", &[]).is_err(), "kind is checked");

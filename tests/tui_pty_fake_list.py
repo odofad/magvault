@@ -7,7 +7,7 @@ deliberately awkward in the ways a slow machine is:
 - after each Down / Up it first sends one more frame with the OLD selection (a redraw that
   was already on its way), and the frame with the new selection only 0.4 s later;
 - device names are prefixes of each other (/dev/loop6, /dev/loop60).
-A bot that presses Down again as soon as any frame arrives overshoots (the elever failure,
+A bot that presses Down again as soon as any frame arrives overshoots (seen on real hardware,
 2026-12-02: /dev/loop6 asked for, /dev/loop7 picked). Enter prints PICKED <row> and exits.
 """
 import os

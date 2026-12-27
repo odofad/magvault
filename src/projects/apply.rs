@@ -506,10 +506,10 @@ mod tests {
         let (t, r) = ("cce28b9f-0000-4000-8000-0000000000d1", "cce28b9f-0000-4000-8000-0000000000d2");
         testkit::project(&s.db, t, "Night", Kind::Temp, Some(25));
         testkit::project(&s.db, r, "Field", Kind::Real, Some(25));
-        apply(&s.cfg, &s.db, &s.log, &Request::merge(t, r).unwrap(), "wium").unwrap();
+        apply(&s.cfg, &s.db, &s.log, &Request::merge(t, r).unwrap(), "anna").unwrap();
         assert_eq!(store::merged_into(&s.db, t).unwrap().as_deref(), Some(r), "D48: kept in its own column");
         let err =
-            apply(&s.cfg, &s.db, &s.log, &Request::on_project(RequestAction::Reopen, t).unwrap(), "wium").unwrap_err();
+            apply(&s.cfg, &s.db, &s.log, &Request::on_project(RequestAction::Reopen, t).unwrap(), "anna").unwrap_err();
         assert!(err.msg().contains("a merged temp is not reopened"), "{}", err.msg());
     }
 
@@ -523,10 +523,10 @@ mod tests {
             Request::on_project(RequestAction::Close, u).unwrap(),
             Request::named(RequestAction::Approve, u, "").unwrap(),
         ] {
-            assert_eq!(apply(&s.cfg, &s.db, &s.log, &r, "wium").unwrap_err().msg(), UNASSIGNED_FIXED, "{}", r.action);
+            assert_eq!(apply(&s.cfg, &s.db, &s.log, &r, "anna").unwrap_err().msg(), UNASSIGNED_FIXED, "{}", r.action);
         }
         let req = Some(crate::cardinfo::Requirements::parse("fps=25"));
-        let e = apply(&s.cfg, &s.db, &s.log, &Request::create("unassigned", req, "").unwrap(), "wium").unwrap_err();
+        let e = apply(&s.cfg, &s.db, &s.log, &Request::create("unassigned", req, "").unwrap(), "anna").unwrap_err();
         assert!(e.msg().contains("is the fixed project for mags not sorted yet"), "{}", e.msg());
     }
 }

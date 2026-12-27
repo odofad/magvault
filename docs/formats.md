@@ -91,10 +91,12 @@ An install without one has them under the incoming root as `.producer/`, `.admin
 | `<config>/outbox/<number>.change` | `client::outbox` (Logging) | `client::outbox` | no (the request in it is sent) | `format: magvault-outbox/1`: `seq:`, `mag:`, `folder:`, `state:` (`waiting`, `applied <epoch>` or `refused <reason>`), an empty line, then the request file as it is sent | `outbox::changes_are_kept_in_order_…` | no |
 | `<config>/outbox/logger.txt` | `client::outbox`, when the server has said it | the client's Logging screen | no | `format: magvault-logger/1`, then `label:`: this client's name as a logger | `outbox::changes_are_kept_in_order_…` | no |
 | `<config>/recent-animals.txt` (a client); `~/.config/magvault/recent-animals.txt` (each account on the server) | the Logging screen | the Logging screen | no | `format: magvault-recent-animals/1`, then up to 8 ids of the species list, the last one picked first | `recent::the_last_ones_picked_are_kept_…` | no |
+| `<config>/lately.txt` | `client::lately`, as mags are dumped and sent | the client's dashboard | no | `format: magvault-lately/1`, then `<time> \| <what> \| <mag folder or card> \| <detail>`, the last 30 | `lately::the_last_things_are_kept_…` | no |
 | `<config>/role.cache` | `client` | `client`, TUI | copy of a gate answer | `format: magvault-role/1`, then one word | `caches::the_role_cache_reads_with_and_without_a_version_line` | yes |
 | `<config>/dumps.txt` | `staging` | `staging`, `cards` | no | `format: magvault-dumps/1` | `staging::dumps_ledger_roundtrip_…` | yes |
 | `<logs>/issues.pending` | `client` | `client` (sent through the gate) | yes (sent) | `format: magvault-issues/1`, then `<LEVEL> [<time>] <message>` per line (the gate gets the lines only) | `issues::the_gate_gets_the_queued_lines_…` | no |
 | `<staging>/.magvault/synced` | `staging` | `staging` | no | `format: magvault-synced/1` | `staging::synced_list_and_pending` | yes |
+| `<staging>/.magvault/sync.lock` | `client::sync::turn` (empty; locked while mags are sent) | `client::sync::turn` | no | none | `client::sync::one_program_sends_at_a_time` | yes |
 | `<drive>/magvault-backup.txt` | `fieldset`, root helper | `fieldset`, root helper | yes (drives move) | `format: magvault-backup/1` | `fieldset::backup_file_roundtrip_and_validation` | yes |
 | magcard / MHL in staging and on drives | as on the server | | yes | as on the server | | yes |
 
@@ -107,7 +109,7 @@ Fields are separated by ` | `; the free-text field (a name, a path) is last.
 | Gate verb | Version line | Lines | Reader | Another version | Round-trip test |
 |---|---|---|---|---|---|
 | `library-projects` | `magvault-library-projects/1` | `uuid \| open/closed \| real/temp/unassigned \| name`, every project (Unassigned first, then open, then closed) | `library::gate::parse_projects` | empty list | `library::gate::the_answers_read_back_on_the_client` |
-| `library-mags <project>` | `magvault-library-mags/3` | `uuid \| state \| on server \| name \| folder`, newest folder first (state: `online`, `cold`, `pulling`, …; on server: `yes` when the folder is in the mags folder, so a cold one is hot & cold; name: the mag's display name in that project; `/2` had no name and is still read, each mag named by its folder; `/1` had no on-server field) | `parse_mags` | empty list | same |
+| `library-mags <project>` | `magvault-library-mags/3` | `uuid \| state \| on server \| name \| folder`, newest folder first (state: `online`, `cold`, `pulling`, …; on server: `yes` when the folder is in the mags folder, so a cold one is warm & cold; name: the mag's display name in that project; `/2` had no name and is still read, each mag named by its folder; `/1` had no on-server field) | `parse_mags` | empty list | same |
 | `library-clips <mag>` | `magvault-library-clips/2` | `uuid \| proxy state \| extension or - \| frame rate or - \| path`: the proxy's state in the database and the extension of its file in `proxies/db/<folder>/` (`<path>.<ext>`), `-` when there is no file; the clip's frame rate as stored (`25/1i`), `-` when not known. `/1` had no frame rate and is still read | `parse_clips` | empty list | same |
 | `library-export <export>` | `magvault-library-export/2` | `id:`, `name:`, `project:`, then `mag: mag uuid \| mag state \| copy state \| mag folder`, after a mag whose copy failed `why: mag uuid \| reason`, `pull: mag uuid \| state` and, where a zmag has the mag, `held: mag uuid \| zmag-02 or zmag-05` lines; nothing after the version line when there is no such export (`/1` listed clips; not read) | `parse_export` | no export | same |
 | `library-exports` | `magvault-library-exports/1` | `uuid \| project uuid or - \| name`, every export by name (the name prompt reopens one when its name is typed again) | `parse_exports` | empty list | same |
@@ -144,6 +146,7 @@ as data (the reader's own "unreadable" case, given per row).
 | `*.cam` | `magvault-camera/1` | `profiles::parse_camera` | invalid profile | `profiles::shipped_profiles_read_…` |
 | `*.enc` | `magvault-encoder/1` | `profiles::parse_encoder` | invalid profile | same |
 | `dumps.txt` | `magvault-dumps/1` | `staging::parse_dumps` | empty ledger; never written over | `staging::dumps_ledger_roundtrip_…` |
+| `lately.txt` | `magvault-lately/1` | `lately::read` | nothing shown, a line in the log; never written over | `lately::a_newer_builds_file_…` |
 | `temp-projects.txt` | `magvault-temp-projects/1` (above the `#` header) | `temps::parse` | no temps shown; a change is refused | `temps::file_roundtrip`, `temps::a_temps_file_from_a_newer_build_…` |
 | `<staging>/.magvault/synced` | `magvault-synced/1` | `staging::synced` | no mag counts as synced; a change is refused | `staging::synced_list_and_pending` |
 | `issues.pending` | `magvault-issues/1` | `issues::queued` (the gate gets the lines only) | sent whole; the gate drops what it cannot read | `issues::the_gate_gets_the_queued_lines_…` |
@@ -215,8 +218,7 @@ when there is a limit, and `pulls: yes` when the key may ask for cold mags. `pul
 asks for one (`mag-pull` below): `ok <what happens next>`, or the reason on stderr. Exit status: rsync's own; 1 failed or busy; 3 refused.
 
 **Zmag requests.** `zmag-copy` (admin only, from the Zmag manager) carries the mag in
-`mag:` and the zmag in `name:` (`zmag-NN`); `zmag-auto` carries `on` or `off` in `name:`
-and sets `zmag_auto_backup:` in magvault.conf. serve answers the copy as queued (the copy
+`mag:` and the zmag in `name:` (`zmag-NN`). serve answers the copy as queued (the copy
 itself runs in serve's zmag worker and is logged when it starts and ends). `mag-evict`,
 `mag-unevict` and `mag-purge` carry the mag in `mag:` (evict to cold, back online while
 still on disk, clear its working copy from the server); `zmag-forget` carries the zmag in

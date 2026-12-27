@@ -16,7 +16,7 @@
 //! The Logs viewer (PLAN.md "Logs module") only reads the day files. The Key module
 //! (PLAN.md "Key module", admin only) sends client keys to serve; a private key it
 //! generates stays in the screen until it is written out. The Zmag manager (PLAN.md "Zmag
-//! manager", admin only) sends copies and auto-backup to serve; pool and drive actions run
+//! manager", admin only) sends copies to serve; pool and drive actions run
 //! the root helper with the sudo password.
 //!
 //! Files: `app` (the state, and `MODULES`: each module's dashboard letter, name and who may
@@ -28,7 +28,7 @@
 //! `library`, `bins`, `settings`, `logs`, `clientkeys`, `zmag`, `profiles`), `tests`
 //! (fixtures and the tests that span keys and screens).
 
-use super::widgets::{bar, dim, pane, sel, warn};
+use super::widgets::{dim, pane, sel, warn};
 use crate::cardinfo::Requirements;
 use crate::encoder::queue::{JobStatus, JobType};
 use crate::projects::store::{LogLine, Project};
@@ -36,7 +36,7 @@ use crate::projects::Kind;
 use crate::projects::{Outcome, Request, RequestAction};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Style;
 use ratatui::text::Line;
 use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
@@ -61,8 +61,8 @@ pub mod settings;
 pub mod snapshots;
 mod view;
 pub mod zmag;
-pub use app::{Action, App, Data, Form, FormMode, Module, ModuleRow, NewJob, Popup, Screen, MODULES};
-pub use data::{gather, mag_clips};
+pub use app::{Action, App, Data, Form, FormMode, Module, ModuleRow, Popup, Screen, MODULES};
+pub use data::gather;
 pub use requests::{Pending, Requests, WAITING};
 pub use run::run;
 pub use view::draw;

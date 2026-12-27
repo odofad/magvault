@@ -593,7 +593,7 @@ mod tests {
         for (text, st) in [
             ("local", Station::Local),
             ("forgotten", Station::Forgotten),
-            ("elever-2", Station::Remote("elever-2".into())),
+            ("station-2", Station::Remote("station-2".into())),
         ] {
             assert_eq!(Station::parse(text), st);
             assert_eq!(st.as_str(), text);

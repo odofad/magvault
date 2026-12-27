@@ -125,15 +125,25 @@ fn read(p: &Path) -> String {
 }
 
 /// Entries of /proc/self/mounts: (source, mount point), octal escapes decoded.
+/// Unreadable is refused: it would say that nothing is mounted.
 fn mounts() -> Vec<(String, String)> {
     let unesc = rules::unescape_octal;
-    read(Path::new("/proc/self/mounts"))
+    std::fs::read_to_string("/proc/self/mounts")
+        .unwrap_or_else(|e| die(&format!("cannot read what is mounted: {e}")))
         .lines()
         .filter_map(|l| {
             let mut f = l.split(' ');
             Some((unesc(f.next()?), unesc(f.next()?)))
         })
         .collect()
+}
+
+/// Nothing is in `dir`, or it is not there. One that cannot be read counts as in use.
+fn empty_or_absent(dir: &Path) -> bool {
+    match std::fs::read_dir(dir) {
+        Ok(mut d) => d.next().is_none(),
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+    }
 }
 
 fn under_mount_parents(mp: &str) -> bool {
@@ -254,8 +264,10 @@ fn usb_format(args: &[String]) {
     // Mounts of this disk or its partitions: all must be under /media, /run/media or /mnt,
     // and none may hold mags pending server sync.
     let is_ours = |src: &str| {
-        let Ok(c) = std::fs::canonicalize(src) else {
-            return false;
+        let c = match std::fs::canonicalize(src) {
+            Ok(c) => c,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return false,
+            Err(e) => die(&format!("cannot look at {src}, which is mounted: {e}")),
         };
         let n = c.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         n == name
@@ -270,9 +282,12 @@ fn usb_format(args: &[String]) {
             die(&format!("disk is mounted at {mp}, outside /media, /run/media, /mnt"));
         }
         let p = Path::new(mp);
+        let listed = p.join(BACKUP_FILE).try_exists().unwrap_or_else(|e| {
+            die(&format!("cannot see whether {mp} holds mags pending server sync; Prepare is blocked: {e}"))
+        });
         // The backup file's state word; the standalone helper cannot use the crate's enums.
         // §14 allowed: the word of fieldset::MagState::Pending.
-        if p.join(BACKUP_FILE).exists() && parse_backup(p).mags.iter().any(|(_, s)| s == "pending") {
+        if listed && parse_backup(p).mags.iter().any(|(_, s)| s == "pending") {
             die("drive holds mags pending server sync; Prepare is blocked until every mag is synced");
         }
     }
@@ -317,8 +332,7 @@ fn usb_format(args: &[String]) {
     }
     if mp.exists() {
         let busy = mounts().iter().any(|(_, m)| Path::new(m) == mp);
-        let nonempty = std::fs::read_dir(&mp).map(|mut d| d.next().is_some()).unwrap_or(true);
-        if busy || nonempty {
+        if busy || !empty_or_absent(&mp) {
             die(&format!("{} is in use", mp.display()));
         }
     } else {
@@ -402,6 +416,18 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_mount_folder_that_cannot_be_read_counts_as_in_use() {
+        let d = std::env::temp_dir().join(format!("mv-helper-empty-{}", std::process::id()));
+        assert!(super::empty_or_absent(&d), "not there");
+        std::fs::create_dir_all(&d).unwrap();
+        assert!(super::empty_or_absent(&d));
+        std::fs::write(d.join("x"), b"").unwrap();
+        assert!(!super::empty_or_absent(&d));
+        assert!(!super::empty_or_absent(&d.join("x")), "not a folder: a read that fails");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     #[test]
     fn a_disk_is_held_when_its_holders_list_is_not_empty_or_cannot_be_read() {
         let d = std::env::temp_dir().join(format!("mv-helper-held-{}", std::process::id()));

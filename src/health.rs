@@ -10,7 +10,7 @@
 
 use crate::config::Config;
 use crate::db::Db;
-use crate::error::Result;
+use crate::error::{ErrorKind, Result};
 use crate::log::Log;
 use crate::time;
 use std::path::{Path, PathBuf};
@@ -118,6 +118,10 @@ pub struct Writer {
     /// Mags with an integrity problem seen as a `problem` event (D29), with when. Kept in the
     /// database too, so a restart of serve does not forget them; `None` until read from there.
     integrity: Option<Vec<(i64, String)>>,
+    /// Seen while the list could not be read: added to it as soon as it can.
+    waiting: Vec<(i64, String)>,
+    /// The database does not have the newest list yet.
+    unsaved: bool,
     /// Since when the catalogue for other programs is not built (PLAN.md D36).
     pub catalogue: crate::catalogue::Failing,
     /// The last write error, logged once until writing works again.
@@ -127,8 +131,6 @@ pub struct Writer {
 impl Writer {
     /// The `problem` events serve has just published (their `at` and body).
     pub fn notice(&mut self, db: &Db, log: &Log, events: Vec<(String, String)>) {
-        let before = self.known(db, log);
-        let mut now = before.clone();
         for (at, body) in events {
             let kv = crate::textfile::parse_config(&body);
             let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap_or_default();
@@ -136,14 +138,20 @@ impl Writer {
             if get("kind") != crate::events::Problem::Integrity.as_str() || mag.is_empty() {
                 continue;
             }
+            self.waiting.push((time::parse_iso(&at).unwrap_or_else(time::now_secs), mag));
+        }
+        let Some(before) = self.known(db, log) else { return };
+        let mut now = before.clone();
+        for (at, mag) in std::mem::take(&mut self.waiting) {
             now.retain(|(_, m)| *m != mag);
-            now.push((time::parse_iso(&at).unwrap_or_else(time::now_secs), mag));
+            now.push((at, mag));
         }
         self.remember(db, log, &before, now);
     }
 
-    /// The mags with an integrity problem, read from the database the first time.
-    fn known(&mut self, db: &Db, log: &Log) -> Vec<(i64, String)> {
+    /// The mags with an integrity problem, read from the database the first time. `None`: it
+    /// cannot be read, so nothing may be kept or written in its place.
+    fn known(&mut self, db: &Db, log: &Log) -> Option<Vec<(i64, String)>> {
         if self.integrity.is_none() {
             match db.damaged() {
                 Ok(v) => {
@@ -153,14 +161,16 @@ impl Writer {
                 Err(e) => log.warn("health", &format!("cannot read which mags are damaged: {}", e.msg())),
             }
         }
-        self.integrity.clone().unwrap_or_default()
+        self.integrity.clone()
     }
 
     /// `now` in place of `before`, in the database too when it changed.
     fn remember(&mut self, db: &Db, log: &Log, before: &[(i64, String)], now: Vec<(i64, String)>) {
-        if now != before {
+        if now != before || self.unsaved {
             let rows: Vec<(String, String)> = now.iter().map(|(t, m)| (m.clone(), time::iso_utc(*t))).collect();
-            if let Err(e) = db.set_damaged(&rows) {
+            let saved = db.set_damaged(&rows);
+            self.unsaved = saved.is_err();
+            if let Err(e) = saved {
                 log.warn("health", &format!("which mags are damaged is lost at a restart: {}", e.msg()));
             }
         }
@@ -171,7 +181,7 @@ impl Writer {
     /// or when it is not on the server: its folder gone, and the database not missing it.
     /// Times are whole seconds: in the same second the order is not known, so the problem stays.
     fn forgive(&mut self, cfg: &Config, db: &Db, log: &Log) {
-        let before = self.known(db, log);
+        let Some(before) = self.known(db, log) else { return };
         let mut now = before.clone();
         match db.take_verified() {
             Ok(verified) => {
@@ -197,6 +207,14 @@ impl Writer {
         self.remember(db, log, &before, now);
     }
 
+    /// A line for each damaged mag, and one when the list of them cannot be read.
+    fn damaged(&mut self, db: &Db, log: &Log) -> Vec<Problem> {
+        let known = self.known(db, log);
+        let unread = known.is_none().then(|| Problem::new(Rank::NotRead, "list of damaged mags not read"));
+        let mags = known.into_iter().flatten().chain(self.waiting.iter().cloned());
+        unread.into_iter().chain(mags.map(|(_, m)| Problem::new(Rank::Integrity, &in_mag(&m)))).collect()
+    }
+
     /// Once every [`EVERY_SECS`]: judge and write the file.
     pub fn tick(&mut self, cfg: &Config, db: &Db, log: &Log) {
         let now = time::now_secs();
@@ -204,9 +222,11 @@ impl Writer {
             return;
         }
         self.next = now + EVERY_SECS;
+        // What waited for the list to be readable goes in first.
+        self.notice(db, log, Vec::new());
         self.forgive(cfg, db, log);
         let mut problems = judge(cfg, db, now);
-        problems.extend(self.known(db, log).iter().map(|(_, m)| Problem::new(Rank::Integrity, &in_mag(m))));
+        problems.extend(self.damaged(db, log));
         if self.catalogue.is_problem(now) {
             problems.push(Problem::new(Rank::Catalogue, "catalogue not updating"));
         }
@@ -237,11 +257,7 @@ fn in_mag(folder: &str) -> String {
 fn judge(cfg: &Config, db: &Db, now: i64) -> Vec<Problem> {
     let mut p = missing_roots(cfg);
     p.extend(shared_datasets(cfg));
-    if let Ok(pools) = crate::zmag::zfs::pools() {
-        for z in pools.zmags.iter().filter(|z| z.health != "ONLINE") {
-            p.push(Problem::new(Rank::Pool, &format!("{} pool {}", z.name, z.health)));
-        }
-    }
+    p.extend(sick_pools(crate::zmag::zfs::pools()));
     for name in crate::projects::askers::closed_to_serve(cfg) {
         p.push(Problem::new(Rank::Inbox, &format!("inbox of {name} closed to serve")));
     }
@@ -250,11 +266,24 @@ fn judge(cfg: &Config, db: &Db, now: i64) -> Vec<Problem> {
     p
 }
 
+/// The zmag pools that are not well, or that ZFS did not answer: a pool sick enough to make
+/// `zpool` fail is never "nothing wrong". A server without ZFS has no pools.
+fn sick_pools(read: Result<crate::zmag::zfs::Pools>) -> Vec<Problem> {
+    match read {
+        Ok(pools) => {
+            let sick = pools.zmags.iter().filter(|z| z.health != "ONLINE");
+            sick.map(|z| Problem::new(Rank::Pool, &format!("{} pool {}", z.name, z.health))).collect()
+        }
+        Err(e) if e.kind() == ErrorKind::ToolMissing => Vec::new(),
+        Err(_) => vec![Problem::new(Rank::NotRead, "zfs pools not read")],
+    }
+}
+
 /// serve copies the database every day; no copy of the last [`COPY_DAYS`] days is a problem
 /// (a full disk, a folder it cannot write).
 fn old_copy(cfg: &Config, now: i64) -> Option<Problem> {
     let newest = crate::db::backups::list(&cfg.paths.db_dir.join(crate::db::backups::DIR)).unwrap_or_default();
-    let fresh = newest.first().is_some_and(|c| now - c.taken < COPY_DAYS * 86_400);
+    let fresh = newest.first().is_some_and(|c| c.taken.is_some_and(|t| now - t < COPY_DAYS * 86_400));
     (!fresh).then(|| Problem::new(Rank::DatabaseCopy, &format!("database not copied for {COPY_DAYS} days")))
 }
 
@@ -322,15 +351,15 @@ fn shared_datasets(cfg: &Config) -> Vec<Problem> {
     let mut p = Vec::new();
     for (key, path) in roots {
         let Some((dataset, _)) = crate::zmag::zfs::dataset_of(path) else { continue };
-        let Ok(out) = crate::cmd::Cmd::new("zfs")
+        let read = crate::cmd::Cmd::new("zfs")
             .args(["get", "-H", "-o", "property,value", "sharesmb,sharenfs", dataset.as_str()])
             .c_locale()
             .timeout(crate::cmd::QUICK)
-            .run()
-        else {
-            continue;
-        };
-        p.extend(shares(key, &out));
+            .run();
+        match read {
+            Ok(out) => p.extend(shares(key, &out)),
+            Err(_) => p.push(Problem::new(Rank::NotRead, &format!("sharing of the {key} dataset not read"))),
+        }
     }
     p
 }
@@ -498,7 +527,7 @@ mod tests {
             s.db.record_verified(m, "2026-12-23T11:00:00Z").unwrap();
         }
         w.forgive(&s.cfg, &s.db, &log);
-        let left = |w: &mut Writer| w.known(&s.db, &log).into_iter().map(|(_, m)| m).collect::<Vec<_>>();
+        let left = |w: &mut Writer| w.known(&s.db, &log).unwrap().into_iter().map(|(_, m)| m).collect::<Vec<_>>();
         assert_eq!(left(&mut w), ["B", "D"]);
         // serve starts again: still known. A folder that is gone and no mag of ours is not.
         let mut w = Writer::default();
@@ -508,6 +537,39 @@ mod tests {
         assert_eq!(left(&mut w), ["B"]);
         assert_eq!(left(&mut Writer::default()), ["B"]);
         let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_list_of_damaged_mags_that_cannot_be_read_is_said_and_never_replaced() {
+        let s = crate::testkit::server("health_unread");
+        let log = Log::new(&s.cfg.paths.logs);
+        for m in ["A", "B"] {
+            std::fs::create_dir_all(s.cfg.paths.mags.join(m)).unwrap();
+        }
+        s.db.set_damaged(&[("A".into(), "2026-12-23T10:00:00Z".into())]).unwrap();
+        s.db.exec("ALTER TABLE meta RENAME TO meta_away").unwrap();
+        let mut w = Writer::default();
+        w.forgive(&s.cfg, &s.db, &log);
+        w.notice(&s.db, &log, vec![("2026-12-23T12:00:00Z".into(), "kind: integrity\nmag: B\n".into())]);
+        let lines = |w: &mut Writer| w.damaged(&s.db, &log).into_iter().map(|p| p.line).collect::<Vec<_>>();
+        assert_eq!(lines(&mut w), ["list of damaged mags not read", "integrity problem in mag B"]);
+        s.db.exec("ALTER TABLE meta_away RENAME TO meta").unwrap();
+        w.notice(&s.db, &log, Vec::new());
+        w.forgive(&s.cfg, &s.db, &log);
+        let both = ["integrity problem in mag A", "integrity problem in mag B"];
+        assert_eq!(lines(&mut w), both);
+        assert_eq!(lines(&mut Writer::default()), both, "after a restart of serve too");
+    }
+
+    #[test]
+    fn pools_that_cannot_be_read_are_a_problem_and_a_server_without_zfs_is_not() {
+        let line = |r| sick_pools(r).into_iter().map(|p| p.line).collect::<Vec<_>>();
+        assert_eq!(
+            line(Err(crate::error::Error::with(ErrorKind::ToolFailed, "zpool timed out"))),
+            ["zfs pools not read"]
+        );
+        assert!(line(Err(crate::error::Error::with(ErrorKind::ToolMissing, "zpool not found"))).is_empty());
+        assert!(line(Ok(Default::default())).is_empty());
     }
 
     #[test]
@@ -582,7 +644,7 @@ mod tests {
         let twice = vec![("2026-12-18T20:00:00Z".into(), body.clone()), ("2026-12-18T20:01:00Z".into(), body)];
         w.notice(&s.db, &log, twice);
         w.notice(&s.db, &log, vec![("2026-12-18T20:02:00Z".into(), "kind: encode-failed\nmag: B\n".into())]);
-        let mags: Vec<String> = w.known(&s.db, &log).into_iter().map(|(_, m)| m).collect();
+        let mags: Vec<String> = w.known(&s.db, &log).unwrap().into_iter().map(|(_, m)| m).collect();
         assert_eq!(mags, ["A"]);
     }
 }

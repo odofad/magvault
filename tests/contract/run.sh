@@ -255,8 +255,6 @@ run "zmags copy: unknown zmag" ms zmags copy nope zmag-09
 run "zmags forget: unknown zmag" ms zmags forget zmag-09
 run "zmags check: unknown zmag" ms zmags check zmag-09
 run "zmags check: --stop with a mag" ms zmags check zmag-09 nope --stop
-run "zmags auto on (serve applies it)" ms zmags auto on
-run "zmags auto off" ms zmags auto off
 run "zmags: unknown action" ms zmags frobnicate
 run "zmags eject: unknown zmag" ms zmags eject zmag-09
 run "zmags clear: nothing waits" ms zmags clear

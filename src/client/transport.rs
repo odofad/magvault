@@ -50,6 +50,14 @@ pub enum ServerStatus {
     CommitterDown(String),
 }
 
+/// What the server says of itself: [`Transport::hello`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hello {
+    pub status: ServerStatus,
+    /// Its clock against this computer's, in seconds; none: a server that does not tell it.
+    pub clock_off: Option<i64>,
+}
+
 pub const COMMITTER_DOWN: &str = "server up, committer down";
 
 /// How long one gate call may take: a connection (`ConnectTimeout=10`), and the gate's
@@ -177,6 +185,14 @@ impl Transport {
 
     /// `Err`: the gate cannot be reached (offline). Otherwise ready or committer down.
     pub fn ping(&self) -> Result<ServerStatus> {
+        self.hello().map(|h| h.status)
+    }
+
+    /// [`Transport::ping`], with the server's clock.
+    ///
+    /// # Errors
+    /// The server cannot be reached, or something else answers.
+    pub fn hello(&self) -> Result<Hello> {
         let out = match self.call("ping") {
             Ok(o) => o,
             Err(e) => {
@@ -189,13 +205,15 @@ impl Transport {
             crate::bail!("unexpected answer from the server: {}", esc(&out));
         }
         let st = parse_serve(lines.next().unwrap_or(""));
+        let clock = lines.next().and_then(|l| l.strip_prefix("time ")).and_then(crate::time::parse_iso);
+        let clock_off = clock.map(|t| t - crate::time::now_secs());
         if let ServerStatus::CommitterDown(why) = &st {
             self.issue(Level::Warn, &format!("{COMMITTER_DOWN} ({why})"));
         }
         if let Some(q) = &self.issues {
             q.flush(self);
         }
-        Ok(st)
+        Ok(Hello { status: st, clock_off })
     }
 
     /// Ready, or wait up to `wait` seconds for a committer that is down. `what` names the
@@ -596,7 +614,7 @@ mod tests {
         let e = gate_error("cameras", Some(3), &refused);
         assert_eq!(e.kind(), ErrorKind::Refused);
         assert_eq!(e.msg(), format!("server gate refused `cameras`: error: {}", crate::gate::REFUSED));
-        let e = gate_error("ping", Some(255), "ssh: connect to host courage port 22: Connection refused\n");
+        let e = gate_error("ping", Some(255), "ssh: connect to host archive port 22: Connection refused\n");
         assert_eq!(e.kind(), ErrorKind::Other, "ssh failing is not the gate refusing");
         assert_eq!(gate_error("commit x", Some(1), "error: x has not been uploaded").kind(), ErrorKind::Other);
         assert_eq!(gate_error("cameras", None, "").kind(), ErrorKind::Other, "killed by a signal");

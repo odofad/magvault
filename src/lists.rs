@@ -257,7 +257,7 @@ mod tests {
         let s = testkit::server("lists-locations");
         assert!(locations(&s.cfg).unwrap().is_empty(), "no file yet: none");
         assert_eq!(
-            add_location(&s.cfg, "Maasai Mara", "wium", "2025-12-21T06:53:20Z").unwrap(),
+            add_location(&s.cfg, "Maasai Mara", "anna", "2025-12-21T06:53:20Z").unwrap(),
             "location Maasai-Mara added"
         );
         add_location(&s.cfg, "Kruger", "producer", "2025-12-21T06:55:00Z").unwrap();
@@ -265,7 +265,7 @@ mod tests {
         assert_eq!(e, "location Maasai-Mara is on the list", "any letter case");
         let list = locations(&s.cfg).unwrap();
         assert_eq!(list.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Kruger", "Maasai-Mara"], "sorted");
-        assert_eq!((list[1].added_by.as_str(), list[1].added_at.as_str()), ("wium", "2025-12-21T06:53:20Z"));
+        assert_eq!((list[1].added_by.as_str(), list[1].added_at.as_str()), ("anna", "2025-12-21T06:53:20Z"));
         assert_eq!(retire_location(&s.cfg, "Kruger").unwrap(), "location Kruger retired; mags that have it keep it");
         assert!(retire_location(&s.cfg, "Kruger").is_err(), "retired already");
         assert!(add_location(&s.cfg, "KRUGER", "x", "t").unwrap_err().into_msg().contains("was retired"));
@@ -326,7 +326,7 @@ mod tests {
         let bad = Request::location_add("Ngorongoro_Crater").unwrap();
         assert!(crate::projects::apply(&s.cfg, &s.db, &log, &bad, "x").is_err(), "not in folder form");
         let retire = Request::location_retire("Ngorongoro-Crater").unwrap();
-        let (said, _) = crate::projects::apply(&s.cfg, &s.db, &log, &retire, "wium").unwrap();
+        let (said, _) = crate::projects::apply(&s.cfg, &s.db, &log, &retire, "anna").unwrap();
         assert!(said.starts_with("location Ngorongoro-Crater retired"), "{said}");
         assert!(Request::parse(&Request::location_add(" ").unwrap().render()).is_err(), "a name is needed");
         assert!(!crate::projects::RequestAction::LocationAdd.is_admin_only(), "producers add locations too");

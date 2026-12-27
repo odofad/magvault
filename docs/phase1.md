@@ -37,7 +37,7 @@ magvault --config /srv/magvault/config projects         # open projects, require
 magvault --config /srv/magvault/config project-log ACME # the project log
 
 # client
-magvault --config ~/magvault/config init --mode client --root ~/magvault --server courage
+magvault --config ~/magvault/config init --mode client --root ~/magvault --server <second-server>
 magvault cards                                  # detected camera cards
 magvault ingest --project ACME                  # pick a detected card (or give the path)
 magvault ingest /media/dit/A7SIII_128 --project ACME --via set
@@ -75,24 +75,29 @@ commands. Without a terminal, `magvault` prints the help and `magvault ui` refus
   activity (newest log lines, plain). Modules: `i` Ingest; `g` Logging, `l` Library,
   `h` server dashboard and `s` Settings are stubs for later phases. `y` syncs pending
   mags, `r` refreshes.
-- **Ingest** (layout from docs/mockups/ingest.md): panes 1 Detected (cards with a dump
+- **Ingest** (layout from docs/mockups/ingest.md; changed on 26 December 2026, D63). Under the
+  header, which has the clock (24-hour, dates as `27 Nov 2026`), one line says what comes next. The panes: Detected (cards with a dump
   status dot: red not dumped, yellow dumped but not yet two copies with one on the
-  server, green two copies and on the server; plus "type a path…"), 2 Card (a summary,
+  server, green two copies and on the server; plus "type a path…"; one new card alone is
+  picked and read by itself, nothing is copied from it before `p`), Card (a summary,
   no file list: shoot date and clip time range, clips, total size, frame rate,
   resolution and GOP for the card, the dominant value plus "mixed" when clips differ,
-  the dump status), System time (wall clock, 24-hour, DD/MM/YYYY by default;
-  `date_format` / `time_format` in magvault.conf), 3 Project (Enter opens the open
+  the dump status), Project (Enter opens the open
   projects; `n` new project by name, then its requirements from the fixed lists; the
   project's requirements and, when the card does not meet them, "Camera footage does
-  not meet project requirements." — not a hard stop), 4 Details (camera, format, gamma,
-  gamut from the camera profile only; shoot day; notes; model; the confirm checklist),
-  5 Targets (local staging with a used / free bar, server, each field set as one row,
+  not meet project requirements." — not a hard stop), Details (camera, shoot day, notes,
+  model, location, operator; the format, gamma and gamut stand under the camera as facts
+  from the card or its profile, and are asked only when neither says; the checklist),
+  Targets (local staging with a used / free bar, server, each field set as one row,
   each not-valid USB drive by model and size with `[ o Prepare ]`; camera cards are
-  never listed there; the pane scrolls when there are more rows than fit). Enter or
-  Space toggles a target. `l` shows the whole ingest log. A card whose clips name more
-  than one camera shows a warning, and `p` asks before pulling it as one mag. The checkboxes map to the CLI routes: staging = default,
-  staging + set = `--mirror-set`, set only = `--via set`, server only = `--via direct`,
-  server unticked = `--no-sync`. The warning line shows when no field set is ticked (and
+  never listed there; the pane scrolls when there are more rows than fit). `l` shows the
+  whole ingest log; its pane is there during a pull. A card whose clips name more
+  than one camera shows a warning, and `p` asks before pulling it as one mag. Nobody picks
+  the targets: `→` marks where the mag goes, which is local staging and the field set when
+  the card fits on them (`--mirror-set`), a field set alone when this computer has no room
+  (`--via set`), or the server alone when neither has (`--via direct`). With two field sets
+  Enter takes the other one. Mags that wait go to the server by themselves when it answers;
+  a pull comes first. The warning line shows when no field set takes the mag (and
   says so more strongly when the server is not confirmed). `p` pulls once card, camera,
   project, shoot day and a target are set; otherwise it lists what is missing.
 - **Prepare popup** (`o`): the smaller-first warning, the drives with model and size
@@ -159,7 +164,7 @@ same line within 60 s and keeps at most 200 queued lines; the gate keeps at most
 per minute and reports what it dropped. Every line is made printable, one line, at
 most 300 characters. Messages are Magvault's own; no passwords or key material.
 
-Server log line: `2026-11-27T08:30:10Z  WARN   client    rafiki  [2026-11-27T08:30:03Z]
+Server log line: `2026-11-27T08:30:10Z  WARN   client    <field-client>  [2026-11-27T08:30:03Z]
 server up, committer down; sync waiting` (the bracket is the client's time).
 
 ## Debug logging
@@ -266,8 +271,8 @@ the card") and logs it.
 **Staging autoclean** (PLAN.md "Client staging cache"). A staged mag the server confirmed
 is listed in `<staging>/.magvault/synced` and kept until a second backup exists: a mounted
 field set that holds it. Then ingest or `sync` removes it and logs that. Staging + server
-alone is kept; staging alone (pending) is never removed. `staging_autoclean: no` in the
-client's magvault.conf keeps everything; `magvault staging` lists staged mags with their
+alone is kept; staging alone (pending) is never removed. There is no switch for it since 26 December
+2026 (D63). `magvault staging` lists staged mags with their
 state and used / free space, `magvault staging clean` removes the mags with two backups,
 `magvault staging clean <mag>` removes one server-confirmed mag (asks when the server is
 its only backup). `sync` uploads a mag once: a set copy of a mag already confirmed from
@@ -294,7 +299,7 @@ reach clients through the gate verb `requirements` (cached in `requirements.cach
 
 **Mixed-camera cards.** When the live media names more than one camera, ingest warns and
 asks "Ingest the whole card as one mag anyway?"; `--yes` refuses unless `--mixed-ok` is
-given; the mag card records `mixed_cameras`. The TUI shows the warning in 2 Card and asks
+given; the mag card records `mixed_cameras`. The TUI shows the warning in Card and asks
 before Pull.
 
 **Dump status.** Each ingested mag is recorded in `<config>/dumps.txt` with a fingerprint
@@ -320,7 +325,7 @@ check this.
 in /usr/bin, /usr/local/bin, /snap/bin (non-interactive sessions often have a short PATH).
 When it is missing, ingest prints a WARNING, the client log and the server log get a WARN
 line, `serve` warns at start, a client's `magvault status` says so, and the TUI shows it in
-2 Card: frame rate, resolution, GOP and clip times are not read and requirements cannot be
+Card: frame rate, resolution, GOP and clip times are not read and requirements cannot be
 checked. The warning says how to fix it: `sudo apt install ffmpeg` (Ubuntu's ffmpeg
 package carries ffprobe), or `ffprobe: <path>` in magvault.conf. A client host needs it
 as much as the server.
@@ -448,10 +453,10 @@ Each is the smallest choice consistent with PLAN.md; each is easy to change.
   binary to run as the gate, for the Rust tests (`tests/client_sync.rs`), whose own binary
   is not it.
 
-## Setup on courage
+## Setup on the second server
 
 A fresh server data root `/srv/mvtest` owned by your own account (it stands in for the
-`magvault` service user), the SSH account `magvaultclient` for clients, and courage also
+`magvault` service user), the SSH account `magvaultclient` for clients, and the second server also
 acting as the client over SSH to localhost. Use a second machine as the client if you have
 one; only `--server` changes. Keep the server data root outside home directories:
 `magvaultclient` must be able to traverse to the spool.
@@ -499,7 +504,7 @@ background `serve` on one machine. It covers: discovery fixtures (Sony XAVC, Can
 generic DCIM, non-card folder ignored, several cards need a pick); staging → server with
 staging kept (one backup), staging + set → server with staging removed (two backups),
 offline staging + set synced once and cleaned, `magvault staging` list / clean / named
-clean / pending never removed, `staging_autoclean: no`; the server camera check (refused
+clean / pending never removed, the old `staging_autoclean` switch; the server camera check (refused
 before copying online, warned offline, never uploaded by sync); project requirements
 (fixed lists, stored at creation on server and client, warning, mag card, project log,
 existing project keeps its values); a mixed-camera card (`--yes` refuses, warning before
@@ -541,7 +546,7 @@ the mag pending; sync times out; the TUI bot also opens F1 help and moves panes 
 DEBUG lines (gate verbs, serve accept, rsync, verify, rename, forwarded client lines)
 are checked in both logs.
 
-Not covered by the script (manual on courage): SSH + rrsync, the sudo prompt, real USB
+Not covered by the script (manual on the second server): SSH + rrsync, the sudo prompt, real USB
 drives and automount, real ZFS/LVM signatures (lsblk needs udev to report them), the TUI
 sudo prompt against real sudo (the tests run as root, so `sudo -S` is not exercised),
 real rsync progress in the TUI.

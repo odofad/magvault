@@ -3,9 +3,9 @@
 
 use super::{Edit, Logbook, Pane, SaveState, Typing};
 use crate::cliplog::{clip_name, ClipLog, ClipType, Field, Movement, Note, Size, SlowMotion, Value};
-use crate::time::DisplayStyle;
 use crate::tui::input::{text_box, Focus};
-use crate::tui::widgets::{dim, good, pane, warn, wrap};
+use crate::tui::look;
+use crate::tui::widgets::{bold, chosen, dim, good, pane, warn, wrap};
 use crate::util::cut;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
@@ -32,7 +32,7 @@ impl Shape {
 
 /// `★★★★☆`, or five empty stars.
 pub fn stars(r: Option<u8>) -> String {
-    (1..=5).map(|i| if r.is_some_and(|r| i <= r) { '★' } else { '☆' }).collect()
+    (1..=5).map(|i| if r.is_some_and(|r| i <= r) { look::STAR } else { look::NO_STAR }).collect()
 }
 
 /// Draw the pane; returns the row its lists open under.
@@ -100,7 +100,7 @@ impl Clip {
     fn value(&self, f: Field) -> (Value, Style) {
         match self.suggested.iter().find(|v| v.field() == f) {
             Some(v) => (v.clone(), dim().add_modifier(Modifier::ITALIC)),
-            None => (self.log.value(f), Style::default().add_modifier(Modifier::BOLD)),
+            None => (self.log.value(f), bold()),
         }
     }
 }
@@ -114,7 +114,7 @@ fn gap(lines: &mut Vec<Line<'static>>, shape: Shape) {
 /// A field's label, marked when it is the selected one.
 fn label(l: &Logbook, f: Field, text: &str) -> Span<'static> {
     let on = l.pane == Pane::Form && l.field == f;
-    let style = if on { Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED) } else { Style::default() };
+    let style = if on { chosen() } else { Style::default() };
     Span::styled(format!("{text:<LABEL$}"), style)
 }
 
@@ -190,7 +190,7 @@ fn shot(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, shape: Shape) {
         line.spans.push(Span::styled(format!(" + {text}"), style));
     }
     let hint = shape.of(&format!("s movements: {}", moves.join(" ")), "s movements");
-    let style = if on { Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED) } else { dim() };
+    let style = if on { chosen() } else { dim() };
     line.spans.extend([Span::raw("   "), Span::styled(hint, style)]);
     lines.push(line);
     let sizes: Vec<String> = Size::ALL.iter().enumerate().map(|(i, s)| format!("{} {}", i + 1, s.label())).collect();
@@ -217,7 +217,7 @@ fn subjects(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, shape: Shape)
         let place = if of_mag.is_empty() { "—".to_string() } else { of_mag };
         ((place, Style::default()), "the mag's · g picks another")
     } else {
-        ((c.log.location.clone(), Style::default().add_modifier(Modifier::BOLD)), "g picks another")
+        ((c.log.location.clone(), bold()), "g picks another")
     };
     lines.push(row(l, Field::Location, "Location", value, hint.to_string()));
 }
@@ -272,9 +272,9 @@ fn notes(lines: &mut Vec<Line<'static>>, l: &Logbook, w: usize, room: usize) {
     }
 }
 
-/// `27/11/2026 18:02  field-1  Ranger is not on the people list`.
+/// `27 Nov 2026 18:02  field-1  Ranger is not on the people list`.
 pub(super) fn note_text(n: &Note) -> String {
-    let at = crate::time::parse_iso(&n.at).map_or_else(|| n.at.clone(), |t| DisplayStyle::default().when(t));
+    let at = crate::time::stored_when(&n.at);
     format!("{at}  {}  {}", n.by, n.text)
 }
 

@@ -9,7 +9,7 @@ the gate verb `library-exports`, and the TUI's helper calls (`src/zmag/helper.rs
 
 Written by a separate review agent that had not seen the code being written; every finding
 was then checked against the code before this file was committed (section "Verification").
-Status: **fixed** at `cf65100` except S9 (deferred) and S12 (accepted); see "Status after fixes". The hardware recheck on elever is still to run.
+Status: **fixed** at `cf65100` except S9 (deferred) and S12 (accepted); see "Status after fixes". The hardware recheck on the alpha server is still to run.
 
 No repository file was changed by the review. `cargo test --offline --bin magvault-helper` passes (31 tests).
 Nothing was run against disks or pools; ZFS behaviour cited below is upstream OpenZFS
@@ -366,7 +366,7 @@ and its placements alone. Treat "pool made again" as an explicit admin action (o
 The loop goes top-down and makes each directory group-writable (2770) before visiting its
 children.
 
-**Scenario.** A local account in the spool group with a shell (on elever the admin's own
+**Scenario.** A local account in the spool group with a shell (on the alpha server the admin's own
 login account is in `magvault-spool`; `magvaultclient` has only the forced command) swaps
 a child directory for a symlink between the check and the `chown`. The symlink's target,
 any magvault-owned file such as `magvault.sqlite`, `client-keys.txt` or `path.conf`, then
@@ -523,7 +523,7 @@ In this order, one commit each, the fast suite per commit and the full suite at 
 6. **S7.** `zmag-clear` takes only a folder named `mags` whose parent holds Magvault's other roots, until D18's root-owned pointer file gives the helper the mags root itself.
 7. **S8, S9, S10, S11, S13.** Size cap and copy-as-data for the side files on a pull; a recreated-pool record only after the admin confirms; `share_with_group` through file descriptors (`fchown`/`fchmod` on an `O_NOFOLLOW` open); the password's `Debug` redacted, `sudo` by absolute path, the buffer wiped after use; the loop switch must be root-owned and not group- or world-writable.
 
-Then a short hardware recheck on elever (helper changes: S1, S5, S6, S7) with the screen tour of the changed zmag screens, as `docs/testing-guidelines.md` section 10 and 11 say.
+Then a short hardware recheck on the alpha server (helper changes: S1, S5, S6, S7) with the screen tour of the changed zmag screens, as `docs/testing-guidelines.md` section 10 and 11 say.
 
 ## Owner's answers (2026-12-12)
 

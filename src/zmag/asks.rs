@@ -176,7 +176,7 @@ mod tests {
         s.db.execute("DELETE FROM placements WHERE mag_id = ?1", &[id(1).into()]).unwrap();
         assert!(ask(&folder(1)).unwrap_err().msg().contains("no zmag holds a whole copy"));
         std::fs::create_dir_all(s.cfg.paths.mags.join(folder(1))).unwrap();
-        assert!(ask(&folder(1)).unwrap().contains("still on the server"), "hot & cold needs no zmag");
+        assert!(ask(&folder(1)).unwrap().contains("still on the server"), "warm & cold needs no zmag");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 

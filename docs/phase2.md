@@ -8,7 +8,7 @@ keeps the Phase 0 and Phase 1 end-to-end tests passing, and lists its decisions 
 | 1 | Schema 3; temp projects (client create / edit / delete, server ingest, upload); no auto-merge; 320p only for real projects | **Stable** (hardware-tested 2026-12-02: `0faf4bb`, `9839732`, `192a09a`) |
 | 2 | Project manager (server, `magvault-producer`, producer spool applied by `serve`); merge / approve with 320p jobs and assignment pull-back | **Closed** (hardware-tested 2026-12-02: `8f053b3`, `4fd5e5b`) |
 | 3 | Producer key and Job card | **Closed** (hardware-tested 2026-12-02: `c044c85`, fixes `6bf6b2f`) |
-| 4 | Encoder (320p worker, VAAPI + CPU fallback, ad-hoc jobs) | Hardware-tested 2026-12-03 (`5d6f535`, GPU on elever); fixes, **ready for retest** |
+| 4 | Encoder (320p worker, VAAPI + CPU fallback, ad-hoc jobs) | Hardware-tested 2026-12-03 (`5d6f535`, GPU on the alpha server); fixes, **ready for retest** |
 | 5 | Dashboards and telemetry; Library stub | — |
 | 6 | Key manager TUI | — |
 
@@ -197,9 +197,9 @@ server (direct route). If a copy fails, no mag exists and nothing is locked.
 - ~~Assignment pull-back~~: done in slice 2.
 - `magvault projects edit` cannot clear the resolution or GOP back to none; the TUI form can.
 
-### Fixes after the hardware test (2026-12-02, `0faf4bb` on elever and rafiki)
+### Fixes after the hardware test (2026-12-02, `0faf4bb` on the alpha server and the field client)
 
-The test report is `docs/tests/phase2-slice1-test-elever-20261202.md`.
+The test report is `docs/tests/phase2-slice1-test-station-20261202.md`.
 Two findings stay as they are, by owner decision:
 - the client refuses a temp whose name matches an existing real project;
 - the server still allows a temp with the same name.
@@ -220,7 +220,7 @@ Two findings stay as they are, by owner decision:
 2. **TUI Prepare flake in the Phase 1 e2e (should fix).**
    - **Bug:** the test bot's `seek TEXT` matched any row that *contained* TEXT. Its
      trailing space ("`seek $LT64 `") was stripped when the line was parsed, so
-     `/dev/loop1` matched a `/dev/loop1x` row. On elever, with more loop devices, the bot
+     `/dev/loop1` matched a `/dev/loop1x` row. On the alpha server, with more loop devices, the bot
      took the 96 MiB drive as master, then found no larger slave. The app was right: its
      confirmation named the drive the bot had picked.
    - **Fix:** `seek` now matches TEXT as a whole token (not followed by a letter, digit or
@@ -258,12 +258,12 @@ Two findings stay as they are, by owner decision:
 - Neither the command output nor the log reports the schema migration.
 - The first `projects` list right after a sync can still show a temp as local: the server
   publishes its list every 2 s.
-- Old 28 Nov sessions on rafiki should be restarted before the retest.
+- Old 28 Nov sessions on the field client should be restarted before the retest.
 
 ### Retest of `9839732` (2026-12-02): the Prepare flake was test timing
 
 The retest passed except for the root TUI Prepare check: `no selectable row with
-'/dev/loop90'`. On elever the bot asked for `/dev/loop6` and landed on `/dev/loop7`, even
+'/dev/loop90'`. On <alpha-server> the bot asked for `/dev/loop6` and landed on `/dev/loop7`, even
 though the names do not overlap. Pressing Down by hand moved exactly one row. **The app was
 right; the test bot's timing was wrong.** No app code changed.
 
@@ -276,7 +276,7 @@ whole-name fix in `9839732` was correct but not enough.
 1. **Wait for the list.** Wait until the device name is on the screen, then until the
    program has written nothing for 0.4 s.
 2. **Go to the top.** Press Up until the selection stops moving, so the start row no longer
-   matters (the list starts on one of elever's system loop devices). The list does not wrap.
+   matters (the list starts on one of the alpha server's system loop devices). The list does not wrap.
 3. **Move one confirmed row at a time.** After each Down, wait until the screen shows the ▶
    row changed and has settled before looking or pressing again. A key is never sent on the
    strength of a half-drawn frame.
@@ -297,11 +297,11 @@ recreates the hazard on any machine:
 - its device names are prefixes of each other.
 
 The Phase 1 e2e now runs the bot against it first. With the old bot it picks `/dev/loop7`
-for `/dev/loop6`, which is the elever symptom; with the new bot it picks `/dev/loop6`.
+for `/dev/loop6`, which is the alpha server symptom; with the new bot it picks `/dev/loop6`.
 
 **Results here:**
 - Phase 1 e2e passes with 90 checks, also with six extra loop devices attached as on
-  elever;
+  The alpha server;
 - Phase 0 e2e passes;
 - 83 unit tests pass.
 
@@ -475,10 +475,10 @@ magvault projects reopen <project>
 
 ### Server setup for the producer (admin, once)
 
-Tested on elever (2026-12-02, `docs/tests/phase2-slice2-project-manager-8f053b3-20261202.md`).
+Tested on the alpha server (2026-12-02, `docs/tests/phase2-slice2-project-manager-8f053b3-20261202.md`).
 Fill in your own paths:
 
-| Placeholder | What it is | On elever |
+| Placeholder | What it is | On the alpha server |
 |---|---|---|
 | `<config>` | the config directory (the one `/etc/magvault/config-dir` points to) | `/home/magvault/config` |
 | `<home>` | the folder above it, if it is closed to others | `/home/magvault` (mode 0750) |
@@ -777,7 +777,7 @@ Report: `docs/tests/phase2-slice3-jobcard-c044c85-20261202.md`. Every step passe
 three small surprises are fixed; nothing else changed.
 
 1. **`error:` printed twice.**
-   - **Bug:** a refusal printed "error: error: the key rafiki is not a producer key…". The
+   - **Bug:** a refusal printed "error: error: the key the field client is not a producer key…". The
      gate's error line ("error: …") came back inside the client's own error.
    - **Fix:** `Transport::jobcard` keeps only the reason, so the CLI prints `error:` once and
      the TUI shows the plain reason. Other gate verbs are unchanged.
@@ -991,12 +991,12 @@ them.
     seconds and the temp file is removed;
   - the Encoder TUI through the keyboard bot: `t`, pause / resume, a new ad-hoc job.
 - **Real VAAPI** is not available in this build environment. It is for the hardware test on
-  elever (below).
+  The alpha server (below).
 
 Results: 102 unit tests (was 94); Phase 0 e2e 39 checks; Phase 1 e2e 129 checks (was 115),
 run as root.
 
-### Hardware test on elever (VAAPI)
+### Hardware test on the alpha server (VAAPI)
 
 1. Server setup above; `encoder status` shows GPU.
 2. Ingest a real card into a real project; watch `t` in `magvault ui`: progress, then done.
@@ -1010,7 +1010,7 @@ run as root.
 ### Fixes after the hardware test of `5d6f535` (2026-12-03)
 
 Report: `docs/tests/phase2-slice4-encoder-5d6f535-20261203.md`. Every step passed on
-elever's GPU (Radeon PRO WX 2100). Encode behaviour and the VAAPI path are unchanged.
+The alpha server's GPU (Radeon PRO WX 2100). Encode behaviour and the VAAPI path are unchanged.
 
 1. **The TUI cursor followed the row, not the job.**
    - **Bug:** `+` re-sorted the queue, the cursor stayed on the row, and a second `+` raised
@@ -1018,7 +1018,7 @@ elever's GPU (Radeon PRO WX 2100). Encode behaviour and the VAAPI path are uncha
    - **Fix:** after every refresh the cursor goes back to the selected job (by UUID), as the
      Project manager does for projects.
 2. **Encoder refusals were not logged on every route.**
-   - Client config (`magvault encoder …` on rafiki): logged in the client log, `WARN
+   - Client config (`magvault encoder …` on the field client): logged in the client log, `WARN
      encoder encoder pause refused: the Encoder is on the server, for the admin; client keys
      (producer or not) cannot use it (this config directory is a client)`.
    - SSH gate (`encoder …` / `magvault encoder …`): the gate queues `Encoder by client

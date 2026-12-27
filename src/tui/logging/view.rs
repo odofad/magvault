@@ -5,15 +5,16 @@
 use super::form::{self, stars};
 use super::picker::{Choice, From};
 use super::{import, player, Ask, ClipRow, Logbook, Pane, Pick, Place, Typing};
-use crate::cliplog::TEXT_MAX;
-use crate::time::DisplayStyle;
+use crate::cliplog::{ClipType, Subject, TEXT_MAX};
+use crate::mag::shown;
 use crate::tui::input::{text_box, Focus};
-use crate::tui::widgets::{dim, good, pane, popup_frame, sel, warn};
-use crate::util::{cut, cut_name};
+use crate::tui::look;
+use crate::tui::widgets::{dim, good, key_words, pane, popup_frame, sel, warn};
+use crate::util::cut;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Clear, Padding, Paragraph};
+use ratatui::widgets::{Padding, Paragraph};
 use ratatui::Frame;
 
 /// The rows a list shows at most.
@@ -42,7 +43,7 @@ pub fn draw(f: &mut Frame, area: Rect, l: &Logbook) {
 
 fn mags_pane(f: &mut Frame, area: Rect, l: &Logbook) {
     let w = area.width.saturating_sub(2) as usize;
-    let mut lines = vec![Line::styled(format!("  {:<pad$}logged ", "mag", pad = w.saturating_sub(9)), dim())];
+    let mut lines = vec![Line::styled(format!("  {} LOGGED ", shown::heads(w.saturating_sub(10))), dim())];
     if l.data.mags.is_empty() {
         lines.push(Line::styled("  No online mag with clips.", dim()));
     }
@@ -60,9 +61,9 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Logbook) {
             (false, _) => (" ", Style::default()),
         };
         let count = format!("{}/{}{mark}", m.mag.logged, m.mag.clips);
-        let pad = w.saturating_sub(count.chars().count() + 3);
-        let taken = if m.claim.is_some() { "◉" } else { " " };
-        let row = format!("{}{:<pad$}{taken}{count}", sel(i == l.msel), cut_name(&m.name, pad));
+        let pad = w.saturating_sub(10);
+        let taken = if m.claim.is_some() { "●" } else { " " };
+        let row = format!("{}{}{taken}{count:>7}", sel(i == l.msel), shown::columns(&m.name, pad));
         lines.push(Line::styled(row, style));
     }
     while lines.len() + 1 < room {
@@ -70,8 +71,8 @@ fn mags_pane(f: &mut Frame, area: Rect, l: &Logbook) {
     }
     let hint = match l.mag().map(|m| (&m.claim, m.mag.complete, m.mag.edited)) {
         Some((Some(c), ..)) => match l.is_mine(c) {
-            Some(true) => "  ◉ being logged by you · u lets it go".to_string(),
-            _ => format!("  ◉ being logged by {}", c.holder.name),
+            Some(true) => "  ● being logged by you · u lets it go".to_string(),
+            _ => format!("  ● being logged by {}", c.holder.name),
         },
         Some((None, true, true)) => "  ! edited after · c complete · v open again".to_string(),
         Some((None, true, false)) => "  Enter open · x note · v open again".to_string(),
@@ -93,8 +94,8 @@ fn clip_row(c: &ClipRow, l: &Logbook, on: Focus, w: usize) -> Line<'static> {
     let tail = format!("  {} {}", stars(c.saved.rating), if c.is_slow() { "SM" } else { "  " });
     let room = w.saturating_sub(tail.chars().count() + 5);
     let name = l.mag().map(|m| c.name(&m.mag, &l.data.lists)).unwrap_or_default();
-    let cursor = if on == Focus::On { "▶" } else { " " };
-    let text = format!("{cursor}{mark}{done} {:<room$}{tail}", cut_name(&name, room));
+    let cursor = if on == Focus::On { look::SELECTED } else { " " };
+    let text = format!("{cursor}{mark}{done} {:<room$}{tail}", shown::fitted(&name, room));
     match (l.marked.contains(&c.id), c.saved.is_logged()) {
         (true, _) => Line::styled(text, good()),
         (false, true) => Line::raw(text),
@@ -127,7 +128,7 @@ fn mag_pane(f: &mut Frame, area: Rect, l: &Logbook) {
     let mut lines = Vec::new();
     if let Some(m) = l.mag() {
         let or_none = |s: &str| if s.is_empty() { "—".to_string() } else { s.to_string() };
-        let date = DisplayStyle::default().iso_date(&m.mag.shoot_date);
+        let date = crate::time::day_text(&m.mag.shoot_date);
         lines.push(Line::raw(cut(
             &format!(
                 "{date} · {} · {} · project {}",
@@ -170,8 +171,7 @@ fn choice_line(c: &Choice, digit: Option<usize>, on: Focus, w: usize) -> Line<'s
     let (scientific, others) = &c.more;
     let name = format!("{}{has} {digit}{:<28}", sel(on == Focus::On), cut(&c.name, 28));
     let rest = cut(&format!("{scientific:<24}{others}"), w.saturating_sub(name.chars().count() + 1));
-    let style = if on == Focus::On { Style::default().add_modifier(Modifier::REVERSED) } else { Style::default() };
-    Line::from(vec![Span::styled(name, style), Span::raw(" "), Span::styled(rest, dim())])
+    Line::from(vec![Span::raw(name), Span::raw(" "), Span::styled(rest, dim())])
 }
 
 /// The list being picked from, over the clip's pane.
@@ -220,7 +220,7 @@ fn picker(f: &mut Frame, area: Rect, l: &Logbook) {
     ));
     let h = (lines.len() as u16 + 2).min(area.height);
     let r = Rect { x: area.x + 4, y: area.y + (area.height - h) / 2, width: w, height: h };
-    f.render_widget(Clear, r);
+    crate::tui::look::clear(f, r);
     f.render_widget(Paragraph::new(lines).block(pane(p.what.title(), true).padding(Padding::horizontal(1))), r);
 }
 
@@ -241,7 +241,7 @@ fn questions(f: &mut Frame, area: Rect, l: &Logbook) {
                 Line::raw(""),
                 Line::raw(format!("  Keep the {} you typed?", e.what.label())),
                 Line::raw(""),
-                Line::styled("  s / Enter keep · x discard · Esc go on typing", dim()),
+                key_words("  s / Enter keep · x discard · Esc go on typing"),
             ];
             popup_frame(f, area, "Not saved yet", lines, 60);
         }
@@ -262,17 +262,51 @@ fn questions(f: &mut Frame, area: Rect, l: &Logbook) {
 /// The screen's title: the mag it is on.
 pub fn title(l: &Logbook) -> String {
     match l.mag() {
-        Some(m) => format!("Logging  ·  {}", m.name),
+        Some(m) => format!("Logging  ·  {}", shown::on_screen(&m.name)),
         None => "Logging".to_string(),
     }
 }
 
-/// The keys, for the line above the footer.
-pub fn keys_line(width: u16) -> &'static str {
-    if width >= 150 {
-        " Tab pane · ↑↓ · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · x note · m mark · n next · c complete · F1 · Esc"
-    } else {
-        " Tab · Enter accept · ipwbeot type · 1-5 size · sahg pick · d text · r rate · m mark · n next · c complete · F1 · Esc"
+/// The keys, for the line above the footer: what comes next here, in words, in the order the
+/// work is done. All of them are in F1.
+pub fn keys_line(l: &Logbook, width: u16) -> String {
+    let next = match l.pane {
+        _ if l.leaving => "saving, then back to the dashboard".to_string(),
+        // A list, a question or a text says its own keys.
+        _ if !l.at_rest() || l.ask != Ask::Nothing => String::new(),
+        Pane::Mags => "Enter opens the mag · n next clip to log · x note on the mag · Tab pane".into(),
+        Pane::Mag => "Enter camera operator · x note on the mag · Tab pane".into(),
+        Pane::Clips | Pane::Form if l.clip().is_none() => "Esc back to the mags".into(),
+        Pane::Clips | Pane::Form => clip_keys(l),
+    };
+    let all = [next.as_str(), "F1 all keys", "Esc"];
+    let all: Vec<&str> = all.into_iter().filter(|t| !t.is_empty()).collect();
+    cut(&format!(" {}", all.join(" · ")), width as usize)
+}
+
+/// What the selected clip, or the marked ones, still need.
+fn clip_keys(l: &Logbook) -> String {
+    let mut log = l.targets().iter().map(|c| &c.saved).find(|s| !s.is_logged()).cloned().unwrap_or_else(|| l.shown());
+    let suggested = l.suggested().map(|(_, v)| v).unwrap_or_default();
+    let taken = suggested.iter().fold(log.clone(), |mut t, v| {
+        t.set(v.clone());
+        t
+    });
+    if !suggested.is_empty() && taken.is_logged() {
+        return "Enter keeps the values in brackets · or its own: a type, 1-5 the size".into();
+    }
+    if log.kind.is_none() {
+        let types: Vec<String> = ClipType::ALL.iter().map(|t| format!("{} {}", t.key(), t.label())).collect();
+        return format!("Type: {}", types.join(" · "));
+    }
+    if log.size.is_none() {
+        return "Size: 1 extreme wide to 5 extreme close · s movements".into();
+    }
+    match log.missing() {
+        Some(_) if log.kind.take().is_some_and(|k| k.subject() == Subject::Person) => "h who is in it".into(),
+        Some(_) => "a which animal".into(),
+        None if !l.marked.is_empty() => "r rating · d description · x note · m mark · Esc takes the marks away".into(),
+        None => "Enter next clip · r rating · d description · x note · m mark".into(),
     }
 }
 
@@ -281,7 +315,7 @@ pub fn help(place: Place) -> (String, Vec<Line<'static>>, u16) {
     let here = [
         "  On a client: what you set is kept here first and sent when the server answers,",
         "  so this works without a server too. What the server refuses is not lost:",
-        "  `magvault logging outbox` lists it, to send again or drop.",
+        "  f shows it, to send again or drop.",
         "",
         "  Space plays and pauses · j k l back, stop, forward; again is faster",
         "  ← → a frame · [ ] 5 seconds · . sound: both channels, CH1, CH2",
@@ -306,13 +340,14 @@ pub fn help(place: Place) -> (String, Vec<Line<'static>>, u16) {
         "  Ctrl+Z  the last change goes back, on every clip it was made on",
         "  c  mark the mag complete, once every clip is logged · v open it again",
         "  !  a complete mag was edited after: c signs it off again",
-        "  ◉  somebody is logging the mag. It is reserved for them from the first value",
+        "  ●  somebody is logging the mag. It is reserved for them from the first value",
         "     on: u lets it go. Notes can always be added",
         "  Tab  pane. Mag: Enter picks the camera operator. Clip: ↓ goes down its lines;",
         "       on Slow motion, Enter turns it on, off or automatic",
         "  Esc  takes the marks away, then to the mag list, then to the dashboard",
         "",
-        "  A name that is not on a list goes into a note: the admin adds it later.",
+        "  A person or place that is not on the list goes into a note, for the admin to",
+        "  add. So does a missing animal: pick the nearest broader one, and name it there.",
         "",
     ];
     let server = [
@@ -329,10 +364,41 @@ mod tests {
     use super::super::tests::*;
 
     #[test]
+    fn the_keys_line_says_what_the_clip_still_needs() {
+        let mut a = logging();
+        let line = |a: &App| [super::keys_line(&a.log, 120), super::keys_line(&a.log, 150)];
+        let has = |a: &App, want: &str| {
+            for l in line(a) {
+                assert!(l.contains(want) && l.ends_with("F1 all keys · Esc"), "{want}: {l}");
+            }
+        };
+        has(&a, "Enter next clip · r rating");
+        press(&mut a, &[key(KeyCode::Down)]);
+        has(&a, "Enter keeps the values in brackets");
+        // Nothing to carry forward: from the type on.
+        a.log.open.clips[0].saved = ClipLog::default();
+        has(&a, "Type: i Interview · p Presenter · w Wildlife");
+        press(&mut a, &[ch('i')]);
+        has(&a, "Size: 1 extreme wide");
+        press(&mut a, &[ch('3')]);
+        has(&a, "h who is in it");
+        press(&mut a, &[ch('w')]);
+        has(&a, "a which animal");
+        press(&mut a, &[ch('b')]);
+        has(&a, "Enter next clip");
+        press(&mut a, &[ch('m')]);
+        has(&a, "Esc takes the marks away");
+        a.log.pane = Pane::Mags;
+        has(&a, "Enter opens the mag");
+        press(&mut a, &[ch('x')]);
+        assert_eq!(line(&a)[0], " F1 all keys · Esc", "the note's box says its keys");
+    }
+
+    #[test]
     fn the_mag_list_scrolls_and_the_panes_are_all_there() {
         let mut a = logging();
         for s in both(&a) {
-            for want in ["Mags", "Clips", " Mag ", " Clip ", " Player ", "01/12/2026 · Mana-Pools · FX6 · project ACME"]
+            for want in ["Mags", "Clips", " Mag ", " Clip ", " Player ", "1 Dec 2026 · Mana-Pools · FX6 · project ACME"]
             {
                 assert!(s.contains(want), "{want}\n{s}");
             }
@@ -348,7 +414,10 @@ mod tests {
         a.log.pane = Pane::Mags;
         a.log.msel = 23;
         for s in both(&a) {
-            assert!(s.contains("▶ 2026_11_30_ACME_FX6_Mag24") && !s.contains("Mag03"), "{s}");
+            assert!(
+                crate::tui::testing::row_has(&s, "▶ 30 Nov 2026 ACME  FX6  24") && !s.contains("FX6     03"),
+                "{s}"
+            );
         }
     }
 }

@@ -36,6 +36,7 @@ mod copy;
 mod facts;
 mod guard;
 mod naming;
+pub mod picture;
 mod project;
 pub mod seal;
 mod verify;
@@ -189,6 +190,8 @@ pub struct Details {
     pub file_format: String,
     pub gamma: String,
     pub gamut: String,
+    /// How the format, the gamma and the gamut are known.
+    pub known: [picture::Known; 3],
     pub shoot_date: String,
     pub shoot_src: &'static str,
     pub notes: String,
@@ -472,6 +475,7 @@ mod tests {
             file_format: "XAVC HD".into(),
             gamma: "S-Log2".into(),
             gamut: "S-Gamut".into(),
+            known: [picture::Known::Given; 3],
             shoot_date: "2026-12-01".into(),
             shoot_src: "given",
             notes: "B cam".into(),

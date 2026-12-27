@@ -3,15 +3,14 @@
 
 echo "== TUI (a bot at the keyboard in a pseudo-terminal): dashboard → Ingest → pull → back"
 cat > "$W/tui1.script" <<'TUI'
-wait 1 Modules
+wait Modules
 wait ● server ready
 send i
-wait 1 Detected
+wait Detected
 wait A7SIII_128
-# Enter picks the one card; the probe fills Files and Details.
+# This card was dumped before, so it is not picked by itself: Enter picks it, and it is read.
 send \r
-wait probe done
-wait Shoot date   20/11/2026
+wait Shoot date   20 Nov 2026
 wait Frame rate   25 fps
 send nTuiTest
 wait New temp project (T)
@@ -20,20 +19,14 @@ right
 wait Frame rate  ◀ 24 fps ▶
 send \r
 wait Project    TuiTest (T)
-wait Temp · local · e edit · Del delete
-# Where it was shot (D37): 4 Details (three panes right of 1 Detected), the Location row,
+wait Temp · local · e edit · x delete
+# Where it was shot (D37): Details (three panes right of Detected), the Location row,
 # from the synced list.
 right
 right
 right
-wait ╔ 4 Details
-down
-down
-down
-down
-down
-down
-down
+wait ╔═ Details
+seek Location
 send \r
 wait the server's list only
 send \r
@@ -41,15 +34,17 @@ wait Location   E2E-Field
 wait folder 20
 send p
 # The card was dumped here before: the TUI asks; Enter pulls again as a new mag.
-wait Already dumped: this card was ingested here
+wait Already dumped: ingested here
 send \r
 # The copy runs inside the TUI: progress bar with bytes and percent, no raw terminal.
-wait Pull A7SIII_128
-wait copying
+wait Ingesting
 wait %)
+wait Enter pick   ←→ pane   n new project
+send l
 wait Pull A7SIII_128: ingested mag
+send x
 send \e
-wait 1 Modules
+wait Modules
 send q
 exit 0
 TUI
@@ -62,9 +57,9 @@ grep -q "re-ingest of an already dumped card (earlier mag .*): forced (--force, 
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$TF'")" = 1 ] || fail "TUI temp mag without its 320p job (D5)"
 pass "TUI: card picked with Enter, card summary (no file list), n new temp project (name + FPS), already dumped asked, p pulls inside the TUI with a progress bar (committed as temp with its 320p job, staging kept), Esc, q"
 cat > "$W/tui2.script" <<'TUI'
-wait 1 Modules
+wait Modules
 send i
-wait 1 Detected
+wait Detected
 f1
 wait Help · Ingest
 send x
@@ -72,21 +67,32 @@ right
 right
 right
 right
-wait ║▶ [x] Local staging
+wait ║▶ → Local staging
 send o
 wait Mount the smaller drive first and prepare it as master.
 send \e
-wait 5 Targets
+wait Targets
 send p
 wait Pull needs:
 send x
 send \e
-wait 1 Modules
+wait Modules
 send q
 exit 0
 TUI
 python3 "$REPO/tests/tui_pty.py" "$W/tui2.script" -- "$MV" --config "$CCFG" ui --scan-root "$ONE" > "$W/tui2.out" 2>&1 || { cat "$W/tui2.out"; fail "TUI prepare popup"; }
 pass "TUI: F1 help, → moves to Targets, Prepare popup opens with the smaller-first warning, Esc closes it; Pull refuses without a card"
+
+# The splash: the key that ends it does nothing else (`q` on the dashboard would quit).
+cat > "$W/splash.script" <<'TUI'
+wait Archive Media Vault
+send q
+wait Modules
+send q
+exit 0
+TUI
+MAGVAULT_NO_SPLASH="" python3 "$REPO/tests/tui_pty.py" "$W/splash.script" -- "$MV" --config "$CCFG" ui --scan-root "$ONE" > "$W/splash.out" 2>&1 || { cat "$W/splash.out"; fail "TUI splash"; }
+pass "TUI: it opens with the splash, and a key ends it without doing anything else"
 expect_fail "ui refuses without a terminal" "the TUI needs a terminal" mc ui </dev/null
 [ "$("$MV" --config "$CCFG" </dev/null >/dev/null 2>&1; echo $?)" = 2 ] || fail "no command without a terminal should print help (exit 2)"
 
@@ -119,17 +125,17 @@ start=$(date +%s)
 expect_fail "sync times out with a clear message (does not spin)" "server up, committer down for 3 s" mc sync
 [ $(( $(date +%s) - start )) -lt 30 ] || fail "sync waited too long"
 cat > "$W/tui6.script" <<'TUI'
-wait ◐ server up, committer down
-wait Its committer is down
+wait ◐ server not taking mags
+wait They wait here, safely. Tell the admin.
 send i
-wait Server          server up, committer down — the mag waits locally
+wait Server          not taking mags right now: the mag waits here
 send \e
-wait 1 Modules
+wait Modules
 send q
 exit 0
 TUI
 python3 "$REPO/tests/tui_pty.py" "$W/tui6.script" -- "$MV" --config "$CCFG" ui --scan-root "$W/mounts-none" > "$W/tui6.out" 2>&1 || { cat "$W/tui6.out"; fail "TUI committer down"; }
-pass "TUI dashboard and Ingest show 'server up, committer down' (never 'reachable')"
+pass "TUI dashboard and Ingest say that the server is not taking mags (never 'reachable')"
 "$MV" --config "$SCFG" --debug serve > "$W/serve2.log" 2>&1 &   # restarted with DEBUG lines for this run
 SERVE_PID=$!
 wait_serve

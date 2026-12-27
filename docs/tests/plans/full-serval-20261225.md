@@ -1,22 +1,22 @@
-# Test plan: the full test on serval, run by the bot alone
+# Test plan: the full test on the test server, run by the bot alone
 
 One run over all of Magvault on real hardware, without anybody at a keyboard. It wipes zmag-02
-and builds zmags again from its two drives. The owner allowed that on 25 December 2026: serval is
+and builds zmags again from its two drives. The owner allowed that on 25 December 2026: the test server is
 a test box, its zmags may be deleted, **its system drives may not be touched**.
 
-- **Server:** serval. **Client:** claude_vm. `/home/ubuntu/MAGVAULT_SERVAL_BRIEF.md` holds; where it and this plan differ, this plan wins.
-- **Tester:** the Claude bot on claude_vm. It answers Magvault's password prompts itself (below).
+- **Server:** The test server. **Client:** The test client. `the test server's brief` holds; where it and this plan differ, this plan wins.
+- **Tester:** the Claude bot on the test client. It answers Magvault's password prompts itself (below).
 - **Commit under test:** the head of `dev2` on Forgejo, with a green `tests/run.sh full` (record it).
 - **Report:** `full-serval-<commit>-<YYYYMMDD>` in `odofad/test-evidence`. Each failed step becomes an issue labelled `test-failure`.
 - **Rules:** `docs/testing-guidelines.md` §9–§11. No commits to `dev2` while the test is open.
 
 ## The password
 
-`magvault`'s password on serval is a random one, kept in one file on claude_vm that only the tester's account and root can read (the owner's exception to "never into a file", 25 December 2026). `load_password.sh` puts it into the tmux buffer `mvpw` of the server `pw`. From there it goes only into Magvault's popup or its hidden prompt. Never into a command line, a log, a capture or the report. The report is searched for it before it is committed.
+`magvault`'s password on the test server is a random one, kept in one file on the test client that only the tester's account and root can read (the owner's exception to "never into a file", 25 December 2026). `load_password.sh` puts it into the tmux buffer `mvpw` of the server `pw`. From there it goes only into Magvault's popup or its hidden prompt. Never into a command line, a log, a capture or the report. The report is searched for it before it is committed.
 
 ## The drives
 
-| Drive on serval | WWN | Serial | In this test |
+| Drive on the test server | WWN | Serial | In this test |
 |---|---|---|---|
 | Seagate 2 TB | `0x5000c500a280b904` | `ZC20L911` | zmag-02: may be erased |
 | Toshiba 2 TB | `0x5000039aabb80159` | `314AKTRKFWCC` | zmag-02: may be erased |
@@ -50,11 +50,11 @@ The check was tried on 25 December 2026, in its reading mode: it accepts the two
 
 ## Allowed, and not
 
-**Allowed on serval:** Magvault's own actions; installing its two binaries; stopping and starting serve, and `kill -9` of it where a step says so; erasing zmag-02's two drives as above; zmags of loop files below `/home/magvault/full-test/` (and `/etc/magvault/allow-loop-devices` for as long as they live); test mags, projects, exports and keys, all named `P-Full…`; `debug` in `magvault.conf`.
+**Allowed on the test server:** Magvault's own actions; installing its two binaries; stopping and starting serve, and `kill -9` of it where a step says so; erasing zmag-02's two drives as above; zmags of loop files below `/home/magvault/full-test/` (and `/etc/magvault/allow-loop-devices` for as long as they live); test mags, projects, exports and keys, all named `P-Full…`; `debug` in `magvault.conf`.
 
 **Not touched:** the three "never" drives; the `wildraid` pool and its datasets outside `wildraid/magvault`; `/etc/ssh`, `ssh.service`, `~magvaultclient/.ssh`; network, firewall, packages, boot files, other services and accounts; the snapshots `golden` and `before-destructive`; `/home/magvault/backup-*`; every other machine. `serval-reset` is not run. **No `zpool` command is typed**, and no `zfs` command that writes, except the database's backup snapshot of guidelines §10.
 
-**Stop at once if** the drive check says STOP; a mag in `mags/` is lost or changed other than by the step; anything under "Not touched" changed; a login to serval fails twice.
+**Stop at once if** the drive check says STOP; a mag in `mags/` is lost or changed other than by the step; anything under "Not touched" changed; a login to the test server fails twice.
 
 ## Steps
 
@@ -72,7 +72,7 @@ The same build on both machines, serve restarted, sha256s recorded. No new WARN 
 2. The right one: `zmags smart` of a zmag-02 drive. The password is in no log.
 
 ### V03 Cards in
-1. From claude_vm, one card image of each camera into the project `P-Full`: each is hashed, named and `warm`. One twice: "Already dumped".
+1. From the test client, one card image of each camera into the project `P-Full`: each is hashed, named and `warm`. One twice: "Already dumped".
 2. An ingest cut off half-way (the client killed), then again: one whole mag, nothing left in `.incoming`.
 3. serve killed (`kill -9`) during a commit: after its restart the mag is whole and its hashes are right.
 
@@ -114,4 +114,4 @@ Every screen at 150x42 and 120x36: nothing cut, F1 right.
 
 ## What stays with the owner
 
-Resetting serval; sshd, accounts and the rest of its system; and wiping `mags/`, the projects or the database.
+Resetting the test server; sshd, accounts and the rest of its system; and wiping `mags/`, the projects or the database.

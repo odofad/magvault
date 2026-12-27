@@ -157,7 +157,7 @@ answer to a request, the failure is now logged as ERROR. Before, nothing was log
 client waited until its timeout. Nothing changes when the writes succeed. E4 changes
 nothing for a database this program writes (the schema forbids a NULL kind).
 
-**Hardware retest:** passed at `f17053a` on elever and rafiki (`63ef276`,
+**Hardware retest:** passed at `f17053a` on the alpha server and the field client (`63ef276`,
 `docs/tests/phase3-wave3-datalayer-f17053a-20261204.md`).
 
 **Wave 2 (defects): done** on 2026-12-03, `6bedc51` to `6a4483a` (opened by the docs
@@ -198,8 +198,8 @@ ffmpeg's VAAPI device match). Unit tests: 128 → 141 (plus 6 integration tests)
 
 **Hardware retests:** at `673a321`, everything passed except two items (ffmpeg removed
 while serve runs; a wrong password under sudo-rs in the TUI), fixed in `18e14d6` and
-`6a4483a`; both passed at `6a4483a` on elever and rafiki. Reports:
-`docs/test-report-wave2-hw.md` and `docs/test-report-wave2-fixes.md` on elever, not yet
+`6a4483a`; both passed at `6a4483a` on the alpha server and the field client. Reports:
+`docs/test-report-wave2-hw.md` and `docs/test-report-wave2-fixes.md` on the alpha server, not yet
 committed.
 
 **Known limits, left as they are:**
@@ -260,7 +260,7 @@ udev label) and `28be0fb` (at `eb51722`, passed). Tag `rework-w1` is on `eb51722
 
 **Wave 0 (safety net): done** on 2026-12-03, from `09d2c9f` to `d084231` (wave 0's
 references updated after the rebase), with the follow-up `c50ae09`, which normalises the
-byte counts that depend on the machine; checked on elever as `magvault`.
+byte counts that depend on the machine; checked on the alpha server as `magvault`.
 
 | Step | Result | Commit |
 |---|---|---|
@@ -299,7 +299,7 @@ rulebook line is corrected.
 - The reference copies were made on the unformatted code. The formatting and clippy
   commits leave them unchanged.
 - It has only been run as root here. User names are normalised, but a run as `magvault` on
-  elever should be done once to confirm.
+  The alpha server should be done once to confirm.
 
 **Fast and full suite.**
 - `tests/run.sh fast` (about 1.5 min): rustfmt check, clippy `-D warnings`, unit tests,
@@ -352,7 +352,7 @@ and defects (E1–E4, D1–D6) are the work items here.
    be counted. The counts may only go down. Each wave ends with its counts at zero, or each
    remaining case justified in place.
 5. **One wave at a time, always shippable.** Every commit builds and passes the suite, and
-   main can be deployed to elever and rafiki at any time. Hardware retests come at the wave
+   main can be deployed to the alpha server and the field client at any time. Hardware retests come at the wave
    boundaries the rulebook requires.
 6. **Behaviour changes are explicit.** Only the defect fixes (wave 2) and the format version
    lines (wave 6) change behaviour. Each is its own commit with docs and a regression test.
@@ -620,7 +620,7 @@ serve, encoder, helper) and once more at the wave end.
 A two-step rollout, because the server exports and requests cross machines.
 
 1. **Readers accept both forms**, with and without the version line. Round-trip tests for
-   every format. Release, and deploy to **both** elever and rafiki.
+   every format. Release, and deploy to **both** the alpha server and the field client.
 2. **Writers add the version line.** Requests get a `seq:` line, so serve applies requests
    sent together in order (D2). `docs/formats.md` is completed: one row per format with its
    file, owner, version line and test. Release and deploy to both machines.
@@ -687,6 +687,6 @@ Wave 7 step 1 can run in parallel with wave 5.
 | A refactor silently changes a log line or output | Contract goldens on every commit; the e2e greps stay |
 | Moves break `git blame` and history | `git mv` in move-only commits; `.git-blame-ignore-revs` for the formatting commit |
 | The ingest / client split breaks cleanup on failure | Wave 4 tests first; the staging guard; the e2e interrupt and leftover checks; a hardware retest |
-| Mixed versions on elever and rafiki during the formats wave | Readers first, then writers; both machines deployed per step |
+| Mixed versions on the alpha server and the field client during the formats wave | Readers first, then writers; both machines deployed per step |
 | The rework drags and the rules drift again | The ratchet only goes down; each wave is short and tagged; features stay paused |
 | Over-abstraction (traits and generics for their own sake) | Rulebook §8: concrete types; `Ui` and `FromRow` are the only new traits planned |

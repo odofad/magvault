@@ -191,7 +191,7 @@ impl Request {
         with(RequestAction::MagCopy, Body::Library(b))
     }
 
-    /// `mag-remove`: a mag out of `project`; its last project gone, it is in Unassigned (`u`).
+    /// `mag-remove`: a mag out of `project`; its last project gone, it is in Unassigned (`x`).
     pub fn mag_remove(mag: &str, project: &str) -> Result<Request> {
         let b = LibraryBody { mag: mag.into(), project: project.into(), ..LibraryBody::default() };
         with(RequestAction::MagRemove, Body::Library(b))
@@ -287,11 +287,6 @@ impl Request {
         with(RequestAction::ZmagCheckStop, Body::Zmag(ZmagBody { zmag: zmag.into(), ..ZmagBody::default() }))
     }
 
-    /// `zmag-auto`: auto-backup on or off.
-    pub fn zmag_auto(auto: crate::zmag::Auto) -> Result<Request> {
-        with(RequestAction::ZmagAuto, Body::Zmag(ZmagBody { auto: Some(auto), ..ZmagBody::default() }))
-    }
-
     /// `location-add`: a location joins the list (PLAN.md D37), as typed; serve puts it in
     /// folder form and checks it.
     pub fn location_add(name: &str) -> Result<Request> {
@@ -370,7 +365,6 @@ mod tests {
             Request::reader_key_add("cuda", crate::keys::fixtures::ED_B, reads()).unwrap(),
             Request::reader_key_set("cuda", reads()).unwrap(),
             Request::zmag_copy(U, "zmag-01").unwrap(),
-            Request::zmag_auto(crate::zmag::Auto::On).unwrap(),
             Request::zmag_forget("zmag-01").unwrap(),
             Request::zmag_check("zmag-01", &[]).unwrap(),
             Request::zmag_check("zmag-01", &[U.into(), V.into()]).unwrap(),

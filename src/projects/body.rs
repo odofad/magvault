@@ -131,8 +131,6 @@ pub struct ZmagBody {
     pub pull: String,
     /// `zmag-copy`, `zmag-forget`: the zmag (file: `name:`).
     pub zmag: String,
-    /// `zmag-auto` (file: `name: on|off`).
-    pub auto: Option<crate::zmag::Auto>,
     /// `drive-failing`: the drive's serial (file: `name:`) and what the helper said
     /// (file: `notes:`).
     pub serial: String,
@@ -140,10 +138,9 @@ pub struct ZmagBody {
 }
 
 impl ZmagBody {
-    /// What the file's one `name:` line holds for `action`: a zmag, `on`/`off` or a serial.
+    /// What the file's one `name:` line holds for `action`: a zmag or a serial.
     pub fn name(&self, action: RequestAction) -> &str {
         match action {
-            RequestAction::ZmagAuto => self.auto.map(|a| a.word()).unwrap_or_default(),
             RequestAction::DriveFailing => &self.serial,
             _ => &self.zmag,
         }
@@ -375,7 +372,7 @@ fn more_mags(kv: &[(String, String)]) -> Vec<String> {
     kv.iter().filter(|(k, _)| k == "mag").skip(1).map(|(_, v)| v.clone()).collect()
 }
 
-/// The Zmag manager's one `name:` line is a zmag, `on`/`off` or a serial, by the action.
+/// The Zmag manager's one `name:` line is a zmag or a serial, by the action.
 fn parse_zmag(action: RequestAction, kv: &[(String, String)]) -> Result<ZmagBody> {
     let name = value(kv, "name");
     check_card_field("project name", &name)?;
@@ -385,12 +382,6 @@ fn parse_zmag(action: RequestAction, kv: &[(String, String)]) -> Result<ZmagBody
     check_card_field("reason", &reason)?;
     let mut b = ZmagBody { mag: value(kv, "mag"), also: more_mags(kv), said, reason, pull, ..ZmagBody::default() };
     match action {
-        RequestAction::ZmagAuto => {
-            b.auto = Some(
-                crate::zmag::Auto::parse_word(&name)
-                    .ok_or_else(|| Error::new(format!("zmag-auto takes on or off, not {name:?}")))?,
-            );
-        }
         RequestAction::DriveFailing => b.serial = name,
         _ => b.zmag = name,
     }
@@ -486,17 +477,9 @@ mod tests {
     #[test]
     fn the_zmag_bodys_one_name_line_is_its_actions_own_meaning() {
         let kv = |name: &str| vec![("name".to_string(), name.to_string())];
-        let Body::Zmag(b) = Body::parse(RequestAction::ZmagAuto, &kv("on")).unwrap() else { panic!() };
-        assert_eq!(b.auto, Some(crate::zmag::Auto::On));
         let Body::Zmag(b) = Body::parse(RequestAction::DriveFailing, &kv("Z1Z91EMK")).unwrap() else { panic!() };
         assert_eq!((b.serial.as_str(), b.zmag.as_str()), ("Z1Z91EMK", ""));
         let Body::Zmag(b) = Body::parse(RequestAction::ZmagForget, &kv("zmag-01")).unwrap() else { panic!() };
         assert_eq!(b.zmag, "zmag-01");
-        let e = Body::parse(RequestAction::ZmagAuto, &kv("maybe")).unwrap_err();
-        assert_eq!(e.msg(), "zmag-auto takes on or off, not \"maybe\"");
-        let mut s = String::new();
-        Body::Zmag(ZmagBody { auto: Some(crate::zmag::Auto::Off), ..ZmagBody::default() })
-            .render(RequestAction::ZmagAuto, &mut s);
-        assert_eq!(s, "name: off\n");
     }
 }

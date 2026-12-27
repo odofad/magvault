@@ -132,13 +132,8 @@ fn new_duplicate_save_and_delete_go_to_the_files_and_the_log() {
 }
 
 #[test]
-fn the_producer_is_told_and_the_encoder_e_opens_encoder_profiles() {
+fn the_producer_is_told_that_profiles_are_the_admins() {
     let mut p = app();
     assert!(p.open_module(crate::tui::server::Module::Profiles).is_none());
     assert!(matches!(&p.popup, Some(super::super::Popup::Notice(t, _)) if t == "Profile Editor"));
-    let mut a = admin();
-    a.screen = Screen::Encoder;
-    let acts = press(&mut a, &[ch('e')]);
-    assert_eq!(acts, [Action::Profiles(ProfAct::Load)]);
-    assert_eq!((a.screen, a.profiles.kind), (Screen::Profiles, ProfileKind::Encoder));
 }

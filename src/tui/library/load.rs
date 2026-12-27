@@ -25,7 +25,7 @@ pub struct Loaded {
     pub projects: Vec<LibProject>,
     pub psel: usize,
     pub mags: Vec<MagState>,
-    /// Cold mags still on the server ("hot & cold"), by id.
+    /// Cold mags still on the server ("warm & cold"), by id.
     pub hot: BTreeSet<String>,
     /// Online mags whose folder is not on the server, by id.
     pub missing: BTreeSet<String>,
