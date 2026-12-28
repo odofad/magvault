@@ -13,8 +13,6 @@ mod key {
     pub const ENCODER_BACKEND: &str = "encoder_backend";
     /// `ok` or `missing`: whether the running serve finds ffmpeg.
     pub const ENCODER_FFMPEG: &str = "encoder_ffmpeg";
-    /// The encoder settings the running serve read from magvault.conf at start.
-    pub const ENCODER_SETTINGS: &str = "encoder_settings";
     /// Mags whose every hash a reconcile read and found right, one `<ISO time> <folder>` a
     /// line, until serve has taken note of them.
     pub const VERIFIED: &str = "verified";
@@ -45,7 +43,6 @@ pub struct EncoderLive {
     pub backend: Option<String>,
     /// `Some(false)`: serve did not find ffmpeg.
     pub ffmpeg_found: Option<bool>,
-    pub settings: Option<String>,
 }
 
 impl Db {
@@ -168,7 +165,6 @@ impl Db {
         Ok(EncoderLive {
             backend: self.meta(key::ENCODER_BACKEND)?,
             ffmpeg_found: self.meta(key::ENCODER_FFMPEG)?.map(|v| v != "missing"),
-            settings: self.meta(key::ENCODER_SETTINGS)?,
         })
     }
 
@@ -186,14 +182,6 @@ impl Db {
     /// A database error.
     pub fn record_encoder_ffmpeg(&self, ffmpeg: Option<&std::path::Path>) -> Result<()> {
         self.set_meta_if_changed(key::ENCODER_FFMPEG, if ffmpeg.is_some() { "ok" } else { "missing" })
-    }
-
-    /// Record the encoder settings serve started with (written only when they changed).
-    ///
-    /// # Errors
-    /// A database error.
-    pub fn record_encoder_settings(&self, settings: &str) -> Result<()> {
-        self.set_meta_if_changed(key::ENCODER_SETTINGS, settings)
     }
 }
 
@@ -221,10 +209,9 @@ mod tests {
         assert_eq!(db.encoder_live().unwrap(), EncoderLive::default());
         db.record_encoder_backend("GPU · default-320p-gpu · /dev/dri/renderD128").unwrap();
         db.record_encoder_ffmpeg(None).unwrap();
-        db.record_encoder_settings("encoder: gpu").unwrap();
         let live = db.encoder_live().unwrap();
         assert_eq!(live.backend.as_deref(), Some("GPU · default-320p-gpu · /dev/dri/renderD128"));
-        assert_eq!((live.ffmpeg_found, live.settings.as_deref()), (Some(false), Some("encoder: gpu")));
+        assert_eq!(live.ffmpeg_found, Some(false));
         // The stored text is what earlier builds wrote and read (a format: rulebook §8).
         assert_eq!(db.meta("encoder_paused").unwrap().as_deref(), Some("yes"));
         assert_eq!(db.meta("encoder_ffmpeg").unwrap().as_deref(), Some("missing"));

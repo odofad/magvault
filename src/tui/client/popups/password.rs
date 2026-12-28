@@ -1,4 +1,4 @@
-//! The sudo password for a Prepare or Clean step, asked in the TUI (shown as dots) and
+//! The password for a Prepare or Clean step, asked in the TUI (shown as dots) and
 //! handed to the step once; never logged. Esc or Ctrl-C cancels before anything is written.
 
 use super::*;
@@ -6,20 +6,20 @@ use crate::tui::widgets::{dim, key_words};
 
 pub(super) fn panel(op: &SudoOp, text: &str) -> Panel {
     let what = match op {
-        SudoOp::PrepareMaster { label, .. } => format!("Prepare the master of {label}"),
-        SudoOp::PrepareSlave { label, .. } => format!("Prepare the slave of {label}"),
+        SudoOp::PrepareMaster { label, .. } => format!("Prepare the first drive of {label}"),
+        SudoOp::PrepareSlave { label, .. } => format!("Prepare the second drive of {label}"),
         SudoOp::Clean { label } => format!("Clean {label}"),
     };
     let l = vec![
         Line::raw(""),
-        Line::raw(format!("  {what} needs your sudo password.")),
+        Line::raw(format!("  {what} needs your password.")),
         Line::raw(""),
         Line::raw(format!("  Password  {}▏", "•".repeat(text.chars().count()))),
         Line::raw(""),
         key_words("  Enter run · Esc or Ctrl-C cancel (nothing is written)"),
-        Line::styled("  The password goes to sudo only; it is never logged.", dim()),
+        Line::styled("  Your password is used once, and never kept or logged.", dim()),
     ];
-    ("sudo".into(), l, 70)
+    ("Your password".into(), l, 70)
 }
 
 impl App {
@@ -48,11 +48,11 @@ impl App {
         }
         // Esc / Ctrl-C: cancelled before anything was written.
         let what = op.what();
-        self.log(format!("sudo cancelled  {what}; nothing written"));
+        self.log(format!("cancelled  {what}; nothing was written"));
         Some(Action::SudoCancelled(what))
     }
 
-    /// A Prepare / Clean step confirmed: ask for the sudo password first (not as root).
+    /// A Prepare / Clean step confirmed: ask for your password first (not as root).
     pub(in crate::tui::client) fn sudo_step(&mut self, op: SudoOp) -> Option<Action> {
         if self.needs_sudo {
             // Room for any password, so typing never moves it and leaves a copy behind.
@@ -84,9 +84,9 @@ mod tests {
         let Some(Popup::Password { op, text }) = &app.popup else { panic!("the password popup") };
         assert_eq!(format!("{text:?}"), "Secret(***)", "never shown in a debug print");
         let (title, lines, _) = panel(op, &text.0);
-        assert_eq!(title, "sudo");
+        assert_eq!(title, "Your password");
         assert!(lines.iter().any(|l| l.to_string() == "  Password  ••▏"), "{lines:?}");
-        assert!(lines.iter().any(|l| l.to_string() == "  Clean FIELD-A needs your sudo password."));
+        assert!(lines.iter().any(|l| l.to_string() == "  Clean FIELD-A needs your password."));
         let acts = press(&mut app, &[key(KeyCode::Enter)]);
         assert!(
             matches!(acts.as_slice(), [Action::Clean { label, password: Some(Secret(pw)) }] if label == "FIELD-A" && pw == "sx"),
@@ -102,7 +102,7 @@ mod tests {
             let mut app = asked();
             let acts = press(&mut app, &[ch('p'), cancel]);
             assert!(matches!(acts.as_slice(), [Action::SudoCancelled(w)] if w == "Clean FIELD-A"), "{acts:?}");
-            assert_eq!(app.log.last().map(String::as_str), Some("sudo cancelled  Clean FIELD-A; nothing written"));
+            assert_eq!(app.log.last().map(String::as_str), Some("cancelled  Clean FIELD-A; nothing was written"));
         }
         let mut root = in_ingest_with_card();
         root.needs_sudo = false;

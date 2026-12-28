@@ -103,7 +103,7 @@ fn missing_proxies(cfg: &Config, db: &Db, mag: &str, folder: &str) -> Result<Opt
     }
     let mut gone = Vec::new();
     for c in crate::mag::store::clips_of(db, mag)?.into_iter().filter(|c| c.proxy_status == ProxyStatus::Ready) {
-        let there = crate::library::gate::proxy_ext(&root.join(folder), &c.relative_path);
+        let there = crate::library::rows::proxy_ext(&root.join(folder), &c.relative_path);
         if there.ctx(format!("cannot read the proxies of {folder}"))?.is_none() {
             gone.push(c);
         }

@@ -140,7 +140,7 @@ fn with_legend(mut lines: Vec<Line<'static>>, legend: &[&str], area: Rect) -> Ve
 }
 
 fn projects_pane(f: &mut Frame, area: Rect, l: &Library) {
-    let row = |p: &crate::library::gate::LibProject| crate::tui::projects::Row {
+    let row = |p: &crate::library::rows::LibProject| crate::tui::projects::Row {
         name: project_name(p),
         kind: p.kind,
         status: p.status,
@@ -152,7 +152,7 @@ fn projects_pane(f: &mut Frame, area: Rect, l: &Library) {
     crate::tui::projects::draw(f, area, pane("Projects", focus), &rows, l.psel, "no projects");
 }
 
-fn project_name(p: &crate::library::gate::LibProject) -> String {
+fn project_name(p: &crate::library::rows::LibProject) -> String {
     crate::tui::projects::on_screen(&p.id, &p.name)
 }
 

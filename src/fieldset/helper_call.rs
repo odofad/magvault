@@ -4,6 +4,7 @@
 
 use crate::cmd::Cmd;
 use crate::error::{Error, Result};
+use crate::shared::access_rules::NEW_PASSWORD;
 use std::path::Path;
 
 pub fn is_root() -> bool {
@@ -13,6 +14,20 @@ pub fn is_root() -> bool {
 /// The sudo password on its way from the TUI's prompt to `sudo -S`; never printed.
 #[derive(Clone)]
 pub struct Secret(pub String);
+
+impl Secret {
+    /// The password for sudo, and with it a new one, which the helper knows by its name
+    /// ([`NEW_PASSWORD`]): whether sudo took the line before is not for Magvault to know
+    /// (Forgejo issue 71). `own`: `None` as root, who needs none.
+    pub fn with_new(own: Option<&Secret>, new: &Secret) -> Secret {
+        Secret(format!("{}\n{NEW_PASSWORD}{}", own.map_or("", |s| &s.0), new.0))
+    }
+
+    /// What the helper reads of a [`Secret::with_new`].
+    fn for_helper(&self) -> Option<&str> {
+        self.0.split_once('\n').map(|(_, second)| second)
+    }
+}
 
 impl std::fmt::Debug for Secret {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -43,7 +58,8 @@ pub enum Sudo {
 /// asked every time), from the terminal or with the password the TUI asked for.
 #[derive(Debug, Clone, Copy)]
 enum Launch<'a> {
-    Direct,
+    /// With the line that the helper reads, if it reads one.
+    Direct(Option<&'a str>),
     Sudo,
     SudoWithPassword(&'a str),
 }
@@ -61,7 +77,8 @@ enum Io {
 /// stdin (`-S`, no prompt text).
 fn helper_cmd(helper: &Path, args: &[&str], launch: Launch, io: Io) -> Cmd {
     let cmd = match launch {
-        Launch::Direct => Cmd::new(helper),
+        Launch::Direct(None) => Cmd::new(helper),
+        Launch::Direct(Some(line)) => Cmd::new(helper).stdin_bytes(format!("{line}\n")),
         Launch::Sudo => Cmd::new(sudo()).c_locale().arg("-k").arg(helper),
         Launch::SudoWithPassword(pw) => {
             Cmd::new(sudo()).c_locale().args(["-k", "-S", "-p", ""]).arg(helper).stdin_bytes(format!("{pw}\n"))
@@ -74,9 +91,40 @@ fn helper_cmd(helper: &Path, args: &[&str], launch: Launch, io: Io) -> Cmd {
     }
 }
 
+/// Ask sudo whether this is the person's password. sudo remembers a yes for this terminal,
+/// so that the program that [`as_account`] starts can have the terminal to itself; the caller
+/// has sudo [`forget`] it when that program ends.
+///
+/// # Errors
+/// [`crate::error::ErrorKind::Refused`]: the password, or the account.
+pub fn vouch(password: &Secret) -> Result<()> {
+    if password.0.is_empty() {
+        crate::bail!("no password was given; nothing was run");
+    }
+    forget();
+    let asked = Cmd::new(sudo()).c_locale().args(["-S", "-p", "", "-v"]).stdin_bytes(format!("{}\n", password.0));
+    let out = asked.same_group().output()?;
+    match out.status.success() {
+        true => Ok(()),
+        false => Err(helper_failure(&String::from_utf8_lossy(&out.stderr), Path::new("sudo"), "")),
+    }
+}
+
+/// sudo's memory of a password on this terminal ends now.
+pub fn forget() {
+    if let Err(e) = Cmd::new(sudo()).arg("-k").same_group().timeout(crate::cmd::QUICK).output() {
+        crate::log::dbg("helper", &format!("sudo -k: {}", e.msg()));
+    }
+}
+
+/// `program` as another account, through sudo's rule for it; no question is asked.
+pub fn as_account(account: &str, program: &str) -> Cmd {
+    Cmd::new(sudo()).args(["-n", "-u", account, program]).same_group()
+}
+
 /// A password asked for and answered with nothing (Enter alone, an empty stdin line).
 fn empty_answer(password: Option<&Secret>) -> bool {
-    password.is_some_and(|p| p.0.is_empty())
+    password.is_some_and(|p| p.0.lines().next().is_none_or(str::is_empty))
 }
 
 /// sudo by its absolute path, never found through PATH (security review 2026-12-12, S11).
@@ -94,11 +142,19 @@ const SUDO_REFUSALS: &[&str] = &[
     "Authentication required but not attempted",
 ];
 
-/// sudo refused the password, as opposed to the helper refusing the request. Matched by
-/// wording because sudo's exit code is the same for both (rulebook §4 exception, kept on
-/// purpose).
-fn sudo_refused(stderr: &str) -> bool {
-    SUDO_REFUSALS.iter().any(|m| stderr.contains(m))
+/// sudo's words for an account it lets do nothing: classic sudo, then sudo-rs.
+const NOT_AN_ADMIN: &[&str] =
+    &["is not in the sudoers file", "is not allowed to execute", "may not run sudo", "afraid I can't do that"];
+
+/// Why sudo itself refused, the password or the account, as opposed to the helper refusing the
+/// request. Matched by wording because sudo's exit code is the same for both (rulebook §4
+/// exception, kept on purpose).
+fn sudo_refused(stderr: &str) -> Option<&'static str> {
+    let reasons = [
+        (NOT_AN_ADMIN, "this account may not administer this computer; nothing was run"),
+        (SUDO_REFUSALS, "that password was not right; nothing was done"),
+    ];
+    reasons.into_iter().find(|(words, _)| words.iter().any(|m| stderr.contains(m))).map(|(_, why)| why)
 }
 
 /// Run the root helper: directly when already root, else `sudo -k <helper> …` (sudo asks
@@ -133,20 +189,20 @@ fn run_inner(helper: &Path, args: &[&str], sudo: Sudo) -> Result<(Result<String>
     let tui = matches!(sudo, Sudo::Given(_));
     // Kept as a Secret to the end, so it is wiped when this call is done (S11).
     let password: Option<Secret> = match sudo {
-        Sudo::Given(pw) if !is_root() => pw,
-        _ => None,
+        Sudo::Given(pw) => pw,
+        Sudo::Prompt => None,
     };
     if tui && !is_root() && password.is_none() {
-        crate::bail!("sudo needs the password; nothing was run");
+        crate::bail!("a password is needed; nothing was done");
     }
     // An empty answer is not sent: sudo would count it as a failed login (it locks the
     // account after a few).
-    if empty_answer(password.as_ref()) {
+    if !is_root() && empty_answer(password.as_ref()) {
         crate::bail!("no password was given; nothing was run");
     }
-    let launch = match (is_root(), password.as_ref().map(|s| s.0.as_str())) {
-        (true, _) => Launch::Direct,
-        (false, Some(pw)) => Launch::SudoWithPassword(pw),
+    let launch = match (is_root(), password.as_ref()) {
+        (true, pw) => Launch::Direct(pw.and_then(Secret::for_helper)),
+        (false, Some(pw)) => Launch::SudoWithPassword(&pw.0),
         (false, None) => Launch::Sudo,
     };
     let out = helper_cmd(helper, args, launch, if tui { Io::Captured } else { Io::Terminal })
@@ -164,8 +220,8 @@ fn run_inner(helper: &Path, args: &[&str], sudo: Sudo) -> Result<(Result<String>
 /// The error of a helper call that failed: sudo's refusal of the password (kind `Refused`,
 /// the short message the TUI shows and the caller logs), or the helper's own failure.
 fn helper_failure(stderr: &str, helper: &Path, verb: &str) -> Error {
-    if sudo_refused(stderr) {
-        return Error::with(crate::error::ErrorKind::Refused, "sudo did not accept the password; nothing was run");
+    if let Some(why) = sudo_refused(stderr) {
+        return Error::with(crate::error::ErrorKind::Refused, why);
     }
     Error::new(format!(
         "{} {verb} did not run (sudo password not accepted, or the helper refused; see the message above)",
@@ -182,6 +238,12 @@ mod tests {
         assert!(empty_answer(Some(&Secret(String::new()))), "refused before sudo: no failed login");
         assert!(!empty_answer(Some(&Secret("pw".into()))));
         assert!(!empty_answer(None), "root, or sudo asks on the terminal itself");
+        let new = Secret("new one".into());
+        let both = Secret::with_new(Some(&Secret("pw".into())), &new);
+        assert_eq!((both.0.as_str(), both.for_helper()), ("pw\nnew:new one", Some("new:new one")));
+        let as_root = Secret::with_new(None, &new);
+        assert!(empty_answer(Some(&as_root)) && as_root.for_helper() == Some("new:new one"));
+        assert!(Secret("pw".into()).for_helper().is_none());
     }
 
     #[test]
@@ -200,23 +262,26 @@ mod tests {
         // The password on sudo's stdin never shows in a debug print (S11).
         assert!(tui.contains("stdin: Some(<3 bytes>)") && !tui.contains("112, 119"), "{tui}");
         assert!(cli.contains("terminal: true"), "the CLI prompts on the terminal: {cli}");
-        let root = format!("{:?}", helper_cmd(h, &["usb-clean"], Launch::Direct, Io::Terminal));
+        let root = format!("{:?}", helper_cmd(h, &["usb-clean"], Launch::Direct(None), Io::Terminal));
         assert!(root.contains("program: \"/usr/lib/magvault/magvault-helper\""), "{root}");
-        assert!(sudo_refused("Sorry, try again.\nsudo: 1 incorrect password attempt\n"));
-        assert!(sudo_refused("sudo: no password was provided\n"));
+        let refused = |said: &str| sudo_refused(said).is_some();
+        assert!(refused("Sorry, try again.\nsudo: 1 incorrect password attempt\n"));
+        assert!(refused("sudo: no password was provided\n"));
         // sudo-rs 0.2.14: the TUI showed the long "did not
         // run" message. Each line on its own and together, as sudo-rs prints them.
-        assert!(sudo_refused("sudo: Authentication failed, try again.\n"));
-        assert!(sudo_refused("sudo: Authentication required but not attempted\n"));
-        assert!(sudo_refused(
+        assert!(refused("sudo: Authentication failed, try again.\n"));
+        assert!(refused("sudo: Authentication required but not attempted\n"));
+        assert!(refused(
             "sudo: Authentication failed, try again.\nsudo: Authentication failed, try again.\nsudo: Authentication required but not attempted\n"
         ));
-        assert!(!sudo_refused("magvault-helper: drive holds mags pending server sync; Prepare is blocked\n"));
+        assert!(!refused("magvault-helper: drive holds mags pending server sync; Prepare is blocked\n"));
+        let bob = helper_failure("sudo: I'm sorry bob. I'm afraid I can't do that\n", h, "setup-pool");
+        assert!(bob.kind() == crate::error::ErrorKind::Refused && bob.msg().starts_with("this account may not"));
         let rs = "sudo: Authentication failed, try again.\nsudo: Authentication failed, try again.\nsudo: Authentication required but not attempted\n";
         let e = helper_failure(rs, h, "usb-clean");
         assert_eq!(
             (e.kind(), e.msg()),
-            (crate::error::ErrorKind::Refused, "sudo did not accept the password; nothing was run")
+            (crate::error::ErrorKind::Refused, "that password was not right; nothing was done")
         );
         let e = helper_failure("magvault-helper: drive holds mags pending server sync\n", h, "usb-clean");
         assert_eq!(e.kind(), crate::error::ErrorKind::Other);
@@ -231,6 +296,6 @@ mod tests {
             return; // as root the helper runs without sudo
         }
         let e = run_helper(Path::new("/magvault-no-such-helper"), &["usb-clean"], Sudo::Given(None)).unwrap_err();
-        assert_eq!(e.msg(), "sudo needs the password; nothing was run");
+        assert_eq!(e.msg(), "a password is needed; nothing was done");
     }
 }

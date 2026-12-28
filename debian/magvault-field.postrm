@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = purge ]; then
+    rm -f /etc/systemd/system/magvault-field.service.d/account.conf
+    rmdir --ignore-fail-on-non-empty /etc/systemd/system/magvault-field.service.d 2>/dev/null || true
+fi
+
+#DEBHELPER#

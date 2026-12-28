@@ -5,6 +5,7 @@
 //! `magvault logging` set them.
 
 pub mod apply;
+pub mod closed;
 pub mod gate;
 pub mod kind;
 pub mod names;

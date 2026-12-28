@@ -1,13 +1,14 @@
 //! Where and by whom a card was shot, and the mag's folder name (PLAN.md D37, D39, D40),
 //! chosen before the operator confirms: the folder name cannot change afterwards.
 //!
-//! The location is picked from the locations list only; `--yes` without `--location`
-//! refuses. The camera operator is picked from the people list, or left empty (owner,
+//! The location is picked from the locations list, or on a client made with the mag
+//! (`--new-place`); `--yes` without `--location` refuses. The camera operator is picked from the people list, or left empty (owner,
 //! 21 December 2026): an unknown person goes into Notes. The camera is the profile's
 //! `short_name:` (`Mixed` for a card of several cameras); the kind is the card's content.
 
 use super::*;
 use crate::cliplog::Kind;
+use crate::lists::places::{typed, Typed};
 use crate::lists::{Location, Person};
 
 /// The lists the pickers offer, as this machine has them.
@@ -67,10 +68,17 @@ fn choose_location(a: &Args, lists: &PickLists, ui: &dyn Ui) -> Result<String> {
     let in_use: Vec<&str> = lists.locations.iter().filter(|l| l.in_use()).map(|l| l.name.as_str()).collect();
     let short = if lists.why_short.is_empty() { String::new() } else { format!(" ({})", lists.why_short) };
     match &a.location {
-        Some(l) => match in_use.iter().find(|n| **n == l.as_str()) {
-            Some(n) => Ok(n.to_string()),
-            None => crate::bail!("location {l:?} is not on the locations list{short}; see `magvault locations`"),
+        Some(l) if in_use.contains(&l.as_str()) => Ok(l.clone()),
+        Some(l) if a.new_place => match typed(&lists.locations, l).map_err(Error::new)? {
+            Typed::Known(name) | Typed::New { name, .. } => Ok(name),
         },
+        Some(l) => {
+            let near = match typed(&lists.locations, l) {
+                Ok(Typed::New { near, .. }) if !near.is_empty() => format!("; near it: {}", near.join(", ")),
+                _ => String::new(),
+            };
+            crate::bail!("location {l:?} is not on the locations list{short}{near}; see `magvault locations`")
+        }
         None if in_use.is_empty() => {
             crate::bail!("no locations on the list{short}: a producer or the admin adds them on the server")
         }
@@ -202,6 +210,12 @@ mod tests {
         assert_eq!(e, "--yes needs --location <name> (see `magvault locations`)");
         let e = choose_facts(&a(Some("Arusha")), &lists(), &mut d, &none).unwrap_err().into_msg();
         assert!(e.starts_with("location \"Arusha\" is not on the locations list"), "retired: {e}");
+        let e = choose_facts(&a(Some("Masai-Mara")), &lists(), &mut d, &none).unwrap_err().into_msg();
+        assert!(e.contains("not on the locations list; near it: Maasai-Mara;"), "{e}");
+        let new = |l: &str| Args { new_place: true, ..a(Some(l)) };
+        choose_facts(&new("Tsavo East"), &lists(), &mut d, &none).unwrap();
+        assert!(d.folder.starts_with("20261201_Tsavo-East_FS5_"), "{}", d.folder);
+        assert!(choose_facts(&new("Arusha"), &lists(), &mut d, &none).is_err(), "retired");
         choose_facts(&a(Some("Maasai-Mara")), &lists(), &mut d, &none).unwrap();
         assert_eq!(d.folder, format!("20261201_Maasai-Mara_FS5_video_{}", d.mag_uuid));
         assert!(d.facts.camera_operator.is_empty(), "optional under --yes");

@@ -8,6 +8,7 @@ state_literals 0
 kind_literals 0
 colours_outside_look 0
 marks_outside_look 0
+inner_words_on_screens 0
 action_literals 0
 meta_key_literals 0
 positional_row_reads 0
@@ -17,7 +18,7 @@ ignored_results 0
 ignored_db_writes 0
 unwrap_calls 0
 cli_uses_tui 0
-read_errors_as_defaults 66
+read_errors_as_defaults 63
 errors_matched_by_text 6
 prints_in_core 3
 commands_outside_cmd 0
@@ -30,8 +31,10 @@ modules_without_unit_tests 0
 e2e_fixed_sleeps 11
 serve_words_outside_gate 0
 shared_keys_in_screens 0
-list_moves_by_hand 25
+list_moves_by_hand 23
 requests_outside_tracker 0
 requests_built_by_hand 0
 text_decisions 4
+server_folder_by_name 0
+gate_opens_the_database 0
 bool_parameters 31

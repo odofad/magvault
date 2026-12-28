@@ -109,7 +109,7 @@ Behaviour source of truth is `PLAN.md` ("Encoder module"). Encoding is mostly au
 ║   20250518_7be410  12 files              ║│ [ ] A001_C006_0412.mov                                1.3 GB   ││ aspect kept · fps exact              │
 ║   20250517_0cd8e1  11 files              ║│                                                                ││ audio: all channels kept             │
 ║ ▶ 20250412_55d0aa  11 files              ║│ 4 of 11 selected · 8.4 GB                                      ││                                      │
-║                                          ║│                                                                ││ e  edit in Profile Editor            │
+║                                          ║│                                                                ││ e  edit in Profile editor            │
 ║ Online mags only.                        ║│ Space toggle   a all   n none                                  ││                                      │
 ║ Closed projects hidden.                  ║│                                                                ││                                      │
 ║                                          ║│                                                                ││                                      │
@@ -156,7 +156,7 @@ Behaviour source of truth is `PLAN.md` ("Encoder module"). Encoding is mostly au
 ║   20250518_7be410  12 files    ║│ [ ] A001_C006_0412.mov                    1.3 GB   ││ aspect kept · fps exact      │
 ║   20250517_0cd8e1  11 files    ║│                                                    ││ audio: all channels kept     │
 ║ ▶ 20250412_55d0aa  11 files    ║│ 4 of 11 selected · 8.4 GB                          ││                              │
-║                                ║│                                                    ││ e  edit in Profile Editor    │
+║                                ║│                                                    ││ e  edit in Profile editor    │
 ║ Online mags only.              ║│ Space toggle   a all   n none                      ││                              │
 ║ Closed projects hidden.        ║│                                                    ││                              │
 ║                                ║│                                                    ││                              │
@@ -189,7 +189,7 @@ Behaviour source of truth is `PLAN.md` ("Encoder module"). Encoding is mostly au
 | 2 | Waiting | Order, type, mag, project or file set, profile, priority. |
 | 3 | Failed | One clear error reason per job (ffmpeg exit, disk full, missing source, bad profile). Full ffmpeg log lives in Logs. |
 | 4 | Selected job | Detail for the highlighted row. For custom jobs it shows the fixed output folder and states the output is not a Magvault proxy and not a logged asset. |
-| 5 | Profiles | Active default profile per type, proxy rules reminder, jump to the Profile Editor. |
+| 5 | Profiles | Active default profile per type, proxy rules reminder, jump to the Profile editor. |
 
 ## New job screen
 
@@ -213,7 +213,7 @@ Destination is **fixed** to `custom_encode/<YYYYMMDD>_<mag-uuid>/<profile-name>/
 | `c` | Cancel the selected job |
 | `u` | Re-queue |
 | `+` / `-` | Raise / lower priority |
-| `e` | Jump to the Profile Editor for encoder profiles |
+| `e` | Jump to the Profile editor for encoder profiles |
 | `Space` | (new job) toggle a file |
 | `Enter` | (new job) start job, which is queued |
 | `Esc` | Back (new job to queue, queue to dashboard) |

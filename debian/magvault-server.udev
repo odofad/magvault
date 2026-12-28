@@ -1,0 +1,3 @@
+# A drive of a zmag was plugged in: Magvault takes the zmag in when all its drives are here.
+# A drive that is only taken out, or a zmag that is ejected, starts nothing.
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_TYPE}=="zfs_member", ENV{ID_FS_LABEL}=="zmag-[0-9]*", TAG+="systemd", ENV{SYSTEMD_WANTS}+="magvault-docked.service"

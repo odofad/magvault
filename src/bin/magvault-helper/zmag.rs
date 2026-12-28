@@ -1,5 +1,5 @@
 //! The root helper's zmag verbs (PLAN.md "Zmag manager", "Sudo helper"). Each acts on zmags
-//! only: a pool must carry `magvault:type=zmag`, a drive must be raw (for create and
+//! only, but for the four that keep a pool's drives well, which the server's own pool needs too: a pool must carry `magvault:type=zmag`, a drive must be raw (for create and
 //! replace) or a member of a zmag (for SMART), a snapshot must belong to a zmag. Every
 //! argument is checked here; the caller is not trusted.
 //!
@@ -18,15 +18,20 @@
 //!                                           directories named .clearing-YYYYMMDD_<uuid>
 //!                                           directly in it (serve renamed them after its
 //!                                           checks); nothing else, no symlink followed
+//!   zmag-docked                             the same by itself, a moment after drives are
+//!                                           plugged in (docked.rs): whole zmags only
 //!   zmag-scrub <pool>                       start a scrub
 //!   zmag-replace <pool> <old> <new-disk>    replace a drive (resilver runs by itself); a new
 //!                                           drive SMART says is failing is refused
 //!   zmag-smart <disk>                       print smartctl -i -H -A -l selftest (a multipath
 //!                                           drive is read through its first path)
 //!   zmag-selftest <disk>                    start a short SMART self-test
+//!                                           (these four also for the server's own pool)
 //!   zmag-hold | zmag-release <snapshot>     hold tag `magvault`
 //!   zmag-destroy <snapshot>                 only a snapshot, never held
 
+use super::readers::{caller, caller_group};
+use super::setup_rules::is_pool_name;
 use super::zmag_rules::{
     dataset_refusal, layout_allowed, layouts_for, snapshot_pool, valid_disk_name, valid_mag_folder, valid_name,
     valid_role, valid_snapshot, ZLayout, CHECK_PROP, CLEARING, FAILING, FIXED_PROPS, HOLD_TAG, MAX_DRIVES, MIN_DRIVES,
@@ -60,6 +65,13 @@ fn check_zmag(pool: &str) {
     let (code, out) = capture("zfs", &["get", "-H", "-o", "value", TYPE_PROP, pool]);
     if code != Some(0) || out.trim() != TYPE_VALUE {
         die(&format!("{pool} is not a zmag pool on this server; only zmags are touched"));
+    }
+}
+
+/// The pool is a zmag, or the server's own: its drives fail too.
+fn check_kept(pool: &str) {
+    if !super::setup::server_pools().iter().any(|p| p == pool) {
+        check_zmag(pool);
     }
 }
 
@@ -148,7 +160,7 @@ fn same_disk_twice(ids: &[(String, String)]) -> Option<(&str, &str)> {
 }
 
 /// The drives' sizes differ: ZFS then uses each at the smallest size, but only with `-f`.
-fn sizes_differ(disks: &[String]) -> bool {
+pub(super) fn sizes_differ(disks: &[String]) -> bool {
     let sizes: Vec<String> =
         disks.iter().map(|d| read(&PathBuf::from("/sys/class/block").join(d).join("size"))).collect();
     sizes.windows(2).any(|w| w[0] != w[1])
@@ -174,7 +186,7 @@ fn pool_path(pool: &str, old: &str) -> String {
         .map_or_else(|| old.to_string(), str::to_string)
 }
 
-/// A disk that belongs to a zmag (its ZFS partition is labelled with the pool's name).
+/// A disk that belongs to a zmag or to the server's pool (its ZFS partition is labelled with the pool's name).
 fn check_member(disk: &str) -> String {
     if !valid_disk_name(disk) {
         die(&format!("{disk:?} is not a disk name"));
@@ -184,11 +196,31 @@ fn check_member(disk: &str) -> String {
     let pool = out
         .lines()
         .filter_map(|l| l.split_once(' '))
-        .find(|(fs, label)| *fs == "zfs_member" && valid_name(label))
+        .find(|(fs, label)| *fs == "zfs_member" && (valid_name(label) || is_pool_name(label)))
         .map(|(_, label)| label.to_string());
-    let Some(pool) = pool else { die(&format!("{dev} is not a drive of a zmag")) };
-    check_zmag(&pool);
+    let Some(pool) = pool else { die(&format!("{dev} is not a drive of a zmag or of this server")) };
+    check_kept(&pool);
     dev
+}
+
+/// Drives that may be erased for a pool of this layout, by their stable paths: a number the
+/// layout is for (PLAN.md D33: one parity group that survives the loss of any one drive),
+/// each a different disk, raw and healthy. Nothing is written here.
+pub(super) fn checked_drives(layout: ZLayout, disks: &[String]) -> Vec<String> {
+    if !(MIN_DRIVES..=MAX_DRIVES).contains(&disks.len()) || (1..disks.len()).any(|i| disks[..i].contains(&disks[i])) {
+        die(&format!("{MIN_DRIVES} to {MAX_DRIVES} different drives are needed"));
+    }
+    if !layout_allowed(layout, disks.len()) {
+        let ok: Vec<&str> = layouts_for(disks.len()).iter().map(|l| l.word()).collect();
+        die(&format!("{} drives make a {}, not a {}", disks.len(), ok.join(" or a "), layout.word()));
+    }
+    let devs: Vec<String> = disks.iter().map(|d| check_raw(d)).collect();
+    disks.iter().for_each(|d| check_healthy(d));
+    let ids: Vec<(String, String)> = disks.iter().map(|d| (d.clone(), identity(d))).collect();
+    if let Some((a, b)) = same_disk_twice(&ids) {
+        die(&format!("{a} and {b} are two paths to the same disk; the drives must be different disks"));
+    }
+    devs
 }
 
 fn create(args: &[String]) {
@@ -198,24 +230,11 @@ fn create(args: &[String]) {
     if !valid_name(name) || !valid_role(role) {
         die(USAGE);
     }
-    if !(MIN_DRIVES..=MAX_DRIVES).contains(&disks.len()) || (1..disks.len()).any(|i| disks[..i].contains(&disks[i])) {
-        die(&format!("a zmag is {MIN_DRIVES} to {MAX_DRIVES} different drives"));
-    }
-    // PLAN.md D33: one parity group that survives the loss of any one drive.
-    if !layout_allowed(layout, disks.len()) {
-        let ok: Vec<&str> = layouts_for(disks.len()).iter().map(|l| l.word()).collect();
-        die(&format!("{} drives make a {}, not a {}", disks.len(), ok.join(" or a "), layout.word()));
-    }
     let (_, pools) = capture("zpool", &["list", "-H", "-o", "name"]);
     if pools.lines().any(|p| p == name) {
         die(&format!("a pool named {name} exists already"));
     }
-    let devs: Vec<String> = disks.iter().map(|d| check_raw(d)).collect();
-    disks.iter().for_each(|d| check_healthy(d));
-    let ids: Vec<(String, String)> = disks.iter().map(|d| (d.clone(), identity(d))).collect();
-    if let Some((a, b)) = same_disk_twice(&ids) {
-        die(&format!("{a} and {b} are two paths to the same disk; a zmag's drives are different disks"));
-    }
+    let devs = checked_drives(layout, disks);
     let mp = Path::new(MOUNT_BASE).join(name);
     if !empty_or_absent(&mp) {
         die(&format!("{} is not empty", mp.display()));
@@ -228,8 +247,7 @@ fn create(args: &[String]) {
         a.insert(1, "-f".into());
     }
     run("zpool", &a.iter().map(String::as_str).collect::<Vec<_>>());
-    let uid: u32 = std::env::var("SUDO_UID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
-    let gid: u32 = std::env::var("SUDO_GID").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let (uid, gid) = (caller(), caller_group());
     let mags = mp.join("mags");
     std::fs::create_dir_all(&mags).unwrap_or_else(|e| die(&format!("cannot create {}: {e}", mags.display())));
     // mags/ before the mount point (security review 2026-12-12, S5): while the mount point
@@ -261,7 +279,7 @@ fn smart_read(code: Option<i32>) -> bool {
 
 fn replace(args: &[String]) {
     let [pool, old, new] = args else { die("usage: zmag-replace <pool> <old> <new-disk>") };
-    check_zmag(pool);
+    check_kept(pool);
     // The old drive as `zpool status` names it: a disk, or the GUID of one that is gone.
     if !(valid_disk_name(old) || (!old.is_empty() && old.bytes().all(|c| c.is_ascii_digit()))) {
         die(&format!("{old:?} is not a drive name"));
@@ -362,7 +380,7 @@ fn snapshot(verb: &str, args: &[String]) {
 }
 
 /// The pools `zpool import` (no arguments) offers: (name, id, state) per `pool:` block.
-fn importable(text: &str) -> Vec<(String, String, String)> {
+pub(super) fn importable(text: &str) -> Vec<(String, String, String)> {
     let mut out: Vec<(String, String, String)> = Vec::new();
     for line in text.lines().map(str::trim) {
         if let Some(n) = line.strip_prefix("pool:") {
@@ -376,13 +394,38 @@ fn importable(text: &str) -> Vec<(String, String, String)> {
     out
 }
 
+/// Where `zpool import` looks for drives: their stable names. Loop devices have none, so with
+/// the test switch on, /dev is searched too.
+pub(super) fn search_in() -> Vec<&'static str> {
+    let mut dirs = vec!["-d", "/dev/disk/by-id"];
+    if loop_allowed() {
+        dirs.extend(["-d", "/dev"]);
+    }
+    dirs
+}
+
+/// Which zmags an import takes: all, or those with every drive here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Which {
+    All,
+    Whole,
+}
+
+/// The state of a closed pool with all its drives plugged in.
+pub(super) const WHOLE: &str = "ONLINE";
+
+/// The closed zmags on the attached drives: name, id and state.
+pub(super) fn closed_zmags() -> Vec<(String, String, String)> {
+    let (_, offered) = capture("zpool", &["import"]);
+    importable(&offered).into_iter().filter(|(n, id, _)| valid_name(n) && !id.is_empty()).collect()
+}
+
 /// Import every zmag the attached drives offer, each by its pool id (two exported pools can
 /// share a name), searching /dev/disk/by-id so the pool keeps its stable paths.
-fn import() {
-    let (_, offered) = capture("zpool", &["import"]);
+pub(super) fn import(which: Which) {
     let (_, here) = capture("zpool", &["list", "-H", "-o", "name"]);
     let candidates: Vec<(String, String, String)> =
-        importable(&offered).into_iter().filter(|(n, id, _)| valid_name(n) && !id.is_empty()).collect();
+        closed_zmags().into_iter().filter(|(.., state)| which == Which::All || state == WHOLE).collect();
     if candidates.is_empty() {
         println!("no zmag to import on the attached drives");
         return;
@@ -396,11 +439,7 @@ fn import() {
     };
     // Each safe-import step on a line of its own, marked `· `, for the log; the screen shows the unmarked answer lines.
     let step = |line: String| println!("{STEP}{line}");
-    // Loop devices have no /dev/disk/by-id link: with the test switch on, /dev is searched too.
-    let mut dirs = vec!["-d", "/dev/disk/by-id"];
-    if loop_allowed() {
-        dirs.extend(["-d", "/dev"]);
-    }
+    let dirs = search_in();
     let mut imported = 0;
     for (name, id, state) in candidates {
         if here.lines().any(|p| p == name) {
@@ -447,6 +486,7 @@ fn check_and_mount(name: &str) -> Result<(), String> {
     if let Some(why) = make_safe_and_mount(name) {
         return Err(why);
     }
+    super::docked::hand_over(name);
     let off: Vec<&str> = SAFE_PROPS.iter().map(|p| p.0).collect();
     println!(
         "{STEP}{name}: {} off on every dataset; mounted at {MOUNT_BASE}/{name} (nosuid, nodev, noexec)",
@@ -532,7 +572,7 @@ fn clear(dir: &str) {
     }
     // Only the caller's own mags folder, a real folder (security review 2026-12-12, S7):
     // root never deletes cleared mags in a folder its caller does not own.
-    let caller: Option<u32> = std::env::var("SUDO_UID").ok().and_then(|v| v.parse().ok());
+    let caller = std::env::var_os("SUDO_UID").map(|_| caller());
     match std::fs::symlink_metadata(root) {
         Ok(m) if m.file_type().is_dir() && Some(std::os::unix::fs::MetadataExt::uid(&m)) == caller => {}
         _ => die(&format!("{dir} is not the caller's own mags folder; nothing deleted")),
@@ -567,7 +607,7 @@ pub fn dispatch(verb: &str, args: &[String]) -> bool {
         "zmag-create" => create(args),
         "zmag-scrub" => {
             let [pool] = args else { die("usage: zmag-scrub <pool>") };
-            check_zmag(pool);
+            check_kept(pool);
             run("zpool", &["scrub", pool]);
         }
         "zmag-export" => {
@@ -583,8 +623,9 @@ pub fn dispatch(verb: &str, args: &[String]) -> bool {
             if !args.is_empty() {
                 die("usage: zmag-import");
             }
-            import();
+            import(Which::All);
         }
+        "zmag-docked" => super::docked::take_in(),
         "zmag-replace" => replace(args),
         "zmag-smart" | "zmag-selftest" => {
             let [disk] = args else { die(&format!("usage: {verb} <disk>")) };

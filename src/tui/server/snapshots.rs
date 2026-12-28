@@ -1,13 +1,13 @@
 //! Dashboard → Snapshots (PLAN.md D36): what the daily snapshots of mags and proxies hold,
 //! and Free snapshot space. A popup opened with `f`: each choice with what it frees (a dry
-//! run), Enter destroys the chosen ones after the question and the sudo password, `s` sets the
+//! run), Enter destroys the chosen ones after the question and your password, `s` sets the
 //! nightly timer up. Both are root helper actions, as `magvault snapshots`. Never automatic.
 
-use super::zmag::{Pw, PwKey};
 use super::*;
 use crate::config::Config;
 use crate::snapshots::{Choice, View, DAYS};
 use crate::tui::nav;
+use crate::tui::password::{self, Pw, PwKey};
 use crate::tui::question::{self, answer, Answer};
 use crate::tui::widgets::{bold, dim, good, key_words, needs_look, needs_look_rows, sel, wrap_line, Note};
 use crate::zmag::helper::Op;
@@ -28,6 +28,7 @@ pub struct Snapshots {
     pub view: View,
     /// `None` until read.
     pub choices: Option<Vec<Choice>>,
+    /// What sets the timers right; only when one of them is wrong.
     pub setup: Option<Op>,
     pub sel: usize,
     pub step: Step,
@@ -47,7 +48,7 @@ impl App {
     /// `f` on the Dashboard.
     pub(in crate::tui::server) fn open_snapshots(&mut self) -> Option<Action> {
         if self.producer {
-            let why = "Snapshots are the admin's: only magvault may free their space.";
+            let why = "Snapshots are the administrator's: only they may free their space.";
             self.popup = Some(Popup::Notice("Snapshots".into(), vec![why.into()]));
             return None;
         }
@@ -99,7 +100,7 @@ fn rest_key(s: &mut Snapshots, k: KeyEvent) -> Option<Action> {
             Some(c) => s.step = Step::Sure(c),
             None => {}
         },
-        KeyCode::Char('s') if !s.view.kept.is_empty() => {
+        KeyCode::Char('s') => {
             let op = s.setup.clone()?;
             return ask_password(s, op);
         }
@@ -110,7 +111,7 @@ fn rest_key(s: &mut Snapshots, k: KeyEvent) -> Option<Action> {
 
 /// The password first, unless Magvault runs as root.
 fn ask_password(s: &mut Snapshots, op: Op) -> Option<Action> {
-    if crate::fieldset::is_root() {
+    if !crate::bridge::errand::needs_password() {
         return Some(Action::Snapshots(SnapAct::Helper(op, None)));
     }
     s.step = Step::Password(op, Pw(String::new()));
@@ -121,15 +122,14 @@ fn ask_password(s: &mut Snapshots, op: Op) -> Option<Action> {
 pub fn perform(cfg: &Config, app: &mut App, act: SnapAct) {
     let mut s = if let Some(Popup::Snapshots(s)) = &app.popup { s.clone() } else { Snapshots::default() };
     if let SnapAct::Helper(op, pw) = act {
-        let pw = pw.map(|mut p| crate::fieldset::Secret(std::mem::take(&mut p.0)));
+        let pw = pw.map(Pw::secret);
         match crate::zmag::helper::run_logged(cfg, &op, &app.user, pw) {
             Ok(ran) => {
                 app.status = Some(Note::good(format!("{}: done", op.what())));
                 s.done = Some(ran.said);
             }
             Err(f) => {
-                app.status =
-                    Some(Note::warn(format!("{} did not run: the reason is in the notice and the log", op.what())));
+                app.status = Some(Note::warn(format!("{} did not run: the reason is on the screen", op.what())));
                 app.popup = Some(Popup::Failed(format!("{} did not run", op.what()), vec![f.msg]));
                 return;
             }
@@ -138,7 +138,9 @@ pub fn perform(cfg: &Config, app: &mut App, act: SnapAct) {
     let now = crate::time::now_secs();
     s.view = crate::snapshots::read(cfg);
     s.choices = Some(if s.view.kept.is_empty() { Vec::new() } else { DAYS.map(|d| s.view.choice(d, now)).into() });
-    s.setup = Some(crate::snapshots::setup(cfg));
+    let old = |l: &String| l == crate::health::DATABASE_SNAPSHOT_OLD;
+    let late = matches!(&app.data.health, Some(crate::health::Check::Problems(p)) if p.iter().any(old));
+    s.setup = (late || s.view.timer_wrong(now)).then(|| crate::snapshots::setup(cfg));
     s.sel = s.sel.min(DAYS.len() - 1);
     app.data.snapshots = s.view.clone();
     app.popup = Some(Popup::Snapshots(s));
@@ -185,6 +187,9 @@ pub(in crate::tui::server) fn panel(s: &Snapshots, now: i64) -> super::view::Pan
     for p in s.view.problems(now) {
         l.extend(needs_look_rows(format!("  {}", &p), usize::from(WIDTH) - 4));
     }
+    if s.setup.is_some() {
+        l.push(key_words("  s  sets them up again: of these every night, of the database every hour"));
+    }
     say(&mut l, "", Style::default());
     match &s.choices {
         None => say(&mut l, "reading …", dim()),
@@ -213,16 +218,13 @@ fn step_lines(s: &Snapshots) -> Vec<Line<'static>> {
     let keys = |t: &'static str| Line::styled(t, dim());
     match &s.step {
         Step::Rest if s.view.kept.is_empty() => vec![keys("  r read again · Esc close")],
-        Step::Rest => vec![
-            keys("  ↑↓ select · Enter free it (asks) · r read again · Esc close"),
-            keys("  s set up the nightly timer (again)"),
-        ],
+        Step::Rest => vec![keys("  ↑↓ select · Enter free it (asks) · r read again · Esc close")],
         Step::Sure(c) => vec![
             Line::styled(format!("  Destroy the daily snapshots, {}: {}?", c.what, c.says()), bold()),
             Line::raw("  The mags and proxies stay. What was deleted before then cannot be brought back."),
             question::keys("destroy them", "keep them"),
         ],
-        Step::Password(op, text) => super::zmag::password_lines(op, text),
+        Step::Password(op, text) => password::lines(&op.what(), text),
     }
 }
 
@@ -244,7 +246,7 @@ mod tests {
             frees: Ok(n as u64 * 1_000_000_000),
         };
         s.choices = Some(vec![choice("older than 3 days", 6), choice("older than 1 day", 0), choice("all", 12)]);
-        s.setup = Some(Op::SnapshotsSetup { mags: "/m".into(), proxies: "/p".into() });
+        s.setup = Some(Op::SnapshotsSetup { mags: "/m".into(), proxies: "/p".into(), db: None });
         a
     }
 
@@ -285,13 +287,14 @@ mod tests {
     #[test]
     fn the_timer_is_set_up_with_the_password_and_esc_runs_nothing() {
         let mut a = open();
+        assert!(screen(&a, 120, 36).contains("s sets them up again"));
         let acts = press(&mut a, &[ch('s')]);
         let setup = op(&a, &acts);
         assert_eq!(setup.what(), "Set up the daily snapshots");
         let Some(Popup::Snapshots(s)) = &mut a.popup else { panic!() };
         s.step = Step::Password(setup.clone(), Pw("pw".into()));
         let shown = screen(&a, 120, 36);
-        assert!(shown.contains("Set up the daily snapshots needs your sudo password") && shown.contains("••▏"));
+        assert!(shown.contains("Set up the daily snapshots needs your password") && shown.contains("••▏"));
         let mut b = a;
         let acts = press(&mut b, &[key(KeyCode::Enter)]);
         assert_eq!(acts, [Action::Snapshots(SnapAct::Helper(setup.clone(), Some(Pw("pw".into()))))]);
@@ -300,6 +303,21 @@ mod tests {
         assert!(press(&mut b, &[key(KeyCode::Esc)]).is_empty());
         assert!(screen(&b, 120, 36).contains("cancelled; nothing was run"));
         assert!(press(&mut b, &[key(KeyCode::Esc)]).is_empty() && b.popup.is_none());
+    }
+
+    #[test]
+    fn the_timers_are_offered_only_when_one_is_wrong() {
+        let mut a = open();
+        let Some(Popup::Snapshots(s)) = &mut a.popup else { panic!() };
+        s.setup = None;
+        assert!(!screen(&a, 120, 36).contains("sets them up again"));
+        assert!(press(&mut a, &[ch('s')]).is_empty());
+        let now = crate::time::now_secs();
+        let mut v = samples::view(now, 5);
+        assert!(!v.timer_wrong(now) && v.timer_wrong(now + 3 * 86_400));
+        v.failed = true;
+        assert!(v.timer_wrong(now));
+        assert!(!View::default().timer_wrong(now), "not on ZFS");
     }
 
     #[test]
@@ -314,15 +332,13 @@ mod tests {
         a.data.snapshots.low = vec![("wildraid".into(), 4)];
         a.data.snapshots.failed = true;
         let s = screen(&a, 120, 36);
-        for want in
-            ["wildraid has 4% left; freeing these gives back about 369.0 GB", "(its unit: magvault-snapshots.service)"]
-        {
+        for want in ["wildraid has 4% left; freeing these gives back about 369.0 GB", "(magvault-snapshots.service)"] {
             assert!(s.contains(want), "{s}");
         }
         a.data.snapshots.not_set_up = Some("no daily snapshots are taken yet: set them up".into());
         assert!(screen(&a, 120, 36).contains("no daily snapshots are taken yet: set them up"));
         let mut p = app();
         assert!(press(&mut p, &[ch('f')]).is_empty());
-        assert!(screen(&p, 120, 36).contains("only magvault may free their space"));
+        assert!(screen(&p, 120, 36).contains("only they may free their space"));
     }
 }

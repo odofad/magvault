@@ -1,0 +1,3 @@
+# Magvault's one root helper prepares and empties field drives (PLAN.md D18). The password is
+# asked every time. Who may use sudo on this computer is Ubuntu's own setting.
+Defaults!/usr/lib/magvault/magvault-helper timestamp_timeout=0

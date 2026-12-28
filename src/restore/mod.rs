@@ -8,6 +8,7 @@
 
 mod cards;
 mod placements;
+pub mod steps;
 
 use crate::config::Config;
 use crate::db::{self, backups, Db};
@@ -91,7 +92,7 @@ pub fn run(cfg: &Config, from: Option<&Path>, log: &Log) -> Result<Restored> {
 
 fn restore(cfg: &Config, from: Option<&Path>, zmags: &[Pool], mut done: Restored) -> Result<Restored> {
     match crate::gate::serve_state(&crate::layout::client_answers_now(cfg)) {
-        ServeState::Down(_) => {}
+        ServeState::Down(_) | ServeState::Stopped(_) => {}
         ServeState::Alive => crate::bail!(
             "serve is running; stop it first (sudo systemctl stop magvault-serve), so nothing writes to the database"
         ),
@@ -140,13 +141,18 @@ fn start(
         backups::check(path)?;
         return take(backups::Copy::named(path));
     }
-    for c in copies(cfg, zmags, problems) {
-        match backups::check(&c.path) {
-            Ok(()) => return take(c),
-            Err(e) => problems.push(format!("a copy was passed over: {}", e.msg())),
+    newest_good(cfg, zmags, problems).map_or(Ok(None), take)
+}
+
+/// The newest copy that is whole, read through; the newer ones that are not are problems.
+fn newest_good(cfg: &Config, zmags: &[Pool], problems: &mut Vec<String>) -> Option<backups::Copy> {
+    copies(cfg, zmags, problems).into_iter().find(|c| match backups::check(&c.path) {
+        Ok(()) => true,
+        Err(e) => {
+            problems.push(format!("a copy was passed over: {}", e.msg()));
+            false
         }
-    }
-    Ok(None)
+    })
 }
 
 /// Set the old database aside and give the new one its name; where the old one is now. Its

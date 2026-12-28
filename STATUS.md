@@ -1,6 +1,6 @@
 # Where Magvault stands
 
-One page, kept up to date with each batch of work. Updated 27 December 2026.
+One page, kept up to date with each batch of work. Updated 28 December 2026.
 Why things are as they are is in `PLAN.md` (D62 has the order of work). How to work here is in `CLAUDE.md`. Open problems are issues on Forgejo.
 
 ## The road to alpha
@@ -11,11 +11,11 @@ Why things are as they are is in `PLAN.md` (D62 has the order of work). How to w
 | 2 | Tidy the project | done 26 December |
 | 3 | Close the five safety gaps (issues 16 to 20) | done 26 December, with issues 21 and 22, and the reviewer's findings (40 to 44); tried on the test server the same evening |
 | 4 | Finish Logging (Phase 8) | built, and tested on the test server on 26 December; the real player and a real SpeciesNet file are left |
-| | The design review's fixes (D63 to D66) | built: Logging, Ingest, the letters, the Encoder, always-on backup, the Library and Export bins, the look and the splash (38), "Ready for the field" (36), a cold mag back with one key and the damaged mag screen (53). Tested on the test server on 27 December, issue 55 fixed since. After that test: every question is Enter or Esc, a wrong record is put right with one key, answers name mags, "1 file" in place of "file(s)" (51, 53), and Logging says who else has a mag (38). Left: what the server still asks of the admin (52), with Phase 9. Settings with Phase 9 (30) |
+| | The design review's fixes (D63 to D66) | built: Logging, Ingest, the letters, the Encoder, always-on backup, the Library and Export bins, the look and the splash (38), "Ready for the field" (36), a cold mag back with one key and the damaged mag screen (53). Tested on the test server on 27 December, issue 55 fixed since. After that test: every question is Enter or Esc, a wrong record is put right with one key, answers name mags, "1 file" in place of "file(s)" (51, 53), and Logging says who else has a mag (38). What the server still asked of the admin (52) and Settings (30) came with Phase 9 |
 | 5 | Photos (Phase 8b) | built: read, paired and grouped into bursts at ingest, previewed with the proxies, found in the Library, and logged with the picture in the terminal. Tested on the test server on 27 December, with pictures through SSH. The one failure is fixed since: photos taken in without exiftool now get their time, burst and camera settings once it is there |
-| 6 | Installer, Ubuntu package, ZFS screens (Phase 9) | next. Begun with the one window (D67): closing it ends everything safely, also during a copy |
-| 7 | One account per person (Phase 10) | not started; its security review comes first |
-| 8 | Usability review of the whole app | not started |
+| 6 | Installer, Ubuntu packages, ZFS screens (Phase 9) | being built (D68). Done: the packages `magvault` and `magvault-server`, and a new server set up on a screen, from empty drives to the dashboard, tried on a virtual machine with virtual drives; closing the one window ends everything safely and saves a text still being typed (D67). An older server is brought up to date on a screen too, tried from a version of 20 December. Drives moved to another server are found and taken over (D69), tried on the virtual machine with other account numbers. The Dashboard says what is wrong in plain words with what to do, starts the server again with a key, and shows the storage; a docked zmag is taken in by itself; Settings shows facts (D70; issues 52 and 30). A client has its two packages and its one window, with the player beside the screens (D71), tried on two virtual machines: an ordinary Ubuntu desktop, and one without a desktop that starts straight into Magvault. Left: the short test on the test server |
+| 7 | One account per person (Phase 10) | being built, in the order of D72. The design's security review (`docs/audits/phase10-design-review.md`) was read by the reviewer and the designer. Done, and tried between two virtual machines: a person or a shared computer is let in with a code that works once ("Access" on the server, "Welcome" on the computer), works under an account of their own, and loses it with one key. A computer's old key works until it joins with a code, and goes then. An administrator types a password of their own, opens the server's screens from their own computer, and a moved server brings everybody's access along. The built code's security review is done and its two findings are fixed (issue 71). Left: the procedures, and the short test on the test server |
+| 8 | Usability review of the whole app | built and tested on claude_vm, full suite passed (issues 72 to 78). Done: plain words, the project's log, everything that reads in one place (Access), one lost computer taken out, "This computer" without typed settings (D73), one small package to double-click (D74), a place made in the field (D75), first and second drive, a lost database brought back on a screen (D76), the manual inside Magvault (D77). After the alpha: Samba and programs' accounts on the Access screen (issue 78), Welcome finds the server by itself (issue 73, point 1) |
 | 9 | Test everything as one on the test server | not started |
 | 10 | **Alpha**: the alpha server, real cards, beside the old system | |
 | 11 | **Beta**: live on the production server | |
@@ -28,7 +28,7 @@ Steps 4 to 7 each end with a short test on the test server. Phases 0 to 5, 7 and
 | | |
 |---|---|
 | `dev2` | everything; schema 19 |
-| `dev` | `8cdf07c`, 27 December: `dev2` at `b1943ea` |
+| `dev` | `55930e1`, 27 December: `dev2` at `d41e5b9` |
 | `main` | the old public tree; the owner's |
 | `soft-lock-after-alpha` | the soft lock, begun; its schema 18 is taken by `dev2` since, so it needs a new number; no suite has run on it |
 | The test server and its test client | `d391da0`, schema 19 |
@@ -41,8 +41,10 @@ The last hardware test there, 27 December: photos from the card to Logging, 14 o
 1. The real MagPlay's first try: the stick's public key, to be added on the test server with `magvault keys add`.
 2. The AviList file, for the full bird list.
 3. Logging's letters for a note and a description.
-4. The public tree, when they want it: `scripts/publish-main.sh`, and the push to `main` is theirs.
+4. Ask again before Magvault's file for sshd goes on the alpha server (yes for the test server, 28 December).
+5. The nightly build of `dev` for their package site (yes, 28 December): their server's keeper switches it on once Magvault's packages fit that site's build.
+6. The public tree, when they want it: `scripts/publish-main.sh`, and the push to `main` is theirs.
 
-For the day the alpha server is upgraded: back up first. Try the database upgrade on a copy (D3). Rename a client key labelled `admin` or `producer`. Set `audio_bitrate: 48k` in both 320p profiles. Add `RestartPreventExitStatus=78` to serve's unit (`docs/formats.md`). Then press `U` on the Encoder screen.
+For the day the alpha server is upgraded: `docs/sop/set-up-a-server.md`, "An older server". Magvault does by itself what stood here as a list. Its owner decides the day.
 
 MagPlay's licence question (its Q22) waits for a legal adviser.

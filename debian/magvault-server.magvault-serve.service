@@ -1,0 +1,21 @@
+[Unit]
+Description=Magvault server
+Documentation=man:magvault(1)
+# Nothing to serve before the setup screen has made it.
+ConditionPathExists=/etc/magvault/config-dir
+After=network-online.target zfs-mount.service
+Wants=network-online.target zfs-mount.service
+
+[Service]
+User=magvault
+Group=magvault
+ExecStart=/usr/bin/magvault serve
+Restart=on-failure
+RestartSec=5
+# No database: starting again does not help.
+RestartPreventExitStatus=78
+RuntimeDirectory=magvault
+RuntimeDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target

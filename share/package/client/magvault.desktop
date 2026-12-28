@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Magvault
+Comment=Camera cards, footage and logging
+Exec=/usr/bin/magvault window
+Icon=magvault
+Terminal=false
+Categories=AudioVideo;Video;
+StartupWMClass=wlroots

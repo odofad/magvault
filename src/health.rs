@@ -12,8 +12,13 @@ use crate::config::Config;
 use crate::db::Db;
 use crate::error::{ErrorKind, Result};
 use crate::log::Log;
+use crate::storage::{Age, Copies};
 use crate::time;
+use crate::zmag::zfs::{Pool, Pools};
 use std::path::{Path, PathBuf};
+
+/// The line of a database without an hourly snapshot for a day.
+pub const DATABASE_SNAPSHOT_OLD: &str = "db snapshot too old";
 
 /// The format, owned by Vitalstatistix and shared by every app it watches.
 pub const FORMAT: &str = "app-health/1";
@@ -53,6 +58,8 @@ pub enum Rank {
     Drive,
     /// The database has no copy of the last days (PLAN.md D62).
     DatabaseCopy,
+    /// No hourly snapshot of it for a day (PLAN.md D16).
+    DatabaseSnapshot,
     Suspect,
     CopyFailed,
     /// Mags that never got their two zmag copies.
@@ -248,31 +255,38 @@ impl Writer {
     }
 }
 
+/// How the line of a damaged mag begins.
+pub const IN_MAG: &str = "integrity problem in mag ";
+
 /// The line for a mag with an integrity problem, as the file has it.
 pub fn in_mag(folder: &str) -> String {
-    clean(&format!("integrity problem in mag {folder}"))
+    clean(&format!("{IN_MAG}{folder}"))
 }
 
 /// Everything serve judges at this moment (the integrity problems it remembers aside).
 fn judge(cfg: &Config, db: &Db, now: i64) -> Vec<Problem> {
     let mut p = missing_roots(cfg);
     p.extend(shared_datasets(cfg));
-    p.extend(sick_pools(crate::zmag::zfs::pools()));
+    p.extend(sick_pools(crate::zmag::zfs::pools(), |pools| crate::storage::own_pool(cfg, pools)));
     for name in crate::projects::askers::closed_to_serve(cfg) {
         p.push(Problem::new(Rank::Inbox, &format!("inbox of {name} closed to serve")));
     }
     p.extend(old_copy(cfg, now));
+    p.extend(old_snapshot(crate::storage::copies(cfg), now));
     p.extend(from_db(db, now));
     p
 }
 
-/// The zmag pools that are not well, or that ZFS did not answer: a pool sick enough to make
+/// The zmags, and the server's own pool, that are not well, or that ZFS did not answer: a pool sick enough to make
 /// `zpool` fail is never "nothing wrong". A server without ZFS has no pools.
-fn sick_pools(read: Result<crate::zmag::zfs::Pools>) -> Vec<Problem> {
+fn sick_pools(read: Result<Pools>, own: impl Fn(&Pools) -> Option<Pool>) -> Vec<Problem> {
     match read {
         Ok(pools) => {
+            let server = own(&pools).filter(|p| p.health != "ONLINE");
+            let server = server.map(|p| Problem::new(Rank::Pool, &format!("server pool {} {}", p.name, p.health)));
             let sick = pools.zmags.iter().filter(|z| z.health != "ONLINE");
-            sick.map(|z| Problem::new(Rank::Pool, &format!("{} pool {}", z.name, z.health))).collect()
+            let sick = sick.map(|z| Problem::new(Rank::Pool, &format!("{} pool {}", z.name, z.health)));
+            server.into_iter().chain(sick).collect()
         }
         Err(e) if e.kind() == ErrorKind::ToolMissing => Vec::new(),
         Err(_) => vec![Problem::new(Rank::NotRead, "zfs pools not read")],
@@ -285,6 +299,15 @@ fn old_copy(cfg: &Config, now: i64) -> Option<Problem> {
     let newest = crate::db::backups::list(&cfg.paths.db_dir.join(crate::db::backups::DIR)).unwrap_or_default();
     let fresh = newest.first().is_some_and(|c| c.taken.is_some_and(|t| now - t < COPY_DAYS * 86_400));
     (!fresh).then(|| Problem::new(Rank::DatabaseCopy, &format!("database not copied for {COPY_DAYS} days")))
+}
+
+/// The database's hourly snapshots, on a server that takes them.
+fn old_snapshot(read: Result<Copies>, now: i64) -> Option<Problem> {
+    match read {
+        Ok(c) if c.age(now) != Age::TooOld => None,
+        Ok(_) => Some(Problem::new(Rank::DatabaseSnapshot, DATABASE_SNAPSHOT_OLD)),
+        Err(_) => Some(Problem::new(Rank::NotRead, "snapshots of the database not read")),
+    }
 }
 
 /// A root that is not there: nothing that lives in it can work.
@@ -563,13 +586,31 @@ mod tests {
 
     #[test]
     fn pools_that_cannot_be_read_are_a_problem_and_a_server_without_zfs_is_not() {
-        let line = |r| sick_pools(r).into_iter().map(|p| p.line).collect::<Vec<_>>();
+        let line = |r| sick_pools(r, |p| p.others.first().cloned()).into_iter().map(|p| p.line).collect::<Vec<_>>();
         assert_eq!(
             line(Err(crate::error::Error::with(ErrorKind::ToolFailed, "zpool timed out"))),
             ["zfs pools not read"]
         );
         assert!(line(Err(crate::error::Error::with(ErrorKind::ToolMissing, "zpool not found"))).is_empty());
         assert!(line(Ok(Default::default())).is_empty());
+        let pool = |name: &str| Pool {
+            name: name.into(),
+            guid: "1".into(),
+            size: 2,
+            alloc: 1,
+            health: "DEGRADED".into(),
+            role: None,
+            mountpoint: None,
+        };
+        let both = Pools { zmags: vec![pool("zmag-02")], others: vec![pool("vault"), pool("tank")] };
+        assert_eq!(line(Ok(both)), ["server pool vault DEGRADED", "zmag-02 pool DEGRADED"], "tank is nobody's here");
+    }
+
+    #[test]
+    fn a_day_without_a_snapshot_of_the_database_is_a_problem() {
+        let line = |hourly| old_snapshot(Ok(Copies { daily: Some(0), hourly }), 200_000).map(|p| p.line);
+        assert_eq!((line(None), line(Some(Some(190_000)))), (None, None));
+        assert_eq!(line(Some(Some(100_000))).as_deref(), Some("db snapshot too old"));
     }
 
     #[test]

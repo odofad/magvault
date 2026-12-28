@@ -1,14 +1,10 @@
-//! Where the Library reads from: the server's
-//! database, or the gate. The CLI (`magvault mags`, `exports`) and both Library screens
-//! read through a [`Source`]; Phase 8 adds the client's catalogue copy (D41) as a third.
-//!
-//! The database side reads the same texts the gate sends a client (`library::gate`), so the
-//! server's screen, its CLI and a client see one answer.
+//! Where the Library reads from: the server's database, or a client's copy of the published
+//! catalogue (PLAN.md D41). The CLI (`magvault mags`, `exports`) and the server's Library
+//! screen read through a [`Source`]; both sides give the same rows ([`super::rows`]).
 
-use super::gate::{self as lg, LibClip, LibMag, LibProject};
+use super::rows::{self, LibClip, LibMag, LibProject};
 use super::store::ExportState;
 use super::{ExportName, ExportView};
-use crate::client::Transport;
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::Result;
@@ -131,20 +127,20 @@ impl Database<'_> {
 
 impl Source for Database<'_> {
     fn projects(&self) -> Result<Vec<LibProject>> {
-        Ok(lg::parse_projects(&lg::projects_text(&self.db)?))
+        rows::projects(&self.db)
     }
     fn mags(&self, project: &str) -> Result<Vec<LibMag>> {
-        Ok(lg::parse_mags(&lg::mags_text(&self.db, self.cfg, project)?))
+        rows::mags(&self.db, self.cfg, project)
     }
     fn clips(&self, mag: &str) -> Result<Vec<LibClip>> {
-        Ok(lg::parse_clips(&lg::clips_text(&self.db, &self.cfg.paths.proxies, mag)?))
+        rows::clips(&self.db, &self.cfg.paths.proxies, mag)
     }
     fn exports(&self) -> Result<Vec<ExportName>> {
         super::watch::names(self.cfg, &self.db)
     }
     fn export(&self, id: &str) -> Result<Option<ExportView>> {
-        let mut v = lg::parse_export(&lg::export_text(&self.db, id)?);
-        // How each copy differs now (D38): a look at the bins, which the gate's text has not.
+        let mut v = rows::export(&self.db, id)?;
+        // How each copy differs now (D38): a look at the bins.
         if let (Some(v), Some(e)) = (&mut v, super::store::get(&self.db, id)?) {
             for now in super::watch::mags(self.cfg, &self.db, &e)? {
                 if let Some(m) = v.mags.iter_mut().find(|m| m.mag_id == now.mag_id) {
@@ -161,22 +157,48 @@ impl Source for Database<'_> {
     }
 }
 
-/// A client: the gate's Library verbs.
-impl Source for Transport {
+/// A client: its copy of the server's catalogue. It holds the mags that have arrived, and no
+/// more of the exports than which mags are on them: those are the server admin's (D35).
+pub struct Copy(Db);
+
+impl Copy {
+    /// # Errors
+    /// No copy yet, or one of another version.
+    pub fn open(path: &std::path::Path) -> Result<Copy> {
+        crate::catalogue::copy::open(path).map(Copy)
+    }
+
+    /// When the server made it, by its clock.
+    ///
+    /// # Errors
+    /// A database error.
+    pub fn built_at(&self) -> Result<i64> {
+        crate::catalogue::copy::built_at(&self.0)
+    }
+}
+
+fn on_the_server<T>() -> Result<T> {
+    crate::bail!("exports are made on the server, by its administrator")
+}
+
+impl Source for Copy {
     fn projects(&self) -> Result<Vec<LibProject>> {
-        self.library_projects()
+        rows::projects(&self.0)
     }
     fn mags(&self, project: &str) -> Result<Vec<LibMag>> {
-        self.library_mags(project)
+        crate::catalogue::copy::mags_of(&self.0, project)
     }
     fn clips(&self, mag: &str) -> Result<Vec<LibClip>> {
-        self.library_clips(mag)
+        let proxies = crate::catalogue::copy::proxies(&self.0, mag)?;
+        let ext = |id: &str| Some(proxies.get(id)?.rsplit_once('.')?.1.to_string());
+        let clips = crate::mag::store::clips_of(&self.0, mag)?;
+        Ok(clips.into_iter().map(|c| (ext(&c.id), c)).map(|(ext, c)| LibClip::of(c, ext)).collect())
     }
     fn exports(&self) -> Result<Vec<ExportName>> {
-        self.library_exports()
+        on_the_server()
     }
-    fn export(&self, id: &str) -> Result<Option<ExportView>> {
-        self.library_export(id)
+    fn export(&self, _: &str) -> Result<Option<ExportView>> {
+        on_the_server()
     }
 }
 

@@ -31,8 +31,9 @@ impl Which {
 
 const VERSION: u32 = 2;
 const NO_ID: u32 = u32::MAX;
-// The tags, in the order the kernel wants the entries (0x02 is a named user's).
+// The tags, in the order the kernel wants the entries.
 const USER_OBJ: u16 = 0x01;
+const USER: u16 = 0x02;
 const GROUP_OBJ: u16 = 0x04;
 const GROUP: u16 = 0x08;
 const MASK: u16 = 0x10;
@@ -99,6 +100,38 @@ impl Acl {
         self.0.push(Entry { tag: MASK, id: NO_ID, perm: mask });
         self.0.sort();
     }
+}
+
+/// Whose numbers an entry's becomes: `None` takes the entry out.
+pub type Renumber<'a> = &'a dyn Fn(u32) -> Option<u32>;
+
+impl Acl {
+    /// The entries of named accounts and groups under their new numbers.
+    fn renumbered(&self, user: Renumber, group: Renumber) -> Acl {
+        let one = |e: &Entry| match e.tag {
+            USER => user(e.id).map(|id| Entry { id, ..*e }),
+            GROUP => group(e.id).map(|id| Entry { id, ..*e }),
+            _ => Some(*e),
+        };
+        let mut all: Vec<Entry> = self.0.iter().filter_map(one).collect();
+        all.sort();
+        all.dedup_by_key(|e| (e.tag, e.id));
+        Acl(all)
+    }
+}
+
+/// Give the entries of `f`'s ACL new numbers; false when nothing changed.
+///
+/// # Errors
+/// The ACL cannot be read or set.
+pub fn renumber(f: &File, which: Which, user: Renumber, group: Renumber) -> Result<bool> {
+    let Some(now) = read(f, which)? else { return Ok(false) };
+    let new = now.renumbered(user, group);
+    if new == now {
+        return Ok(false);
+    }
+    sys::set_attribute(f, which.attribute(), &new.render())?;
+    Ok(true)
 }
 
 fn read(f: &File, which: Which) -> Result<Option<Acl>> {
@@ -177,6 +210,20 @@ mod tests {
         for bad in [&b""[..], b"\x01\0\0\0", b"\x02\0\0\0\x01"] {
             assert_eq!(Acl::parse(bad), None);
         }
+    }
+
+    #[test]
+    fn named_entries_get_their_new_numbers_and_a_stranger_goes() {
+        let rest = [e(USER_OBJ, NO_ID, 6), e(GROUP_OBJ, NO_ID, 4), e(MASK, NO_ID, 5), e(OTHER, NO_ID, 0)];
+        let mut before = rest.to_vec();
+        before.extend([e(USER, 20, 4), e(USER, 30, 5), e(USER, 77, 5), e(GROUP, 20, 5)]);
+        before.sort();
+        let swap = |id: u32| [(20, 30), (30, 20)].iter().find(|(a, _)| *a == id).map(|(_, b)| *b);
+        let after = Acl(before).renumbered(&swap, &|g| Some(g + 1));
+        let mut want = rest.to_vec();
+        want.extend([e(USER, 20, 5), e(USER, 30, 4), e(GROUP, 21, 5)]);
+        want.sort();
+        assert_eq!(after.0, want);
     }
 
     #[test]

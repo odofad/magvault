@@ -9,7 +9,8 @@
 //! A location is spelt once, already in folder form: letters, digits and `-` (a space typed
 //! becomes `-`), at most 24 characters, unique in any letter case. It is never renamed once
 //! a mag folder carries it: a correction is a new name, and the old one is retired (hidden
-//! from pickers, still valid for the mags that have it).
+//! from pickers, still valid for the mags that have it). One made in the field joins it with
+//! its mag, until a producer answers ([`places`]).
 
 use crate::config::Config;
 use crate::error::Result;
@@ -18,33 +19,50 @@ use crate::textfile::{atomic_write_mode, version_line, versioned};
 use std::path::{Path, PathBuf};
 
 pub mod people;
+pub mod places;
 pub mod species;
 pub use people::{find_person, people, person_name, Person};
 pub use species::Species;
 
-pub const LOCATIONS_FORMAT: &str = "magvault-locations/1";
+/// `/2` has places from the field, and merged ones.
+pub const LOCATIONS_FORMAT: &str = "magvault-locations/2";
+const LOCATIONS_FORMAT_1: &str = "magvault-locations/1";
 pub const LOCATIONS_FILE: &str = "locations.txt";
 /// The longest location (D37), so a folder name stays readable.
 pub const LOCATION_MAX: usize = 24;
 const COLUMNS: &str = "name | state | added_at | added_by";
 
-/// A list entry's state: offered in pickers, or retired (kept for the mags that have it).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// A list entry's state: offered in pickers, or not any more (kept for the mags that have it).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
     InUse,
+    /// Typed in the field, and offered: a producer confirms it or merges it ([`places`]).
+    FromField,
     Retired,
+    /// It was another place of the list.
+    MergedInto(String),
 }
 
-impl State {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            State::InUse => "in use",
-            State::Retired => "retired",
-        }
-    }
+/// How the list file says that a place was merged, before the other one's name.
+const MERGED: &str = "merged into ";
 
+impl State {
     fn parse(s: &str) -> Option<State> {
-        [State::InUse, State::Retired].into_iter().find(|v| v.as_str() == s)
+        if let Some(into) = s.strip_prefix(MERGED) {
+            return (location_name(into).as_deref() == Ok(into)).then(|| State::MergedInto(into.into()));
+        }
+        [State::InUse, State::FromField, State::Retired].into_iter().find(|v| v.to_string() == s)
+    }
+}
+
+impl std::fmt::Display for State {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            State::InUse => f.pad("in use"),
+            State::FromField => f.pad("from the field"),
+            State::Retired => f.pad("retired"),
+            State::MergedInto(into) => f.pad(&format!("{MERGED}{into}")),
+        }
     }
 }
 
@@ -58,8 +76,17 @@ pub struct Location {
 }
 
 impl Location {
+    /// Offered in pickers.
     pub fn in_use(&self) -> bool {
-        self.state == State::InUse
+        matches!(self.state, State::InUse | State::FromField)
+    }
+
+    /// The place it was merged into.
+    pub fn merged_into(&self) -> Option<&str> {
+        match &self.state {
+            State::MergedInto(into) => Some(into),
+            State::InUse | State::FromField | State::Retired => None,
+        }
     }
 }
 
@@ -93,7 +120,7 @@ pub fn location_name(typed: &str) -> std::result::Result<String, String> {
 pub fn render_locations(list: &[Location]) -> String {
     let mut out = format!("{}# {COLUMNS}\n", version_line(LOCATIONS_FORMAT));
     for l in list {
-        out.push_str(&format!("{} | {} | {} | {}\n", l.name, l.state.as_str(), l.added_at, l.added_by));
+        out.push_str(&format!("{} | {} | {} | {}\n", l.name, l.state, l.added_at, l.added_by));
     }
     out
 }
@@ -104,7 +131,7 @@ pub fn render_locations(list: &[Location]) -> String {
 /// # Errors
 /// A newer version, or a line that is not a location.
 pub fn parse_locations(text: &str) -> std::result::Result<Vec<Location>, String> {
-    let body = versioned(text, LOCATIONS_FORMAT)?;
+    let body = versioned(text, LOCATIONS_FORMAT_1).or_else(|_| versioned(text, LOCATIONS_FORMAT))?;
     let mut out: Vec<Location> = Vec::new();
     for (i, line) in body.lines().enumerate() {
         let line = line.trim();
@@ -120,7 +147,8 @@ pub fn parse_locations(text: &str) -> std::result::Result<Vec<Location>, String>
         if name != *f.first().unwrap_or(&"") {
             return Err(bad("the name is not in folder form"));
         }
-        let state = State::parse(state).ok_or_else(|| bad("state is `in use` or `retired`"))?;
+        let state = State::parse(state)
+            .ok_or_else(|| bad("state is `in use`, `from the field`, `retired` or `merged into <location>`"))?;
         if out.iter().any(|l| l.name.eq_ignore_ascii_case(&name)) {
             return Err(bad(&format!("{name} is on the list twice")));
         }
@@ -137,7 +165,7 @@ pub fn locations(cfg: &Config) -> Result<Vec<Location>> {
     read_locations(&locations_path(cfg))
 }
 
-fn read_locations(path: &Path) -> Result<Vec<Location>> {
+pub(crate) fn read_locations(path: &Path) -> Result<Vec<Location>> {
     match std::fs::read_to_string(path) {
         Ok(text) => parse_locations(&text).map_err(crate::error::Error::new),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
@@ -274,7 +302,7 @@ mod tests {
         std::fs::create_dir_all(&results).unwrap();
         publish(&s.cfg, &results).unwrap();
         let text = std::fs::read_to_string(results.join("locations.txt")).unwrap();
-        assert!(text.starts_with("format: magvault-locations/1\n# name | state | added_at | added_by\n"), "{text}");
+        assert!(text.starts_with("format: magvault-locations/2\n# name | state | added_at | added_by\n"), "{text}");
         assert_eq!(parse_locations(&text).unwrap(), locations(&s.cfg).unwrap());
         use std::os::unix::fs::PermissionsExt;
         for f in [results.join("locations.txt"), locations_path(&s.cfg)] {
@@ -337,12 +365,16 @@ mod tests {
     fn a_bad_list_is_said_not_skipped() {
         let ok = "format: magvault-locations/1\nMara | in use | t | w\n";
         assert_eq!(parse_locations(ok).unwrap().len(), 1);
+        let new =
+            "format: magvault-locations/2\nMara | merged into Maasai-Mara | t | w\nMana | from the field | t | w\n";
+        let states: Vec<State> = parse_locations(new).unwrap().into_iter().map(|l| l.state).collect();
+        assert_eq!(states, [State::MergedInto("Maasai-Mara".into()), State::FromField]);
         for (text, why) in [
             ("format: magvault-locations/1\nMara | in use | t\n", "needs 4 fields"),
             ("format: magvault-locations/1\nMaasai Mara | in use | t | w\n", "not in folder form"),
             ("format: magvault-locations/1\nMara | gone | t | w\n", "state is"),
             ("format: magvault-locations/1\nMara | in use | t | w\nmara | in use | t | w\n", "twice"),
-            ("format: magvault-locations/2\nMara | in use | t | w\n", "this build reads magvault-locations/1"),
+            ("format: magvault-locations/3\nMara | in use | t | w\n", "this build reads magvault-locations/2"),
         ] {
             let e = parse_locations(text).unwrap_err();
             assert!(e.contains(why), "{text:?}: {e}");

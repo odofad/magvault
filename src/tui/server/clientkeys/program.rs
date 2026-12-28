@@ -1,4 +1,4 @@
-//! The Key module's form for a reader key (PLAN.md D36): a program on another machine, what
+//! The Access screen's form for a reader key (PLAN.md D36): a program on another machine, what
 //! it may read, and its speed limit. `m` makes a new one, `e` changes the selected one. With
 //! a public key pasted it is added (`reader-key-add`); without one a pair is made, and the
 //! private key goes the way of a client's (`super::Hand`).
@@ -140,14 +140,14 @@ impl Program {
         let words: Vec<&str> = self.chosen.iter().map(|p| p.as_str()).collect();
         let reads = Reads { pulls: self.pulls, ..Reads::parse(&words.join(","), self.kbps.text())? };
         if self.what == For::Change {
-            let said = format!("{label} may read {reads}: sent to serve");
+            let said = format!("{label} may read {reads} …");
             return Ok(Next::Send(Request::reader_key_set(label, reads)?, said));
         }
         if public.is_empty() {
-            return Ok(Next::Act(KeyAct::Generate(label.into(), Some(reads))));
+            return Ok(Next::Act(KeyAct::Generate(label.into(), reads)));
         }
         let (_, blob) = keys::parse_public(public)?;
-        let said = format!("adding {label} ({}): sent to serve", keys::fingerprint(&blob));
+        let said = format!("adding {label} ({}) …", keys::fingerprint(&blob));
         Ok(Next::Send(Request::reader_key_add(label, public, reads)?, said))
     }
 
@@ -229,10 +229,10 @@ impl KeyScreen {
 
 #[cfg(test)]
 mod tests {
-    use super::super::fixtures::screen_on;
     use super::super::perform;
     use super::*;
     use crate::projects::RequestAction;
+    use crate::tui::server::access::tests::screen_on;
     use crate::tui::server::tests::{ch, key, press, screen};
     use crate::tui::server::{Action, App};
 
@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn a_program_gets_a_key_for_the_folders_ticked_and_they_can_be_changed() {
         let (s, mut a) = screen_on("tui-keys-program");
-        press(&mut a, &[ch('n'), ch('m')]);
+        press(&mut a, &[ch('n'), key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Enter)]);
         typed(&mut a, "cuda");
         press(&mut a, &[key(KeyCode::Tab), key(KeyCode::Down), key(KeyCode::Down), ch(' ')]);
         press(&mut a, &[key(KeyCode::Tab), ch(' '), key(KeyCode::Tab)]);
@@ -282,29 +282,28 @@ mod tests {
         keys::reader::add(&s.cfg.dir, "cuda", &b.public_key, &reads).unwrap();
         perform(&s.cfg, &mut a, KeyAct::Load);
         // Whether this machine has the account is not the test's to say.
-        let none = crate::readers::Access { keys: crate::readers::KeysState::NoAccount, ..Default::default() };
-        a.clientkeys.problem = crate::readers::keys_problem(&none);
-        press(&mut a, &[key(KeyCode::Down)]);
+        a.clientkeys.readers =
+            crate::readers::Access { keys: crate::readers::KeysState::NoAccount, ..Default::default() };
+        press(&mut a, &[key(KeyCode::End)]);
         for size in [(120, 36), (150, 42)] {
             let t = screen(&a, size.0, size.1);
             for want in [
-                "programs on other machines",
+                "Programs that read",
                 "▶ cuda",
                 "catalogue, mags ≤5000 KiB/s · may ask",
                 "It may ask for cold mags",
                 "at most 5000 KiB/s, one copy at a time",
                 "label (program)  cuda",
                 "rsync magvaultreader@<server>:<folder>/…",
-                "e change what it may read   x revoke (asks)   n new key",
-                "reader keys cannot log in",
-                "e  Change what it may read",
-                "1 key in client-keys.txt, 1 in reader-keys.txt",
+                "programs on other machines cannot log in yet",
+                "e change what it may read",
+                "x revoke this key",
             ] {
                 assert!(t.contains(want), "{size:?} {want}\n{t}");
             }
         }
         press(&mut a, &[ch('e'), key(KeyCode::F(1))]);
-        assert!(screen(&a, 120, 36).contains("Help · Key module"));
+        assert!(screen(&a, 120, 36).contains("Help · Access"));
         let down = vec![key(KeyCode::Down); Part::ALL.len()];
         press(&mut a, &[vec![key(KeyCode::Esc)], down].concat());
         assert!(screen(&a, 120, 36).contains("▶ [x] may ask for cold mags"), "{}", screen(&a, 120, 36));
@@ -325,8 +324,7 @@ mod tests {
     #[test]
     fn a_pair_is_made_when_no_key_is_pasted_and_a_clients_key_has_no_folders() {
         let (s, mut a) = screen_on("tui-keys-program-pair");
-        assert!(press(&mut a, &[ch('e')]).is_empty(), "the selected key is a client's");
-        press(&mut a, &[ch('m')]);
+        press(&mut a, &[ch('n'), key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Enter)]);
         press(&mut a, &[key(KeyCode::Enter)]);
         assert!(screen(&a, 120, 36).contains("a label is lower-case letters"));
         typed(&mut a, "cuda");

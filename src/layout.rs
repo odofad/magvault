@@ -23,9 +23,16 @@ pub struct Folder {
     /// Its place in the event folder; `None` stays under the incoming root.
     pub event: Option<&'static str>,
     pub mode: u32,
+    /// The group whose accounts use it, where that is not serve's own. serve gives it to a new
+    /// folder when it is a member (the server's package sees to that).
+    pub group: Option<&'static str>,
     /// What it holds, for install checks and the docs.
     pub what: &'static str,
 }
+
+/// The group of the clients' account and of the producers.
+const UPLOADS: Option<&str> = Some("magvault-spool");
+const PRODUCERS: Option<&str> = Some("magvault-producer");
 
 impl Folder {
     pub fn at(&self, cfg: &Config) -> PathBuf {
@@ -56,17 +63,23 @@ pub fn client_answers_now(cfg: &Config) -> PathBuf {
 /// The admin's requests: serve's account only (security review 2026-12-12, S2). Admin-only
 /// requests are taken from here and nowhere else.
 pub const ADMIN_SPOOL: Folder =
-    Folder { name: ".admin", event: Some("inbox/admin"), mode: 0o700, what: "the admin's requests" };
+    Folder { name: ".admin", event: Some("inbox/admin"), mode: 0o700, group: None, what: "the admin's requests" };
 
 /// The producers' requests: sticky, so no account renames or removes another's request.
-pub const PRODUCER_SPOOL: Folder =
-    Folder { name: ".producer", event: Some("inbox/producer"), mode: 0o3770, what: "the producers' requests" };
+pub const PRODUCER_SPOOL: Folder = Folder {
+    name: ".producer",
+    event: Some("inbox/producer"),
+    mode: 0o3770,
+    group: PRODUCERS,
+    what: "the producers' requests",
+};
 
 /// serve's answers to the producers' requests, and the local accounts' heartbeat.
 pub const PRODUCER_ANSWERS: Folder = Folder {
     name: ".producer-results",
     event: Some("answers/producer"),
     mode: 0o2750,
+    group: PRODUCERS,
     what: "serve's answers to the producers",
 };
 
@@ -76,13 +89,14 @@ pub const ADMIN_ANSWERS: Folder = Folder {
     name: ".producer-results",
     event: Some("answers/admin"),
     mode: 0o700,
+    group: None,
     what: "serve's answers to the admin",
 };
 
 /// One folder per client key ([`CLIENT_FOLDER_MODE`]): its uploads and its log lines (and
 /// its Job card requests, without an event folder).
 pub const CLIENT_SPOOL: Folder =
-    Folder { name: ".clients", event: None, mode: 0o2770, what: "each client key's uploads" };
+    Folder { name: ".clients", event: None, mode: 0o2770, group: UPLOADS, what: "each client key's uploads" };
 
 /// What clients read: the lists ([`List`]), the heartbeat, and one folder of answers per key.
 /// Any account may pass through it to its own answers; listing it takes its group.
@@ -90,6 +104,7 @@ pub const CLIENT_ANSWERS: Folder = Folder {
     name: ".results",
     event: Some("answers"),
     mode: 0o2751,
+    group: UPLOADS,
     what: "the lists for clients, the heartbeat, answers per key",
 };
 
@@ -190,6 +205,72 @@ pub const READER_LOCK: &str = "lock";
 /// [`READER_MAILBOX`] in the inbox; `None` without an event folder.
 pub fn reader_mailbox(cfg: &Config) -> Option<PathBuf> {
     Some(cfg.paths.event_folder.as_ref()?.join(INBOX).join(READER_MAILBOX))
+}
+
+/// The mailbox of the computers that ask to be let in (`crate::join`): `inbox/.join`, which
+/// their one account writes, and `answers/.join`, which it reads. The root helper makes both.
+pub const JOIN: &str = ".join";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinMail {
+    /// The event folder.
+    pub root: PathBuf,
+}
+
+impl JoinMail {
+    /// `None` without an event folder.
+    pub fn of(cfg: &Config) -> Option<JoinMail> {
+        cfg.paths.event_folder.clone().map(|root| JoinMail { root })
+    }
+
+    pub fn inbox(&self) -> PathBuf {
+        self.root.join(INBOX).join(JOIN)
+    }
+
+    pub fn answers(&self) -> PathBuf {
+        self.root.join("answers").join(JOIN)
+    }
+
+    /// The letter of the computer whose connection has this id.
+    pub fn knock(&self, id: &str) -> PathBuf {
+        self.inbox().join(format!("{id}.knock"))
+    }
+
+    pub fn answer(&self, id: &str) -> PathBuf {
+        self.answers().join(format!("{id}.answer"))
+    }
+
+    /// The ids of the computers that wait, the first to come first.
+    pub fn knocks(&self) -> Vec<String> {
+        let mut all: Vec<(std::time::SystemTime, String)> = std::fs::read_dir(self.inbox())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let id = e.file_name().to_str()?.strip_suffix(".knock")?.to_string();
+                // One that went in the meantime is no letter any more.
+                let Ok(m) = e.metadata() else { return None };
+                Some((m.modified().ok().filter(|_| m.is_file())?, id))
+            })
+            .collect();
+        all.sort();
+        all.into_iter().map(|(_, id)| id).collect()
+    }
+
+    /// Nothing left in it of an earlier code.
+    ///
+    /// # Errors
+    /// It is not there, or cannot be emptied.
+    pub fn empty(&self) -> crate::error::Result<()> {
+        use crate::error::Context;
+        for dir in [self.inbox(), self.answers()] {
+            let what = "this server is not ready to let a computer in";
+            for e in std::fs::read_dir(&dir).ctx(what)? {
+                std::fs::remove_file(e.ctx(what)?.path()).ctx(what)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A file serve's group reads: answers, lists, events, the keys file.

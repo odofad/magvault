@@ -1,0 +1,19 @@
+# Magvault's one window (PLAN.md D67, D71): the terminal on the left, the player on the
+# right, nothing to arrange. `magvault window` runs it, on a desktop as one window and on a
+# computer without a desktop as the whole screen. `magvault window --layout` starts the
+# terminal in it, gives the player its place, and ends it all when the terminal or the
+# window goes.
+#
+# There are no key bindings on purpose: every key belongs to Magvault.
+xwayland disable
+default_border none
+default_floating_border none
+focus_follows_mouse no
+seat * hide_cursor 3000
+output * background #14171c solid_color
+# On a desktop: larger than its screen, so the desktop makes the window fill it.
+output WL-1 mode --custom 5120x2880
+# The player never takes the keyboard as it opens.
+no_focus [app_id="^magplay$"]
+# Whatever becomes of it, no empty window stays.
+exec sh -c '/usr/bin/magvault window --layout; swaymsg exit'

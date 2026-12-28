@@ -28,7 +28,7 @@ pub struct Disk {
 impl Disk {
     pub fn line(&self) -> String {
         let state = match &self.backup {
-            Some(b) => format!("set {} {} · {} pending", b.label, b.role.as_str(), b.pending()),
+            Some(b) => format!("set {} {} · {} pending", b.label, b.role.said(), b.pending()),
             None => "not valid".into(),
         };
         let mounts: Vec<String> = self.mounts.iter().map(|m| esc(&m.display().to_string())).collect();
@@ -156,12 +156,12 @@ pub fn classify_disks(text: &str, allow_loop: bool, is_camera: &dyn Fn(&Path) ->
                 let why = if mounts.is_empty() {
                     format!(
                         "{path} is the {} of field set {set}: set not mounted. Mount it (both drives for sync and Clean); a set drive is never offered for Prepare",
-                        role.as_str()
+                        role.said()
                     )
                 } else {
                     format!(
                         "{path} is labelled as the {} of field set {set} but has no readable {FILE}: it is not prepared, so nothing on it is lost. Ask the admin",
-                        role.as_str()
+                        role.said()
                     )
                 };
                 out.push(Candidate { disk: Err(why), path });
@@ -262,13 +262,13 @@ NAME="sdk" PATH="/dev/sdk" SIZE="1000204886016" TYPE="disk" RM="0" HOTPLUG="0" T
 "#;
         let c = classify_disks(t, false, &|_: &Path| false);
         let e = |i: usize| c[i].disk.as_ref().unwrap_err().clone();
-        assert_eq!(e(0), "/dev/sdg is the master of field set TESTSET1: set not mounted. Mount it (both drives for sync and Clean); a set drive is never offered for Prepare");
+        assert_eq!(e(0), "/dev/sdg is the first drive of field set TESTSET1: set not mounted. Mount it (both drives for sync and Clean); a set drive is never offered for Prepare");
         assert!(
-            e(1).starts_with("/dev/sdh is the slave of field set TESTSET1: set not mounted."),
+            e(1).starts_with("/dev/sdh is the second drive of field set TESTSET1: set not mounted."),
             "partition label counts"
         );
         assert!(
-            e(2).contains("labelled as the master of field set OLD but has no readable magvault-backup.txt"),
+            e(2).contains("labelled as the first drive of field set OLD but has no readable magvault-backup.txt"),
             "mounted without its list"
         );
         assert!(c[3].disk.is_ok(), "an ordinary ext4 label stays preparable");

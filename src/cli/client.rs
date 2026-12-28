@@ -77,10 +77,20 @@ pub(super) fn encoder_refused(cc: &config::ClientConfig, cli: &mut Cli) -> Resul
 /// `magvault ingest` on a client: to staging, a field set or the server, then sent on.
 pub(super) fn ingest(cc: &config::ClientConfig, cli: &mut Cli) -> Result<ExitCode> {
     let mut base = base_args(cli)?;
+    base.new_place = cli.flag(&["--new-place"]);
     let roots = scan_roots(cli);
     let via = client_ingest::Via::parse(&cli.take("--via").unwrap_or_else(|| "staging".into()))?;
     let set_label = cli.take("--set");
-    cli.reject_unknown(&["--yes", "-y", "--mirror-set", "--no-sync", "--mixed-ok", "--allow-empty", "--force"])?;
+    cli.reject_unknown(&[
+        "--yes",
+        "-y",
+        "--mirror-set",
+        "--no-sync",
+        "--mixed-ok",
+        "--allow-empty",
+        "--force",
+        "--new-place",
+    ])?;
     let cams = profiles::load_cameras(&cc.cameras).profiles;
     base.source = source_or_card(&cli.positional, &cams, &roots, base.yes)?;
     let a = client_ingest::ClientArgs {
@@ -91,8 +101,9 @@ pub(super) fn ingest(cc: &config::ClientConfig, cli: &mut Cli) -> Result<ExitCod
         no_sync: cli.flag(&["--no-sync"]),
         scan_roots: roots,
     };
+    // Not `println!`, which stops the program where the terminal was closed.
     for line in client_ingest::run(cc, a, &super::ui::Terminal)?.lines() {
-        println!("{line}");
+        crate::out!("{line}");
     }
     Ok(ExitCode::SUCCESS)
 }

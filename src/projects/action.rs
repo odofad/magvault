@@ -45,6 +45,12 @@ crate::text_enum! {
         SettingsSave = "settings-save",
         KeyAdd = "key-add",
         KeyRevoke = "key-revoke",
+        /// A person or a shared computer has access, or something of theirs changed (D72).
+        AccessKeep = "access-keep",
+        /// Their access is taken away: every key of theirs goes.
+        AccessEnd = "access-end",
+        /// The key of a computer of theirs.
+        ComputerAdd = "computer-add",
         ReaderKeyAdd = "reader-key-add",
         ReaderKeySet = "reader-key-set",
         ZmagCopy = "zmag-copy",
@@ -63,6 +69,8 @@ crate::text_enum! {
         ProfileDelete = "profile-delete",
         LocationAdd = "location-add",
         LocationRetire = "location-retire",
+        LocationConfirm = "location-confirm",
+        LocationMerge = "location-merge",
         PersonAdd = "person-add",
         PersonRename = "person-rename",
     }
@@ -84,7 +92,7 @@ pub enum Group {
     Library,
     /// Settings (admin only): new `path.conf` roots.
     Settings,
-    /// The Key module (admin only): a client key or a reader key added or revoked, or what a
+    /// The keys (admin only): a client key or a reader key added or revoked, or what a
     /// reader key may read changed.
     Keys,
     /// The Zmag manager (admin only): copies and their checks, auto-backup, evict, unevict, purge, forget, a
@@ -92,10 +100,11 @@ pub enum Group {
     /// and a drive SMART calls failing (`drive-failing`: its serial in `name`, what the
     /// helper said in `notes`).
     Zmag,
-    /// The Profile Editor (admin only, PLAN.md D51): a camera or encoder profile saved or
+    /// The Profile editor (admin only, PLAN.md D51): a camera or encoder profile saved or
     /// deleted.
     Profiles,
-    /// The shared lists (PLAN.md D37, D39): a location added or retired, by the admin or a
+    /// The shared lists (PLAN.md D37, D39): a location added, retired, or (from
+    /// the field) confirmed or merged, by the admin or a
     /// producer, on the server only (a client key's queues do not take them).
     Lists,
 }
@@ -158,6 +167,9 @@ impl RequestAction {
             KeyAdd => &[K::Name, K::PublicKey],
             ReaderKeyAdd => &[K::Name, K::PublicKey, K::Folders, K::Limit, K::Pulls],
             ReaderKeySet => &[K::Name, K::Folders, K::Limit, K::Pulls],
+            AccessKeep => &[K::User],
+            AccessEnd => &[K::Account],
+            ComputerAdd => &[K::Name, K::PublicKey, K::Account],
             KeyRevoke | ZmagForget | ZmagCheckStop => &[K::Name],
             ZmagCopy | ZmagCheck | MagMend => &[K::Mag, K::Name],
             MagEvict | MagUnevict | MagPurge | MagLook => &[K::Mag],
@@ -166,7 +178,8 @@ impl RequestAction {
             DriveFailing => &[K::Name, K::Notes],
             ProfileSave => &[K::Kind, K::Profile, K::New, K::From, K::Value],
             ProfileDelete => &[K::Kind, K::Profile],
-            LocationAdd | LocationRetire | PersonAdd => &[K::Name],
+            LocationAdd | LocationRetire | LocationConfirm | PersonAdd => &[K::Name],
+            LocationMerge => &[K::Name, K::Target],
             PersonRename => &[K::Person, K::Name],
         }
     }
@@ -182,11 +195,11 @@ impl RequestAction {
             }
             ExportCreate | ExportAdd | ExportCheck | MagMove | MagCopy | MagRemove => Group::Library,
             SettingsSave => Group::Settings,
-            KeyAdd | KeyRevoke | ReaderKeyAdd | ReaderKeySet => Group::Keys,
+            KeyAdd | KeyRevoke | AccessKeep | AccessEnd | ComputerAdd | ReaderKeyAdd | ReaderKeySet => Group::Keys,
             ZmagCopy | MagEvict | MagUnevict | MagPurge | MagPull | PullCancel | MagLook | MagMend | ZmagForget
             | ZmagCheck | ZmagCheckStop | DriveFailing => Group::Zmag,
             ProfileSave | ProfileDelete => Group::Profiles,
-            LocationAdd | LocationRetire | PersonAdd | PersonRename => Group::Lists,
+            LocationAdd | LocationRetire | LocationConfirm | LocationMerge | PersonAdd | PersonRename => Group::Lists,
         }
     }
 
@@ -239,6 +252,10 @@ pub enum Slot {
     /// `setting: <key> <value>`, repeatable.
     Setting,
     PublicKey,
+    /// `account: mg_thabo`: whose computer it is, or whose access ends (D72).
+    Account,
+    /// `user:` and a line of `users.txt` (`access-keep`).
+    User,
     /// `folders: mags,proxies`: what a reader key may read.
     Folders,
     /// `kbps: <n>`: a reader key's speed limit; left out for none.
@@ -288,6 +305,8 @@ impl Slot {
             Slot::Export => &["export"],
             Slot::Setting => &["setting"],
             Slot::PublicKey => &["public_key"],
+            Slot::Account => &["account"],
+            Slot::User => &["user"],
             Slot::Folders => &["folders"],
             Slot::Limit => &["kbps"],
             Slot::Pulls => &["pulls"],
@@ -334,9 +353,9 @@ mod tests {
             by_group,
             [
                 ("encoder", true, 9),
-                ("keys", true, 4),
+                ("keys", true, 7),
                 ("library", true, 6),
-                ("lists", false, 4),
+                ("lists", false, 6),
                 ("logging", false, 9),
                 ("profiles", true, 2),
                 ("project", false, 7),

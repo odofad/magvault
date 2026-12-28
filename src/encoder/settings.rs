@@ -81,24 +81,9 @@ pub fn backend_line(b: &Backend) -> String {
     }
 }
 
-fn settings_key(cfg: &Config) -> String {
-    match settings(cfg) {
-        Ok(s) => format!(
-            "encoder: {} · CPU {} · GPU {} · {}",
-            if s.gpu { "gpu" } else { "cpu" },
-            s.cpu_profile,
-            s.gpu_profile,
-            s.device.display()
-        ),
-        Err(e) => e.into_msg(),
-    }
-}
-
-/// The encoder as `encoder status` and the TUI show it.
 /// Record what this serve uses (before its heartbeat says it is alive, so `encoder status`
 /// never shows the previous serve's backend).
 pub fn record_live(cfg: &Config, db: &Db, log: &Log) {
-    logged(log, "the encoder settings", db.record_encoder_settings(&settings_key(cfg)));
     let line = match backend(cfg) {
         Ok(b) => backend_line(&b),
         Err(e) => format!("not usable: {}", e.msg()),
@@ -107,14 +92,13 @@ pub fn record_live(cfg: &Config, db: &Db, log: &Log) {
     logged(log, "whether ffmpeg is found", db.record_encoder_ffmpeg(ffmpeg_path().as_deref()));
 }
 
+/// The encoder as `encoder status` and the TUI show it.
 pub struct Live {
     /// The backend line: serve's own while serve runs, else worked out from the config.
     pub backend: String,
     /// serve is running and reported its backend.
     pub from_serve: bool,
     pub ffmpeg_missing: bool,
-    /// magvault.conf changed since serve started: what it says now (a restart applies it).
-    pub config_changed: Option<String>,
 }
 
 pub fn live(cfg: &Config, db: &Db) -> Live {
@@ -125,22 +109,8 @@ pub fn live(cfg: &Config, db: &Db) -> Live {
     let alive = crate::gate::serve_state(&crate::layout::PRODUCER_ANSWERS.at(cfg)).is_alive();
     let rec = db.encoder_live().unwrap_or_default();
     match (alive, rec.backend) {
-        (true, Some(line)) => {
-            let now = settings_key(cfg);
-            let then = rec.settings.unwrap_or_default();
-            Live {
-                backend: line,
-                from_serve: true,
-                ffmpeg_missing: rec.ffmpeg_found == Some(false),
-                config_changed: (now != then).then_some(now),
-            }
-        }
-        _ => Live {
-            backend: from_config(),
-            from_serve: false,
-            ffmpeg_missing: ffmpeg_path().is_none(),
-            config_changed: None,
-        },
+        (true, Some(line)) => Live { backend: line, from_serve: true, ffmpeg_missing: rec.ffmpeg_found == Some(false) },
+        _ => Live { backend: from_config(), from_serve: false, ffmpeg_missing: ffmpeg_path().is_none() },
     }
 }
 
@@ -169,7 +139,7 @@ mod tests {
     }
 
     #[test]
-    fn encoder_status_shows_what_the_running_serve_uses_and_a_config_change_since() {
+    fn encoder_status_shows_what_the_running_serve_uses() {
         // Hardware test of 5d6f535: `encoder status` worked the backend out from the config
         // file as the caller read it, so it could differ from what serve used.
         let mut s = crate::testkit::server("enc-live");
@@ -179,11 +149,10 @@ mod tests {
         std::fs::create_dir_all(alive.parent().unwrap()).unwrap();
         std::fs::write(&alive, format!("alive {} 42 idle\n", crate::time::now_secs())).unwrap();
         let l = live(&s.cfg, &s.db);
-        assert_eq!((l.backend.as_str(), l.from_serve, l.config_changed.is_none()), ("CPU · default-320p", true, true));
+        assert_eq!((l.backend.as_str(), l.from_serve), ("CPU · default-320p", true));
         s.cfg.settings.encoder = crate::config::Encoder::Gpu;
         let l = live(&s.cfg, &s.db);
-        assert_eq!(l.backend, "CPU · default-320p", "serve's own line until it restarts");
-        assert!(l.config_changed.is_some(), "magvault.conf changed since serve started");
+        assert_eq!(l.backend, "CPU · default-320p", "serve's own line until the job that runs is done");
         std::fs::write(&alive, format!("stopped {}\n", crate::time::now_secs())).unwrap();
         let l = live(&s.cfg, &s.db);
         assert!(!l.from_serve, "serve is not running: worked out from the config");

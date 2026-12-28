@@ -58,6 +58,20 @@ pub fn hostname() -> String {
         .unwrap_or_else(|| "localhost".into())
 }
 
+/// What to type on another computer to reach this one: its name, which stays when an address
+/// changes; and its address, for a network that does not know its computers by name.
+pub fn reached_at() -> (String, Option<std::net::IpAddr>) {
+    (hostname(), network_address())
+}
+
+/// The address this computer goes out with; `None` without a network. The far one is an
+/// address kept for documentation, and nothing is sent to it.
+fn network_address() -> Option<std::net::IpAddr> {
+    let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.connect("192.0.2.1:9").ok()?;
+    s.local_addr().ok().map(|a| a.ip()).filter(|ip| !ip.is_loopback() && !ip.is_unspecified())
+}
+
 /// Who did it (tech spec M12): `<user>@<host>`. On the server the user is `magvault`.
 pub fn identity() -> String {
     let user = std::env::var("USER")
@@ -290,6 +304,13 @@ pub fn shell_word(w: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_server_is_reached_at_its_name_first() {
+        let (name, address) = reached_at();
+        assert_eq!(name, hostname());
+        assert!(address.is_none_or(|a| !a.is_unspecified() && !a.is_loopback()));
+    }
 
     #[test]
     fn a_word_with_a_space_is_quoted_for_a_command() {

@@ -612,7 +612,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let tool = dir.join("ffmpeg");
         // A stand-in that runs `-version` (a link: no file open for writing while tests fork).
-        std::os::unix::fs::symlink("/bin/true", &tool).unwrap();
+        // Not `true`: from Ubuntu 26.10 on that is one program that goes by the name it is run as.
+        std::os::unix::fs::symlink("/bin/bash", &tool).unwrap();
         let cell = std::sync::Mutex::new(None);
         let look = || cached_tool(&cell, || search_tool("ffmpeg", Some(dir.clone().into()), None, &[]));
         assert_eq!(look(), Some(tool.clone()), "found at serve start");

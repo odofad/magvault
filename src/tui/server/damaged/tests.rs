@@ -22,9 +22,12 @@ fn the_dashboard_says_it_in_plain_words_and_h_shows_the_copies() {
     let line = crate::health::in_mag(&m.folder);
     a.data.health = Some(crate::health::Check::Problems(vec![line, "zmag-02 pool DEGRADED".into()]));
     let s = screen(&a, 120, 36);
-    for want in
-        ["! 2 problems", "Lions At Home · FX6 · Mag 02 has 2 damaged files", "h shows its copies", "zmag-02 pool"]
-    {
+    for want in [
+        "! 2 problems",
+        "Lions At Home · FX6 · Mag 02 has 2 damaged files",
+        "h shows its copies",
+        "a drive of zmag-02 failed",
+    ] {
         assert!(s.contains(want), "misses {want:?}\n{s}");
     }
     assert!(!s.contains("integrity problem in mag"), "said once\n{s}");

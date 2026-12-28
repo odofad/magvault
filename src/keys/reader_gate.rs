@@ -131,9 +131,9 @@ fn closed(part: Part) -> String {
     let who = crate::keys::reader::READER_USER;
     match part {
         Part::CataloguePeople => {
-            format!("{who} may not read the names of people yet; the admin allows it in Settings → a → p")
+            format!("{who} may not read the names of people yet; the admin allows it on the Access screen, with s")
         }
-        _ => format!("{who} cannot read {part}/ on the server; the admin sets the access again: Settings → a → s"),
+        _ => format!("{who} cannot read {part}/ on the server; the admin sets it right on the Access screen, with s"),
     }
 }
 

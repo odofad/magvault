@@ -103,15 +103,13 @@ pub fn also_ends(a: &Access, account: &str) -> Option<String> {
 }
 
 /// What to do about the reader keys' account; `None` when it is ready.
-pub fn keys_problem(a: &Access) -> Option<String> {
+pub fn keys_problem(a: &Access, mend: &str) -> Option<String> {
     match a.keys {
         KeysState::Fine => None,
-        KeysState::NoAccount => Some(format!(
-            "reader keys cannot log in: {READER_USER} has no read access; Settings → a → m, or `magvault readers add {READER_USER}`"
-        )),
-        KeysState::NoPeople => Some(format!(
-            "a reader key may read the names of people and {READER_USER} may not; Settings → a → p on it, or `magvault readers add {READER_USER} --people`"
-        )),
+        KeysState::NoAccount => Some(format!("programs on other machines cannot log in yet; {mend}")),
+        KeysState::NoPeople => {
+            Some(format!("a program on another machine may read the names of people, and cannot yet; {mend}"))
+        }
     }
 }
 
@@ -193,13 +191,25 @@ pub fn account_refused(account: &str) -> Option<String> {
 }
 
 /// Why the reader keys' account has no right of its own to ask for cold mags.
-const PULLS_PER_KEY: &str = "each reader key has its own right to ask for cold mags: Key module → e on the key, or \
+const PULLS_PER_KEY: &str = "each reader key has its own right to ask for cold mags: Access → e on the key, or \
                              `magvault keys set <label> --pulls yes`";
 
 /// What a reader has, in the CLI's list and in Settings.
 pub const GENERAL: &str = "archive and catalogue";
 pub const PULLS: &str = " · may ask for cold mags";
 pub const WITH_PEOPLE: &str = "archive, and the catalogue with the names of people";
+
+/// The one action that sets right all that [`problems`] says; `None` when nothing is wrong.
+/// Giving an account access does everything `readers-setup` does, so the keys' account comes
+/// first.
+pub fn cure(a: &Access) -> Option<Op> {
+    match a.keys {
+        KeysState::NoAccount => Some(a.give(READER_USER.into(), Give::General)),
+        KeysState::NoPeople => Some(a.give(READER_USER.into(), Give::WithPeople)),
+        KeysState::Fine if a.missing.is_empty() && a.open.is_empty() && a.shut.is_empty() => None,
+        KeysState::Fine => Some(Op::ReadersSetup(a.folders.clone())),
+    }
+}
 
 /// What is not as it should be, each with what to do (`mend`: the key or the command that
 /// sets the access again).
@@ -213,9 +223,9 @@ pub fn problems(a: &Access, mend: &str) -> Vec<String> {
     }
     if !a.shut.is_empty() {
         let who = a.shut.join(", ");
-        out.push(format!("{who} closed its folder in the inbox, so serve cannot read its requests; {mend}"));
+        out.push(format!("{who} closed its folder, so what it asks for cannot be read; {mend}"));
     }
-    out.extend(keys_problem(a));
+    out.extend(keys_problem(a, mend));
     out
 }
 
@@ -224,7 +234,25 @@ fn group(name: &str) -> Option<(u32, Vec<String>)> {
     parse_group(&Cmd::new("getent").args(["group", name]).c_locale().timeout(crate::cmd::QUICK).run().ok()?)
 }
 
-fn parse_group(line: &str) -> Option<(u32, Vec<String>)> {
+/// A group's number; `None` when there is no such group.
+pub fn group_id(name: &str) -> Option<u32> {
+    group(name).map(|(gid, _)| gid)
+}
+
+/// An account's or a group's number (`getent`'s database `passwd` or `group`); `None` when it
+/// is not there.
+pub fn number(database: &str, name: &str) -> Option<u32> {
+    let line = Cmd::new("getent").args([database, name]).c_locale().timeout(crate::cmd::QUICK).run().ok()?;
+    line.trim().split(':').nth(2)?.parse().ok()
+}
+
+/// Is this account named as a member of the group?
+pub fn in_group(account: &str, name: &str) -> bool {
+    group(name).is_some_and(|(_, members)| members.iter().any(|m| m == account))
+}
+
+/// A line of the groups' file: the number, and the accounts in it.
+pub(crate) fn parse_group(line: &str) -> Option<(u32, Vec<String>)> {
     let mut f = line.trim().split(':').skip(2);
     let gid = f.next()?.parse().ok()?;
     let members = f.next().unwrap_or("").split(',').filter(|m| !m.is_empty()).map(String::from).collect();
@@ -235,7 +263,7 @@ fn parse_group(line: &str) -> Option<(u32, Vec<String>)> {
 pub fn access(cfg: &Config) -> Access {
     let file = |dir: &str| Some(cfg.paths.event_folder.as_ref()?.join(dir).join(crate::catalogue::share::FILE));
     let (share, share_people) = (file(crate::layout::READERS), file(crate::layout::LIBRARY));
-    // A keys file that cannot be read is said by the Key module; here it counts as none.
+    // A keys file that cannot be read is said by the Access screen; here it counts as none.
     let keys = crate::keys::reader::read(&cfg.dir).unwrap_or_default();
     let nobody = Access {
         share,
@@ -303,7 +331,10 @@ fn mend(dir: &Path, gid: u32, log: &Log, folder: &str) {
         (Ok(()), n) => format!("{n} of its files or folders are closed to them"),
         (Err(e), _) => e.to_string(),
     };
-    log.warn("readers", &format!("mag {folder} cannot be read by other programs: {why}; run `magvault readers setup`"));
+    log.warn(
+        "readers",
+        &format!("mag {folder} cannot be read by other programs: {why}; Access (k), then s, sets it right"),
+    );
 }
 
 #[cfg(test)]
@@ -326,6 +357,7 @@ mod tests {
             kind: String::new(),
             blob: String::new(),
             reads: Reads::parse(folders, "").ok(),
+            account: None,
         };
         let account = |people| [Reader { account: READER_USER.into(), people, pulls: false }];
         let of = KeysState::of;
@@ -374,7 +406,10 @@ mod tests {
         set_group(&open(&dir.join("A/two")), Which::Access, 4242, 0).unwrap();
         mend(&dir, 4242, &s.log, "20261201_x");
         let text = crate::testkit::log_text(&s.cfg.paths.logs);
-        assert!(text.contains("2 of its files or folders are closed to them; run `magvault readers setup`"), "{text}");
+        assert!(
+            text.contains("2 of its files or folders are closed to them; Access (k), then s, sets it right"),
+            "{text}"
+        );
     }
 
     #[test]
@@ -390,5 +425,18 @@ mod tests {
         s.cfg.paths.event_folder = None;
         assert_eq!(folders(&s.cfg)[7], "-");
         assert_eq!(access(&s.cfg).share, None);
+    }
+
+    #[test]
+    fn one_action_sets_everything_right() {
+        let folders = vec!["/m".to_string()];
+        let of = |keys, open: &[&'static str]| {
+            cure(&Access { keys, open: open.to_vec(), folders: folders.clone(), ..Access::default() })
+        };
+        assert_eq!(of(KeysState::Fine, &[]), None);
+        assert_eq!(of(KeysState::Fine, &["db"]), Some(Op::ReadersSetup(folders.clone())));
+        let add = |give| Some(Op::ReadersAdd { account: READER_USER.into(), give, folders: folders.clone() });
+        assert_eq!(of(KeysState::NoAccount, &["db"]), add(Give::General));
+        assert_eq!(of(KeysState::NoPeople, &[]), add(Give::WithPeople));
     }
 }

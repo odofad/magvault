@@ -149,11 +149,14 @@ pub(super) fn heading(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, w: 
     let (left, right, style) = match (of.first(), of.last(), l.clip()) {
         (Some(a), Some(b), _) if !l.marked.is_empty() => {
             let marked = crate::util::count(of.len(), l.kind().word());
-            let which = match a.number == b.number {
-                true => format!("{:03}", a.number),
-                false => format!("{:03} to {:03}", a.number, b.number),
+            // "001 to 006" only for a run without gaps.
+            let which = match (of.len(), b.number - a.number + 1 == of.len() as i64) {
+                (1, _) => format!(" · {:03}", a.number),
+                (2, _) => format!(" · {:03} and {:03}", a.number, b.number),
+                (_, true) => format!(" · {:03} to {:03}", a.number, b.number),
+                _ => String::new(),
             };
-            (format!("{marked} marked · {which}"), "◆ marked", good())
+            (format!("{marked} marked{which}"), "◆ marked", good())
         }
         (.., Some(now)) => {
             let left = match now.kind() {

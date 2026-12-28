@@ -4,12 +4,14 @@
 
 use super::autosync::Stop;
 use super::playlink::{Out, PlayLink};
+use super::welcome;
 use super::*;
 use crate::cardinfo::Requirements;
 use crate::client::client_ingest::ClientArgs;
 use crate::fieldset::{Disk, Sudo};
 use crate::tui::look;
 use crate::tui::splash::{Loading, Splash};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::ops::ControlFlow;
 
 enum Bg {
@@ -160,8 +162,16 @@ enum End {
     Quit,
     /// Settings were saved, with what was said about it: the screens start again on them.
     NewSettings(String, app::Screen),
+    /// This computer is to be let in with a code: the Welcome screen.
+    Join,
+    /// The server's own screens, on this terminal.
+    Server,
 }
 
+/// The client's screens, after the Welcome screen when it has no server yet.
+///
+/// # Errors
+/// The terminal cannot be used, or the settings cannot be read.
 pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
     interrupt::install();
     // A player that goes while it is written to is an error on the screen, not the end of the TUI.
@@ -169,11 +179,26 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
     let mut terminal = ratatui::init();
     let mut cc = cc.clone();
     let mut saved = None;
+    let mut refused = None;
+    let mut joining = cc.server.is_none();
     let mut splash = Splash::at_start(crate::tui::splash::opened());
     let res = loop {
-        match screens(&cc, &scan_roots, &mut terminal, saved.take(), splash.take()) {
-            Ok(End::NewSettings(said, at)) => match crate::config::load_client(&cc.dir) {
+        if std::mem::take(&mut joining) {
+            match welcome::show(&cc, &mut terminal).and_then(|end| Ok((end, again(&cc)?))) {
+                Ok((welcome::End::Closed, _)) => break Ok(()),
+                Ok((welcome::End::Without, _)) => {}
+                Ok((welcome::End::Joined, new)) => cc = new,
+                Err(e) => break Err(e),
+            }
+        }
+        match screens(&cc, &scan_roots, &mut terminal, (saved.take(), refused.take()), splash.take()) {
+            Ok(End::NewSettings(said, at)) => match again(&cc) {
                 Ok(new) => (cc, saved) = (new, Some((said, at))),
+                Err(e) => break Err(e),
+            },
+            Ok(End::Join) => joining = true,
+            Ok(End::Server) => match over(&cc, &mut terminal) {
+                Ok(why) => refused = why,
                 Err(e) => break Err(e),
             },
             Ok(End::Quit) => break Ok(()),
@@ -186,15 +211,33 @@ pub fn run(cc: &ClientConfig, scan_roots: Vec<PathBuf>) -> Result<()> {
     res
 }
 
+/// The server's screens have the terminal until they are closed there; then it is this
+/// program's again. Why they did not open, if they did not.
+fn over(cc: &ClientConfig, terminal: &mut ratatui::DefaultTerminal) -> Result<Option<String>> {
+    ratatui::restore();
+    let ended = crate::client::Transport::new(cc).map(|t| t.server_screens());
+    // The window was closed meanwhile: there is nothing to draw on.
+    if !interrupt::closed() {
+        *terminal = ratatui::try_init().map_err(crate::tui::terminal_error)?;
+    }
+    Ok(ended.and_then(Result::err).map(|e| e.into_msg()))
+}
+
+/// The settings as the files have them now; the issues for the server go on.
+fn again(cc: &ClientConfig) -> Result<ClientConfig> {
+    Ok(ClientConfig { issues: cc.issues.clone(), ..crate::config::load_client(&cc.dir)? })
+}
+
 /// The screens as they open, before anything is read.
 fn fresh(cc: &ClientConfig, scan_roots: &[PathBuf], saved: Option<(String, app::Screen)>) -> App {
     let mut app = App::new(Snapshot::empty(cc.staging.clone()), scan_roots.to_vec());
+    app.window = crate::window::kind();
     app.refreshing = true;
     app.needs_sudo = !fieldset::is_root();
-    if let Some((said, app::Screen::Settings)) = saved {
+    if let Some((_, app::Screen::Settings)) = saved {
         app.open_settings();
         super::settings::load(cc, &mut app.settings);
-        app.settings_in_use(&said);
+        app.settings_in_use();
     }
     app
 }
@@ -222,7 +265,7 @@ fn screens(
     cc: &ClientConfig,
     scan_roots: &[PathBuf],
     terminal: &mut ratatui::DefaultTerminal,
-    saved: Option<(String, app::Screen)>,
+    (saved, refused): (Option<(String, app::Screen)>, Option<String>),
     splash: Option<Splash>,
 ) -> Result<End> {
     let (tx, rx): (Sender<Bg>, Receiver<Bg>) = channel();
@@ -230,6 +273,7 @@ fn screens(
     let log = Log::new(&cc.logs);
     crate::client::sweep_temps(cc, &log);
     let mut app = fresh(cc, scan_roots, saved);
+    app.popup = refused.map(|why| app::Popup::Message(vec![why]));
     // Everything the shared code prints goes to the TUI while it runs.
     out::set_sink(Some(otx.clone()));
     let link = spawn_link(&tx, cc);
@@ -237,6 +281,7 @@ fn screens(
     spawn_refresh(&s.tx, cc, &s.scan_roots, None);
     let res = s.turns(terminal, &rx, &mut app, splash);
     if res.is_err() || interrupt::closed() {
+        super::logging::keep_typed(cc, &mut app, &s.log);
         s.wind_down(&app, &rx);
     }
     res
@@ -253,10 +298,18 @@ impl Session<'_> {
     ) -> Result<End> {
         let mut looks = Looks::new(self.cc);
         let mut play = PlayLink::new(self.cc, Log::new(&self.cc.logs));
+        let mut awake = crate::awake::Awake::default();
         while !interrupt::closed() {
+            awake.during(app.job.as_ref().map(|j| j.title.as_str()));
             // A step that runs ends on the settings it began with.
             if let Some(said) = app.settings_due() {
                 return Ok(End::NewSettings(said, app.screen));
+            }
+            if app.over {
+                return Ok(End::Server);
+            }
+            if app.settings.joining {
+                return Ok(End::Join);
             }
             if looks.due(app, self.cc) {
                 self.refresh(app);
@@ -374,7 +427,7 @@ impl Session<'_> {
     fn player(&self, app: &mut App, play: &mut PlayLink) -> ControlFlow<()> {
         play.tick(app).into_iter().try_for_each(|o| {
             let action = match o {
-                Out::Key(k) => app.on_key(k),
+                Out::Key(k) => from_player(app, k),
                 Out::Tell(r) => Some(Action::Logging(super::logging::LogAct::Keep(vec![*r], None))),
             };
             action.map_or(ControlFlow::Continue(()), |a| self.act(app, play, a))
@@ -384,6 +437,9 @@ impl Session<'_> {
     /// Do what a key asked for, here or of the player. `Break` ends the TUI.
     fn act(&self, app: &mut App, play: &mut PlayLink, action: Action) -> ControlFlow<()> {
         if let Action::Play(p) = action {
+            if app.window.is_some() && app.logbook.deck.begins(p) {
+                self.said(app, crate::window::playing());
+            }
             play.press(&mut app.logbook.deck, p);
             return ControlFlow::Continue(());
         }
@@ -409,6 +465,7 @@ impl Session<'_> {
             Action::Logging(act) => super::logging::perform(self.cc, app, self.link.as_ref(), act),
             Action::Probe(path) => spawn_probe(&self.tx, self.cc, &self.scan_roots, path, app.snap.cameras.clone()),
             Action::Cancel => interrupt::request(),
+            Action::Video | Action::Power(_) => self.of_the_window(app, &action),
             Action::PrepareCancelled(what) => self.log.info("usb", &what),
             Action::Refused(line) => self.log.warn("fieldset", &line),
             Action::JobCardRefused { label, why } => {
@@ -426,8 +483,8 @@ impl Session<'_> {
                 app.settings_saved(r);
             }
             Action::SudoCancelled(what) => {
-                self.log.warn("usb", &format!("{what}: sudo cancelled by the operator; nothing written"));
-                client::queue_issue(self.cc, Level::Warn, &format!("sudo cancelled: {what}"));
+                self.log.warn("usb", &format!("{what}: cancelled at the password; nothing was written"));
+                client::queue_issue(self.cc, Level::Warn, &format!("cancelled: {what}"));
             }
             Action::SaveTemp { id, name, req, notes } => self.save_temp(app, id, &name, req, &notes),
             Action::DeleteTemp { id } => {
@@ -444,6 +501,26 @@ impl Session<'_> {
             Action::Clean { label, password } => self.clean(app, label, password),
         }
         ControlFlow::Continue(())
+    }
+
+    /// What the one window does: the video large, and leaving a computer without a desktop.
+    fn of_the_window(&self, app: &mut App, action: &Action) {
+        let done = match action {
+            Action::Power(verb) => {
+                self.log.info("system", &format!("{verb} asked for on the dashboard"));
+                crate::window::power(verb)
+            }
+            _ => crate::window::video(),
+        };
+        self.said(app, done);
+    }
+
+    /// The window did not do what was asked.
+    fn said(&self, app: &mut App, done: Result<()>) {
+        if let Err(e) = done {
+            self.log.warn("system", e.msg());
+            app.popup = Some(super::app::Popup::Message(vec!["That did not work:".into(), e.into_msg()]));
+        }
     }
 
     /// Hand a Job card change to serve on a thread; its answer comes back as `Bg::JobCard`.
@@ -511,23 +588,23 @@ impl Session<'_> {
 
     fn prepare_master(&self, app: &mut App, disk: Disk, label: String, password: Option<Secret>) {
         app.popup = None;
-        app.start_job(&format!("Prepare master of {label}"));
+        app.start_job(&format!("Prepare the first drive of {label}"));
         let cc2 = self.cc.clone();
         let l2 = label.clone();
         spawn_job(&self.tx, Some(label), move || {
             usb::prepare_master(&cc2, &disk, &l2, true, Sudo::Given(password))?;
-            Ok(format!("master of {l2} ready"))
+            Ok(format!("first drive of {l2} ready"))
         });
     }
 
     fn prepare_slave(&self, app: &mut App, disk: Disk, label: String, password: Option<Secret>) {
         app.popup = None;
-        app.start_job(&format!("Prepare slave of {label}"));
+        app.start_job(&format!("Prepare the second drive of {label}"));
         let (cc2, roots) = (self.cc.clone(), self.scan_roots.clone());
         spawn_job(&self.tx, None, move || {
             let master = usb::waiting_master(&roots, Some(&label))?;
             usb::prepare_slave(&cc2, &disk, &master, true, Sudo::Given(password))?;
-            Ok(format!("slave of {label} ready; set complete"))
+            Ok(format!("second drive of {label} ready; set complete"))
         });
     }
 
@@ -540,6 +617,28 @@ impl Session<'_> {
             Ok(format!("{label} cleaned; set still valid and empty"))
         });
     }
+}
+
+/// A key pressed in the player's window. In the one window it has the keyboard only while the
+/// video is large: `Esc` or `f` makes that small first, and a key that opens something on the screens
+/// brings them back, so that nobody types into what they cannot see.
+fn from_player(app: &mut App, k: KeyEvent) -> Option<Action> {
+    if app.window.is_none() {
+        return app.on_key(k);
+    }
+    // When the window does not answer, the key is an ordinary one.
+    if matches!(k.code, KeyCode::Esc | KeyCode::Char('f'))
+        && !app.asks_something()
+        && crate::window::small().unwrap_or(false)
+    {
+        return None;
+    }
+    let action = app.on_key(k);
+    if app.asks_something() {
+        // The same: then the question is seen once the window is back.
+        let _ = crate::window::small();
+    }
+    action
 }
 
 #[cfg(test)]
@@ -557,12 +656,12 @@ mod tests {
     #[test]
     fn a_step_hands_back_its_result_and_the_prepared_label_only_when_it_succeeded() {
         let (tx, rx) = channel();
-        spawn_job(&tx, Some("FIELD-A".into()), || Ok("master of FIELD-A ready".into()));
+        spawn_job(&tx, Some("FIELD-A".into()), || Ok("first drive of FIELD-A ready".into()));
         let Ok(Bg::Done(r, prepared)) = rx.recv() else { panic!("a step's end") };
-        assert_eq!((r.as_deref(), prepared.as_deref()), (Ok("master of FIELD-A ready"), Some("FIELD-A")));
+        assert_eq!((r.as_deref(), prepared.as_deref()), (Ok("first drive of FIELD-A ready"), Some("FIELD-A")));
         spawn_job(&tx, Some("FIELD-A".into()), || Err(crate::error::Error::new("refused".to_string())));
         let Ok(Bg::Done(r, prepared)) = rx.recv() else { panic!("a step's end") };
-        assert_eq!((r, prepared), (Err("refused".to_string()), None), "a failed master is not prepared");
+        assert_eq!((r, prepared), (Err("refused".to_string()), None), "a failed first drive is not prepared");
     }
 
     #[test]

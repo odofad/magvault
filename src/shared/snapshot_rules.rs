@@ -8,6 +8,11 @@ pub const AUTO: &str = "magvault-auto-";
 pub const KEEP: usize = 7;
 /// The datasets the daily snapshots are for: written by the helper, readable by all.
 pub const CONF: &str = "/etc/magvault/snapshots.conf";
+/// The database's dataset, for the hourly snapshots (PLAN.md D16): the same format.
+pub const DB_CONF: &str = "/etc/magvault/db-snapshots.conf";
+/// How many hourly snapshots of the database are kept, and of how many days the newest one.
+pub const KEEP_HOURS: usize = 48;
+pub const KEEP_DAYS: usize = 30;
 const FORMAT: &str = "format: magvault-snapshots/1";
 /// While this file lies in a dataset, a damaged mag there may still need one of its
 /// snapshots (PLAN.md D66), so none is destroyed. serve writes it and takes it away.
@@ -83,6 +88,28 @@ pub fn too_many(all: &[Found]) -> Vec<String> {
     autos[..old].iter().filter(|s| !s.held).map(|s| s.name.clone()).collect()
 }
 
+/// The hourly snapshots of the database that go: beyond the [`KEEP_HOURS`] newest, all but the
+/// newest of each of the [`KEEP_DAYS`] newest days. Held ones and other people's stay.
+pub fn too_many_hourly(all: &[Found]) -> Vec<String> {
+    let mut autos: Vec<&Found> =
+        all.iter().filter(|s| s.name.split_once('@').is_some_and(|(_, n)| is_auto(n))).collect();
+    autos.sort_by(|a, b| b.created.cmp(&a.created).then(b.name.cmp(&a.name)));
+    let mut days: Vec<i64> = Vec::new();
+    let mut go = Vec::new();
+    for (i, s) in autos.into_iter().enumerate() {
+        let day = s.created.div_euclid(86_400);
+        let newest_of_its_day = !days.contains(&day);
+        if newest_of_its_day {
+            days.push(day);
+        }
+        let stays = i < KEEP_HOURS || (newest_of_its_day && days.len() <= KEEP_DAYS) || s.held;
+        if !stays {
+            go.push(s.name.clone());
+        }
+    }
+    go
+}
+
 /// `dataset@name` lists as `zfs destroy` takes them, one per dataset: `ds@a,b,c`.
 pub fn per_dataset(snaps: &[String]) -> Vec<String> {
     let mut out: Vec<(String, Vec<&str>)> = Vec::new();
@@ -140,6 +167,27 @@ mod tests {
         all.reverse();
         assert_eq!(too_many(&all), ["t/m@magvault-auto-20261201-024000", "t/m@magvault-auto-20261203-024000"]);
         assert!(too_many(&all[..7]).is_empty());
+    }
+
+    #[test]
+    fn of_the_hourly_ones_two_days_stay_whole_and_thirty_days_with_one_each() {
+        // 40 days of hourly snapshots, the newest at 23:00 of the last day.
+        let snap = |h: i64| Found {
+            name: format!("t/db@{}", auto_name(&super::super::time::utc(h * 3600))),
+            created: h * 3600,
+            held: h == 5,
+        };
+        let all: Vec<Found> =
+            (0..40 * 24).map(snap).chain([Found { name: "t/db@golden".into(), created: 0, held: false }]).collect();
+        let go = too_many_hourly(&all);
+        let stay: Vec<i64> = all.iter().filter(|s| !go.contains(&s.name)).map(|s| s.created / 3600).collect();
+        assert_eq!(
+            stay.len(),
+            48 + 28 + 1 + 1,
+            "48 hours, the 28 days before them, the held one, the one made by hand"
+        );
+        assert!(stay.contains(&(10 * 24 + 23)) && !stay.contains(&(9 * 24 + 23)), "30 days, the newest of each");
+        assert!(too_many_hourly(&all[..48]).is_empty());
     }
 
     #[test]

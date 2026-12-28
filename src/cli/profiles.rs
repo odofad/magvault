@@ -1,5 +1,5 @@
 //! `magvault profiles …` on the server (PLAN.md "Profile Editor module"), admin only: the
-//! Profile Editor from the command line, through the same `profile_edit` (the same checks
+//! Profile editor from the command line, through the same `profile_edit` (the same checks
 //! and warnings), and the same `profile-save` / `profile-delete` requests serve applies and
 //! logs under `profiles` (PLAN.md D51). A profile is named by its id (its file name);
 //! `--type camera|encoder` when both types have that id.

@@ -24,6 +24,7 @@ use super::reader_access::{
     is_client_account, names, open_below, refusal, valid_account, Walk, Walked, LIBRARY_GROUP, READERS_GROUP,
     READER_USER,
 };
+use super::setup_rules::{ACCOUNT, ADMINS};
 use super::zmag_rules::{valid_mag_folder, STEP};
 use super::{cmd, die, sys, tool, Cmd, TOOL_PATH};
 use std::fs::File;
@@ -44,7 +45,7 @@ pub(super) fn ask(name: &str, args: &[&str]) -> Option<String> {
 }
 
 /// Run a tool that changes accounts or groups: its own words only when it fails.
-fn change(name: &str, args: &[&str]) {
+pub(super) fn change(name: &str, args: &[&str]) {
     if ask(name, args).is_none() {
         die(&format!("{name} {} failed", args.join(" ")));
     }
@@ -60,7 +61,7 @@ pub(super) fn uid_of(account: &str) -> Option<u32> {
 }
 
 /// The group's id; the group is made when it is not there.
-fn group(name: &str) -> u32 {
+pub(super) fn group(name: &str) -> u32 {
     let there = || ask("getent", &["group", name]).and_then(|l| id_field(&l, 2));
     if let Some(gid) = there() {
         return gid;
@@ -70,13 +71,36 @@ fn group(name: &str) -> u32 {
     there().unwrap_or_else(|| die(&format!("the group {name} was not made")))
 }
 
-/// serve's account: the one that called sudo.
+/// serve's account: the one that called sudo, or the one that a server's administrator acts
+/// for (PLAN.md D68).
 pub(super) fn caller() -> u32 {
-    std::env::var("SUDO_UID").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+    acting_for().map_or_else(|| sudo_id("SUDO_UID"), |(uid, _)| uid)
 }
 
 pub(super) fn caller_group() -> u32 {
-    std::env::var("SUDO_GID").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+    acting_for().map_or_else(|| sudo_id("SUDO_GID"), |(_, gid)| gid)
+}
+
+fn sudo_id(name: &str) -> u32 {
+    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+/// The archive's account, when root itself or one of its administrators calls.
+fn acting_for() -> Option<(u32, u32)> {
+    let who = std::env::var("SUDO_USER").unwrap_or_default();
+    if !(who.is_empty() || who == "root") {
+        let admins = ask("getent", &["group", ADMINS]).filter(|_| valid_account(&who))?;
+        if !member(&admins, &who) {
+            return None;
+        }
+    }
+    let account = ask("getent", &["passwd", ACCOUNT])?;
+    Some((id_field(&account, 2)?, id_field(&account, 3)?))
+}
+
+/// Is this account in the group's line of `getent`?
+fn member(group: &str, who: &str) -> bool {
+    !who.is_empty() && group.split(':').nth(3).is_some_and(|m| m.split(',').any(|m| m == who))
 }
 
 /// The folders of the archive, each open.
@@ -299,6 +323,11 @@ fn remote_account(r: &Roots) {
         change("usermod", &["--shell", OPEN, READER_USER]);
         return;
     }
+    reader_account();
+}
+
+/// Make it.
+pub(super) fn reader_account() {
     let what = ["--system", "--user-group", "--no-create-home", "--home-dir", "/", "--shell", OPEN];
     // `*`: no password fits, and sshd does not call the account locked.
     change("useradd", &[&what[..], &["--password", "*", "--comment", "Magvault reader keys", READER_USER]].concat());
@@ -387,6 +416,13 @@ pub fn dispatch(verb: &str, args: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_named_member_of_the_admins_acts_for_the_archive() {
+        let line = "magvault-admins:x:987:anna,joanna";
+        assert!(member(line, "anna") && member(line, "joanna"));
+        assert!(!member(line, "ann") && !member("magvault-admins:x:987:", "") && !member(line, "magvault"));
+    }
 
     #[test]
     fn getent_lines_are_read_by_field_and_a_shut_folder_above_is_found() {

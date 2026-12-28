@@ -92,7 +92,7 @@ mod tests {
         s.requirements
             .insert(real_id.into(), Requirements { fps: Some(25), res: Some(crate::cardinfo::Res::Hd), gop: None });
         s.projects.push(Known { id: TEMP_ID.into(), name: "Night".into(), kind: Kind::Temp, lock: Lock::Free });
-        s.producer = Some(false);
+        s.role = Some(crate::gate::Role::Operator);
         let mut app = App::new(s, Vec::new());
         assert!(screen(&app, 120, 36, "dashboard-jobcard").contains("j  Job card"));
         assert_eq!(press(&mut app, &[ch('j')]).len(), 1, "j opens the Job card (and refreshes)");
@@ -128,7 +128,7 @@ mod tests {
         );
         press(&mut app, &[key(KeyCode::Esc)]);
         // A local temp is changed in Ingest, producer or not (not a refusal: nothing logged).
-        app.snap.producer = Some(true);
+        app.snap.role = Some(crate::gate::Role::Producer);
         assert!(press(&mut app, &[key(KeyCode::Down), ch('e')]).is_empty());
         assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("local temp project")));
         assert!(screen(&app, 120, 36, "jobcard-temp").contains("No requirements set"));

@@ -1,0 +1,32 @@
+[Unit]
+Description=Magvault on this computer's screen
+Documentation=man:magvault(1)
+# A computer with a desktop keeps it, and has the Magvault icon there.
+ConditionPathExists=!/etc/systemd/system/display-manager.service
+# Whose screen it is: the package writes that when it is installed.
+ConditionPathExists=/etc/systemd/system/magvault-field.service.d/account.conf
+After=systemd-user-sessions.service systemd-logind.service plymouth-quit-wait.service getty@tty1.service
+Wants=systemd-logind.service
+Conflicts=getty@tty1.service
+
+[Service]
+ExecStart=/usr/bin/magvault window
+Environment=MAGVAULT_WINDOW=alone XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=magvault
+PAMName=login
+UtmpIdentifier=tty1
+UtmpMode=user
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+# All are asked to end, and Magvault gets the time to end the step that runs (PLAN.md D67).
+KillMode=control-group
+TimeoutStopSec=90
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=graphical.target

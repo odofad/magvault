@@ -1,5 +1,5 @@
 //! A request's fields, held by the group its action belongs to ([`Body`]), each named for
-//! what it means: a Key module request has a `label`, a Zmag manager request a `zmag`, an
+//! what it means: a request about a key has a `label`, a Zmag manager request a `zmag`, an
 //! `auto` switch or a drive `serial`, where the flat request had one `name` for all of them.
 //!
 //! Each body writes and reads the lines its actions carried in `magvault-request/1`, in the
@@ -11,6 +11,7 @@ use crate::cardinfo::Requirements;
 use crate::cliplog::{Field, Value};
 use crate::error::{Error, Result};
 use crate::imports::apply::Shown;
+use crate::shared::access_rules::{self, User};
 use crate::textfile::check_card_field;
 
 /// The Project manager (and a Job card).
@@ -88,7 +89,7 @@ pub struct SettingsBody {
     pub roots: Vec<(String, String)>,
 }
 
-/// The Key module (admin only).
+/// The keys, and who has access (admin only).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct KeyBody {
     /// The client's label (file: `name:`).
@@ -99,16 +100,22 @@ pub struct KeyBody {
     /// `reader-key-add`, `reader-key-set`: what the key may read (file: `folders:`, `kbps:`,
     /// `pulls:`).
     pub reads: Option<crate::keys::reader::Reads>,
+    /// `computer-add`, `access-end`: whose.
+    pub account: String,
+    /// `access-keep`: who has access (file: `user:`).
+    pub user: Option<User>,
 }
 
 impl KeyBody {
     /// Its lines in the file; an empty one is left out.
-    fn fields(&self) -> [(&'static str, String); 5] {
+    fn fields(&self) -> [(&'static str, String); 7] {
         let reads = self.reads.as_ref();
         let (folders, kbps, pulls) = reads.map(|r| (r.folders(), r.limit(), r.pulls_word())).unwrap_or_default();
         [
             ("name", self.label.clone()),
             ("public_key", self.public_key.clone()),
+            ("account", self.account.clone()),
+            ("user", self.user.as_ref().map(access_rules::line).unwrap_or_default()),
             ("folders", folders),
             ("kbps", kbps),
             ("pulls", pulls),
@@ -148,7 +155,7 @@ impl ZmagBody {
     }
 }
 
-/// The Profile Editor (admin only, PLAN.md D51): a camera or encoder profile.
+/// The Profile editor (admin only, PLAN.md D51): a camera or encoder profile.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ProfileBody {
     /// `camera` or `encoder` (file: `kind:`).
@@ -171,6 +178,8 @@ pub struct ListBody {
     /// The location or person's name (file: `name:`), as typed for `location-add` and
     /// `person-add`; the new name for `person-rename`.
     pub name: String,
+    /// The location another one is merged into (file: `target:`), for `location-merge`.
+    pub into: String,
 }
 
 /// A request's fields, by its action's group.
@@ -269,7 +278,9 @@ impl Body {
                 line("pull", &b.pull);
             }
             Body::Profiles(b) => s.push_str(&render_profile(b)),
-            Body::Lists(b) => [("person", &b.person), ("name", &b.name)].into_iter().for_each(|(k, v)| line(k, v)),
+            Body::Lists(b) => [("person", &b.person), ("name", &b.name), ("target", &b.into)]
+                .into_iter()
+                .for_each(|(k, v)| line(k, v)),
         }
     }
 
@@ -307,15 +318,23 @@ impl Body {
                 } else {
                     None
                 };
-                let b = KeyBody { label: get("name"), public_key: get("public_key"), reads };
+                let user = Some(get("user")).filter(|u| !u.is_empty()).map(|u| access_rules::user(&u)).transpose();
+                let b = KeyBody {
+                    label: get("name"),
+                    public_key: get("public_key"),
+                    reads,
+                    account: get("account"),
+                    user: user.map_err(|why| Error::new(format!("user: {why}")))?,
+                };
                 check_card_field("project name", &b.label)?;
                 Body::Keys(b)
             }
             Group::Zmag => Body::Zmag(parse_zmag(action, kv)?),
             Group::Profiles => Body::Profiles(parse_profile(kv)?),
             Group::Lists => {
-                let b = ListBody { person: get("person"), name: get("name") };
+                let b = ListBody { person: get("person"), name: get("name"), into: get("target") };
                 check_card_field("list entry", &b.name)?;
+                check_card_field("list entry", &b.into)?;
                 Body::Lists(b)
             }
         })
@@ -389,7 +408,7 @@ fn parse_zmag(action: RequestAction, kv: &[(String, String)]) -> Result<ZmagBody
     Ok(b)
 }
 
-/// A Profile Editor request's lines after `action:`.
+/// A Profile editor request's lines after `action:`.
 fn render_profile(b: &ProfileBody) -> String {
     let mut s = format!("kind: {}\nprofile: {}\n", b.kind, b.id);
     if b.new {
@@ -404,7 +423,7 @@ fn render_profile(b: &ProfileBody) -> String {
     s
 }
 
-/// A Profile Editor request's lines; `value:` lines as `setting:` lines are split.
+/// A Profile editor request's lines; `value:` lines as `setting:` lines are split.
 fn parse_profile(kv: &[(String, String)]) -> Result<ProfileBody> {
     let kind = value(kv, "kind");
     let new = match value(kv, "new").as_str() {

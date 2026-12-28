@@ -7,7 +7,11 @@ use super::{temps, Transport};
 use crate::cardinfo::Requirements;
 use crate::config::ClientConfig;
 use crate::error::{Error, ErrorKind, Result};
+use crate::gate::Role;
 use crate::ingest::{self};
+use crate::lists::places::keep_own;
+use crate::lists::{read_locations, render_locations, Location, State};
+use crate::log::Log;
 use crate::published::{
     parse_cameras, parse_projects, parse_requirements, render_cameras, render_projects, render_requirements,
     ServerCamera,
@@ -126,8 +130,37 @@ impl Locations {
 pub fn locations(cc: &ClientConfig, t: Option<&Transport>) -> Result<Locations> {
     let path = super::state::LOCATIONS_CACHE.at(cc);
     let _held = t.and_then(|_| held(&path));
-    let fresh = t.map(Transport::locations);
+    // A copy that cannot be read has no place of its own to keep: the fresh list replaces it.
+    let own = read_locations(&path);
+    let with_own = |fresh| match &own {
+        Ok(own) => keep_own(fresh, own),
+        Err(_) => fresh,
+    };
+    let fresh = t.map(Transport::locations).map(|r| r.map(|l| l.map(with_own)));
     synced(&path, fresh, crate::lists::render_locations, crate::lists::parse_locations)
+}
+
+/// A place made with a mag on this client joins its own copy of the list, for the next card.
+/// The copy keeps its time, which says when it was synced. A failure is logged only: the mag
+/// carries the place.
+pub fn remember_place(cc: &ClientConfig, new: Option<&str>, log: &Log) {
+    let Some(name) = new else { return };
+    let path = super::state::LOCATIONS_CACHE.at(cc);
+    let _held = held(&path);
+    let kept = (|| -> Result<()> {
+        // Never synced: there is no copy, and one made here would say it was.
+        let Ok(synced) = std::fs::metadata(&path).and_then(|m| m.modified()) else { return Ok(()) };
+        let now = crate::time::iso_utc(crate::time::now_secs());
+        let own =
+            Location { name: name.into(), state: State::FromField, added_at: now, added_by: "this-computer".into() };
+        let list = keep_own(read_locations(&path)?, &[own]);
+        atomic_write(&path, render_locations(&list).as_bytes())?;
+        let copy = std::fs::File::options().write(true).open(&path).and_then(|f| f.set_modified(synced));
+        copy.map_err(|e| Error::new(format!("cannot set the time of {}: {e}", path.display())))
+    })();
+    if let Err(e) = kept {
+        log.warn("ingest", &format!("the new place {name} was not kept for the next card: {}", e.msg()));
+    }
 }
 
 /// The people list (PLAN.md D39), as [`locations`]: from the server when it answers, else
@@ -214,15 +247,15 @@ pub fn requirements(cc: &ClientConfig, t: Option<&Transport>) -> BTreeMap<String
     all
 }
 
-/// Whether this client's key is a producer key: asked when online (and cached in
+/// What this client's key may do: asked when online (and cached in
 /// `<config>/role.cache`), else the cache; `None` when never known.
-pub fn producer_role(cc: &ClientConfig, t: Option<&Transport>) -> Option<bool> {
+pub fn role(cc: &ClientConfig, t: Option<&Transport>) -> Option<Role> {
     let path = super::state::ROLE_CACHE.at(cc);
     if let Some(t) = t {
-        if let Ok(p) = t.producer() {
+        if let Ok(r) = t.role() {
             // The cache only serves offline use; the fresh answer is returned either way.
-            let _ = atomic_write(&path, if p { PRODUCER_ROLE } else { OPERATOR_ROLE }.as_bytes());
-            return Some(p);
+            let _ = atomic_write(&path, role_text(r).as_bytes());
+            return Some(r);
         }
     }
     std::fs::read_to_string(path).ok().and_then(|t| parse_role(&t))
@@ -231,12 +264,14 @@ pub fn producer_role(cc: &ClientConfig, t: Option<&Transport>) -> Option<bool> {
 /// `role.cache`: its version line (rulebook §17), then one word. The reader also accepts the
 /// file without the line (written by an older build).
 pub const ROLE_FORMAT: &str = "magvault-role/1";
-const PRODUCER_ROLE: &str = "format: magvault-role/1\nproducer\n";
-const OPERATOR_ROLE: &str = "format: magvault-role/1\noperator\n";
 
-/// Whether the cached role is the producer's; `None` for a file in another format version.
-fn parse_role(text: &str) -> Option<bool> {
-    versioned(text, ROLE_FORMAT).ok().map(|t| t.trim() == "producer")
+fn role_text(r: Role) -> String {
+    format!("{}{}\n", crate::textfile::version_line(ROLE_FORMAT), r.word())
+}
+
+/// The cached role; `None` for a file in another format version.
+fn parse_role(text: &str) -> Option<Role> {
+    versioned(text, ROLE_FORMAT).ok().and_then(|t| Role::parse(t.trim()))
 }
 
 fn cache_path(cc: &ClientConfig) -> PathBuf {
@@ -406,9 +441,9 @@ mod tests {
 
     #[test]
     fn the_role_cache_reads_with_and_without_a_version_line() {
-        for (role, producer) in [(PRODUCER_ROLE, true), (OPERATOR_ROLE, false)] {
-            for t in both_forms(role, ROLE_FORMAT) {
-                assert_eq!(parse_role(&t), Some(producer), "{t}");
+        for role in [Role::Operator, Role::Producer, Role::Admin] {
+            for t in both_forms(&role_text(role), ROLE_FORMAT) {
+                assert_eq!(parse_role(&t), Some(role), "{t}");
             }
         }
         assert_eq!(parse_role("format: magvault-role/2\nproducer\n"), None);
@@ -426,6 +461,11 @@ mod tests {
         let have = locations(&cc, None).unwrap();
         assert_eq!(have.in_use().collect::<Vec<_>>(), ["Mara"]);
         assert!(have.synced.is_some());
+        let log = Log::new(&cc.logs);
+        remember_place(&cc, Some("Tsavo"), &log);
+        let own = locations(&cc, None).unwrap();
+        assert_eq!(own.in_use().collect::<Vec<_>>(), ["Mara", "Tsavo"], "offered for the next card");
+        assert_eq!(own.synced, have.synced, "it was not synced again");
         std::fs::write(&path, "format: magvault-locations/1\nMara\n").unwrap();
         assert!(locations(&cc, None).is_err(), "a list that cannot be read is not an empty list");
         assert_eq!(people(&cc, None).unwrap(), People::default(), "each list has its own copy");

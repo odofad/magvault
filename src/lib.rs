@@ -2,6 +2,8 @@
 //! entry point (`src/main.rs`) into [`cli::run`]; every module lives in this library so
 //! integration tests in `tests/` can reach it (rulebook §2, §7).
 
+pub mod access;
+pub mod awake;
 pub mod camera_meta;
 pub mod cardinfo;
 pub mod catalog;
@@ -16,6 +18,7 @@ pub mod fieldset;
 #[macro_use]
 pub mod error;
 pub mod about;
+pub mod bridge;
 pub mod claims;
 pub mod cli;
 pub mod encoder;
@@ -30,6 +33,7 @@ pub mod imports;
 pub mod ingest;
 pub mod init;
 pub mod interrupt;
+pub mod join;
 pub mod keys;
 pub mod layout;
 pub mod library;
@@ -39,6 +43,7 @@ pub mod logretention;
 pub mod logview;
 pub mod mag;
 pub mod magcard;
+pub mod manual;
 pub mod mhl;
 pub mod out;
 pub mod player;
@@ -51,14 +56,18 @@ pub mod readers;
 pub mod reconcile;
 pub mod restore;
 pub mod serve;
+pub mod setup;
 pub mod shared;
 pub mod snapshots;
+pub mod storage;
 pub mod sys;
 pub mod textfile;
 pub mod time;
 pub mod tui;
 pub mod ui;
+pub mod upgrade;
 pub mod util;
+pub mod window;
 pub mod zmag;
 
 #[cfg(any(test, feature = "testkit"))]

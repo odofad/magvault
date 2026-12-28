@@ -14,7 +14,7 @@ use crate::projects::{Outcome, Request};
 use std::time::{Duration, Instant};
 
 /// Why a request was not sent: the one before has no answer yet.
-pub const WAITING: &str = "still waiting for serve's answer to the last request; nothing new was sent";
+pub const WAITING: &str = "the server has not answered the last change yet; this one was not sent";
 
 /// A batch sent and not answered yet.
 #[derive(Debug, Clone)]

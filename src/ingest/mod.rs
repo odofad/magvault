@@ -56,7 +56,7 @@ pub use project::{
     choose_project, fps_needed, log_to_project, pick_project, project_name_arg, project_requirements,
     with_requirements, Known,
 };
-pub use verify::{expected_of, file_entries, hash_source, verify_tree};
+pub use verify::{expected_of, file_entries, hash_source, not_the_same, verify_tree};
 
 use crate::cardinfo::{self, Check, Requirements, Summary};
 use crate::catalog::{card_from_record, MagRecord};
@@ -107,6 +107,8 @@ pub struct Args {
     pub allow_empty: bool,
     /// `--location`: where the card was mainly shot, a name on the locations list (D37).
     pub location: Option<String>,
+    /// `--new-place`, on a client: the location is on no list, and is made with this mag.
+    pub new_place: bool,
     /// `--operator`: the camera operator, a name or id on the people list (D39).
     pub operator: Option<String>,
 }

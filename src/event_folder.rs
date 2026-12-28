@@ -90,8 +90,12 @@ pub fn make_folders(cfg: &Config, log: &Log) -> Result<()> {
     }
     for f in &FOLDERS {
         // The admin's answers take no group: the old folder's was the producers'.
-        let like = f.before(cfg).filter(|_| *f != layout::ADMIN_ANSWERS);
+        let like = f.before(cfg).filter(|_| *f != layout::ADMIN_ANSWERS).filter(|l| l.exists());
+        let new = !f.at(cfg).exists();
         make_like(&f.at(cfg), f.mode, like.as_deref(), log)?;
+        if let (true, None, Some(group)) = (new, like, f.group) {
+            give_group(&f.at(cfg), f.mode, group);
+        }
     }
     if let Some(claims) = crate::claims::folder(cfg) {
         // The gate's account writes it too, as it does the client spool.
@@ -146,6 +150,17 @@ fn make_like(dir: &Path, mode: u32, like: Option<&Path>, log: &Log) -> Result<()
         );
     }
     Ok(())
+}
+
+/// Give a new folder the group it is for. Where that group is not there, or serve is not in
+/// it, the folder keeps serve's own, as on a server set up by hand (docs/sop/event-folder.md).
+fn give_group(dir: &Path, mode: u32, group: &str) {
+    let Some(gid) = crate::readers::group_id(group) else { return };
+    let set = std::os::unix::fs::chown(dir, None, Some(gid))
+        .and_then(|()| std::fs::set_permissions(dir, std::fs::Permissions::from_mode(mode)));
+    if let Err(e) = set {
+        crate::log::dbg("system", &format!("{} does not get the group {group}: {e}", dir.display()));
+    }
 }
 
 /// An inbox for every client key that has a folder in the client spool (the gate makes that

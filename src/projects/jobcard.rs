@@ -22,14 +22,28 @@ pub fn log_line(label: &str, r: std::result::Result<&str, &str>) -> String {
     }
 }
 
-/// Gate keys marked as producer keys (PLAN.md "Producer key"): the server setting
-/// `producer_keys: <label>, <label>` in magvault.conf, read fresh each time (no restart).
+/// The labels of the producers' computers (PLAN.md "Producer key"), read fresh each time: the
+/// keys whose person is a producer on this server (D72), and among the keys of before those
+/// that `producer_keys: <label>, <label>` in magvault.conf names.
 ///
 /// # Errors
-/// magvault.conf is there but cannot be read: not "no producer keys", which would turn every
-/// producer into an operator without a word.
+/// magvault.conf, the keys or the groups are there but cannot be read: not "no producer keys",
+/// which would turn every producer into an operator without a word.
 pub fn producer_keys(cfg: &Config) -> Result<Vec<String>> {
-    Ok(crate::config::read_settings(&cfg.dir)?.producer_keys)
+    let named = crate::config::read_settings(&cfg.dir)?.producer_keys;
+    let keys: Vec<_> = crate::keys::read(&cfg.dir)?.into_iter().filter_map(|k| Some((k.label, k.account?))).collect();
+    if keys.is_empty() {
+        return Ok(named);
+    }
+    Ok(producers_labels(named, keys, &crate::access::producers()?))
+}
+
+/// `named` in the settings, and `keys` as label and account: of these the account decides,
+/// whatever the settings say of such a label.
+fn producers_labels(named: Vec<String>, keys: Vec<(String, String)>, producers: &[String]) -> Vec<String> {
+    let mut labels: Vec<String> = named.into_iter().filter(|l| keys.iter().all(|(label, _)| label != l)).collect();
+    labels.extend(keys.into_iter().filter(|(_, who)| producers.contains(who)).map(|(label, _)| label));
+    labels
 }
 
 /// The producer key labels for the gate (`role`, `jobcard`): `<results>/producers.txt`.
@@ -136,6 +150,14 @@ mod tests {
         std::fs::remove_file(&conf).unwrap();
         std::fs::create_dir(&conf).unwrap();
         assert!(producer_keys(&s.cfg).unwrap_err().msg().contains("cannot read"));
+    }
+
+    #[test]
+    fn a_persons_computer_is_a_producers_by_their_account_and_not_by_the_settings() {
+        let own = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let keys = [("ws", "mg_thabo"), ("cart", "mg_sipho")].map(|(l, a)| (l.to_string(), a.to_string())).to_vec();
+        let labels = producers_labels(own(&["dit-a", "cart"]), keys, &own(&["mg_thabo"]));
+        assert_eq!(labels, ["dit-a", "ws"], "the settings name a key of before, and one whose person is none");
     }
 
     #[test]

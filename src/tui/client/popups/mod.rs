@@ -4,15 +4,18 @@
 mod clean;
 mod confirm;
 mod jobcard;
+mod leave;
 mod message;
 mod password;
 mod pickers;
+mod places;
 mod prepare;
 mod project;
 
 use super::app::*;
 use super::data::DriveRow;
 use super::view::*;
+use crate::tui::manual::Manual;
 use crate::tui::widgets::{popup_frame, sel};
 use crate::util::human;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -31,18 +34,28 @@ impl App {
                 self.popup = Some(Popup::About);
                 None
             }
+            Popup::Help(screen) if k.code == KeyCode::F(3) => {
+                self.popup = Some(Popup::Manual(Manual::at(screen.page())));
+                None
+            }
+            Popup::Manual(m) => {
+                self.popup = m.key(k).map(Popup::Manual);
+                None
+            }
             Popup::Message(_) | Popup::Help(_) | Popup::Log | Popup::About => None, // any key closes
             Popup::Password { .. } => None,                                         // handled in password_key
             Popup::Redump { args, text } => self.redump_key(args, text, k),
             Popup::Mixed { args, models } => self.mixed_key(args, models, k),
             Popup::Empty { args } => self.empty_key(args, k),
             Popup::Confirm(ask) => self.reopen_key(ask, k),
+            Popup::Leave => self.leave_key(k),
             Popup::Refused => self.refused_key(k),
             Popup::ProjectForm(f) => self.project_form_key(f, k),
             Popup::JobCard { project, req, row, .. } => self.jobcard_popup_key(project, req, row, k),
             Popup::DeleteTemp { id, label } => self.delete_temp_key(id, label, k),
             Popup::Input { kind, text } => self.input_key(kind, text, k),
             Popup::Picker { field, items, sel } => self.picker_key(field, items, sel, k),
+            Popup::Places { typed, sel } => self.places_key(typed, sel, k),
             Popup::Clean { label, mags } => self.clean_key(label, mags, k),
             Popup::Prepare(p) => self.prepare_key(p, k),
         }
@@ -51,8 +64,9 @@ impl App {
 
 pub(in crate::tui::client) fn draw(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
     let (title, lines, w) = match p {
-        Popup::Help(screen) => crate::tui::widgets::help_popup(message::help_panel(*screen)),
+        Popup::Help(screen) => crate::tui::widgets::screen_help(message::help_panel(*screen)),
         Popup::About => crate::tui::widgets::about_panel(),
+        Popup::Manual(m) => m.panel(area.height),
         Popup::Log => message::log_panel(app),
         Popup::ProjectForm(fm) => project::form_panel(fm),
         Popup::JobCard { project, req, row, error } => jobcard::panel(project, req, *row, error.as_deref()),
@@ -61,11 +75,15 @@ pub(in crate::tui::client) fn draw(f: &mut Frame, area: Rect, app: &App, p: &Pop
         Popup::Mixed { models, args } => confirm::mixed_panel(models, args),
         Popup::Empty { .. } => confirm::empty_panel(),
         Popup::Confirm(ask) => ask.panel(),
+        Popup::Leave => leave::panel(app),
         Popup::Refused => super::refused::panel(&app.refused.changes),
         Popup::Message(m) => message::message_panel(app, m),
         Popup::Password { op, text } => password::panel(op, &text.0),
         Popup::Input { kind, text } => pickers::input_panel(*kind, text),
         Popup::Picker { field, items, sel: s } => pickers::picker_panel(*field, items, *s, &app.snap.lists.why_short),
+        Popup::Places { typed, sel } => {
+            places::panel(&app.snap.lists.locations, typed, *sel, &app.snap.lists.why_short)
+        }
         Popup::Clean { label, mags } => clean::panel(label, *mags),
         Popup::Prepare(ps) => prepare::panel(app, ps),
     };

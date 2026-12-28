@@ -57,10 +57,8 @@ fn picture_pane(f: &mut Frame, area: Rect, l: &Logbook) {
     draw_picture(f, picture, l);
     let Some(c) = l.clip() else { return };
     let w = inner.width as usize;
-    let hint = if w >= 90 { "Space  the whole screen" } else { "Space  larger" };
-    let room = w.saturating_sub(hint.chars().count() + 1);
-    let facts = cut(&format!("{} · {}", file_name(&c.rel), c.info), room);
-    f.render_widget(Line::styled(format!("{facts:<room$} {hint}"), dim()), foot);
+    // Its key is in the keys line; here the lens has the room.
+    f.render_widget(Line::styled(cut(&format!("{} · {}", file_name(&c.rel), c.info), w), dim()), foot);
 }
 
 /// `DSC_0142`: the RAW and the JPEG of a pair have the same.
@@ -200,8 +198,7 @@ fn fields_pane(f: &mut Frame, area: Rect, l: &Logbook) {
     lines.extend(choices(l, &c, w));
     let left = w * 11 / 20;
     let two = |a: Cell, b: Vec<Span<'static>>| Line::from([a.spans(l, left - 1, 0), vec![Span::raw(" ")], b].concat());
-    let animals =
-        l.offered_line().unwrap_or_else(|| if wide { "a · needed for Wildlife" } else { "a · Wildlife" }.into());
+    let animals = l.offered_line().unwrap_or_else(|| if wide { "a · for Wildlife" } else { "a · Wildlife" }.into());
     lines.push(two(
         Cell::of(l, &c, Field::Animals, "Animals", animals),
         Cell::of(l, &c, Field::People, "People", if wide { "h · for Portrait" } else { "h · Portrait" }.into()).spans(
@@ -257,10 +254,10 @@ pub(super) fn keys(l: &Logbook) -> String {
     } else {
         "r rating · m mark · Esc takes the marks away".into()
     };
-    let burst = if !l.burst().is_empty() && !l.inside { " · → opens the burst" } else { "" };
+    let burst = if !l.burst().is_empty() && !l.inside { " · → opens it" } else { "" };
     match l.closer {
         true => format!("{first} · ← → the photo before, after · Space back"),
-        false => format!("{first}{burst} · Space look closer"),
+        false => format!("{first}{burst} · Space whole screen"),
     }
 }
 

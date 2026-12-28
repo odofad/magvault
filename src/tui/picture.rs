@@ -55,6 +55,8 @@ pub struct Picture {
     made: Option<Made>,
     /// What this terminal can draw; `None` until the first picture.
     terminal: Option<Picker>,
+    /// How large its characters were when it was asked, in pixels.
+    cell: Option<(u16, u16)>,
 }
 
 impl Picture {
@@ -93,6 +95,10 @@ impl Picture {
     /// After a drawing: make the picture it had room for. Whether to draw again.
     pub fn make(&mut self) -> bool {
         let fresh = self.fresh.take();
+        if self.terminal.is_some() && self.cell != cell() {
+            // The window went to another screen: other characters, another picture.
+            (self.terminal, self.made) = (None, None);
+        }
         let (Some(room), Some(file)) = (self.asked.take(), self.file.clone()) else { return false };
         if room.width == 0 || room.height == 0 || self.ready(room).is_some() {
             return fresh;
@@ -101,6 +107,7 @@ impl Picture {
         if self.over == Over::Something || crate::tui::key_waits() {
             return false;
         }
+        self.cell = cell();
         let terminal = self.terminal.get_or_insert_with(ask_terminal);
         let what = match made(terminal, &file, room) {
             Ok(p) => Some(p),
@@ -112,6 +119,12 @@ impl Picture {
         self.made = Some(Made { file, room, what });
         true
     }
+}
+
+/// How large the terminal's characters are, when it says so.
+fn cell() -> Option<(u16, u16)> {
+    let w = ratatui::crossterm::terminal::window_size().ok()?;
+    Some((w.width.checked_div(w.columns)?, w.height.checked_div(w.rows)?))
 }
 
 /// What the terminal can draw, and how large its characters are.

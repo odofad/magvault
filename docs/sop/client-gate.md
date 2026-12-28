@@ -8,7 +8,7 @@ Status: tested on hardware, 19 December 2026.
 
 The gate writes only into the client spool (`<mags>/.incoming/.clients`, through the group `magvault-spool`), the keys' inboxes (`event_folder/inbox/<label>/`) and the claims of the loggers (`event_folder/claims/`), both made by serve with the same group, and reads its answers from `event_folder/answers/`. `docs/sop/event-folder.md` covers those. A key line from before the event folder names `.incoming/.results`; that is a link to the answers since the move, and works.
 
-The Library verbs (`magvault mags` and `mags show` on a client) need more, and so does Logging from a client, which looks the mag up before it claims it. Their gate loads the server config named on the key's command line (`--config <dir>`) and reads the database. Without these reads a client gets, for example, `server gate refused 'library-projects': error: cannot read <config>/path.conf: Permission denied`.
+Logging from a client and the download of 320p proxies need more: the server's folders. Their gate loads the server config named on the key's command line (`--config <dir>`). Without these reads a client gets, for example, `server gate refused 'log-claim …': error: cannot read <config>/path.conf: Permission denied`. The gate never opens the database: what a client may know is in the published catalogue, beside the answers.
 
 | Path | Access for `magvaultclient` | Why |
 |---|---|---|
@@ -16,11 +16,8 @@ The Library verbs (`magvault mags` and `mags show` on a client) need more, and s
 | the config folder | `x` only | to open the two files below. Not `r`: the folder stays unlisted, and `client-keys.txt`, the profiles and the rest stay closed. |
 | `<config>/path.conf` | `r` | the roots |
 | `<config>/magvault.conf` | `r` | read when it exists |
-| the database folder (`db` in path.conf) | `x` | to open the database and to see a journal file. `rx` does no harm. |
-| `<db>/magvault.sqlite` | `r` | the gate opens it read-only |
-| the database folder, as a default entry | `r` | a journal file left by a crash is made with the database's mode. The gate must read it, or every read fails until serve opens the database again. |
-| `<proxies>/db` and `<bins>`, and the folders made in them later | `rX` | the proxy list and the export cards (for the read-only proxy download). Often already readable through `other`; check first. |
-| `<mags>` | `x` | to see whether a mag folder is there (hot). The spool setup already gives this. |
+| `<proxies>/db`, and the folders made in it later | `rX` | the read-only download of 320p proxies. Often already readable through `other`; check first. |
+| `<mags>` | `x` | to reach the client spool below it. The spool setup already gives this. |
 
 The gate reads nothing else from the config: not the settings, profiles, roots or client keys.
 
@@ -30,17 +27,13 @@ Use per-user ACLs. **Never** add `magvaultclient` to the group `magvault-produce
 
 ```sh
 C=/home/magvault/config            # the config folder (/etc/magvault/config-dir names it)
-DB=/srv/magvault/db                # db: in path.conf
 sudo setfacl -m u:magvaultclient:x /home/magvault "$C"
 sudo setfacl -m u:magvaultclient:r "$C/path.conf" "$C/magvault.conf"
-sudo setfacl -m u:magvaultclient:x "$DB"
-sudo setfacl -d -m u:magvaultclient:r "$DB"
-sudo setfacl -m u:magvaultclient:r "$DB/magvault.sqlite"
 
 # only if something in them is not readable yet:
-cd / && sudo -u magvaultclient find /srv/magvault/proxies/db /srv/magvault/bins ! -readable -print -quit
-sudo setfacl -R -m u:magvaultclient:rX /srv/magvault/proxies/db /srv/magvault/bins
-sudo setfacl -R -d -m u:magvaultclient:rX /srv/magvault/proxies/db /srv/magvault/bins
+cd / && sudo -u magvaultclient find /srv/magvault/proxies/db ! -readable -print -quit
+sudo setfacl -R -m u:magvaultclient:rX /srv/magvault/proxies/db
+sudo setfacl -R -d -m u:magvaultclient:rX /srv/magvault/proxies/db
 ```
 
 Run the `find` from `/`: run from a home folder it also prints that it cannot return to that folder, which is not about the trees it checks.
@@ -49,44 +42,45 @@ Run the `find` from `/`: run from a home folder it also prints that it cannot re
 
 ```sh
 sudo -u magvaultclient test -r "$C/path.conf" && echo config ok
-sudo -u magvaultclient sqlite3 -readonly "file:$DB/magvault.sqlite?mode=ro" 'select count(*) from projects;'
 ```
 
-Then, from a client: `magvault mags` lists the projects' mags. A Library verb that still cannot read something says which path and why.
+Then, from a client: open a mag in Logging. A gate that still cannot read something says which path and why.
 
-## Why this is acceptable
+## A server from before 28 December 2026
 
-The account can read the whole database file, not only what the verbs show. That is an accepted risk for now:
-- `magvaultclient` cannot write any of it; the kernel refuses.
-- The database holds no secret: no password, no private key. The client keys are in the config, which stays closed.
-- Every client key already sees every project, mag, clip and export through the gate. The file adds the logging notes and the request history.
-- The account runs only the gate: every key is `restrict` with the gate as its forced command.
+There the account could read the whole database. `magvault` takes that back when it brings the server up to date (`docs/sop/set-up-a-server.md`, "An older server"). By hand:
 
-Later the gate will answer from the published catalogue copy, as readers do, and this database grant is removed.
+```sh
+DB=/srv/magvault/db                # db: in path.conf
+sudo setfacl -x u:magvaultclient "$DB/magvault.sqlite"
+sudo setfacl -x u:magvaultclient -x d:u:magvaultclient "$DB"
+```
 
-## sshd: the Key module is the only source of client keys
+## sshd: Magvault is the only source of client keys
 
 (Programs on other machines have their own account and block: `docs/sop/reader-keys.md`.)
 
-sshd asks `magvault authorized-keys` for `magvaultclient`'s keys (the Key module, `<config>/client-keys.txt`). It must not read `~magvaultclient/.ssh/authorized_keys` as well:
-- A key that is only in that file logs in without the Key module knowing it, and **revoking it in the Key module does not stop it**.
-- A key in both places gets whichever line sshd finds first. An old hand-written line has no `--config`, so the Library verbs and Logging's claims answer `this needs the server config`.
+sshd asks `magvault authorized-keys` for `magvaultclient`'s keys (`<config>/client-keys.txt`). It must not read `~magvaultclient/.ssh/authorized_keys` as well:
+- A key that is only in that file logs in without Magvault knowing it, and **revoking it in Magvault does not stop it**.
+- A key in both places gets whichever line sshd finds first. An old hand-written line has no `--config`, so Logging's claims answer `this needs the server config`.
 
-The `Match` block, in its own file such as `/etc/ssh/sshd_config.d/60-magvault-keys.conf`:
+The setup of a new server writes the `Match` block. On a server set up by hand it goes in its own file, such as `/etc/ssh/sshd_config.d/60-magvault-keys.conf`:
 
 ```
 Match User magvaultclient
     AuthorizedKeysFile none
-    AuthorizedKeysCommand /usr/local/bin/magvault --config /home/magvault/config authorized-keys %u
+    AuthorizedKeysCommand /usr/bin/magvault authorized-keys %u
     AuthorizedKeysCommandUser magvault
 ```
 
-### Moving from hand-written lines to the Key module
+People and shared computers with an account of their own (`mg_…`) need no step here: the setup, and again every code that an administrator makes, sees to `/etc/ssh/sshd_config.d/61-magvault-accounts.conf` and asks sshd what it will do with it. Where sshd names who may log in, its admin adds `mg_*` and `magvault-join` to `AllowUsers`, or `magvault-clients` and `magvault-join` to `AllowGroups`. Magvault says which are missing, under "Still to do" on the dashboard, and makes no code until they are there. It never changes those lines itself.
+
+### Moving from hand-written lines to Magvault
 
 Do it in this order, so no client is locked out and no key is left behind:
 
 1. List the hand-written keys: `sudo cat ~magvaultclient/.ssh/authorized_keys`. For each line, note its label (the gate's `--client` name) and its public key.
-2. Add each one to the Key module, under the same label: save the public key (`ssh-ed25519 AAAA… label`) to a file and run `magvault keys add <label> <file>`, or paste it in the Key module (`k`, then `p`). A key whose label is not lower-case letters, digits and `-` gets a new label; tell its client.
+2. Add each one to Magvault, under the same label: save the public key (`ssh-ed25519 AAAA… label`) to a file and run `magvault keys add <label> <file>`. A key whose label is not lower-case letters, digits and `-` gets a new label; tell its client.
 3. `magvault keys` lists every key from step 1.
 4. Back up the sshd file (`sudo cp -a <file> <file>.pre-<date>`), add the `Match` block above with `AuthorizedKeysFile none`, then `sudo sshd -t` (silent when the file is valid) and `sudo systemctl reload ssh`.
 5. Check what sshd will do for the account:
@@ -95,6 +89,7 @@ Do it in this order, so no client is locked out and no key is left behind:
    ```
    It must show `authorizedkeysfile none` and the `authorizedkeyscommand` line.
 6. From each client: `magvault status` reaches the server, and `magvault mags` lists the mags.
-7. Move the old file aside, so nothing can turn it back on by mistake: `sudo mv ~magvaultclient/.ssh/authorized_keys ~magvaultclient/.ssh/authorized_keys.pre-keymodule`.
+7. Let each computer in again with a code when it suits (Access, `n` or `c`; on the computer: `s`, then `c`), so that it is somebody's; then take its old key away with `x`.
+8. Move the old file aside, so nothing can turn it back on by mistake: `sudo mv ~magvaultclient/.ssh/authorized_keys ~magvaultclient/.ssh/authorized_keys.pre-keymodule`.
 
 Magvault cannot check this for you: the account's `.ssh` folder is closed to the account serve runs as, and `sshd -T` needs root.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Magvault takes in a zmag that was plugged in
+Documentation=man:magvault(1)
+# Not before the server is set up.
+ConditionPathExists=/etc/magvault/config-dir
+After=zfs-import.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/magvault/magvault-helper zmag-docked

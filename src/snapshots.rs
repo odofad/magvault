@@ -161,6 +161,14 @@ impl View {
         self.kept.iter().map(|k| k.daily.first().map(|s| s.created)).min().flatten()
     }
 
+    /// The nightly snapshots are not taken as they should be; setting the timer up again is the
+    /// cure.
+    pub fn timer_wrong(&self, now: i64) -> bool {
+        let last = self.last_run.or(self.newest());
+        let late = last.is_none_or(|t| now - t > LATE);
+        !self.kept.is_empty() && (self.not_set_up.is_some() || self.failed || late)
+    }
+
     /// What is wrong, each with what to do; the Dashboard, the popup and the CLI show it.
     pub fn problems(&self, now: i64) -> Vec<String> {
         let mut out = Vec::new();
@@ -172,10 +180,10 @@ impl View {
         if let Some(why) = &self.not_set_up {
             out.push(why.clone());
         } else if self.failed {
-            out.push("the last nightly run failed (its unit: magvault-snapshots.service)".into());
+            out.push("the last nightly run failed (magvault-snapshots.service)".into());
         } else if last.is_none_or(|t| now - t > LATE) {
             let when = last.map_or("never".to_string(), |t| ago(now - t));
-            out.push(format!("the last nightly run was {when}; set the timer up again"));
+            out.push(format!("the last nightly run was {when}"));
         }
         for (pool, left) in &self.low {
             let can = human(self.can_go());
@@ -260,9 +268,10 @@ impl Choice {
     }
 }
 
-/// The action that sets the nightly timer up for this server's folders.
+/// The action that sets the timers up for this server's folders.
 pub fn setup(cfg: &Config) -> Op {
-    Op::SnapshotsSetup { mags: full_path(&cfg.paths.mags), proxies: full_path(&cfg.paths.proxies) }
+    let db = zfs::dataset_at(&cfg.paths.db_dir).is_ok().then(|| full_path(&cfg.paths.db_dir));
+    Op::SnapshotsSetup { mags: full_path(&cfg.paths.mags), proxies: full_path(&cfg.paths.proxies), db }
 }
 
 /// `5 hours ago`, `3 days ago`.
@@ -313,7 +322,7 @@ mod tests {
             ["410.0 GB held · about 369.0 GB can be freed", "7 of mags, 7 of proxies · newest 5 hours ago"]
         );
         assert_eq!(view(now, 5).kept[0].says(), "400.0 GB held · about 360.0 GB can be freed · 7 daily · 1 of others");
-        assert!(view(now, 72).problems(now)[0].contains("run was 3 days ago; set the timer up again"));
+        assert!(view(now, 72).problems(now)[0].contains("run was 3 days ago"));
         // All freed by an admin: no problem while the timer runs, by its stamp.
         let mut v = view(now, 72);
         v.last_run = Some(now - 5 * 3600);

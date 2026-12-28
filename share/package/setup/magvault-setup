@@ -1,0 +1,31 @@
+#!/bin/sh
+# Shows how far Magvault's installation is, and opens Magvault when it is there: the icon of
+# the first minutes on a desktop, and a command on a computer without one.
+state=/run/magvault-setup/state
+said() { cat "$state" 2>/dev/null || echo "Getting ready"; }
+over() { case "$(said)" in done*) return 0 ;; *) return 1 ;; esac; }
+
+if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && command -v zenity >/dev/null; then
+    # Closing the window stops nothing: the service goes on.
+    while ! over; do printf '# %s …\n' "$(said)"; sleep 1; done |
+        zenity --progress --pulsate --auto-close --no-cancel --width=420 --title=Magvault || exit 0
+    over && exec magvault window
+    exit 0
+fi
+
+last=
+while ! over; do
+    now=$(said)
+    [ "$now" = "$last" ] || printf '\r\033[K%s' "$now"
+    last=$now
+    sleep 1
+done
+printf '\r\033[K'
+case "$(said)" in
+"done field")
+    printf 'Magvault is installed. Enter restarts this computer; it starts as Magvault. '
+    read -r _ && exec sudo systemctl reboot
+    ;;
+"done desktop") echo "Magvault is installed: its icon is in the list of apps." ;;
+*) exec magvault ;;
+esac

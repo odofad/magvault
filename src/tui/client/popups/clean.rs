@@ -1,5 +1,5 @@
 //! Clean a field backup set: once every mag on it is on the server, wipe the mags on
-//! master and slave (the set stays valid and empty). Asked first, then the sudo password.
+//! master and slave (the set stays valid and empty). Asked first, then your password.
 
 use super::*;
 use crate::fieldset;
@@ -52,17 +52,17 @@ impl App {
 pub(super) fn panel(label: &str, mags: usize) -> Panel {
     let l = vec![
         Line::raw(""),
-        Line::raw(format!("  All mags on {label} are on the server. Wipe master and slave?")),
+        Line::raw(format!("  All mags on {label} are on the server. Wipe both drives?")),
         Line::raw(""),
         Line::raw(format!("  Deletes the {folders} on both drives.", folders = crate::util::count(mags, "mag folder"))),
         Line::raw("  Keeps the set: magvault-backup.txt, set id, size limit, and"),
-        Line::raw("  the master / slave roles. No re-prepare."),
+        Line::raw("  which drive is the first. No re-prepare."),
         Line::raw("  After clean the set is empty, still valid, ready for new mags."),
         Line::raw("  This action is logged."),
         Line::raw(""),
-        key_words("  Enter  Wipe master and slave then the sudo password"),
+        key_words("  Enter  Wipe both drives then your password"),
         Line::raw(""),
-        key_words("  Esc  Cancel · nothing is deleted until sudo is accepted"),
+        key_words("  Esc  Cancel · nothing is deleted until the password is accepted"),
     ];
     (format!("Clean field backup set · {label}"), l, 78)
 }
@@ -86,7 +86,7 @@ mod tests {
         assert!(
             crate::tui::testing::row_has(
                 &shown,
-                "USB set         TESTSET1  master + slave 320.0 GB · valid · 1 pending sync"
+                "USB set         TESTSET1  both drives 320.0 GB · valid · 1 pending sync"
             ),
             "{shown}"
         );
@@ -121,7 +121,7 @@ mod tests {
         assert!(shown.contains("valid · 1 synced   c Clean"), "{shown}");
         press(&mut app, &[ch('c')]);
         let shown = screen(&app, 150, 42, "clean-popup");
-        assert!(shown.contains("All mags on TESTSET1 are on the server. Wipe master and slave?"), "{shown}");
+        assert!(shown.contains("All mags on TESTSET1 are on the server. Wipe both drives?"), "{shown}");
         assert!(shown.contains("Keeps the set: magvault-backup.txt, set id, size limit, and"), "{shown}");
         assert!(press(&mut app, &[key(KeyCode::Esc)]).is_empty());
         assert!(app.popup.is_none());

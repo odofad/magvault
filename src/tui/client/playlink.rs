@@ -135,9 +135,16 @@ impl PlayLink {
         while let Ok(h) = self.fetched.try_recv() {
             self.came(&mut app.logbook.deck, h);
         }
-        if app.screen != Screen::Logging {
-            self.close();
-            return out;
+        match (app.screen, app.window) {
+            (Screen::Logging, _) => {}
+            (_, None) => {
+                self.close();
+                return out;
+            }
+            (_, Some(_)) => {
+                self.rest(&mut app.logbook.deck);
+                return out;
+            }
         }
         self.follow(app);
         out
@@ -152,6 +159,20 @@ impl PlayLink {
         self.run += 1;
         self.started = None;
         (self.shows, self.opening) = (None, None);
+        self.clip.clear();
+        self.wants(Want::default());
+    }
+
+    /// In the one window the player keeps its place on every screen, with nothing in it.
+    fn rest(&mut self, d: &mut Deck) {
+        if self.started.is_none() {
+            self.start(d);
+        }
+        if self.shows.take().is_some() {
+            self.opening = None;
+            (d.open, d.at) = (None, Default::default());
+            self.ask(d, &Command::Close);
+        }
         self.clip.clear();
         self.wants(Want::default());
     }
@@ -204,7 +225,11 @@ impl PlayLink {
         let title = l.mag().zip(l.clip()).map(|(m, c)| c.name(&m.mag, &l.data.lists)).unwrap_or_default();
         let photo = l.kind() == Kind::Photo;
         // A photo is not played: the window is empty, and its keys all come here.
-        let keys = if l.at_rest() && !popup && !photo { Keys::Playing } else { Keys::None };
+        let keys = match app.window {
+            _ if !l.at_rest() || popup || photo => Keys::None,
+            Some(_) => Keys::InWindow,
+            None => Keys::Playing,
+        };
         let picture = rel.as_ref().filter(|r| photo && self.cache.has(r)).map(|r| self.cache.file(r));
         l.show_picture(picture, if popup { Over::Something } else { Over::Nothing });
         if clip != self.clip {
@@ -218,7 +243,7 @@ impl PlayLink {
             self.wants(self.wanted(l));
         }
         let d = &mut l.deck;
-        (d.fetch, d.limit_gb) = (self.how.fetch, self.how.limit_gb);
+        d.in_window = app.window.is_some();
         d.proxy = self.proxy(rel.as_deref());
         match self.started {
             None => self.start(d),
@@ -425,7 +450,7 @@ impl PlayLink {
         match step {
             Step::Idle => {}
             Step::Went(room) => {
-                (d.bytes, d.full) = (room.bytes, room.full);
+                (d.bytes, d.limit, d.full) = (room.bytes, room.limit, room.full);
                 for mag in room.gone {
                     self.log.info("logging", &format!("proxy cache full: the proxies of {mag} went"));
                 }
@@ -612,6 +637,24 @@ mod tests {
         assert_eq!(b.asks.try_iter().last(), Some(fetchlink::Ask::Want(Want::default())));
         b.app.screen = Screen::Logging;
         b.shows(2);
+        b.end();
+    }
+
+    #[test]
+    fn in_the_one_window_it_keeps_its_place_on_every_screen() {
+        let mut b = Bench::new("tui-play-window", None);
+        b.app.window = Some(crate::window::Kind::Desktop);
+        b.app.screen = Screen::Dashboard;
+        b.until("it is there from the first screen", |b| b.deck().running == Running::Ready);
+        b.proxy(1, "");
+        b.app.screen = Screen::Logging;
+        b.shows(1);
+        b.asked(r#""own":["Space","Left","Right","j""#);
+        b.app.screen = Screen::Dashboard;
+        b.asked(r#""cmd":"close""#);
+        assert!(b.link.player.is_some() && b.deck().open.is_none(), "it stays, with nothing in it");
+        b.app.screen = Screen::Logging;
+        b.shows(1);
         b.end();
     }
 

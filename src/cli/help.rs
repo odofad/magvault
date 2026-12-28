@@ -4,24 +4,22 @@
 
 pub const TOP: &str = "\
 magvault — archive and retrieval for camera media mags
-
-USAGE
-  magvault [--config <dir>] <command> [options]
+USAGE: magvault [--config <dir>] <command> [options]
   magvault <command> --help      purpose, flags and an example (or: magvault help <command>)
 
 SERVER COMMANDS (config without `mode: client`)
   init        create a config directory, roots, profiles and the database (client: --mode client)
+  install     make this computer a Magvault server: its drives, folders and settings
   ingest      verified copy of a camera card into mags/, with magcard, ASC MHL and database
   reconcile   compare magcards with the database (database wins for metadata)
   database    the copies of the database, and bringing back a lost one (admin)
   serve       commit mags uploaded by clients; runs the encoder queue
   encoder     the encoder queue: status, pause, retry, cancel, priority, ad-hoc jobs (admin)
-  gate        forced command for a client's SSH key (not run by hand)
-  authorized-keys  the keys for sshd's AuthorizedKeysCommand (not run by hand)
   project-log requirement warnings and other notes logged to a project
   bins        the exports under bins/: status, one export's card and folder (read-only)
   logging     log clips: a mag's clips and their fields, notes, complete
   profiles    camera and encoder profiles: list, show, set, new, copy, delete (admin)
+  access      who has access: letting people and computers in, and taking it away (admin)
   keys        client and reader keys: list, add, generate, change, revoke (admin)
   zmags       the Zmag manager: zmags, copies, evict, bin, auto-backup, pool actions (admin)
   readers     programs on this server that may read the archive: list, add, remove (admin)
@@ -30,19 +28,22 @@ SERVER COMMANDS (config without `mode: client`)
 
 CLIENT COMMANDS (config with `mode: client`)
   ingest      card to local staging, field set or server; sent to the server
+  join        connect this computer to a server, with a code from its administrator
   sync        send pending mags to the server and mark them synced
   usb         field backup sets: status, prepare, clean
   staging     local staging: what waits, what is on the server, clear by hand
   jobcard     a project's requirements (Job card); a producer key may change them
 
 BOTH
-  ui          the terminal UI (on a client also `magvault` alone, on a terminal)
+  ui          the terminal UI (also `magvault` alone, on a terminal)
+  window      Magvault and the player in one window (what the Magvault icon opens)
   status      the dashboard as text (client: server, role, pending; server: serve, queue)
+  manual      the operating manual, a page at a time (in the screens: F1, then F3)
   about       the version and commit, licence, and the third-party software with licences
   cards       list detected camera cards
   projects    projects and requirements; Project manager requests (server)
-  mags        the Library's mags and clips (320p proxies; a client pulls them)
-  exports     export lists: new, add clips, start (cold mags are pulled back)
+  mags        the Library's mags and clips, on the server or a client
+  exports     export lists: new, start, status (cold mags are pulled back)
   locations   shoot locations for mag folder names; add, retire (server: admins, producers)
   people      the people list (camera operators, people on clips); add, correct (server)
   logs        the daily log, newest first, by module and level; --follow
@@ -50,8 +51,7 @@ BOTH
 
 GLOBAL
   --config <dir>   config directory (else MAGVAULT_CONFIG, else what a config-dir file names)
-  --verbose, --debug   DEBUG lines in the log for this run (else `debug: yes` in magvault.conf)
-  --version        print the version · --help, -h  this text
+  --debug, --verbose   DEBUG lines in the log · --version  the version · --help, -h  this text
 ";
 
 pub(super) const INIT: &str = "\
@@ -65,9 +65,10 @@ FLAGS
   --mode client       create a client config (local staging, logs, server link) instead
   --server <host>     client: server host written to path.conf
   --write-pointer     remember the config dir in ~/.config/magvault/config-dir
+  --server-layout     server: the folders as `magvault install` has them
 
 EXAMPLE
-  magvault --config /srv/magvault/config init --root /srv/magvault --write-pointer
+  magvault --config ~/magvault/config init --root ~/magvault --write-pointer
 ";
 
 pub(super) const INGEST: &str = "\
@@ -78,8 +79,8 @@ copying, hashes every file (SHA-256) and verifies the copy. Server: into mags/ w
 magcard.txt, ASC MHL and database rows (a queued 320p job for every mag with clips, in
 any project). Client: to local staging (or the
 field set), then to the server, which verifies again and commits. The mag's folder name
-(shoot day, location, camera, kind) is fixed for good: before a shoot, follow
-docs/sop/field-shoot.md.
+(shoot day, location, camera, kind) is fixed for good: before a shoot, read
+`magvault manual field-shoot`.
 
 USAGE
   magvault ingest [<card path>] --project <name> [options]
@@ -92,6 +93,8 @@ FLAGS
   --location <name>      where the card was mainly shot: a name on the locations list
                          (`magvault locations`); asked for when not given, and --yes
                          refuses without it. It goes into the mag's folder name
+  --new-place            client: the --location is on no list and is a new place. It joins
+                         the list with the mag; a producer confirms or merges it
   --operator <name>      the camera operator: a name or id on the people list (`magvault
                          people`); asked for when not given; may stay unset (say who in
                          --notes)
@@ -120,7 +123,7 @@ FLAGS
 
 CLIENT ONLY
   --via staging|set|direct   staging (default): card → local staging → server;
-                             set: card → field set master → slave → server;
+                             set: card → both drives of a field set → server;
                              direct: card → server, no local copy
   --mirror-set               also copy to the field backup set
   --set <label>              which field set, if several are mounted
@@ -181,16 +184,16 @@ EXIT STATUS
   RestartPreventExitStatus=78 keeps systemd from starting it again and again
 
 EXAMPLE
-  magvault --config /srv/magvault/config serve
+  magvault serve
 ";
 
 pub(super) const GATE: &str = "\
 magvault gate — forced command for a client's SSH key
 
 Reads SSH_ORIGINAL_COMMAND and allows only: upload into this client's spool (rrsync -wo),
-commit <folder>, status <folder>, projects, requirements, cameras, health, ping, log. Everything
-else is refused. Put it in
-the client's authorized_keys line; it is not run by hand.
+commit <folder>, status <folder>, projects, requirements, cameras, health, ping, log, and
+`server` (the server's own screens) for an administrator. Everything else is refused. Put it
+in the client's authorized_keys line; it is not run by hand.
 
 EXIT STATUS
   0 answered · 1 failed · 3 refused (a command this key may not run)
@@ -200,13 +203,15 @@ FLAGS
   --results <dir>    the server's answers for clients (event_folder/answers)
   --client <label>   this client's name (letters, digits, '-')
   --rrsync <path>    rrsync to run for uploads (default /usr/bin/rrsync)
+  --join <dir>       the door for a computer with a waiting code (<dir>: the event folder);
+                     it only carries letters to the administrator's screen and back
   --reader <label>   a reader key instead (a program on another machine): only rsync from
                      the folders in --read <folder>=<path>,…, and `folders`, which lists
                      them; --mailbox <dir> its log lines, --kbps <n> its limit,
                      --pulls yes: it may ask for a cold mag (`pull <mag folder> [reason]`)
 
 EXAMPLE
-  restrict,command=\"/usr/local/bin/magvault gate --spool /srv/magvault/mags/.incoming/.clients --results /srv/magvault/event_folder/answers --client dit-a\" ssh-ed25519 AAAA… dit-a
+  restrict,command=\"/usr/bin/magvault gate --spool <mags>/.incoming/.clients --results <event_folder>/answers --client dit-a\" ssh-ed25519 AAAA… dit-a
 ";
 
 pub(super) const ABOUT: &str = "\
@@ -215,11 +220,26 @@ magvault about — the About page: version, licence, third-party software
 The rhino, the version and the commit it is built from, copyright and licence (Apache 2.0),
 where to find more, then every Rust crate Magvault is built from with its licence, SQLite,
 and the tools it runs (rsync, FFmpeg, OpenZFS, OpenSSH, smartmontools, util-linux, sudo).
-Needs no config. The TUI shows the same from its help: F1, then a.
+Needs no config. The TUI shows the same from its help: F1, then F2.
 
 EXAMPLE
   magvault about
   magvault --version        just the version and the commit: magvault 0.1.0 (4a9d61a)
+";
+
+pub(super) const MANUAL: &str = "\
+magvault manual — the operating manual
+
+Without a name: its pages. With one: that page. The manual is part of the program, so it is
+there without the internet and is the one of this version. Needs no config. On the screens it
+opens from the help: F1, then F3.
+
+USAGE
+  magvault manual
+  magvault manual <page>
+
+EXAMPLE
+  magvault manual troubleshooting
 ";
 
 pub(super) const CARDS: &str = "\
@@ -242,8 +262,8 @@ pub(super) const STATUS: &str = "\
 magvault status — the dashboard as text (read-only)
 
 CLIENT: the server (ready, committer down, offline or none configured, with the reason),
-this key's role (producer or operator; the last known one when the server is offline) and
-the mags that wait for the server (local staging and each mounted field set).
+this key's role (administrator, producer or operator; the last known one when the server is
+offline) and the mags that wait for the server (local staging and each mounted field set).
 
 SERVER: serve (alive, or down and why), the projects (open real, temp, closed; the mags
 waiting in temp projects) and the encoder queue (queued jobs, paused, the running job).
@@ -282,12 +302,12 @@ EXAMPLE
 pub(super) const USB: &str = "\
 magvault usb — field backup sets (client)
 
-A set is one master and one slave USB drive. Prepare formats the whole drive as ext4
+A set is two USB drives, the first and the second. Prepare formats the whole drive as ext4
 (sudo); Clean deletes the mags of a fully synced set and keeps the set.
 
 USAGE
   magvault usb status
-  magvault usb prepare                                      interactive: master, then slave
+  magvault usb prepare                                      interactive: one drive, then the other
   magvault usb prepare-master --device <dev> --label <SET> [--yes]
   magvault usb prepare-slave  --device <dev> [--set <SET>] [--yes]
   magvault usb clean [--set <SET>] [--yes]
@@ -299,8 +319,8 @@ FLAGS
   --yes, -y           skip the confirmation (sudo still asks for the password)
   --scan-root <dir>   drives as folders in <dir> (tests; repeatable)
 
-Rules: mount the smaller drive first and prepare it as master; a smaller slave is refused,
-a larger one is limited to the master's size; Prepare is blocked while mags are pending;
+Rules: the smaller drive is the first (prepare-master), and a smaller second one is refused,
+a larger one is limited to the first one's size; Prepare is blocked while mags are pending;
 Clean only when every mag is synced and both drives are mounted.
 
 EXAMPLE
@@ -319,7 +339,7 @@ temp into a real project, c close / reopen, r refresh, d details, Esc dashboard,
 The admin also has the Encoder (t; not the producer): the queue with progress, waiting and
 failed jobs and the default profiles; p pause / resume, Enter try a failed job again.
 The other modules: Logging (g), Library (l), Export bins (e), Logs (v); the admin's Settings
-(s), Key module (k), Zmag manager (z) and Profile Editor (p). Each has its command.
+(s), Access (k), Zmag manager (z) and Profile editor (p). Each has its command.
 
 Client:
 
@@ -327,14 +347,14 @@ Client dashboard (server connection, local staging and field sets, recent activi
 the Ingest screen: detected cards, project, camera details, targets (local staging,
 server, field set as one row), Pull; the Prepare popup (o) and the Clean popup (c). It
 runs the same code as `ingest`, `sync`, `usb prepare-master/-slave` and `usb clean`,
-inside the TUI: a progress bar while copying, the sudo password asked in a prompt (never
+inside the TUI: a progress bar while copying, your password asked in a prompt (never
 logged). `magvault` with no command opens it on a terminal.
 
 KEYS
   Esc back to the dashboard (closes a popup)   q quit (dashboard only)
   ←→ or Tab / Shift+Tab pane   ↑↓ item   Enter pick / toggle   F1 help for the screen
-  dashboard: i Ingest, j Job card, g Logging, s Settings,
-             r refresh
+  dashboard: i Ingest, j Job card, g Logging, s This computer, r refresh,
+             a Archive server (for an administrator)
   job card: ↑↓ project, e change it (producer key only), r refresh
   ingest: n new temp project (name + frame rate; resolution, GOP, notes optional),
           r rescan, p pull, o Prepare, c Clean, l log; in 3 Project (or its list):
@@ -393,27 +413,29 @@ EXAMPLE
 pub(super) const AUTHORIZED_KEYS: &str = "\
 magvault authorized-keys — the keys for sshd (server)
 
-Prints the client keys the Key module manages (<config>/client-keys.txt), one
+Prints the client keys Magvault manages (<config>/client-keys.txt), one
 authorized_keys line each: `restrict` and the gate as the forced command, for the client
-user magvaultclient. For magvaultreader: the reader keys (reader-keys.txt), for programs on
-other machines (docs/sop/reader-keys.md). Any other user gets nothing. sshd runs it; it is
-not run by hand. Nothing edits authorized_keys.
+user magvaultclient; for the account of a person or a shared computer (mg_…, `magvault
+access`): the keys of their own computers, or none. For magvaultreader: the reader keys
+(reader-keys.txt), for programs on other machines (docs/sop/reader-keys.md). Any other user
+gets nothing. sshd runs it; it is not run by hand. Nothing edits authorized_keys.
 
 USAGE
   magvault --config <server config> authorized-keys <user>
 
-In sshd_config (then reload sshd):
+In sshd_config, where the setup of a new server writes it (`magvault install`):
   Match User magvaultclient
       AuthorizedKeysFile none
-      AuthorizedKeysCommand /usr/local/bin/magvault --config /srv/magvault/config authorized-keys %u
+      AuthorizedKeysCommand /usr/bin/magvault authorized-keys %u
       AuthorizedKeysCommandUser magvault
 
+The accounts mg_… have the same lines, written when the first of them is made (`access`).
 AuthorizedKeysFile none matters: a key left in ~magvaultclient/.ssh/authorized_keys would
 log in even after it is revoked here. Moving from hand-written lines, and what the client
 account must be able to read: docs/sop/client-gate.md.
 
 EXAMPLE
-  magvault --config /srv/magvault/config authorized-keys magvaultclient
+  magvault authorized-keys magvaultclient
 ";
 
 pub(super) const PROJECT_LOG: &str = "\
@@ -631,6 +653,11 @@ USAGE
   magvault locations add <name>      server: a new location
   magvault locations retire <name> [--yes]
                                      server: no longer offered (asks first)
+  magvault locations confirm <name>  server: a place made in the field is right
+  magvault locations merge <name> <other> [--yes]
+                                     server: a place made in the field is another one of
+                                     the list; its mags say that one, and only their
+                                     folders keep the typed name (asks first)
   --wait <seconds>      how long to wait for serve's answer (default 30)
 
 EXAMPLE
@@ -663,7 +690,7 @@ EXAMPLE
 pub(super) const PROFILES: &str = "\
 magvault profiles — camera and encoder profiles (server, admin)
 
-What the Profile Editor does: the .cam and .enc files in the cameras and encoders folders
+What the Profile editor does: the .cam and .enc files in the cameras and encoders folders
 (path.conf), the source of truth. A save is checked as every reader checks it (refused with
 each problem while one fails) and changes only the changed lines. set, new, copy and delete
 are requests serve applies and logs (profiles), so serve must be running.
@@ -721,7 +748,7 @@ USAGE
   --wait <seconds>      server: how long to wait for serve's answer (default 30)
 
 EXAMPLE
-  magvault settings set bins /srv/magvault/bins
+  magvault settings set bins /data/exports
 ";
 
 /// Help for one command, `None` for an unknown command.

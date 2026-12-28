@@ -17,7 +17,7 @@ pub(super) fn lines(cc: &ClientConfig) -> Result<Vec<String>> {
     let mut out = vec![
         format!("fetch    {}", cc.playing.fetch.label()),
         format!("cache    {}", esc(&cache.root().display().to_string())),
-        format!("holds    {} of {} GB", human(bytes), cc.playing.limit_gb),
+        format!("holds    {} of {}", human(bytes), human(cache.limit(bytes))),
     ];
     let mags = logging::load(cc).mags;
     for h in held {
@@ -73,7 +73,7 @@ mod tests {
         let cc = ClientConfig::for_tests(&crate::testkit::scratch("cli-logproxies"));
         let said = lines(&cc).unwrap();
         assert_eq!((said.len(), said[0].as_str()), (3, "fetch    as you play"));
-        assert!(said[2].ends_with(" of 50 GB"), "{}", said[2]);
+        assert!(said[2].contains(" B of "), "{}", said[2]);
         assert!(fetch(&cc, "x").unwrap_err().msg().contains("no server"));
         let _ = std::fs::remove_dir_all(&cc.dir);
     }

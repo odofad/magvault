@@ -1,0 +1,10 @@
+# Written by Magvault (its setup, or `magvault snapshots setup`).
+[Unit]
+Description=Magvault: hourly snapshot of the database
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

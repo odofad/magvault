@@ -124,7 +124,9 @@ fn mag_dirs(root: &Path) -> Vec<(String, PathBuf)> {
 pub fn apply(cc: &ClientConfig, map: &Assignments, scan_roots: &[PathBuf], log: &Log) -> Vec<Rewritten> {
     let mut places: Vec<(String, PathBuf)> = vec![("local staging".into(), cc.staging.clone())];
     for s in crate::fieldset::sets(&crate::fieldset::drives(scan_roots)) {
-        for (role, root) in [("master", &s.master), ("slave", &s.slave)] {
+        for (role, root) in
+            [(crate::fieldset::Role::Master.said(), &s.master), (crate::fieldset::Role::Slave.said(), &s.slave)]
+        {
             if let Some(r) = root {
                 places.push((format!("field set {} {role}", s.label), r.clone()));
             }

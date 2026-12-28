@@ -1,4 +1,4 @@
-cli: INFO   fieldset  Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> copied to field set FIELD-B master and slave (pending)
+cli: INFO   fieldset  Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> copied to both drives of field set FIELD-B (pending)
 cli: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> copied to local staging (380.0 KB)
 cli: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> ingested on client (380.0 KB) · 6 files, 2 clips · 1 photo · project Field
 cli: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> copied to local staging (380.0 KB)
@@ -14,13 +14,13 @@ cli: INFO   sync      Mag 20250521_E2E-Field_A7SIII_mixed_<UUID>: magcard now na
 cli: INFO   sync      Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> committed on the server (from local staging)
 cli: INFO   sync      Mag 20250522_E2E-Field_A7SIII_mixed_<UUID>: magcard now names it 2025_05_22_Dusk_A7SIII_Mag01 (local staging; previous card backed up)
 cli: INFO   sync      Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> committed on the server; marked synced on field set FIELD-B
-cli: INFO   sync      Mag 20250523_E2E-Field_A7SIII_mixed_<UUID>: magcard now names it 2025_05_23_Field_A7SIII_Mag03 (field set FIELD-B master; previous card backed up)
-cli: INFO   sync      Mag 20250523_E2E-Field_A7SIII_mixed_<UUID>: magcard now names it 2025_05_23_Field_A7SIII_Mag03 (field set FIELD-B slave; previous card backed up)
+cli: INFO   sync      Mag 20250523_E2E-Field_A7SIII_mixed_<UUID>: magcard now names it 2025_05_23_Field_A7SIII_Mag03 (field set FIELD-B first drive; previous card backed up)
+cli: INFO   sync      Mag 20250523_E2E-Field_A7SIII_mixed_<UUID>: magcard now names it 2025_05_23_Field_A7SIII_Mag03 (field set FIELD-B second drive; previous card backed up)
 cli: INFO   sync      locations synced: 1 in use
 cli: INFO   sync      people synced: 0
 cli: WARN   encoder   encoder status refused: the Encoder is on the server, for the admin; client keys (producer or not) cannot use it (this config directory is a client)
 cli: WARN   fieldset  Clean of FIELD-B refused: FIELD-B still holds 1 mag pending server sync; Clean is only offered when every mag is synced
-cli: WARN   ingest    no field-set backup and the server has not confirmed 20250522_E2E-Field_A7SIII_mixed_<UUID>: the only copies are <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID> and the card. Keep the card until `magvault sync` succeeds.
+cli: WARN   ingest    no field-set backup and the server has not confirmed 20250522_E2E-Field_A7SIII_mixed_<UUID>: the only copies are <W>/cli/staging/20250522_E2E-Field_A7SIII_mixed_<UUID> and the card. Keep the card until the server has the mag.
 cli: WARN   ingest    re-ingest of an already dumped card (earlier mag 20250521_E2E-Field_A7SIII_mixed_<UUID>): forced (--force, or confirmed in the TUI)
 cli: WARN   ingest    re-ingest of an already dumped card (earlier mag 20250522_E2E-Field_A7SIII_mixed_<UUID>): forced (--force, or confirmed in the TUI)
 cli: WARN   project   Job card of Field not changed: the key dit-a is not a producer key; the Job card is read-only for it
@@ -114,6 +114,7 @@ srv: INFO   project   requirements by <USER>: Spare2 now requires 30 fps · long
 srv: INFO   readers   the catalogue for other programs is in <W>/srv/event_folder/readers
 srv: INFO   settings  settings-save by <USER>: path.conf saved (bins: <W>/srv/bins → <W>/bins-moved, folder created); restart serve to use the new roots
 srv: INFO   system    <W>/srv/logs closed to other accounts; its group reads it
+srv: INFO   system    magvault.conf changed; its settings are used from now on
 srv: INFO   system    serve started (client commits)
 srv: INFO   system    serve stopped
 srv: INFO   zmag      20250520_E2E-Field_A7SIII_mixed_<UUID>: an integrity problem; every file and its copies are compared

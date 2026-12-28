@@ -1,114 +1,90 @@
-//! The server's Settings screen (PLAN.md "Settings module"; docs/mockups/settings.md):
-//! the admin edits the nine `path.conf` roots (the shared rows and keys, `tui::settings`).
-//! Ctrl+S sends the changes to serve as one `settings-save` request, refused here while any
-//! root has an error; serve checks again, writes `path.conf` and creates what is missing.
+//! The server's Settings screen (PLAN.md "Settings module", D68; docs/mockups/settings.md):
+//! where everything Magvault keeps is, as facts. The setup put it there, and a changed path
+//! would move no data, so nothing is edited here (owner, 26 December 2026); on a server that
+//! was set up by hand `magvault settings set` still does it. From here the lists (`Ctrl+L`).
 //! Admin only.
 //!
-//! Files: this one (reading the roots, the keys' requests), `view`.
+//! Files: this one (reading the folders, the keys), `view`.
 
-use super::{Action, App, Request, Screen};
-use crate::config::roots;
+use super::{Action, App, Screen};
+use crate::config::roots::{self, RootCheck};
 use crate::config::Config;
-pub use crate::tui::settings::{Discard, Row, Settings};
-use crate::tui::settings::{Edit, Step};
-use crate::tui::widgets::Note;
-use ratatui::crossterm::event::KeyEvent;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 pub mod view;
 
-/// Read `path.conf` again: every root as on disk, checked; the selection is kept.
+/// A folder: what is in it, where it is, and whether it is there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fact {
+    pub key: String,
+    pub path: String,
+    pub check: RootCheck,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Settings {
+    pub config: std::path::PathBuf,
+    pub facts: Vec<Fact>,
+    pub error: Option<String>,
+}
+
+/// What a person calls the folder of a `path.conf` root.
+pub fn name_of(root: &str) -> &str {
+    match root {
+        "mags" => "Mags",
+        "proxies" => "Proxies",
+        "bins" => "Exports",
+        "db" => "Database",
+        "logs" => "Logs",
+        "cameras" => "Camera profiles",
+        "encoders" => "Encoder profiles",
+        "custom_encode" => "Custom encodes",
+        "event_folder" => "Event folder",
+        other => other,
+    }
+}
+
+/// Read `path.conf`: every folder, checked.
 pub fn load(cfg: &Config, s: &mut Settings) {
-    s.config = cfg.dir.clone();
+    *s = Settings { config: cfg.dir.clone(), ..Settings::default() };
     match roots::read(&cfg.dir) {
-        Ok(kv) => s.set_rows(kv.into_iter().map(|(k, v)| (k, v, Edit::Free)).collect()),
+        Ok(kv) => {
+            let fact = |(key, path): (String, String)| Fact { check: roots::check(&cfg.dir, &key, &path), key, path };
+            s.facts = kv.into_iter().map(fact).collect();
+        }
         Err(e) => s.error = Some(e.into_msg()),
     }
 }
 
 impl App {
-    /// `s` on the dashboard: the admin's Settings; another account is told so.
-    /// The Settings screen, for the admin (the producer is refused by `open_module`).
+    /// `s` on the dashboard: the Settings screen, for the admin (the producer is refused by
+    /// `open_module`).
     pub fn open_settings(&mut self) -> Option<Action> {
         self.screen = Screen::Settings;
         self.settings = Settings::default();
         Some(Action::SetLoad)
     }
 
-    /// A key on the Settings screen (no popup open). Ctrl+S sends the changed roots to
-    /// serve as one `settings-save` request, one at a time.
+    /// A key on the Settings screen (no popup open).
     pub fn settings_key(&mut self, k: KeyEvent) -> Option<Action> {
-        // Ctrl+L: the locations and people lists (D37; Logging setup takes it in Phase 8).
-        use ratatui::crossterm::event::{KeyCode, KeyModifiers};
-        if k.code == KeyCode::Char('l') && k.modifiers.contains(KeyModifiers::CONTROL) {
-            return self.open_lists();
-        }
-        // `a`: the programs with read access (D36), not while a value is typed.
-        let at_rest = self.settings.editing.is_none() && self.settings.asking.is_none();
-        if k.code == KeyCode::Char('a') && k.modifiers.is_empty() && at_rest {
-            return self.open_readers();
-        }
-        match self.settings.key(k) {
-            Step::Stay => None,
-            Step::Save(changes) => Some(Action::Submit(vec![Request::settings_save(changes).ok()?])),
-            Step::Refused(why) => {
-                self.status = Some(Note::warn(why));
-                None
-            }
-            Step::Unchanged => {
-                self.status = Some(Note::good(crate::tui::settings::UNCHANGED.into()));
-                None
-            }
-            Step::Reload => Some(Action::SetLoad),
-            Step::Leave => {
+        match k.code {
+            // The locations and people lists (D37).
+            KeyCode::Char('l') if k.modifiers.contains(KeyModifiers::CONTROL) => self.open_lists(),
+            KeyCode::Char('r') => Some(Action::SetLoad),
+            KeyCode::Esc => {
                 self.screen = Screen::Dashboard;
                 self.status = None;
                 Some(Action::Refresh)
             }
-            // The shared key layer (keys.rs) takes F1 and d before the screen sees them.
-            Step::Help | Step::Details => None,
+            _ => None,
         }
-    }
-}
-
-#[cfg(test)]
-pub(super) mod fixtures {
-    //! The screen on the mockup's sample: nine roots, `custom_encode` to be created.
-    use super::*;
-    use crate::config::roots::RootCheck;
-
-    pub fn settings_app() -> App {
-        let mut a = super::super::tests::app();
-        a.producer = false;
-        a.screen = Screen::Settings;
-        let s = &mut a.settings;
-        s.config = std::path::PathBuf::from("/srv/magvault/config");
-        s.rows = roots::ROOTS
-            .iter()
-            .map(|k| {
-                let value = match *k {
-                    "bins" => "/srv/bins".to_string(),
-                    _ => format!("/srv/magvault/{k}"),
-                };
-                let check = if *k == "custom_encode" { RootCheck::WillCreate } else { RootCheck::Exists };
-                Row { key: k.to_string(), disk: value.clone(), value, check, edit: Edit::Free }
-            })
-            .collect();
-        a
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::tests::{app, ch, key, press};
-    use super::fixtures::settings_app;
     use super::*;
-    use crate::config::roots::RootCheck;
-    use crate::projects::RequestAction;
-    use ratatui::crossterm::event::{KeyCode, KeyModifiers};
-
-    fn ctrl_s() -> KeyEvent {
-        KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL)
-    }
 
     #[test]
     fn the_admin_opens_settings_and_another_account_is_told() {
@@ -116,53 +92,29 @@ mod tests {
         a.producer = false;
         assert!(matches!(press(&mut a, &[ch('s')]).as_slice(), [Action::SetLoad]));
         assert_eq!(a.screen, Screen::Settings);
+        assert_eq!(press(&mut a, &[key(KeyCode::Esc)]), [Action::Refresh]);
         let mut a = app();
         a.producer = true;
         assert!(press(&mut a, &[ch('s')]).is_empty());
         assert_eq!(a.screen, Screen::Dashboard);
         assert!(
-            matches!(&a.popup, Some(super::super::Popup::Notice(t, m)) if t == "Settings" && m[0].contains("admin's"))
+            matches!(&a.popup, Some(super::super::Popup::Notice(t, m)) if t == "Settings" && m[0].contains("administrator's"))
         );
     }
 
     #[test]
-    fn a_value_is_edited_checked_and_saved_as_one_request() {
-        let s = crate::testkit::server("tui-settings-save");
-        let mut a = settings_app();
+    fn every_folder_is_read_and_checked_and_no_key_changes_one() {
+        let s = crate::testkit::server("tui-settings-facts");
+        let mut a = app();
+        (a.producer, a.screen) = (false, Screen::Settings);
         load(&s.cfg, &mut a.settings);
-        assert!(a.settings.rows.iter().all(|r| r.check.ok()), "a fresh install");
-        a.settings.sel = 4;
-        assert_eq!(a.settings.row().unwrap().key, "logs");
-        press(&mut a, &[key(KeyCode::Enter)]);
-        let new = s.root.join("var-log").display().to_string();
-        a.settings.editing.as_mut().unwrap().set(&new);
-        press(&mut a, &[key(KeyCode::Enter)]);
-        assert!(a.settings.editing.is_none() && a.settings.dirty());
-        assert_eq!(a.settings.row().unwrap().check, RootCheck::WillCreate);
-        let acts = press(&mut a, &[ctrl_s()]);
-        let [Action::Submit(reqs)] = acts.as_slice() else { panic!("{acts:?}") };
-        assert_eq!(
-            (reqs[0].action, reqs[0].settings().unwrap().roots.clone()),
-            (RequestAction::SettingsSave, vec![("logs".to_string(), new)])
-        );
-        let _ = std::fs::remove_dir_all(&s.root);
-    }
-
-    #[test]
-    fn save_is_blocked_by_an_error_and_says_so() {
-        let s = crate::testkit::server("tui-settings-blocked");
-        let mut a = settings_app();
-        load(&s.cfg, &mut a.settings);
-        press(&mut a, &[key(KeyCode::Enter)]);
-        a.settings.editing.as_mut().unwrap().set("");
-        press(&mut a, &[key(KeyCode::Enter)]);
-        assert!(press(&mut a, &[ctrl_s()]).is_empty());
-        let n = a.status.clone().unwrap();
-        let (ok, line) = (n.ok(), n.text);
-        assert!(!ok && line.contains("not saved: mags a path is required"), "{line}");
-        let mut a = settings_app();
-        assert!(press(&mut a, &[ctrl_s()]).is_empty());
-        assert_eq!(a.status, Some(Note::good("nothing to save: the file is as shown".into())), "not amber");
+        assert_eq!(a.settings.facts.len(), roots::ROOTS.len());
+        assert!(a.settings.facts.iter().all(|f| f.check.ok()), "a fresh install");
+        assert!(a.settings.facts.iter().all(|f| name_of(&f.key) != f.key), "each has a name");
+        let before = a.settings.clone();
+        let save = KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL);
+        assert!(press(&mut a, &[key(KeyCode::Enter), ch('x'), save]).is_empty());
+        assert_eq!(a.settings, before);
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

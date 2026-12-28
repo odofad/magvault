@@ -21,8 +21,8 @@ pub use files::{
 pub use links::{link_mag, mag_number, named_links, projects_of, restore_link, unlink_mag, MagProject, NamedLink};
 use links::{FIRST_PROJECT, IN_PROJECT};
 pub use logging::{
-    clip_log, clip_place, log_mags, logging_edited, mag_logs, mark_logging, project_animals, project_mags, save_values,
-    set_operator, ClipPlace, LogMag, ProjectMag,
+    clip_log, clip_place, log_mags, logging_edited, mag_logs, mark_logging, move_place, project_animals, project_mags,
+    save_values, set_location, set_operator, ClipPlace, LogMag, ProjectMag,
 };
 pub use notes::{add_note, notes_of, OnClip};
 pub use proxies::{proxies_wanted, set_mag_proxy_status, set_proxy_status, set_proxy_statuses};

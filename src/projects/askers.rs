@@ -3,7 +3,8 @@
 //!
 //! - A program on this server: the right is its own folder `inbox/<account>/`, which the
 //!   root helper makes (`readers-pulls`) as the account's. A folder in `inbox/` that is
-//!   serve's own is a client key's. It is answered in `answers/<account>/`.
+//!   serve's own is a client key's, and one of an account that Magvault made (`mg_…`) is a
+//!   computer's of that person. It is answered in `answers/<account>/`.
 //! - A reader key: `pulls` in `reader-keys.txt`. The gate writes its request into the key's
 //!   folder in the mailbox, and waits for the answer beside it.
 
@@ -11,6 +12,7 @@ use super::sender::Sender;
 use super::{own_uid, user_name};
 use crate::config::Config;
 use crate::layout::{reader_mailbox, CLIENT_ANSWERS, INBOX, READER_ANSWER, ROLES, SHARED_FILE};
+use crate::shared::access_rules::valid_number;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -27,10 +29,14 @@ pub struct Asker {
     pub mode: u32,
 }
 
-/// Is `dir`, in `inbox/`, a program's own and not serve's (a client key's)?
+/// Is `dir`, in `inbox/`, a program's own, and not a client's?
 pub fn is_programs(dir: &Path) -> bool {
-    let theirs = |m: std::fs::Metadata| m.is_dir() && Some(m.uid()) != own_uid();
-    std::fs::symlink_metadata(dir).is_ok_and(theirs)
+    std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir() && program_owns(m.uid()))
+}
+
+/// A client's folder is serve's own, or belongs to the person whose computer it is.
+fn program_owns(owner: u32) -> bool {
+    Some(owner) != own_uid() && !valid_number(owner)
 }
 
 /// May the program that reads as `account` ask for cold mags?
@@ -79,7 +85,7 @@ fn folders(dir: &Path, is: impl Fn(&str) -> bool) -> Vec<Place> {
 fn programs(cfg: &Config) -> Vec<Place> {
     let Some(root) = &cfg.paths.event_folder else { return Vec::new() };
     let mut out = folders(&root.join(INBOX), |n| !n.starts_with('.') && !ROLES.contains(&n));
-    out.retain(|p| Some(p.uid) != own_uid());
+    out.retain(|p| program_owns(p.uid));
     out
 }
 
@@ -208,6 +214,13 @@ mod tests {
         tidy(&s.cfg, SystemTime::now() + ANSWERS_STAY + Duration::from_secs(60));
         assert!(!out.exists());
         let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn the_folder_of_a_persons_computer_is_no_programs() {
+        assert!(!program_owns(40_000) && !program_owns(40_999));
+        assert!(!own_uid().is_some_and(program_owns));
+        assert!(program_owns(41_000), "another account on this server");
     }
 
     #[test]

@@ -1,0 +1,6 @@
+share/package/client/role etc/magvault
+share/package/client/magvault-helper etc/sudoers.d
+share/package/client/window.sway usr/share/magvault/window
+share/package/client/foot.ini usr/share/magvault/window
+share/package/client/magvault.desktop usr/share/applications
+debian/icon/magvault.svg usr/share/icons/hicolor/scalable/apps

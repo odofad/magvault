@@ -3,7 +3,7 @@
 //! stdout. Logging works without it: whatever goes wrong here is a reason to show, never an
 //! error that stops anything.
 
-mod json;
+pub(crate) mod json;
 mod protocol;
 pub use protocol::{Command, Event, Fault, Key, Keys, Opened, Position, PROTOCOL};
 

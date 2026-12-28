@@ -19,11 +19,11 @@ use super::Issues;
 use crate::cardinfo::Requirements;
 use crate::cliplog::gate::{self as logs, LogVerb};
 use crate::cmd::Cmd;
-use crate::config::{ClientConfig, ServerLink};
+use crate::config::{ClientConfig, ServerLink, SshKeys};
 use crate::error::{Context, Error, ErrorKind, Result};
+use crate::gate::Role;
 use crate::ingest::{self};
 use crate::interrupt;
-use crate::library::gate::{self as lib, LibraryVerb};
 use crate::log::Level;
 use crate::published::{parse_cameras, parse_projects, parse_requirements, ProjectRow, ServerCamera};
 use crate::ui::Ui;
@@ -99,13 +99,18 @@ const SSH_OPTS: &[&str] = &[
 const SSH_PERSIST: &str = "ControlPersist=60";
 
 /// ssh's options, the key and the shared connection, without the destination.
-fn ssh_args(key: &Option<PathBuf>, control: &Option<PathBuf>) -> Vec<String> {
+fn ssh_args(keys: &SshKeys, control: &Option<PathBuf>) -> Vec<String> {
     let mut v: Vec<String> = SSH_OPTS.iter().map(|s| s.to_string()).collect();
     if let Some(c) = control {
         let path = format!("ControlPath={}", c.display());
         v.extend(["-o".into(), "ControlMaster=auto".into(), "-o".into(), path, "-o".into(), SSH_PERSIST.into()]);
     }
-    if let Some(k) = key {
+    if let Some(known) = &keys.known {
+        // In quotes: ssh takes a space in it for the next file's name.
+        let known = format!("UserKnownHostsFile=\"{}\"", known.display());
+        v.extend(["-o".into(), known, "-o".into(), "IdentitiesOnly=yes".into()]);
+    }
+    if let Some(k) = &keys.own {
         v.push("-i".into());
         v.push(k.display().to_string());
     }
@@ -135,8 +140,8 @@ impl Transport {
         }
     }
 
-    fn ssh_base(&self, user: &str, host: &str, key: &Option<PathBuf>) -> Vec<String> {
-        let mut v = ssh_args(key, &self.control);
+    fn ssh_base(&self, user: &str, host: &str, keys: &SshKeys) -> Vec<String> {
+        let mut v = ssh_args(keys, &self.control);
         v.push(format!("{user}@{host}"));
         v
     }
@@ -149,7 +154,7 @@ impl Transport {
     /// Run one gate command with `input` on its stdin (the `log` verb).
     pub fn call_input(&self, cmd: &str, input: Option<&str>) -> Result<String> {
         let tool = match &self.link {
-            ServerLink::Ssh { user, host, key } => Cmd::new("ssh").args(self.ssh_base(user, host, key)).arg(cmd),
+            ServerLink::Ssh { user, host, keys } => Cmd::new("ssh").args(self.ssh_base(user, host, keys)).arg(cmd),
             ServerLink::Local { spool, results, label, config, exe } => {
                 let exe = match exe {
                     Some(e) => e.clone(),
@@ -248,7 +253,7 @@ impl Transport {
                     }
                     if start.elapsed() >= Duration::from_secs(wait) {
                         let msg = format!(
-                            "{COMMITTER_DOWN} for {wait} s ({why}); {what} stopped waiting, the mag stays pending here (run `magvault sync` once `magvault serve` runs on the server)"
+                            "{COMMITTER_DOWN} for {wait} s ({why}); {what} stopped waiting, the mag stays pending here, and is sent when the server answers"
                         );
                         self.issue(
                             Level::Error,
@@ -267,9 +272,26 @@ impl Transport {
         Ok(parse_projects(&self.call("projects")?))
     }
 
-    /// Is this client's key a producer key (may change the Job card)?
-    pub fn producer(&self) -> Result<bool> {
-        Ok(self.call("role")?.trim() == "producer")
+    /// What this computer's key may do; a word this Magvault does not know is no right.
+    pub fn role(&self) -> Result<Role> {
+        Ok(Role::parse(self.call("role")?.trim()).unwrap_or(Role::Operator))
+    }
+
+    /// The server's own screens on this terminal, to their end (an administrator's key only).
+    ///
+    /// # Errors
+    /// The server cannot be reached, or refused.
+    pub fn server_screens(&self) -> Result<()> {
+        let ServerLink::Ssh { user, host, keys } = &self.link else {
+            crate::bail!("this test client has no server of its own")
+        };
+        // A connection of its own: the shared one may have begun before the key had the right.
+        let ssh = Cmd::new("ssh").args(ssh_args(keys, &None)).arg("-t").arg(format!("{user}@{host}")).arg("server");
+        match ssh.same_group().status()?.code() {
+            Some(0) => Ok(()),
+            Some(255) => crate::bail!("the connection to the server ended; its screens were closed there too"),
+            _ => crate::bail!("the server did not open its screens; is this person still an administrator?"),
+        }
     }
 
     /// Change an open project's requirements from the Job card (producer keys only); the
@@ -335,8 +357,8 @@ impl Transport {
     /// rsync `rels` (relative to `src_root`) into the spool folder `<folder>/` on the server.
     pub fn upload(&self, src_root: &Path, rels: &[&str], folder: &str, list_file: &Path, ui: &dyn Ui) -> Result<()> {
         match &self.link {
-            ServerLink::Ssh { user, host, key } => {
-                let e = rsync_shell(key, &self.control)?;
+            ServerLink::Ssh { user, host, keys } => {
+                let e = rsync_shell(keys, &self.control)?;
                 ingest::rsync_to(src_root, rels, &format!("{user}@{host}:{folder}/"), list_file, &["-e".into(), e], ui)
             }
             ServerLink::Local { spool, label, .. } => {
@@ -356,8 +378,8 @@ impl Transport {
         let file = crate::catalogue::build::FILE;
         let rsync = Cmd::new("rsync").args(["-tz", "--timeout=60"]).timeout(FETCH_TIMEOUT);
         let rsync = match &self.link {
-            ServerLink::Ssh { user, host, key } => {
-                rsync.arg("-e").arg(rsync_shell(key, &self.control)?).arg(format!("{user}@{host}:{file}"))
+            ServerLink::Ssh { user, host, keys } => {
+                rsync.arg("-e").arg(rsync_shell(keys, &self.control)?).arg(format!("{user}@{host}:{file}"))
             }
             ServerLink::Local { results, .. } => rsync.arg(results.join(file)),
         };
@@ -382,8 +404,8 @@ impl Transport {
         let rsync = Cmd::new("rsync").args(["-t", "--timeout=60", "--from0", "--files-from=-"]);
         let rsync = if how == How::Whole { rsync.arg("--ignore-times") } else { rsync };
         let rsync = match &self.link {
-            ServerLink::Ssh { user, host, key } => {
-                rsync.arg("-e").arg(rsync_shell(key, &self.control)?).arg(format!("{user}@{host}:./"))
+            ServerLink::Ssh { user, host, keys } => {
+                rsync.arg("-e").arg(rsync_shell(keys, &self.control)?).arg(format!("{user}@{host}:./"))
             }
             ServerLink::Local { config: Some(c), .. } => {
                 rsync.arg(format!("{}/", crate::config::load(c)?.paths.proxies.join("db").display()))
@@ -425,17 +447,14 @@ impl Transport {
         let start = Instant::now();
         let mut last_note = Instant::now();
         let mut down_since: Option<Instant> = None;
+        // The size the server's progress was shown with.
+        let mut shown = None;
         loop {
             interrupt::check()?;
             let Commit { state: st, serve, read } = self.status(folder)?;
-            use crate::gate::CommitAnswer;
-            match st.parse::<CommitAnswer>() {
-                Ok(CommitAnswer::Committed) => return Ok(()),
-                Ok(CommitAnswer::Queued | CommitAnswer::Verifying) => {}
-                _ if st.starts_with("error") => {
-                    crate::bail!("the server refused {folder}: {}", esc(&st))
-                }
-                _ => crate::bail!("the server has no commit request for {folder} ({})", esc(&st)),
+            if is_committed(folder, &st)? {
+                shown.into_iter().for_each(|all| ui.progress_end(SERVER_READS, all, all));
+                return Ok(());
             }
             match &serve {
                 ServerStatus::Ready => down_since = None,
@@ -455,11 +474,15 @@ impl Transport {
                         return Err(Error::with(
                             ErrorKind::CommitterDown,
                             format!(
-                                "{COMMITTER_DOWN} for {wait} s ({why}); {folder} is uploaded and queued on the server but not committed; it stays pending here (run `magvault sync` once `magvault serve` runs)"
+                                "{COMMITTER_DOWN} for {wait} s ({why}); {folder} is uploaded and queued on the server but not committed; it stays pending here until the server answers"
                             ),
                         ));
                     }
                 }
+            }
+            if let Some((done, all)) = read.filter(|_| ui.progress_every().is_some()) {
+                ui.progress(SERVER_READS, done, all);
+                shown = Some(all);
             }
             if start.elapsed() > Duration::from_secs(6 * 3600) {
                 crate::bail!("no answer from the server for {folder} after 6 hours; it stays pending");
@@ -473,36 +496,6 @@ impl Transport {
             crate::out::send(crate::out::Msg::Progress { label: format!("server {st}"), done, total });
             sleep_checked(Duration::from_secs(2))?;
         }
-    }
-}
-
-/// The Library (PLAN.md "Library module", client): browsing, export requests and the proxy
-/// pull, through the gate.
-impl Transport {
-    /// Every project on the server, open and closed.
-    pub fn library_projects(&self) -> Result<Vec<lib::LibProject>> {
-        Ok(lib::parse_projects(&self.call(LibraryVerb::Projects.as_str())?))
-    }
-
-    /// A project's mags with their state (online / cold / …) and whether each is on the
-    /// server, newest folder first.
-    pub fn library_mags(&self, project: &str) -> Result<Vec<lib::LibMag>> {
-        Ok(lib::parse_mags(&self.call(&format!("{} {project}", LibraryVerb::Mags))?))
-    }
-
-    /// A mag's clips with the state of their 320p proxy on the server.
-    pub fn library_clips(&self, mag: &str) -> Result<Vec<lib::LibClip>> {
-        Ok(lib::parse_clips(&self.call(&format!("{} {mag}", LibraryVerb::Clips))?))
-    }
-
-    /// An export as the server has it; `None` when it has none by that id.
-    pub fn library_export(&self, export: &str) -> Result<Option<crate::library::ExportView>> {
-        Ok(lib::parse_export(&self.call(&format!("{} {export}", LibraryVerb::Export))?))
-    }
-
-    /// Every export's name and project.
-    pub fn library_exports(&self) -> Result<Vec<crate::library::ExportName>> {
-        Ok(lib::parse_exports(&self.call(LibraryVerb::Exports.as_str())?))
     }
 }
 
@@ -531,9 +524,9 @@ impl Transport {
 ///
 /// # Errors
 /// A key path with both kinds of quote, which rsync cannot be given.
-fn rsync_shell(key: &Option<PathBuf>, control: &Option<PathBuf>) -> Result<String> {
+fn rsync_shell(keys: &SshKeys, control: &Option<PathBuf>) -> Result<String> {
     let mut e = String::from("ssh");
-    for a in ssh_args(key, control) {
+    for a in ssh_args(keys, control) {
         e.push(' ');
         e.push_str(&shell_word(&a)?);
     }
@@ -552,18 +545,51 @@ fn shell_word(a: &str) -> Result<String> {
     })
 }
 
+/// What to do when the server's sshd turns this computer away.
+const NO_ACCESS: &str = "the server does not let this computer in any more: ask its administrator for a code, \
+                         then type it in This computer (s, then c)";
+/// What to do when another computer answers in the server's place.
+const ANOTHER: &str = "the computer that answers is not the one that let this one in. When the server was moved or \
+                       set up again, ask its administrator for a code, then type it in This computer (s, then c); when not, tell them";
+
+/// ssh ends with 255 whatever went wrong, and says only in its text that a computer was
+/// reached and took none of the keys, or that it is not the one whose key we know.
+fn turned_away(said: &str) -> Option<&'static str> {
+    said.lines().map(str::trim_end).find_map(|l| match l.split_once(": Permission denied (") {
+        Some((_, methods)) => methods.ends_with(").").then_some(NO_ACCESS),
+        None => (l == "Host key verification failed.").then_some(ANOTHER),
+    })
+}
+
 /// A gate call that failed. The gate's own refusal (an unknown verb, a command this key may
 /// not use) is [`ErrorKind::Refused`]: the gate says so with its exit status
 /// ([`crate::gate::REFUSED_EXIT`], passed on by ssh). A gate older than that status exits 1
 /// for a refusal too, which reads as a failure. 255 is ssh's own: the gate was not reached.
 fn gate_error(verb: &str, status: Option<i32>, stderr: &str) -> Error {
     if status == Some(255) {
+        if let Some(why) = turned_away(stderr) {
+            return Error::with(ErrorKind::NoAccess, why);
+        }
         return Error::new(format!("no connection: {}", esc(stderr.trim())));
     }
     let refused = status == Some(i32::from(crate::gate::REFUSED_EXIT));
     let kind = if refused { ErrorKind::Refused } else { ErrorKind::Other };
     Error::with(kind, format!("server gate refused `{verb}`: {}", esc(stderr.trim())))
 }
+
+/// Whether the gate's answer says that `folder` is committed; `Err` when it never will be.
+fn is_committed(folder: &str, st: &str) -> Result<bool> {
+    use crate::gate::CommitAnswer;
+    match st.parse::<CommitAnswer>() {
+        Ok(CommitAnswer::Committed) => Ok(true),
+        Ok(CommitAnswer::Queued | CommitAnswer::Verifying) => Ok(false),
+        _ if st.starts_with("error") => crate::bail!("the server refused {folder}: {}", esc(st)),
+        _ => crate::bail!("the server has no commit request for {folder} ({})", esc(st)),
+    }
+}
+
+/// The progress label while the server reads what it got.
+const SERVER_READS: &str = "server verifying";
 
 fn sleep_checked(d: Duration) -> Result<()> {
     let end = Instant::now() + d;
@@ -587,6 +613,7 @@ pub fn parse_serve(line: &str) -> ServerStatus {
     match ServeState::parse(line) {
         Some(ServeState::Alive) => ServerStatus::Ready,
         Some(ServeState::Down(why)) => ServerStatus::CommitterDown(why),
+        Some(stopped @ ServeState::Stopped(_)) => ServerStatus::CommitterDown(stopped.to_string()),
         Some(ServeState::Unknown(why)) => ServerStatus::CommitterDown(format!("its state is unknown: {why}")),
         None => ServerStatus::CommitterDown("the server does not report its committer".into()),
     }
@@ -604,28 +631,35 @@ mod tests {
 
     #[test]
     fn the_rsync_shell_quotes_the_key_path() {
+        let own = |key: &str| SshKeys { own: Some(PathBuf::from(key)), known: None };
+        let known = SshKeys { own: None, known: Some(PathBuf::from("/home/dit/my keys/known")) };
+        let e = rsync_shell(&known, &None).unwrap();
+        assert!(e.ends_with("-o 'UserKnownHostsFile=\"/home/dit/my keys/known\"' -o IdentitiesOnly=yes"), "{e}");
         let opts = SSH_OPTS.join(" ");
-        assert_eq!(rsync_shell(&None, &None).unwrap(), format!("ssh {opts}"));
-        let e = rsync_shell(&Some(PathBuf::from("/home/dit/my keys/id_ed25519")), &None).unwrap();
+        assert_eq!(rsync_shell(&SshKeys::default(), &None).unwrap(), format!("ssh {opts}"));
+        let e = rsync_shell(&own("/home/dit/my keys/id_ed25519"), &None).unwrap();
         assert_eq!(e, format!("ssh {opts} -i '/home/dit/my keys/id_ed25519'"));
-        let e = rsync_shell(&Some(PathBuf::from("/home/dit/o'neil/key")), &None).unwrap();
+        let e = rsync_shell(&own("/home/dit/o'neil/key"), &None).unwrap();
         assert!(e.ends_with(" -i \"/home/dit/o'neil/key\""), "{e}");
-        assert!(rsync_shell(&Some(PathBuf::from("/k'\"x")), &None).is_err());
+        assert!(rsync_shell(&own("/k'\"x"), &None).is_err());
     }
 
     #[test]
     fn every_ssh_shares_one_connection_through_the_socket_in_the_client_folder() {
         let control = Some(PathBuf::from("/home/dit/my config/ssh-%C"));
-        let args = ssh_args(&None, &control);
+        let args = ssh_args(&SshKeys::default(), &control);
         let shared =
             ["-o", "ControlMaster=auto", "-o", "ControlPath=/home/dit/my config/ssh-%C", "-o", "ControlPersist=60"];
         assert!(args.windows(shared.len()).any(|w| w == shared), "{args:?}");
-        let e = rsync_shell(&None, &control).unwrap();
+        let e = rsync_shell(&SshKeys::default(), &control).unwrap();
         assert!(
             e.contains(" -o ControlMaster=auto -o 'ControlPath=/home/dit/my config/ssh-%C' -o ControlPersist=60"),
             "{e}"
         );
-        assert!(!ssh_args(&None, &None).iter().any(|a| a.starts_with("Control")), "no socket: no sharing");
+        assert!(
+            !ssh_args(&SshKeys::default(), &None).iter().any(|a| a.starts_with("Control")),
+            "no socket: no sharing"
+        );
     }
 
     #[test]
@@ -636,6 +670,10 @@ mod tests {
         assert_eq!(e.msg(), format!("server gate refused `cameras`: error: {}", crate::gate::REFUSED));
         let e = gate_error("ping", Some(255), "ssh: connect to host archive port 22: Connection refused\n");
         assert_eq!(e.kind(), ErrorKind::Other, "ssh failing is not the gate refusing");
+        let e = gate_error("ping", Some(255), "mg_a@archive: Permission denied (publickey).\r\n");
+        assert_eq!(e.kind(), ErrorKind::NoAccess, "{}", e.msg());
+        let e = gate_error("ping", Some(255), "@@@\r\nHost key verification failed.\r\n");
+        assert!(e.kind() == ErrorKind::NoAccess && e.msg().starts_with("the computer that answers"), "{}", e.msg());
         assert_eq!(gate_error("commit x", Some(1), "error: x has not been uploaded").kind(), ErrorKind::Other);
         assert_eq!(gate_error("cameras", None, "").kind(), ErrorKind::Other, "killed by a signal");
     }

@@ -76,9 +76,11 @@ impl App {
     }
 
     /// No answer in time: the saves stay queued in serve's spool.
-    pub fn log_timed_out(&mut self, secs: u64) {
+    pub fn log_timed_out(&mut self) {
         self.log.leaving = false;
-        self.log.save = SaveState::Failed(format!("no answer from serve within {secs} s; the saves stay queued"));
+        self.log.save = SaveState::Failed(
+            "the server has not answered yet; what you saved is kept and goes in when it does".into(),
+        );
     }
 }
 
@@ -143,7 +145,7 @@ mod unit {
         let no = Outcome::refused("no clip x".into(), String::new());
         assert_eq!(answer(&mut a, &save[0].id, no), Some(Action::LogLoad));
         assert!(both(&a)[0].contains("not saved: no clip x"));
-        a.log_timed_out(30);
-        assert!(both(&a)[0].contains("no answer from serve within 30 s"));
+        a.log_timed_out();
+        assert!(both(&a)[0].contains("the server has not answered yet"));
     }
 }

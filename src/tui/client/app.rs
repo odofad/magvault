@@ -7,7 +7,7 @@
 //! Keys follow PLAN.md "Shared key convention": Esc back to the dashboard (or closes a
 //! popup), q quits only on the dashboard, Left / Right (or Tab / Shift+Tab) panes, Up /
 //! Down the item, Enter selects, F1 help for the current screen. Dashboard letters: i
-//! Ingest, j Job card, g Logging, s Settings. Settings (its own file): Enter edit, Ctrl+S save, r read again. Ingest letters: n new
+//! Ingest, j Job card, g Logging, s Settings. This computer: ←→ pick, c another server, r read again. Ingest letters: n new
 //! project (with its requirements), r read again, p pull, o Prepare, c Clean, l log. Both
 //! screens: y send waiting mags now (it happens by itself: `autosync`), d show / hide technical details (paths, UUIDs, devices).
 //! While a step a person started runs only x / Ctrl-C (abort) and d work.
@@ -37,8 +37,8 @@ pub enum SudoOp {
 impl SudoOp {
     pub(in crate::tui::client) fn what(&self) -> String {
         match self {
-            SudoOp::PrepareMaster { label, .. } => format!("Prepare master of {label}"),
-            SudoOp::PrepareSlave { label, .. } => format!("Prepare slave of {label}"),
+            SudoOp::PrepareMaster { label, .. } => format!("Prepare the first drive of {label}"),
+            SudoOp::PrepareSlave { label, .. } => format!("Prepare the second drive of {label}"),
             SudoOp::Clean { label } => format!("Clean {label}"),
         }
     }
@@ -77,6 +77,19 @@ pub enum Screen {
     Settings,
     /// PLAN.md "Logging module" (`logging`).
     Logging,
+}
+
+impl Screen {
+    /// Its page in the manual.
+    pub fn page(self) -> &'static str {
+        match self {
+            Screen::Dashboard => "manual",
+            Screen::Ingest => "cards",
+            Screen::JobCard => "field-shoot",
+            Screen::Settings => "set-up-a-client",
+            Screen::Logging => "logging",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -149,6 +162,11 @@ pub enum Popup {
         items: Vec<String>,
         sel: usize,
     },
+    /// The Location picker: what is typed, and the chosen line.
+    Places {
+        typed: String,
+        sel: usize,
+    },
     Input {
         kind: InputKind,
         text: String,
@@ -164,8 +182,10 @@ pub enum Popup {
     /// F1: keys and rules of the screen it was opened on.
     Help(Screen),
     /// l: the whole ingest log.
-    /// The About page (from the help: `a`).
+    /// The About page (from the help: F2).
     About,
+    /// The manual (from the help: F3).
+    Manual(crate::tui::manual::Manual),
     Log,
     /// `n` / `e`: the temp project screen (name, FPS, resolution, GOP, notes).
     ProjectForm(ProjectForm),
@@ -181,6 +201,8 @@ pub enum Popup {
         row: usize,
         error: Option<String>,
     },
+    /// `q` where nothing is behind Magvault: off, again, or stay.
+    Leave,
     /// Logging: the first change serve refused, to send again or drop.
     Refused,
     /// Logging: open a complete mag again?
@@ -302,9 +324,13 @@ pub enum Action {
     Logging(super::logging::LogAct),
     /// Logging's player.
     Play(crate::tui::logging::player::Press),
-    /// Settings: read the client's `path.conf` again.
+    /// The video over the whole window, or beside the screens again.
+    Video,
+    /// Switch this computer off, or start it again (systemctl's word).
+    Power(&'static str),
+    /// This computer: read the client's files again.
     SetLoad,
-    /// Settings: save these (key, value) changes into the client's `path.conf`.
+    /// This computer: save these (key, value) changes into the client's files.
     SetSave(Vec<(String, String)>),
 }
 
@@ -315,6 +341,8 @@ pub struct App {
     pub popup: Option<Popup>,
     pub refreshing: bool,
     pub dash_sel: usize,
+    /// The server's own screens are to be opened on this terminal.
+    pub over: bool,
     /// Job card: the selected project (index into `projects()`).
     pub jc_sel: usize,
     /// A Job card change is on its way to serve.
@@ -341,21 +369,30 @@ pub struct App {
     pub synced_at: Option<i64>,
     /// d: show paths, UUIDs and device names.
     pub show_tech: bool,
-    /// Prepare / Clean need the sudo password (not when running as root).
+    /// Prepare / Clean need your password (not when running as root).
     pub needs_sudo: bool,
     /// Fixed wall clock for tests (None: the system clock).
     pub clock: Option<i64>,
-    /// The Settings screen.
-    pub settings: crate::tui::settings::Settings,
+    /// This computer.
+    pub settings: super::settings::Settings,
     /// The Logging screen, and what its thread last said.
     pub logbook: crate::tui::logging::Logbook,
     pub log_news: Option<String>,
     pub refused: super::refused::Refusals,
+    /// The one window these screens are in, if they are.
+    pub window: Option<crate::window::Kind>,
 }
 
-pub const MENU: [(char, &str); 4] = [('i', "Ingest"), ('j', "Job card"), ('g', "Logging"), ('s', "Settings")];
+pub const MENU: [(char, &str); 5] =
+    [('i', "Ingest"), ('j', "Job card"), ('g', "Logging"), ('s', "This computer"), ('a', "Archive server")];
 
 impl App {
+    /// The dashboard's modules. The server's own screens are an administrator's.
+    pub fn menu(&self) -> &'static [(char, &'static str)] {
+        let admin = self.snap.role == Some(crate::gate::Role::Admin);
+        &MENU[..if admin { 5 } else { 4 }]
+    }
+
     pub fn new(snap: Snapshot, scan_roots: Vec<PathBuf>) -> App {
         App {
             snap,
@@ -364,6 +401,7 @@ impl App {
             popup: None,
             refreshing: false,
             dash_sel: 0,
+            over: false,
             jc_sel: 0,
             jc_sending: false,
             pane: Pane::Detected,
@@ -389,6 +427,7 @@ impl App {
             logbook: Default::default(),
             log_news: None,
             refused: Default::default(),
+            window: None,
         }
     }
 
@@ -463,7 +502,7 @@ impl App {
         }
         self.card_sel = self.card_sel.min(self.snap.cards.len());
         self.target_sel = self.target_sel.min(self.targets().len().saturating_sub(1));
-        self.dash_sel = self.dash_sel.min(MENU.len() - 1);
+        self.dash_sel = self.dash_sel.min(self.menu().len() - 1);
         if let Some(Popup::Prepare(p)) = &mut self.popup {
             p.sel = p.sel.min(prepare_rows(&self.snap, &p.step).len().saturating_sub(1));
         }
@@ -651,6 +690,7 @@ impl App {
                 force: false,
                 allow_empty: false,
                 location: d.location.clone(),
+                new_place: d.new_place,
                 operator: d.operator.clone(),
                 requirements,
             },

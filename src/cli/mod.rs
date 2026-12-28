@@ -5,6 +5,7 @@
 //! group (`projects`, `encoder`, `staging`, `usb`, `bins`, `logs`, `settings`, `zmags`,
 //! `keys`, `logging` (`logimports`; `outbox` and `logproxies` on a client), `library` for `mags` and `exports`, `profiles`, `init`, `cards`).
 
+mod access;
 mod args;
 mod bins;
 mod cards;
@@ -16,6 +17,8 @@ mod database;
 mod encoder;
 pub mod help;
 mod init;
+mod install;
+mod join;
 mod keys;
 mod library;
 mod lists;
@@ -29,11 +32,15 @@ mod projects;
 mod readers;
 mod server;
 mod settings;
+mod shell;
 mod snapshots;
 mod staging;
+mod start;
 mod status;
 mod ui;
+mod upgrade;
 mod usb;
+mod window;
 mod zmags;
 mod zmags_root;
 
@@ -51,20 +58,7 @@ fn dispatch() -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     let Some(cmd) = cli.command.clone() else {
-        // No command: the TUI on a terminal with a client config; otherwise the help.
-        let tty =
-            std::io::IsTerminal::is_terminal(&std::io::stdin()) && std::io::IsTerminal::is_terminal(&std::io::stdout());
-        let client = config::resolve_dir(cli.config.as_deref())
-            .ok()
-            .and_then(|d| config::read_mode(&d).ok().map(|m| (d, m)))
-            .filter(|(_, m)| *m == config::Mode::Client);
-        if let (false, true, Some((dir, _)), Some(ui)) =
-            (cli.flag(&["--help", "-h"]), tty, client, commands::find("ui"))
-        {
-            return self::client::client_command(ui, cli, &dir);
-        }
-        print!("{}", help::TOP);
-        return Ok(if cli.flag(&["--help", "-h"]) { ExitCode::SUCCESS } else { ExitCode::from(2) });
+        return start::no_command(cli);
     };
     // `magvault help [<command>]` and `magvault <command> --help`.
     let help_for = if cmd == "help" {
@@ -88,6 +82,9 @@ fn dispatch() -> Result<ExitCode> {
     match c.run {
         commands::Run::Free(run) => run(&mut cli),
         commands::Run::Config { .. } => {
+            if crate::bridge::needed() {
+                return start::through_the_bridge(None);
+            }
             let dir = config::resolve_dir(cli.config.as_deref())?;
             match config::read_mode(&dir)? {
                 config::Mode::Server => self::server::server_command(c, cli, &dir),
@@ -111,6 +108,20 @@ fn print_about(cli: &mut args::Cli) -> Result<ExitCode> {
     cli.reject_unknown(&[])?;
     for l in about::full() {
         println!("{l}");
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// `magvault manual [<page>]`: needs no config.
+fn print_manual(cli: &mut args::Cli) -> Result<ExitCode> {
+    cli.reject_unknown(&[])?;
+    match cli.positional.as_slice() {
+        [] => crate::manual::PAGES.iter().for_each(|p| println!("{:<16}  {}", p.name, p.title())),
+        [name] => match crate::manual::find(name) {
+            Some(page) => print!("{}", page.text),
+            None => bail!("the manual has no page {name:?}; `magvault manual` lists them"),
+        },
+        _ => bail!("use `magvault manual [<page>]`"),
     }
     Ok(ExitCode::SUCCESS)
 }

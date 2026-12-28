@@ -6,6 +6,7 @@ use super::app::*;
 use super::data::ServerState;
 use crate::client::temps::Lock;
 use crate::fieldset::SetStatus;
+use crate::gate::Role;
 use crate::tui::nav;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
@@ -37,10 +38,16 @@ impl App {
             }
             return None;
         }
+        if k.code == KeyCode::F(11) && self.window.is_some() {
+            return Some(Action::Video);
+        }
         if k.code == KeyCode::F(1)
             && !matches!(
                 self.popup,
-                Some(Popup::Password { .. }) | Some(Popup::Input { .. }) | Some(Popup::ProjectForm(_))
+                Some(Popup::Password { .. })
+                    | Some(Popup::Input { .. })
+                    | Some(Popup::Places { .. })
+                    | Some(Popup::ProjectForm(_))
             )
         {
             self.popup = Some(Popup::Help(self.screen));
@@ -55,19 +62,18 @@ impl App {
         if self.popup.is_some() {
             return self.popup_key(k);
         }
-        // Settings takes it itself: a value may be being typed.
-        let rests = self.screen != Screen::Settings && (self.screen != Screen::Logging || self.logbook.at_rest());
+        let rests = self.screen != Screen::Logging || self.logbook.at_rest();
         if k.code == KeyCode::Char('?') && rests {
             self.popup = Some(Popup::Help(self.screen));
             return None;
         }
-        if matches!(self.screen, Screen::Dashboard | Screen::Ingest) {
+        if matches!(self.screen, Screen::Dashboard | Screen::Ingest | Screen::Settings) {
             match k.code {
                 KeyCode::Char('d') => {
                     self.show_tech = !self.show_tech;
                     return None;
                 }
-                KeyCode::Char('y') => return self.sync_key(),
+                KeyCode::Char('y') if self.screen != Screen::Settings => return self.sync_key(),
                 _ => {}
             }
         }
@@ -105,14 +111,14 @@ impl App {
                         "{} is a local temp project (not on the server yet): change it in Ingest (Project, e).",
                         p.label()
                     ))
-                } else if self.snap.producer != Some(true) {
+                } else if !self.snap.manages_projects() {
                     Some("Only a producer key can change the Job card. This key is read-only for it.".to_string())
                 } else if !online {
                     Some("The server is not reachable; the Job card can only be changed online.".to_string())
                 } else {
                     None
                 };
-                let not_producer = !self.jc_sending && !p.local() && self.snap.producer != Some(true);
+                let not_producer = !self.jc_sending && !p.local() && !self.snap.manages_projects();
                 match why {
                     Some(w) => {
                         self.popup = Some(Popup::Message(vec![w]));
@@ -161,22 +167,30 @@ impl App {
             }
             'g' => self.open_logging(),
             's' => self.open_settings(),
+            'a' if self.snap.role == Some(Role::Admin) => {
+                if self.job.is_some() {
+                    self.popup =
+                        Some(Popup::Message(vec!["A step is still running; open it when that is done.".into()]));
+                }
+                self.over = self.job.is_none();
+                None
+            }
             _ => None,
         }
     }
 
     pub(super) fn dashboard_key(&mut self, k: KeyEvent) -> Option<Action> {
         match k.code {
-            KeyCode::Char('q') => Some(Action::Quit),
+            KeyCode::Char('q') => self.leave(),
             KeyCode::Char('r') => {
                 self.refreshing = true;
                 Some(Action::Refresh)
             }
             c if nav::moves(c) => {
-                self.dash_sel = nav::step(c, self.dash_sel, MENU.len());
+                self.dash_sel = nav::step(c, self.dash_sel, self.menu().len());
                 None
             }
-            KeyCode::Enter => self.open_module(MENU[self.dash_sel].0),
+            KeyCode::Enter => self.open_module(self.menu()[self.dash_sel].0),
             KeyCode::Char('l') => {
                 self.popup = Some(Popup::Log);
                 None
@@ -320,21 +334,6 @@ impl App {
         None
     }
 
-    /// The locations in use, or `None` with a message saying why there are none here.
-    fn location_items(&mut self) -> Option<Vec<String>> {
-        let lists = &self.snap.lists;
-        let names: Vec<String> = lists.locations.iter().filter(|l| l.in_use()).map(|l| l.name.clone()).collect();
-        if !names.is_empty() {
-            return Some(names);
-        }
-        let why = if lists.why_short.is_empty() { String::new() } else { format!(" ({})", lists.why_short) };
-        self.popup = Some(Popup::Message(vec![
-            format!("No locations on this client's list{why}."),
-            "A producer or the admin adds them on the server; then connect and sync.".into(),
-        ]));
-        None
-    }
-
     /// Enter on a detail: a picker of the camera profile's values, or the text to type.
     fn enter_detail(&mut self) -> Option<Action> {
         let field = self.field();
@@ -362,7 +361,10 @@ impl App {
                 self.popup = Some(Popup::Input { kind: InputKind::Model, text });
                 return None;
             }
-            Field::Location => self.location_items()?,
+            Field::Location => {
+                self.open_places();
+                return None;
+            }
             Field::Operator => {
                 let people = self.snap.lists.people.iter().map(|p| p.name.clone());
                 people.chain([crate::ingest::NOT_ON_LIST.to_string()]).collect()
@@ -430,7 +432,7 @@ mod tests {
             "MAGVAULT   Dashboard",
             "Modules",
             "i  Ingest",
-            "s  Settings",
+            "s  This computer",
             "● server ready",
             "Ready for the field",
             "Lately",
@@ -451,7 +453,7 @@ mod tests {
             "Project",
             "Details",
             "Targets",
-            "p PULL",
+            "p pull",
             "Sony A7S III",
             "A7SIII_128",
             "Next: pick a card",

@@ -79,14 +79,9 @@ fn gate(s: &Server, client: &str, command: &str) -> std::process::Output {
         .unwrap()
 }
 
-fn answer(o: &std::process::Output) -> String {
-    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    String::from_utf8_lossy(&o.stdout).into_owned()
-}
-
 #[test]
-fn a_client_key_browses_the_library_and_its_export_requests_are_refused() {
-    use magvault::library::gate as lib;
+fn a_client_sees_the_library_in_its_catalogue_and_its_export_requests_are_refused() {
+    use magvault::library::source::{Copy, Database, Source};
     let s = server("lib-client");
     project(&s, &uuid(1), "Bamba", Kind::Real, Some(25));
     let dir = mag(&s, &uuid(20), &uuid(1), &[("A/C1.MP4", b"one"), ("A/C2.MP4", b"two")]);
@@ -97,15 +92,31 @@ fn a_client_key_browses_the_library_and_its_export_requests_are_refused() {
     std::fs::create_dir_all(&px).unwrap();
     std::fs::write(px.join("C1.MP4.mp4"), b"proxy").unwrap();
 
-    // Browsing, read-only: projects, mags with their state, clips with their proxy.
-    let ps = lib::parse_projects(&answer(&gate(&s, "dit-a", "library-projects")));
+    let ready = magvault::mag::store::ProxyStatus::Ready;
+    for c in magvault::mag::store::clips_of(&s.db, &uuid(20)).unwrap().iter().take(1) {
+        magvault::mag::store::set_proxy_status(&s.db, &c.id, ready, "2026-12-01T10:00:00Z").unwrap();
+    }
+
+    // Browsing is in the client's copy of the catalogue, and says what the server's screens say.
+    magvault::catalogue::once(&s.cfg, &s.log);
+    let published = magvault::catalogue::places(&s.cfg).unwrap().clients;
+    let theirs = Copy::open(&published.join(magvault::catalogue::build::FILE)).unwrap();
+    let ours = Database::open(&s.cfg).unwrap();
+    let ps = theirs.projects().unwrap();
     assert_eq!(ps.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Unassigned", "Bamba"]);
-    let ms = lib::parse_mags(&answer(&gate(&s, "dit-a", &format!("library-mags {}", uuid(1)))));
+    assert_eq!(ps, ours.projects().unwrap());
+    let ms = theirs.mags(&uuid(1)).unwrap();
     let states: Vec<_> = ms.iter().map(|m| (m.mag.id.clone(), m.mag.status.as_str(), m.on_server)).collect();
     // The cold mag's folder is still on the server: warm & cold.
     assert!(states.contains(&(uuid(21), "cold", true)) && states.contains(&(uuid(20), "online", true)), "{states:?}");
-    let cs = lib::parse_clips(&answer(&gate(&s, "dit-a", &format!("library-clips {}", uuid(20)))));
+    assert_eq!(ms, ours.mags(&uuid(1)).unwrap());
+    let cs = theirs.clips(&uuid(20)).unwrap();
     assert_eq!(cs.iter().map(|c| c.proxy_rel()).collect::<Vec<_>>(), [Some("A/C1.MP4.mp4".into()), None]);
+    assert_eq!(cs, ours.clips(&uuid(20)).unwrap());
+    assert!(theirs.exports().is_err() && theirs.export(&uuid(90)).is_err(), "the server admin's");
+    // The gate has no answer of its own about them: it opens no database.
+    let old = gate(&s, "dit-a", "library-projects");
+    assert_eq!((old.status.code(), old.stdout.len()), (Some(i32::from(magvault::gate::REFUSED_EXIT)), 0));
 
     // Exports are the server admin's (D35): a client key's request is refused at the gate,
     // nothing is queued, and the server log says so.

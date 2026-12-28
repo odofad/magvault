@@ -13,11 +13,14 @@ The rules behind it:
 - A dashboard opens a module by its letter; those are in the first table of `tui-cli-parity.md`.
 - Logging keeps its own letters (PLAN.md D60): there the hand stays on the keyboard for a whole mag.
 
+**Known to break the rule** (issue 74): `p`, `m`, `b`, `l`, `f`, and `x` where it ejects a zmag or
+stops a running step. They stay as they are for the alpha. Give none of them another word.
+
 | Letter | Words |
 |---|---|
 | `a` | add · approve · all/none · apps |
 | `b` | bin · scrub |
-| `c` | copy · clean · close · reopen · correct · duplicate · dup |
+| `c` | copy · computer · clean · close · reopen · correct · duplicate · dup |
 | `d` | details |
 | `e` | edit · change · evict · export |
 | `f` | follow · proj · snapshots |
@@ -26,13 +29,13 @@ The rules behind it:
 | `i` | import |
 | `l` | layout · level · lists · log |
 | `m` | mag · merge · module · move · program · read SMART |
-| `n` | new |
-| `p` | health · paste · pause · resume · PULL |
-| `r` | look again · read again · refresh · reload |
+| `n` | new · let in |
+| `p` | health · password · paste · pause · resume · pull |
+| `r` | look again · read again · refresh · reload · restart |
 | `s` | snaps |
 | `t` | self-test |
 | `u` | back online · bring back · pulls · write to USB |
 | `v` | check · full check |
 | `w` | write to file |
-| `x` | abort · cancel · clear · del · destroy · eject · remove · retire · revoke |
+| `x` | abort · cancel · clear · del · destroy · eject · remove · retire · revoke · take away |
 | `z` | zmag |

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Whose screen this computer's is: the first person of this computer who may administer it,
+# the one Ubuntu's own installer made. An answer that is there stays.
+set -e
+
+account=/etc/systemd/system/magvault-field.service.d/account.conf
+if [ "$1" = configure ] && [ ! -e "$account" ]; then
+    may=$(getent group sudo | cut -d: -f4 | tr ',' '\n')
+    who=$(getent passwd | sort -t: -k3,3n | while IFS=: read -r name _ uid _ _ _ _; do
+        [ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ] || continue
+        if printf '%s\n' "$may" | grep -qxF "$name"; then echo "$name"; break; fi
+    done)
+    if [ -n "$who" ]; then
+        mkdir -p "${account%/*}"
+        printf '[Service]\nUser=%s\n' "$who" > "$account"
+    else
+        echo "magvault-field: nobody on this computer may administer it, so Magvault does not start by itself" >&2
+    fi
+fi
+
+#DEBHELPER#

@@ -41,6 +41,8 @@ pub struct DetailsState {
     pub model: Option<String>,
     /// A name on the locations list (passed as --location).
     pub location: Option<String>,
+    /// It is on no list: a new place (passed as --new-place).
+    pub new_place: bool,
     /// A person's id on the people list (passed as --operator); `None`: not on the list.
     pub operator: Option<String>,
 }

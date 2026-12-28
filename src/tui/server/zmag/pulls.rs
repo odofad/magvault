@@ -27,10 +27,10 @@ pub struct Pulls {
 pub const HELP: &[&str] = &[
     "",
     "  Mags asked back from a zmag, the oldest first. An export asks for the cold",
-    "  mags on it, and a person in the Library (u). A program asks when the admin lets it: Settings, a, then c; the",
-    "  Key module for a program on another machine.",
+    "  mags on it, and a person in the Library (u). A program asks when the administrator lets it,",
+    "  on the Access screen.",
     "",
-    "  Dock one of the zmags named: serve copies the mag back, checks every file,",
+    "  Dock one of the zmags named: the server copies the mag back, checks every file,",
     "  and the mag is online again. A program's request ends after 7 days; an",
     "  export's waits.",
     "",

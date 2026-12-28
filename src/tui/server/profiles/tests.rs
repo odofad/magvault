@@ -1,11 +1,11 @@
-//! The Profile Editor on a test server: open, edit, blocked and real saves, new, duplicate,
+//! The Profile editor on a test server: open, edit, blocked and real saves, new, duplicate,
 //! delete, the discard question, the producer refused, and the screen at both sizes.
 
 use super::*;
 use crate::tui::server::tests::{admin, app, ch, key, press, screen};
 use ratatui::crossterm::event::KeyModifiers;
 
-/// The admin's Profile Editor on a test server (its cameras and encoders from `init`).
+/// The admin's Profile editor on a test server (its cameras and encoders from `init`).
 fn editor(name: &str, kind: ProfileKind) -> (crate::testkit::Server, App) {
     let s = crate::testkit::server(name);
     let mut a = admin();
@@ -135,5 +135,5 @@ fn new_duplicate_save_and_delete_go_to_the_files_and_the_log() {
 fn the_producer_is_told_that_profiles_are_the_admins() {
     let mut p = app();
     assert!(p.open_module(crate::tui::server::Module::Profiles).is_none());
-    assert!(matches!(&p.popup, Some(super::super::Popup::Notice(t, _)) if t == "Profile Editor"));
+    assert!(matches!(&p.popup, Some(super::super::Popup::Notice(t, _)) if t == "Profile editor"));
 }

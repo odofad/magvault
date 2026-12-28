@@ -79,6 +79,7 @@ fn server(snap: &Snapshot) -> Check {
         ServerState::Ready(_) => good("The server answers", ""),
         ServerState::Connecting => unknown("The server is being asked", "one moment"),
         ServerState::Offline(..) => to_do("The server is not reached", "check the network on this computer"),
+        ServerState::NoAccess(_) => to_do("The server does not let this computer in", "ask for a code, then s, c"),
         ServerState::CommitterDown(..) => to_do("The server is not taking mags", "tell the admin"),
         ServerState::NotConfigured => to_do("No server is set up", "ask the admin to join this computer"),
     }
@@ -276,6 +277,8 @@ mod tests {
         assert_eq!(line(&app, "1 mag waits for the server").1, "leave Magvault open until it is sent");
         app.snap.server = ServerState::Offline("h".into(), "gone".into());
         assert_eq!(line(&app, "The server is not reached").0, ToDo);
+        app.snap.server = ServerState::NoAccess("h".into());
+        assert_eq!(line(&app, "The server does not let this").1, "ask for a code, then s, c");
         app.snap.sets.clear();
         assert!(line(&app, "No field drives").1.contains("prepare a pair"));
         let s = screen(&app, 120, 36, "not-ready");

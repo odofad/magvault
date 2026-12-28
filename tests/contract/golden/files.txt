@@ -631,7 +631,7 @@ format: magvault-lately/1
 <TIME> | on-server | 20250523_E2E-Field_A7SIII_mixed_<UUID> | 
 
 === <W>/client/locations.cache  (1 file(s))
-format: magvault-locations/1
+format: magvault-locations/2
 # name | state | added_at | added_by
 E2E-Field | in use | <TIME> | e2e
 
@@ -642,10 +642,11 @@ format: magvault/1
 debug: no
 # Seconds ingest and sync wait for a server whose committer (magvault serve) is down.
 committer_wait: 120
-# Proxies for Logging: as-you-play, whole-mag or mirror (of the projects named), and how many
-# GB of them are kept. logging_autoplay_seconds: play a clip once selected this long (0: off).
+# Proxies for Logging: as-you-play, whole-mag or mirror (of the projects named).
+# logging_autoplay_seconds: play a clip once selected this long (0: off).
 proxy_fetch: as-you-play
-proxy_cache_gb: 50
+# How many GB of them are kept at most; left out, Magvault goes by the room on the disk.
+# proxy_cache_gb: 50
 # mirror_projects: Project-A, Project-B
 logging_autoplay_seconds: 0
 # ffprobe when it is not on PATH (non-interactive sessions, services):
@@ -1089,6 +1090,16 @@ event_folder: <W>/srv/event_folder
 === <W>/server/reader-keys.txt  (1 file(s))
 format: magvault-reader-keys/1
 
+=== <W>/server/server.txt  (1 file(s))
+format: magvault-server/1
+host: <HOST>
+seen: <EPOCH>
+version: 0.1.0
+schema: 19
+mags: 4
+projects: 3
+clients: 0
+
 === <W>/srv/bins/Cuts/20250520_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info
 
@@ -1492,7 +1503,7 @@ project: <UUID>
 message: Field now requires 25 fps · HD · long-GOP
 
 === <W>/srv/event_folder/answers/locations.txt  (1 file(s))
-format: magvault-locations/1
+format: magvault-locations/2
 # name | state | added_at | added_by
 E2E-Field | in use | <TIME> | e2e
 

@@ -22,15 +22,18 @@ New commands are additions and change no existing behaviour.
 |---|---|---|---|
 | `i` / Enter | open Ingest | `magvault ingest` | same (see Ingest) |
 | `j` | open Job card | `magvault jobcard` | same |
+| `a` | client, for an administrator: the server's own screens, over SSH, until they are closed there (PLAN.md D72) | — | n/a (screen only) |
 | `y` | sync pending mags | `magvault sync` | same |
 | `r` | refresh (cards, sets, server state) | `magvault status`, `magvault cards`, `magvault usb status`, `magvault staging` | same (G1 closed) |
 | — | dashboard view: server reachable, committer up or down, this key's role, pending count | `magvault status` | same (G1 closed in wave 5) |
 | `d` | technical details on / off | — | n/a (display) |
 | `l` | open the Library | — | see Library screen (client) |
-| `s` | open Settings | — | see Settings screen (client) |
+| `s` | open This computer | — | see This computer (client) |
 | `g` | Logging | — | done (its own table below) |
-| F1, `q` | help, quit | `--help` | n/a |
+| F1, `q` | help, quit; on a computer that starts straight into Magvault `q` asks: shut down, `r` restart, or stay (D71) | `--help` | n/a |
+| F11, on every screen of the one window | the video large, and back (D71) | — | n/a (display) |
 | F2 in any help | the About page: version and commit, licence, third-party software (D44) | `magvault about`, `magvault --version` | same |
+| F3 in any help | the manual at this screen's page; Tab its contents (D77) | `magvault manual [<page>]` | same |
 
 ### Ingest screen
 
@@ -48,10 +51,10 @@ New commands are additions and change no existing behaviour.
 | `p` | pull (start the ingest) | `magvault ingest … --yes` | same |
 | `p` on a dumped card, confirm | ingest again as a new mag | `--force` | same |
 | `p` on a mixed card, confirm | accept a card that names several cameras | `--mixed-ok` | same |
-| `o` | Prepare a field set (master, then slave; sudo) | `magvault usb prepare`, `usb prepare-master`, `usb prepare-slave` | same |
+| `o` | Prepare a field set (first drive, then second; sudo) | `magvault usb prepare`, `usb prepare-master`, `usb prepare-slave` | same |
 | `c` | Clean a synced field set (sudo) | `magvault usb clean [--set] [--yes]` | same |
 | `x` / Ctrl+C while a step runs | cancel the step | Ctrl+C | same |
-| password popup | sudo password for Prepare / Clean | sudo's own prompt | same |
+| password popup | your password for Prepare / Clean | sudo's own prompt | same |
 | `l` | the screen's log of this session | the CLI prints the same lines to the terminal; the daily log file | same |
 | `r` | read again | re-run the command | n/a |
 | Tab / arrows / Space | move, select | — | n/a |
@@ -67,18 +70,19 @@ New commands are additions and change no existing behaviour.
 
 ### Library screen (client)
 
-Removed with D35 (Phase 8a, 22 December 2026): the client has no Library screen, no proxy pull and no export requests. `magvault mags [--project <p>]` and `mags show <mag>` still read a project's mags and a mag's clips through the gate's read-only `library-*` verbs; `magvault exports` is the server's only.
+Removed with D35 (Phase 8a, 22 December 2026): the client has no Library screen, no proxy pull and no export requests. `magvault mags [--project <p>]` and `mags show <mag>` still read a project's mags and a mag's clips from the client's copy of the catalogue, brought up to date first when the server answers; `magvault exports` is the server's only.
 
-### Settings screen (client)
+### This computer (client)
 
-What the client may change in its own `path.conf` and `magvault.conf` (PLAN.md "Settings module", client).
-`magvault settings` was added in Phase 5 (G10).
+Facts about this computer, and one pick (PLAN.md D73). The CLI changes more: what is in the client's own `path.conf` and `magvault.conf`.
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | the proxy cache, server host and user; how proxies are fetched, how much the cache holds, the mirrored projects, playing by itself; each checked | `magvault settings` | done |
-| Enter, Ctrl+S | edit a value; save into the client's own files (logged) | `magvault settings set <key> <value>…` | done |
-| `r`, Esc, F1, `d` | read again, dashboard (both ask if unsaved), help, details | — | n/a |
+| — | the server, where cards are copied to, the proxies kept here and how much they may take | `magvault settings` | done |
+| `←→` | a clip plays by itself: off, after 1 or 3 seconds; saved at once (logged) | `magvault settings set logging_autoplay_seconds <n>` | done |
+| `c` | connect to a server, or to another one, with a code | `magvault join <server>` | done |
+| — | the other values (how proxies are fetched, a limit, mirrored projects, the folders) | `magvault settings set <key> <value>…` | CLI only, on purpose |
+| `r`, `d`, Esc, F1 | look again, details, dashboard, help | — | n/a |
 
 ## Server TUI (`magvault ui`, server config)
 
@@ -93,19 +97,20 @@ What the client may change in its own `path.conf` and `magvault.conf` (PLAN.md "
 | `e` | open the Export bins browser | — | see Export bins screen |
 | `s` | open Settings (admin; another account is told it is the admin's) | — | see Settings screen |
 | `v` | open the Logs viewer | — | see Logs screen |
-| `k` | open the Key module (admin; another account is told it is the admin's) | — | see Key module screen |
+| `k` | open Access (admin; another account is told it is the admin's) | — | see Access screen |
 | `z` | open the Zmag manager (admin; another account is told it is the admin's) | — | see Zmag manager screen |
-| `p` | open the Profile Editor (admin; another account is told it is the admin's) | — | see Profile Editor screen |
+| `p` | open the Profile editor (admin; another account is told it is the admin's) | — | see Profile editor screen |
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
 | — | dashboard view: server running or not (the screens say "server running"; the gate and `magvault status` keep "serve alive"), counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
 | — | the Snapshots row (admin, on ZFS): what the daily snapshots hold, the newest's age, amber with what is wrong (D36) | `magvault snapshots` | same |
-| — | the copies of the database, and bringing back a lost one (admin) | `magvault database`, `magvault database restore` | CLI only: the screens need a database. The dashboard block comes with Phase 9 (D16); a lost copy is in the health file |
+| Enter, on the panel that stands in place of the dashboard when the database is lost | brings it back, starts the server, compares every mag with its card (D76; your password) | `magvault database restore`, then start serve and `magvault reconcile --all` | the screen takes the newest whole copy; `--from <file>` is CLI only. `magvault database` lists the copies |
 | `f` | Snapshots of mags and proxies (admin): each, and what each choice would free | `magvault snapshots` | same |
-| `f`, Enter | free the selected choice's space (asks, sudo password) | `magvault snapshots clear --older-than <days>` or `--all` `[--yes]` | the CLI takes any number of days |
-| `f`, `s` | set up the nightly timer (sudo password) | `magvault snapshots setup` | same |
+| `f`, Enter | free the selected choice's space (asks, your password) | `magvault snapshots clear --older-than <days>` or `--all` `[--yes]` | the CLI takes any number of days |
+| `f`, `s` | set up the nightly timer (your password) | `magvault snapshots setup` | same |
 | `h` | open the damaged mag (D66): the dashboard has a line for each | `magvault damaged` | see Damaged mag screen |
 | `r`, `d`, F1, `q` | refresh, details, help, quit | — | n/a |
 | F2 in any help | the About page: version and commit, licence, third-party software (D44) | `magvault about`, `magvault --version` | same |
+| F3 in any help | the manual at this screen's page; Tab its contents (D77) | `magvault manual [<page>]` | same |
 
 ### Damaged mag screen (D66)
 
@@ -127,7 +132,7 @@ What the client may change in its own `path.conf` and `magvault.conf` (PLAN.md "
 | `a` | approve a temp (optionally renamed) | `projects approve [--name]` | same |
 | `m` | merge a temp into a real project | `projects merge --into` | same |
 | `c` | close / reopen (confirm) | `projects close`, `projects reopen` | same |
-| `l` | the locations and people lists (also Ctrl+L in Settings): `a` add, `x` retire a location (confirm), `c` correct a person's name | `magvault locations [add\|retire]`, `magvault people [add\|correct]` | same |
+| `l` | the locations and people lists (also Ctrl+L in Settings): `a` add, `x` retire a location (confirm), Enter confirm and `m` merge a place from the field, `c` correct a person's name | `magvault locations [add\|retire\|confirm\|merge]`, `magvault people [add\|correct]` | same |
 
 ### Logging screen
 
@@ -152,7 +157,7 @@ request to serve, as in the Project manager; a client keeps it in its outbox unt
 | `f` | client: the changes serve refused, each with its reason, to send again (`Enter`) or drop (`x`) | `magvault logging outbox`, `outbox again <n>`, `outbox drop <n>` | the CLI also lists what still waits |
 | — | client: the catalogue is fetched when the screen opens, then every 2 minutes; what waits is sent by itself | `magvault logging fetch`, `logging send` | same |
 | `Space` `j` `k` `l` `←` `→` `[` `]` `.` | client: play the selected clip in the player's window, and the sound that is heard | — | n/a (screen only) |
-| — | client: proxies are fetched as Settings say; the pane shows how full the cache is | `magvault logging proxies` (the cache's mags), `logging proxies <mag>` (all of one mag's, now) | done |
+| — | client: proxies come as clips are played; the pane shows how full the cache is | `magvault logging proxies` (the cache's mags), `logging proxies <mag>` (all of one mag's, now) | done |
 | — | client: a proxy that does not play, also after it was fetched again, is reported (`proxy-fault`) | — | n/a (found by playing) |
 | `Ctrl+Z` | the last change in the mag goes back, on every clip it was made on | — | n/a (screen only) |
 
@@ -203,21 +208,35 @@ Read-only (PLAN.md "Logs module"). `magvault logs` was added in Phase 5 (G11); i
 | `f` | follow: the newest entry stays selected as lines arrive | `magvault logs --follow` | done |
 | Tab, Enter, `r`, `d`, F1, Esc | panes, next pane, read again, details, help, dashboard | — | n/a |
 
-### Key module screen (admin)
+### Access screen (admin)
 
-The client keys (PLAN.md "Key module"). `magvault keys` was added in Phase 5 (G12).
-`magvault authorized-keys <user>` is what sshd runs (AuthorizedKeysCommand), not a TUI
-equivalent; it prints the keys as sshd needs them.
+Who has access to this server, and the programs that read (PLAN.md D32, D72). `magvault authorized-keys <user>` is what sshd runs (AuthorizedKeysCommand), not a TUI equivalent; it prints the keys as sshd needs them.
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | the client keys by label and fingerprint | `magvault keys` | done |
-| `g` (`n` then `g`), `w`, `u` | generate a key pair, add the public key (`key-add` to serve), write the private key to a new file or a mounted USB drive; leaving without writing discards it and revokes the public key | `magvault keys generate <label> [--out <file>]`: printed once or written to a new file; no USB option (the screen's `u` goes in Phase 10, D27) | done |
-| `p` (`n` then `p`) | add a pasted public key with its label (`key-add`) | `magvault keys add <label> <public key>` | done |
-| `m` (`n` then `m`) | a reader key for a program on another machine (D36): label, the folders it may read, whether it may ask for cold mags, a speed limit; a pasted public key, or a pair made here (`reader-key-add`) | `magvault keys add\|generate <label> … --folders <a,b> [--kbps <n>] [--pulls yes]` | same |
-| `e` | change what the selected reader key may read, its limit, or its right to ask for cold mags (`reader-key-set`) | `magvault keys set <label> [--folders <a,b>] [--kbps <n>] [--pulls yes\|no]` | same |
-| `x` | revoke the selected key, after a confirm (`key-revoke`) | `magvault keys revoke <label> [--yes]` | done |
-| `r`, `d`, F1, Esc | read the keys again, details, help, back a step / dashboard | — | n/a |
+| — | the people, the shared computers, the keys of before and the programs, with what each may do | `magvault access`; `magvault keys` | done |
+| `n`, a person or a shared computer | let somebody in: their name and what they may do, then the code and the three words | `magvault access add <name> [--producer] [--admin] [--shared]` | done |
+| `c` | another computer for the selected person | `magvault access computer <account>` | done |
+| `e` | what a person may do | `magvault access may <account> [--producer] [--admin]` | done |
+| `p` | an administrator's own password, typed twice by them | `magvault access password <account>` (at the keyboard only) | done |
+| Tab, `x` on one of their computers | take only that computer away, as when it is lost (asks) | `magvault access remove <account> --computer <name> [--yes]` | done |
+| `x` | take their access away, after a confirm | `magvault access remove <account> [--yes]` | done |
+| `n`, a program on another machine | a program that copies over SSH (D36): label, the folders it may read, whether it may ask for cold mags, a speed limit; a pasted public key, or a pair made here (`reader-key-add`), written with `w` to a file or `u` to a USB drive | `magvault keys add\|generate <label> … --folders <a,b> [--kbps <n>] [--pulls yes] [--out <file>]` | same |
+| `e` on a program | what it may read, its limit, its right to ask (`reader-key-set`) | `magvault keys set <label> [--folders <a,b>] [--kbps <n>] [--pulls yes\|no]` | same |
+| `n`, a program on this server | give an account read access (D36): its name, the names of people yes / no, your password | `magvault readers add <account> [--people]` | same |
+| `e` on one, then `p` | give or take the names of people | `magvault readers add <account>` with or without `--people` | same |
+| `e` on one, then `c` | may it ask for cold mags, yes or no | `magvault readers pulls <account> yes\|no` | same |
+| `x` on one | take the read access away (asks) | `magvault readers remove <account> [--yes]` | same |
+| `s`, when the screen says something is wrong | set right the access on the folders, and the account that programs on other machines log in with | `magvault readers setup` | same |
+| `x` on a key | revoke it, after a confirm (`key-revoke`) | `magvault keys revoke <label> [--yes]` | done |
+| `r`, F1, Esc | read again, help, back a step / dashboard | — | n/a |
+
+### Welcome screen (client)
+
+| Key | Action | CLI | Status |
+|---|---|---|---|
+| Tab, Enter | the server and the code; opens by itself without a server, and with `c` in This computer | `magvault join <server>` | done |
+| Esc | work without a server for now; with one: back, nothing changes | — | n/a |
 
 ### Zmag manager screen (admin)
 
@@ -242,7 +261,7 @@ through sudo (the password asked every time) and are logged as the screen logs t
 | `n` | a new zmag from 2 to 12 raw drives, a role and a layout (D33) | `magvault zmags drives`, `zmags new <disk>… --role <r> [--layout <l>]` | done |
 | Tab, ←→, ↑↓, `f`, `r`, F1, Esc | panes, zmag, move, project filter, read again, help, back / dashboard | — | n/a |
 
-### Profile Editor screen (admin)
+### Profile editor screen (admin)
 
 Camera and encoder profiles (PLAN.md "Profile Editor module"; Phase 5). `magvault profiles`
 does every action through the same `profile_edit` checks and the same `profile-save` /
@@ -262,16 +281,9 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | each root with its check (exists, will be created, what is wrong) | `magvault settings` | done |
-| Enter, Ctrl+S | edit a root; save the changed roots (`settings-save` to serve, which checks again, creates what is missing and logs it) | `magvault settings set <key> <value>…` (the same request) | done |
-| `a` | Apps with read access (D36): the programs, and a folder whose access is not as it should be | `magvault readers` | same |
-| `a`, `a` | give an account read access (its name, the names of people yes / no, the sudo password) | `magvault readers add <account> [--people]` | same |
-| `a`, `m` | set up the account of the reader keys (`magvaultreader`; the names of people yes / no, the sudo password) | `magvault readers add magvaultreader [--people]` | same |
-| `a`, `p` | give or take the names of people | `magvault readers add <account>` with or without `--people` | same |
-| `a`, `c` | may a program ask for cold mags, yes or no (D36) | `magvault readers pulls <account> yes\|no` | same |
-| `a`, `x` | take the read access away (asks) | `magvault readers remove <account> [--yes]` | same |
-| `a`, `s` | set the access on the folders again | `magvault readers setup` | same |
-| `r`, Esc, F1, `d` | read again, dashboard (both ask if unsaved), help, details | — | n/a |
+| — | where every folder is, and whether it is there | `magvault settings` | done |
+| — | changing one is no key any more (PLAN.md D70) | `magvault settings set <key> <value>…` (`settings-save` to serve), for a server that was set up by hand | CLI only, on purpose |
+| `r`, Esc, F1 | look again, dashboard, help | — | n/a |
 
 ### Encoder screen (admin)
 
@@ -302,12 +314,12 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 | G8 | the Library screens (first pass, server and client) | `magvault mags` (list, show, pull on a client) and `magvault exports` (list, show, new, add, start), through serve or the gate |
 | G9 | the Export bins browser (server) | `magvault bins [list]`, `bins show <export>` |
 | G10 | the Settings screens (server admin, client) | `magvault settings [show]`, `settings set <key> <value>…`: the server sends `settings-save` to serve; a client saves its own file, logged |
-| G12 | the Key module (server admin) | `magvault keys`: list, add, generate (`--out`), revoke, through the same requests |
+| G12 | the keys (server admin; the Access screen since D72) | `magvault keys`: list, add, generate (`--out`), revoke, through the same requests |
 | G13 | the Zmag manager (server admin) | `magvault zmags`: list, mags, show, bin; copy, evict, unevict, purge, forget (requests to serve); import, eject, clear, drives, new, status, scrub, replace, smart, selftest, snapshots, hold, release, destroy (the helper through sudo) |
 | G11 | the Logs viewer (server) | `magvault logs` (newest first, `--module`, `--level`, `--lines`, `--context`, `--follow`); a client reads its own log |
 
 ## Gaps (open)
 
 None. G7–G13 were closed in Phase 5 (16 December 2026), before Phase 7 adds more screens.
-Every TUI action has a CLI path, except the Key module's USB export, which Phase 10 removes
-(D27): `magvault keys generate --out` writes to a mounted stick as to any path.
+Every TUI action has a CLI path: `magvault keys generate --out` writes to a mounted stick as to
+any path.

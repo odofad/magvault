@@ -1,0 +1,108 @@
+Source: magvault
+Section: video
+Priority: optional
+Maintainer: Painted Dog TV (Pty) Ltd <magvault-maintainer@example.invalid>
+Build-Depends:
+ debhelper-compat (= 13),
+ acl <!nocheck>,
+ cargo (>= 1.89),
+ eatmydata <!nocheck>,
+ ffmpeg <!nocheck>,
+ libimage-exiftool-perl <!nocheck>,
+ libsqlite3-dev,
+ openssh-client <!nocheck>,
+ python3,
+ rsync <!nocheck>,
+ rustc (>= 1.89),
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/odofad/magvault
+Vcs-Git: https://github.com/odofad/magvault.git
+Vcs-Browser: https://github.com/odofad/magvault
+
+Package: magvault
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ acl,
+ e2fsprogs,
+ ffmpeg,
+ libimage-exiftool-perl,
+ openssh-client,
+ rsync,
+ sudo,
+Description: archive and retrieval system for camera media
+ Magvault copies camera cards, checks every file, keeps the footage on a
+ server and on cold storage drives, and helps people to log it and to find it
+ again.
+ .
+ This package has the program and its root helper. What a computer needs
+ beside them comes with magvault-server.
+
+Package: magvault-server
+Architecture: all
+Depends:
+ ${misc:Depends},
+ magvault (>= ${source:Version}),
+ magvault (<< ${source:Version}.1~),
+ openssh-server,
+ smartmontools,
+ zfsutils-linux,
+Description: archive and retrieval system for camera media: the server
+ Magvault copies camera cards, checks every file, keeps the footage on a
+ server and on cold storage drives, and helps people to log it and to find it
+ again.
+ .
+ This package makes a computer the server: it has the service, the accounts
+ and groups, and ZFS for the drives. After it is installed, `magvault` opens
+ the screen that sets the server up.
+
+Package: magvault-desktop
+Architecture: all
+Depends:
+ ${misc:Depends},
+ fonts-dejavu-core,
+ foot,
+ magplay (>= 0.1.0~alpha1),
+ magvault (>= ${source:Version}),
+ magvault (<< ${source:Version}.1~),
+ sway,
+Conflicts: magvault-server
+Description: archive and retrieval system for camera media: the icon
+ Magvault copies camera cards, checks every file, keeps the footage on a
+ server and on cold storage drives, and helps people to log it and to find it
+ again.
+ .
+ This package is for the computer of a person who copies cards or logs. It adds
+ the Magvault icon, which opens one window with the screens on the left and
+ the player on the right.
+
+Package: magvault-field
+Architecture: all
+Depends:
+ ${misc:Depends},
+ dbus-user-session,
+ magvault-desktop (>= ${source:Version}),
+ magvault-desktop (<< ${source:Version}.1~),
+ pipewire-audio,
+ udiskie,
+Description: archive and retrieval system for camera media: a computer of its own
+ Magvault copies camera cards, checks every file, keeps the footage on a
+ server and on cold storage drives, and helps people to log it and to find it
+ again.
+ .
+ This package is for a computer without a desktop that only copies cards or
+ logs. It starts straight into Magvault.
+
+Package: magvault-setup
+Architecture: all
+Depends:
+ ${misc:Depends},
+ ca-certificates,
+ curl,
+Description: installs Magvault on a computer, from its package site
+ A small package to double-click, or to install with one line where there is
+ no desktop. It adds the package site to this computer's apt and has apt
+ install Magvault from it: as an icon on a desktop, else as the server or as
+ a computer that copies cards, as answered.

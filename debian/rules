@@ -1,0 +1,57 @@
+#!/usr/bin/make -f
+# Magvault's packages (PLAN.md D21), as ppa-build makes them: offline, with Ubuntu's Rust,
+# from the crates that it puts in vendor/ of the source package.
+
+export CARGO_HOME = $(CURDIR)/debian/cargo-home
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+# The names are ppa-build's: a source package has no git to ask.
+ifdef STIX_COMMIT
+export MAGVAULT_COMMIT = $(STIX_COMMIT)
+export MAGVAULT_COMMIT_DATE = $(STIX_COMMIT_DATE)
+endif
+
+%:
+	dh $@ --with installsysusers
+
+override_dh_auto_configure:
+	mkdir -p $(CARGO_HOME)
+	printf '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "%s"\n' "$(CURDIR)/vendor" > $(CARGO_HOME)/config.toml
+
+override_dh_auto_build:
+	cargo build --release --locked --offline --bins
+	python3 -I debian/make-copyright.py share/third-party.txt vendor > debian/copyright
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	mkdir -p target/tmp
+	# The tests write thousands of small files safely; nothing of theirs has to outlive a crash.
+	TMPDIR=$(CURDIR)/target/tmp eatmydata cargo test --locked --offline --lib --bins
+endif
+
+override_dh_auto_install:
+	install -D -m 0755 target/release/magvault debian/magvault/usr/bin/magvault
+	install -D -m 0755 target/release/magvault-helper debian/magvault/usr/lib/magvault/magvault-helper
+
+	mkdir -p debian/icon
+	python3 -I debian/make-icon.py share/rhino-fine.txt > debian/icon/magvault.svg
+
+# The program is built without debug symbols.
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
+
+override_dh_installsystemd:
+	dh_installsystemd -pmagvault-server --name=magvault-serve
+	dh_installsystemd -pmagvault-server --name=magvault-docked --no-enable --no-start
+	dh_installsystemd -pmagvault-field --name=magvault-field --no-start
+	dh_installsystemd -pmagvault-setup --name=magvault-setup --no-start
+
+# After the rules that read what is on a drive (60-persistent-storage).
+override_dh_installudev:
+	dh_installudev --priority=91
+
+override_dh_auto_clean:
+	rm -rf target $(CARGO_HOME) debian/icon debian/copyright
+
+# dh_clean deletes *.orig files; cargo checks each crate's files.
+override_dh_clean:
+	dh_clean -Xvendor

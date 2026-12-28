@@ -54,6 +54,8 @@ RULES = [
     (re.compile(r"\b\d+(\.\d+)? ?([KMGTP]i?B|B) used\b"), "<SIZE> used"),
     # Free space depends on the machine.
     (re.compile(r"\b\d+(\.\d+)? ?([KMGTP]i?B|B) free\b"), "<SIZE> free"),
+    # The proxies a client keeps: by the room on its disk.
+    (re.compile(r"^(holds +\S+ \S+ of )\d+(\.\d+)? [KMGTP]?B$", re.M), r"\1<SIZE>"),
     (re.compile(r"\b\d+(\.\d+)? ?([KMGTP]i?B|B) (available|avail)\b"), r"<SIZE> \3"),
 ]
 
@@ -97,6 +99,8 @@ def normalise(text: str, work: str, user: str, host: str) -> str:
     text = re.sub(rf"/media/{u}/", "/media/<USER>/", text)
     text = re.sub(rf"\b(host|hostname)(:? +){h}\b", r"\1\2<HOST>", text)
     text = re.sub(rf"@{h}\b", "@<HOST>", text)
+    # server.txt: the accounts of Magvault that this machine happens to have.
+    text = re.sub(r"(?m)^(user|group): magvault\S* \d+\n", "", text)
     text = re.sub(rf"<hostname>{h}</hostname>", "<hostname><HOST></hostname>", text)
     return text
 

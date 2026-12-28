@@ -12,7 +12,7 @@ mod job;
 mod jobcard;
 mod settings;
 
-use super::app::{set_state, App, Job, Pane, Screen, TargetRow, MENU};
+use super::app::{set_state, App, Job, Pane, Screen, TargetRow};
 use super::data::{DriveRow, LogEntry, ServerState};
 use crate::client::staging::DumpStatus;
 use crate::fieldset::Disk;

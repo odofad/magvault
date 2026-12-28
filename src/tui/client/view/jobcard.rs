@@ -2,6 +2,7 @@
 //! A producer key may change them (the Job card popup).
 
 use super::*;
+use crate::gate::Role;
 use crate::tui::widgets::{bold, dim, good, next_keys, sel};
 
 /// The Job card lines of a project's requirements (big, plain).
@@ -49,7 +50,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
         d.push(Line::styled("  A card that does not meet these is a warning at ingest, logged to the project.", dim()));
     }
     d.push(Line::raw(""));
-    let role = match app.snap.producer {
+    let role = match app.snap.role.map(Role::manages_projects) {
         Some(true) => Line::styled("  This key: producer · e changes the Job card of an open project", good()),
         Some(false) => Line::styled("  This key: read-only (a producer key may change the Job card)", dim()),
         None => Line::styled("  This key: not known yet (the server has not been reached)", dim()),
@@ -62,7 +63,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let d: Vec<Line> = d.iter().flat_map(|l| crate::tui::widgets::wrap_line(l, width)).collect();
     f.render_widget(Paragraph::new(d).block(pane("Job card", false)), right);
     // The key of a producer key only; `e` with another key says why it does nothing.
-    let change = if app.snap.producer == Some(true) { "e change" } else { "" };
+    let change = if app.snap.manages_projects() { "e change" } else { "" };
     let keys = next_keys(&[change, "↑↓ project", "r refresh"], "Esc dashboard");
     show_keys(f, foot, &keys);
 }
@@ -76,11 +77,11 @@ mod tests {
     fn the_change_key_is_shown_to_a_producer_key_only_and_wrapped_lines_keep_their_indent() {
         let mut app = App::new(snapshot(), Vec::new());
         app.screen = Screen::JobCard;
-        app.snap.producer = Some(false);
+        app.snap.role = Some(Role::Operator);
         let d = screen(&app, 120, 36, "jobcard-operator");
         assert!(!d.contains("e change"), "{d}");
         assert!(d.contains("│  the project."), "the wrapped line keeps its indent\n{d}");
-        app.snap.producer = Some(true);
+        app.snap.role = Some(Role::Producer);
         assert!(screen(&app, 120, 36, "jobcard-producer").contains(" e change   "));
     }
 }

@@ -184,7 +184,7 @@ pub fn near<'a>(list: &'a [Species], typed: &str) -> Vec<&'a Species> {
 }
 
 /// Whether two words are one letter apart, or the same.
-fn one_off(a: &str, b: &str) -> bool {
+pub(super) fn one_off(a: &str, b: &str) -> bool {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     let same = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
     let (a, b) = (&a[same..], &b[same..]);

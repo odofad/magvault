@@ -33,12 +33,16 @@ pub enum Command {
 pub enum Keys {
     /// Its own: playing, stepping, the full screen, its overlay. The rest come to Magvault.
     Playing,
+    /// The same without the full screen, which the one window has itself.
+    InWindow,
     /// None: a text is being typed.
     None,
 }
 
 /// The player's own keys, by its names for them.
 const PLAYING: [&str; 10] = ["Space", "Left", "Right", "Esc", "j", "k", "l", "f", "M", "O"];
+/// Those of them for the full screen.
+const FULL: [&str; 2] = ["Esc", "f"];
 
 impl Command {
     /// The line that asks this; the player answers it with `id`.
@@ -60,6 +64,7 @@ impl Command {
             Command::Keys(keys) => {
                 let own: Vec<String> = match keys {
                     Keys::Playing => PLAYING.iter().map(|k| quoted(k)).collect(),
+                    Keys::InWindow => PLAYING.iter().filter(|k| !FULL.contains(k)).map(|k| quoted(k)).collect(),
                     Keys::None => Vec::new(),
                 };
                 ("keys", format!(",\"own\":[{}]", own.join(",")))
@@ -187,6 +192,10 @@ mod tests {
             (Command::Step(-1), r#"{"cmd":"step","frames":-1,"id":1}"#),
             (Command::Seek(4.0), r#"{"cmd":"seek","seconds":4.000,"id":1}"#),
             (Command::Keys(Keys::None), r#"{"cmd":"keys","own":[],"id":1}"#),
+            (
+                Command::Keys(Keys::InWindow),
+                r#"{"cmd":"keys","own":["Space","Left","Right","j","k","l","M","O"],"id":1}"#,
+            ),
             (Command::Quit, r#"{"cmd":"quit","id":1}"#),
         ];
         for (c, line) in want {

@@ -294,6 +294,8 @@ MEASURES = {
                              lambda: grep(r"\bColor::|\bREVERSED\b", exclude=("src/tui/look.rs", "src/tui/widgets.rs"))),
     "marks_outside_look": ("§2", "a state's mark on a screen that is not one of tui/look.rs's",
                            lambda: grep(r"[⚠✗✘✔◉☑☒★☆◐]|(?<!\} )▶", files=[p for p in rust_files() if p.startswith("src/tui/") and p not in ("src/tui/look.rs", "src/tui/widgets.rs")], in_strings=True)),
+    "inner_words_on_screens": ("§14", "a word of Magvault's inside in a screen's text (Forgejo issue 77)",
+                               lambda: [h for h in grep(r'''"[^"]*\b(sudo|serve|SSH|path\.conf|magvault\.conf|datasets?|SHA-256|committer|spool)\b[^"]*"''', files=tui_files(), in_strings=True) if not h.startswith("src/tui/server/plain.rs")]),
     "action_literals": ("§14", "request actions as string literals",
                         # A column read by name (`text("requirements")`) is not an action, nor is a
                         # word of the player's own protocol (`close`).
@@ -312,7 +314,7 @@ MEASURES = {
     "ignored_db_writes": ("§15", "`let _ =` on a database call", lambda: grep(r"\blet _ = (self\.)?db\.")),
     "unwrap_calls": ("§4", "`.unwrap()` in production code", lambda: grep(r"\.unwrap\(\)")),
     "cli_uses_tui": ("§2", "the command line using TUI code (other than starting a TUI)",
-                     lambda: grep(r"\btui::(?!(server|client)::run\()", files=[f for f in rust_files() if f.startswith("src/cli/")])),
+                     lambda: grep(r"\btui::(?!(server|client|setup)::run\(|password::ask\()", files=[f for f in rust_files() if f.startswith("src/cli/")])),
     "read_errors_as_defaults": ("§4", "a file read whose error becomes a default (empty, off, not there)",
                                 read_errors_as_defaults),
     "errors_matched_by_text": ("§4", "errors or tool output matched or parsed by their wording",
@@ -349,6 +351,10 @@ MEASURES = {
                                lambda: grep(r"\bRequest::new\(", exclude=("src/projects/",))),
     "text_decisions": ("§4", "our own words (status, refusal, title) compared to decide something",
                        lambda: grep(TEXT_DECISION, in_strings=True)),
+    "server_folder_by_name": ("§2", "a new server's folder (`/srv/magvault`) written outside its owner (ask the settings; D68)",
+                              lambda: grep(r"/srv/(exports/)?magvault", exclude=("src/shared/setup_rules.rs",), in_strings=True)),
+    "gate_opens_the_database": ("§2", "the live database opened by a gate (it answers from the published catalogue and lists)",
+                                lambda: grep(r"\bopen_readonly\(|\bdb_file\(", files=[f for f in rust_files() if f.endswith("gate.rs")])),
     "bool_parameters": ("§3", "functions taking a `bool` parameter (review: enum where unclear)", bool_params),
 }
 

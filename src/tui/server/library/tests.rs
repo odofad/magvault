@@ -79,7 +79,7 @@ fn the_search_lists_the_mags_found_with_their_project_and_matching_clips() {
 #[test]
 fn the_project_popup_lists_the_targets_and_its_filter() {
     let mut a = library();
-    a.lib.projects.push(crate::library::gate::LibProject {
+    a.lib.projects.push(crate::library::rows::LibProject {
         id: "lions".into(),
         name: "Lions_At_Home".into(),
         kind: crate::projects::Kind::Real,

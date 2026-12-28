@@ -17,11 +17,11 @@ use crate::config::Config;
 use crate::projects::{Request, RequestAction};
 use crate::tui::input::{typed_key, TextInput, Typed};
 use crate::tui::nav;
+use crate::tui::password::{Pw, PwKey};
 use crate::tui::question::{answer, Answer};
 use crate::tui::widgets::Note;
 use crate::zmag::helper::Op;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::text::Line;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 pub mod bin;
 mod check;
@@ -52,65 +52,6 @@ pub enum Sub {
     Bin(bin::Bin),
     /// The mags asked back from a zmag.
     Pulls(pulls::Pulls),
-}
-
-/// The sudo password as typed (shown as dots, never logged; handed to sudo once).
-#[derive(Clone, PartialEq, Eq)]
-pub struct Pw(pub String);
-
-impl std::fmt::Debug for Pw {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Pw(***)")
-    }
-}
-
-/// What a key did to the password being typed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::tui::server) enum PwKey {
-    /// Typing goes on.
-    On,
-    Cancel,
-    Run,
-}
-
-impl Pw {
-    /// A key in a password step: Enter runs, Esc and Ctrl+C cancel.
-    pub(in crate::tui::server) fn key(&mut self, k: KeyEvent) -> PwKey {
-        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-        match k.code {
-            KeyCode::Esc => return PwKey::Cancel,
-            KeyCode::Char('c') if ctrl => return PwKey::Cancel,
-            KeyCode::Enter => return PwKey::Run,
-            KeyCode::Backspace => {
-                self.0.pop();
-            }
-            KeyCode::Char(c) if !c.is_control() => self.0.push(c),
-            _ => {}
-        }
-        PwKey::On
-    }
-}
-
-/// The password step of a popup (Settings' Apps with read access, the Dashboard's Snapshots).
-pub(in crate::tui::server) fn password_lines(op: &Op, text: &Pw) -> Vec<Line<'static>> {
-    vec![
-        Line::raw(format!("  {} needs your sudo password.", op.what())),
-        Line::raw(format!("  Password  {}▏", "•".repeat(text.0.chars().count()))),
-        Line::styled(
-            "  Enter run · Esc cancel (nothing is run) · the password goes to sudo only",
-            crate::tui::widgets::dim(),
-        ),
-    ]
-}
-
-/// The typed password is wiped when it is dropped, so it does not linger in memory
-/// (security review 2026-12-12, S11).
-impl Drop for Pw {
-    fn drop(&mut self) {
-        let mut bytes = std::mem::take(&mut self.0).into_bytes();
-        bytes.iter_mut().for_each(|b| *b = 0);
-        std::hint::black_box(&bytes);
-    }
 }
 
 /// The most characters a typed confirmation takes (a zmag's name, `yes`).
@@ -237,7 +178,7 @@ impl App {
     /// The Zmag manager, for the admin (the producer is refused by `open_module`).
     pub fn open_zmag(&mut self) -> Option<Action> {
         self.screen = Screen::Zmag;
-        let sudo = if crate::fieldset::is_root() { Sudo::Root } else { Sudo::Asks };
+        let sudo = if crate::bridge::errand::needs_password() { Sudo::Asks } else { Sudo::Root };
         self.zmag = Zmags { sudo, ..Zmags::default() };
         Some(Action::Zmag(ZAct::Load))
     }
@@ -347,7 +288,7 @@ impl App {
     fn zmag_submit(&mut self, r: Request) -> Option<Action> {
         if self.requests.waiting() {
             let n = self.requests.keep(r);
-            self.status = Some(Note::warn(format!("kept: sent when serve has answered ({n} kept)")));
+            self.status = Some(Note::warn(format!("kept: goes when the server has answered ({n} kept)")));
             return None;
         }
         Some(Action::Submit(vec![r]))
@@ -531,7 +472,7 @@ pub fn load(cfg: &Config, z: &mut Zmags) {
     match &mut z.sub {
         Sub::Main | Sub::Pulls(_) => {}
         Sub::Snaps(s) => s.load(&tabs, &mags),
-        Sub::Health(h) => h.load(&tabs, &z.data.failing),
+        Sub::Health(h) => h.load(&z.data.pools(), &z.data.failing),
         Sub::Create(c) => c.load(&tabs, &z.data.others, &z.data.failing),
         Sub::Bin(b) => b.fit(&z.data.bin),
     }
@@ -559,7 +500,7 @@ fn ask_to_delete(z: &mut Zmags) {
 
 /// Run a root action and show how it ended (logged by `helper::run_logged`).
 fn run_helper(cfg: &Config, app: &mut App, op: &Op, pw: Option<Pw>) {
-    let pw = pw.map(|mut p| crate::fieldset::Secret(std::mem::take(&mut p.0)));
+    let pw = pw.map(Pw::secret);
     match crate::zmag::helper::run_logged(cfg, op, &app.user, pw) {
         Ok(ran) => {
             let said = if ran.unlogged.is_none() { ran.said } else { format!("{} (not logged)", ran.said) };
@@ -673,20 +614,20 @@ mod tests {
             a.requests.kept().iter().map(|r| r.action).collect::<Vec<_>>(),
             [RequestAction::ZmagCopy, RequestAction::ZmagCopy]
         );
-        assert!(a.status.as_ref().unwrap().text.contains("kept: sent when serve has answered (2 kept)"));
+        assert!(a.status.as_ref().unwrap().text.contains("kept: goes when the server has answered (2 kept)"));
         (a.requests, a.status) = (Default::default(), None);
         // The password being typed never shows in a debug print (S11).
         let typed = Ask::Password { op: Op::Scrub("zmag-01".into()), text: Pw("hunter2".into()) };
         assert!(!format!("{typed:?}").contains("hunter2"), "{typed:?}");
         // A refusal is said once: the helper's line is the reason itself.
         let why = "dm-2 (serial Z1Z91EMK): SMART says this drive is failing; it is not used";
-        let said = notice_lines(vec![format!("magvault-helper: {why}")], format!("the helper refused: {why}"));
-        assert_eq!(said, [format!("the helper refused: {why}")]);
+        let said = notice_lines(vec![format!("magvault-helper: {why}")], why.to_string());
+        assert_eq!(said, [why]);
         let tool = notice_lines(vec!["cannot create 'zmag-04': no such pool".into()], "zpool refused: x".into());
         assert_eq!(tool.len(), 3, "a tool's own words stay, then a gap, then the reason");
         // The notice wraps its reason inside the popup, whole at both sizes.
         let mut n = zmag_app();
-        let long = format!("the helper refused: {why}");
+        let long = why.to_string();
         n.popup = Some(Popup::Failed("Create zmag-11 (primary) from dm-1 sdi sdk dm-2 did not run".into(), vec![long]));
         for (w, h) in [(150, 42), (120, 36)] {
             let sc = screen(&n, w, h);

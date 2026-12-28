@@ -1,4 +1,4 @@
-//! The Profile Editor's work (PLAN.md "Profile Editor module", "`.cam` file schema
+//! The Profile editor's work (PLAN.md "Profile Editor module", "`.cam` file schema
 //! (locked)", "Encoder profiles"; docs/mockups/profile-editor.md), shared by the screen and
 //! `magvault profiles`: the profile files of a type, a draft with one value per schema
 //! field, the text it would write, the checks (the same parse `serve` and ingest use, so a
@@ -369,7 +369,7 @@ fn use_for_320p(cfg: &Config, id: &str) -> Option<&'static str> {
     if id == s.default_profile_320p_gpu.as_deref().unwrap_or("default-320p-gpu") {
         return Some(match on_card {
             true => "the 320p profile of the graphics card: every new mag's proxies use it while the card works",
-            false => "the 320p profile of the graphics card: not in use while magvault.conf says encoder: cpu",
+            false => "the 320p profile of the graphics card: not in use, as this server is set to the CPU",
         });
     }
     (s.default_profile_320p.as_deref() == Some(id)).then_some(match on_card {

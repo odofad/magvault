@@ -325,7 +325,6 @@ damaged
 encoder_backend
 encoder_ffmpeg
 encoder_paused
-encoder_settings
 schema_version
 
 -- schema_version

@@ -25,7 +25,7 @@ pub enum ErrorKind {
     NotAdmin,
     /// The gate answers but `magvault serve` (the committer) is not running.
     CommitterDown,
-    /// A file does not match its manifest or hash.
+    /// A file does not match its manifest or hash, or the database file is damaged.
     Integrity,
     /// The database stayed busy past its timeout.
     Busy,
@@ -39,6 +39,8 @@ pub enum ErrorKind {
     Parse,
     /// A required value was not given (a new temp project's frame rate).
     Missing,
+    /// The server is there and does not take this computer's key.
+    NoAccess,
     /// The server is not set up: no database (`magvault init` makes it). Its own exit
     /// status, so systemd does not restart serve again and again.
     NotSetUp,
@@ -60,6 +62,7 @@ impl ErrorKind {
             | ErrorKind::CommitterDown
             | ErrorKind::Parse
             | ErrorKind::Missing
+            | ErrorKind::NoAccess
             | ErrorKind::NotSetUp => false,
         }
     }

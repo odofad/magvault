@@ -49,7 +49,7 @@ pub fn gate_verb(key: &Key, words: &[&str], cfg: &dyn Fn() -> Result<Config>) ->
     let (first, args) = words.split_first()?;
     let v = first.parse::<LogVerb>().ok()?;
     Some(match v {
-        LogVerb::Claim => cfg().and_then(|cfg| claim(&cfg, key.label, args)),
+        LogVerb::Claim => cfg().and_then(|cfg| claim(&cfg, key, args)),
         LogVerb::Send => sent_text().and_then(|text| send(key, &text)),
         LogVerb::Answers => answers(key, args),
     })
@@ -66,18 +66,19 @@ fn sent_text() -> Result<String> {
 }
 
 /// `claimed | <name> | <until>`, or `held | <name> | <until>`.
-fn claim(cfg: &Config, label: &str, args: &[&str]) -> Result<String> {
+fn claim(cfg: &Config, key: &Key, args: &[&str]) -> Result<String> {
     let [folder] = args else { crate::bail!("log-claim needs one mag folder") };
     if !crate::shared::rules::is_mag_folder(folder) {
         crate::bail!("not a mag folder name");
     }
     let Some(dir) = claims::folder(cfg) else { crate::bail!("this server has no event folder to claim mags in") };
-    let db = crate::db::Db::open_readonly(&cfg.paths.db_file())?;
-    if !crate::mag::store::folder_exists(&db, folder)? {
+    // The client logs from the published catalogue: a mag that is not in it is not there yet.
+    let catalogue = crate::catalogue::copy::open(&key.results.join(crate::catalogue::build::FILE))?;
+    if !crate::mag::store::folder_exists(&catalogue, folder)? {
         crate::bail!("no mag {folder}");
     }
     let hours = crate::config::claim_hours(&cfg.dir)?;
-    let taken = claims::take(&dir, folder, &Holder::key(label), hours, crate::time::now_secs())?;
+    let taken = claims::take(&dir, folder, &Holder::key(key.label), hours, crate::time::now_secs())?;
     Ok(render_taken(&taken))
 }
 
@@ -301,14 +302,17 @@ mod tests {
 
     #[test]
     fn a_claim_through_the_gate_says_who_else_logs_the_mag() {
-        let (s, ..) = install("log-gate-claim");
+        let (s, spool, results) = install("log-gate-claim");
         let folder = testkit::folder(M);
-        let ask = |label: &str| parse_claim(&folder, &claim(&s.cfg, label, &[&folder]).unwrap()).unwrap();
+        let take = |label: &str, args: &[&str]| claim(&s.cfg, &Key { label, spool: &spool, results: &results }, args);
+        assert!(take("dit-a", &[&folder]).is_err(), "nothing is published yet");
+        crate::catalogue::once(&s.cfg, &s.log);
+        let ask = |label: &str| parse_claim(&folder, &take(label, &[&folder]).unwrap()).unwrap();
         assert_eq!(ask("dit-a"), Asked::Ours("dit-a".into()));
         assert_eq!(ask("dit-a"), Asked::Ours("dit-a".into()), "its own again");
         let Asked::Theirs(c) = ask("dit-b") else { panic!("dit-a has it") };
         assert!(c.said().starts_with("being logged by dit-a, until "));
-        assert!(claim(&s.cfg, "dit-a", &["20200101_nothere"]).is_err() && claim(&s.cfg, "dit-a", &[]).is_err());
+        assert!(take("dit-a", &["20200101_nothere"]).is_err() && take("dit-a", &[]).is_err());
         assert!(parse_claim(&folder, "claimed").is_err(), "no version line");
         let _ = std::fs::remove_dir_all(&s.root);
     }

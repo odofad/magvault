@@ -29,7 +29,7 @@ An install without one has them under the incoming root as `.producer/`, `.admin
 | `<mag>/magcard.txt` | `ingest`, `reconcile`, `pullback` | `magcard`, `reconcile`, `sync`, `serve` | yes (client → server, field drives) | `format: magvault-magcard/3` (`# projects`: `project_uuid \| project_name \| mag_number \| display_name`; `# logging` and `# notes`: below; from schema 10 the header has `location:`, `kind:`, `camera_operator:` (a person's id) and `primary_project:`, empty or missing on older cards); `/2` and `/1` still read, without their logging lines (`/1`: one project from `project_uuid:` / `project_name:`, no number); a newer version is never rewritten (D3 guard) | `magcard::roundtrip`, `reconcile::a_newer_card_is_said_and_never_replaced_or_rewritten` | yes |
 | `<mag>/.magvault/magcard.<date>-<time>.backup` | `reconcile`, `pullback` | people | no | (copy of a magcard) | — | yes |
 | `<mag>/.magvault/magcard.lock` | `reconcile` | — | no | exempt (empty lock file) | — | yes |
-| `<bins>/<export>/exportcard.txt` (in `<bins>/.exporting-<export>/` until every mag on it is copied) | `serve` (Library requests, the export worker) | `library`, the server TUI, the gate (`library-export`), people | no (the client gets the gate's answer) | `format: magvault-exportcard/2`: the header (`name`, `project_uuid`, `project_name`, `created`, `created_by`, `updated`, `notes`), then `# mags` and one `mag folder \| copy state` line each (`queued`, `pulling`, `checking` (there already, being checked; schema 12), `copying`, `done`, `failed`; D35). `/1` listed clips and is not read (its exports went with schema 11). A newer version is never written over (D3 guard) | `card::the_card_reads_back_…`, `card::a_write_keeps_the_card_before_as_the_one_backup` | no |
+| `<bins>/<export>/exportcard.txt` (in `<bins>/.exporting-<export>/` until every mag on it is copied) | `serve` (Library requests, the export worker) | `library`, the server TUI, people | no | `format: magvault-exportcard/2`: the header (`name`, `project_uuid`, `project_name`, `created`, `created_by`, `updated`, `notes`), then `# mags` and one `mag folder \| copy state` line each (`queued`, `pulling`, `checking` (there already, being checked; schema 12), `copying`, `done`, `failed`; D35). `/1` listed clips and is not read (its exports went with schema 11). A newer version is never written over (D3 guard) | `card::the_card_reads_back_…`, `card::a_write_keeps_the_card_before_as_the_one_backup` | no |
 | `<bins>/<export>/exportcard.txt.backup` | `serve` | people | no | (copy of the export card before the last change) | `card::a_write_keeps_…` | no |
 | `<bins>/<export>/<mag folder>/` | `serve` (the export worker) | people (over Samba) | no | the mag as ingested, every file (its `magcard.txt` and ASC MHL too, not `.magvault/`), checked against the stored SHA-256: built inside the hidden export (`<bins>/.exporting-<export>/`, renamed into place when every mag checks out), or for an export already shown in `.exporting-<mag folder>/` and renamed into place; files 0640, folders 0770 | `export::a_new_export_is_built_…`, `export::a_mag_added_later_…` | no |
 | `<mag>/ascmhl/*.mhl`, `ascmhl_chain.xml` | `mhl` | ASC MHL tools | yes | ASC MHL v2.0 (XML namespace; not ours) | `mhl::names_and_xml` (writer only) | yes |
@@ -45,8 +45,8 @@ An install without one has them under the incoming root as `.producer/`, `.admin
 | `answers/requirements.txt` | `serve` | gate → client (`requirements.cache`) | **yes** | `format: magvault-requirements/1` | `serve::exports_read_back_…` | yes |
 | `answers/cameras.txt` | `serve` | gate → client (`cameras.cache`) | **yes** | `format: magvault-cameras/2` | `serve::exports_read_back_…` | yes |
 | `answers/assignments.txt` | `serve` | gate → client (`assignments.cache`) | **yes** | `format: magvault-assignments/2` | `serve::exports_read_back_…` | yes |
-| `<config>/locations.txt` | `serve` (`location-add`, `location-retire` from admins and producers) | `lists`, `magvault locations` | no | `format: magvault-locations/1` | `lists::the_list_is_added_to_retired_from_and_published` | no |
-| `answers/locations.txt` | `serve` | gate → client (`locations.cache`) | **yes** | `format: magvault-locations/1` | `lists::the_list_is_added_to_retired_from_and_published` | no |
+| `<config>/locations.txt` | `serve` (`location-add`, `location-retire`, `location-confirm`, `location-merge` from admins and producers; a place from the field with its mag's commit) | `lists`, `magvault locations` | no | `format: magvault-locations/2` | `lists::the_list_is_added_to_retired_from_and_published` | no |
+| `answers/locations.txt` | `serve` | gate → client (`locations.cache`) | **yes** | `format: magvault-locations/2` | `lists::the_list_is_added_to_retired_from_and_published` | no |
 | `<config>/people.txt` | `serve` (`person-add`, `person-rename` from admins and producers) | `lists::people`, `magvault people` | no | `format: magvault-people/1` | `people::people_are_added_once_renamed_by_id_and_published` | no |
 | `answers/people.txt` | `serve` | gate → client (`people.cache`) | **yes** | `format: magvault-people/1` | `people::people_are_added_once_renamed_by_id_and_published` | no |
 | `answers/producers.txt` | `serve` | gate | no (server only) | `format: magvault-producers/1` | `jobcard::producers_list_roundtrip_…`, `published::every_list_reads_back_what_it_wrote` | yes |
@@ -63,7 +63,13 @@ An install without one has them under the incoming root as `.producer/`, `.admin
 | `inbox/<sender>/seq` | the request writer (`projects::next_request_seq`) | the request writer | no | `format: magvault-seq/1`, then the last number given out | `request::a_spools_sequence_numbers_grow_…` | yes |
 | `.clients/<label>/.<folder>.ready` | gate | `serve` | yes | exempt (empty marker) | — | no |
 | `.clients/<label>/.client-log` | gate (client lines) | `serve` (drained every 2 s) | yes | exempt (transient queue: `<epoch> <LEVEL> <message>` per line) | `serve::client_lines_rate_limited_and_debug_filtered`, `gate::client_lines_…` | no |
-| `<config>/client-keys.txt` | `serve` (Key module requests) | `keys`, `magvault authorized-keys` (sshd) | no (sshd reads it on the server) | `format: magvault-client-keys/1`, then `<label> <type> <base64>` per key; mode 0640 | `keys::keys_are_added_once_and_revoked_…` | no |
+| `<config>/client-keys.txt` | `serve` (requests of the Access screen and `magvault keys`) | `keys`, `magvault authorized-keys` (sshd) | no (sshd reads it on the server) | `format: magvault-client-keys/1`, then `<label> <type> <base64>` per key, and the account of the person whose computer it is (a key of before has none); mode 0640 | `keys::keys_are_added_once_and_revoked_…` | no |
+| `<config>/users.txt` | `serve` (`access::keep`) | `access::read`; the root helper, when a pool came from another server | travels with the pool | `format: magvault-users/1`, then a line per account: `account`, `number`, `person` or `shared`, `producer,admin` or `-`, `active` or `gone`, `since`, `name`, with a bar between two; one wrong line refuses the file. Never a password or a key | `access_rules::the_file_reads_back_and_one_wrong_line_refuses_it_whole` | no |
+| `<config>/server.txt` | `serve` (`setup/record.rs`: at its start, every hour, when it stops) | the root helper and the setup, when the pool is in another computer (D69) | travels with the pool | `format: magvault-server/1`: the computer, when serve last ran, the version, the counts, and the numbers of Magvault's accounts and groups | tests in `shared/server_record.rs` | yes |
+| `/etc/magvault/door-shut` | the root helper (`sshd.rs`); gone when sshd lets Magvault's accounts in | `access::door_shut` (the setup, the dashboard) | no | exempt (one line for people: what is in the way) | `sshd::a_server_that_limits_who_may_log_in_…` | yes |
+| `/run/magvault/join/key` | the administrator's screen that made a code (`join::door`); gone once somebody has knocked | sshd, as `magvault-join` | no | sshd's: one `authorized_keys` line, with `expiry-time` | `door::a_code_lets_one_computer_in_…` | no |
+| `inbox/.join/<id>.knock`, `answers/.join/<id>.answer` | the join gate; the administrator's screen | the other one | **yes** (gate → the new computer) | `format: magvault-join/1` (below); there while the computer is connected | `letter::the_letters_read_back_…` | no |
+| `<client config>/server-known-hosts` (`server_known` in `path.conf`) | the client, when it was let in (`join::keep`) | ssh | no | OpenSSH's `known_hosts`: the server's own key | `keep::a_computer_that_was_let_in_…` | no |
 | `/run/magvault/health` (`MAGVAULT_HEALTH_FILE`) | `serve` (`health`), every 60 s | `magvault status --check`, the gate's `health`, the dashboard, Vitalstatistix | yes (the gate's `health`; stix's collector) | `format: app-health/1` (Vitalstatistix's, not a `magvault-*` format); mode 0644 | `health::the_file_lists_at_most_five_problems_…` | through `status --check` and the gate (the file itself changes with time) |
 | `<zmag>/magvault-zmag.txt` | `serve` (zmag worker: when it is missing, after each copy) | people | travels with the zmag | `format: magvault-zmag/1`, then `id:`, `role:`, `created:`, `# mags`, `mag: <uuid>` lines | `zmag::copy::a_queued_copy_runs_…` | no |
 | `<incoming>/.zmag-copy-<job>.list` | serve (zmag copy) | rsync `--files-from` | no | exempt (transient, rsync's format) | — | no |
@@ -86,13 +92,14 @@ An install without one has them under the incoming root as `.producer/`, `.admin
 | `<config>/requirements.cache` | `client` | `client` | copy of a server export | `format: magvault-requirements/1` | `published::every_list_reads_back_what_it_wrote` | yes |
 | `<config>/cameras.cache` | `client` | `client` | copy of a server export | `format: magvault-cameras/2` (`/1` from an older server) | `published::every_list_reads_back_what_it_wrote` | yes |
 | `<config>/assignments.cache` | `client` | `pullback` | copy of a server export | `format: magvault-assignments/2` (`/1` from an older server) | `published::every_list_reads_back_what_it_wrote`, `pullback::the_cache_keeps_the_answer_…` | yes |
-| `<config>/locations.cache` | `client` (on sync and `magvault locations`) | `client`; its time is the last sync | copy of a server export | `format: magvault-locations/1` | `caches::locations_offline_are_the_copy_kept_and_a_bad_copy_is_said` | no |
+| `<config>/locations.cache` | `client` (on sync and `magvault locations`; a new place typed at ingest stays in it until the server knows it) | `client`; its time is the last sync | copy of a server export | `format: magvault-locations/2` | `caches::locations_offline_are_the_copy_kept_and_a_bad_copy_is_said` | no |
 | `<config>/people.cache` | `client` (on sync and `magvault people`) | `client`; its time is the last sync | copy of a server export | `format: magvault-people/1` | `caches::locations_offline_are_the_copy_kept_and_a_bad_copy_is_said` | no |
 | `<config>/outbox/<number>.change` | `client::outbox` (Logging) | `client::outbox` | no (the request in it is sent) | `format: magvault-outbox/1`: `seq:`, `mag:`, `folder:`, `state:` (`waiting`, `applied <epoch>` or `refused <reason>`), an empty line, then the request file as it is sent | `outbox::changes_are_kept_in_order_…` | no |
 | `<config>/outbox/logger.txt` | `client::outbox`, when the server has said it | the client's Logging screen | no | `format: magvault-logger/1`, then `label:`: this client's name as a logger | `outbox::changes_are_kept_in_order_…` | no |
 | `<config>/recent-animals.txt` (a client); `~/.config/magvault/recent-animals.txt` (each account on the server) | the Logging screen | the Logging screen | no | `format: magvault-recent-animals/1`, then up to 8 ids of the species list, the last one picked first | `recent::the_last_ones_picked_are_kept_…` | no |
+| `<config>/logging-closed.txt` (a client); `~/.config/magvault/logging-closed.txt` (each account on the server) | the Logging screen, when the window is closed while a description is typed | the Logging screen, once | no | `format: magvault-logging-closed/1`, then the mag's id, then `<clip id> | <the description before>` for each clip | `closed::what_was_there_before_…` | no |
 | `<config>/lately.txt` | `client::lately`, as mags are dumped and sent | the client's dashboard | no | `format: magvault-lately/1`, then `<time> \| <what> \| <mag folder or card> \| <detail>`, the last 30 | `lately::the_last_things_are_kept_…` | no |
-| `<config>/role.cache` | `client` | `client`, TUI | copy of a gate answer | `format: magvault-role/1`, then one word | `caches::the_role_cache_reads_with_and_without_a_version_line` | yes |
+| `<config>/role.cache` | `client` | `client`, TUI | copy of a gate answer | `format: magvault-role/1`, then `operator`, `producer` or `admin` | `caches::the_role_cache_reads_with_and_without_a_version_line` | yes |
 | `<config>/dumps.txt` | `staging` | `staging`, `cards` | no | `format: magvault-dumps/1` | `staging::dumps_ledger_roundtrip_…` | yes |
 | `<logs>/issues.pending` | `client` | `client` (sent through the gate) | yes (sent) | `format: magvault-issues/1`, then `<LEVEL> [<time>] <message>` per line (the gate gets the lines only) | `issues::the_gate_gets_the_queued_lines_…` | no |
 | `<staging>/.magvault/synced` | `staging` | `staging` | no | `format: magvault-synced/1` | `staging::synced_list_and_pending` | yes |
@@ -100,19 +107,11 @@ An install without one has them under the incoming root as `.producer/`, `.admin
 | `<drive>/magvault-backup.txt` | `fieldset`, root helper | `fieldset`, root helper | yes (drives move) | `format: magvault-backup/1` | `fieldset::backup_file_roundtrip_and_validation` | yes |
 | magcard / MHL in staging and on drives | as on the server | | yes | as on the server | | yes |
 
-### Gate answers (Library)
+### Gate answers
 
 Not files: what the gate prints to a client key (`magvault gate`, read by
 `client::Transport`). They cross machines, so they carry a version line like the files.
 Fields are separated by ` | `; the free-text field (a name, a path) is last.
-
-| Gate verb | Version line | Lines | Reader | Another version | Round-trip test |
-|---|---|---|---|---|---|
-| `library-projects` | `magvault-library-projects/1` | `uuid \| open/closed \| real/temp/unassigned \| name`, every project (Unassigned first, then open, then closed) | `library::gate::parse_projects` | empty list | `library::gate::the_answers_read_back_on_the_client` |
-| `library-mags <project>` | `magvault-library-mags/3` | `uuid \| state \| on server \| name \| folder`, newest folder first (state: `online`, `cold`, `pulling`, …; on server: `yes` when the folder is in the mags folder, so a cold one is warm & cold; name: the mag's display name in that project; `/2` had no name and is still read, each mag named by its folder; `/1` had no on-server field) | `parse_mags` | empty list | same |
-| `library-clips <mag>` | `magvault-library-clips/2` | `uuid \| proxy state \| extension or - \| frame rate or - \| path`: the proxy's state in the database and the extension of its file in `proxies/db/<folder>/` (`<path>.<ext>`), `-` when there is no file; the clip's frame rate as stored (`25/1i`), `-` when not known. `/1` had no frame rate and is still read | `parse_clips` | empty list | same |
-| `library-export <export>` | `magvault-library-export/2` | `id:`, `name:`, `project:`, then `mag: mag uuid \| mag state \| copy state \| mag folder`, after a mag whose copy failed `why: mag uuid \| reason`, `pull: mag uuid \| state` and, where a zmag has the mag, `held: mag uuid \| zmag-02 or zmag-05` lines; nothing after the version line when there is no such export (`/1` listed clips; not read) | `parse_export` | no export | same |
-| `library-exports` | `magvault-library-exports/1` | `uuid \| project uuid or - \| name`, every export by name (the name prompt reopens one when its name is typed again) | `parse_exports` | empty list | same |
 
 The Logging verbs (`cliplog::gate`; the reader is beside the writer). The client refuses an answer of another version:
 
@@ -137,7 +136,7 @@ as data (the reader's own "unreadable" case, given per row).
 | `answers/requirements.txt`, `requirements.cache` | `magvault-requirements/1` | `published::parse_requirements` | empty list | same two |
 | `answers/cameras.txt`, `cameras.cache` | `magvault-cameras/2`: `id \| formats \| gammas \| gamuts \| short_name` (the profile's `short_name:`, or its id when it has none; a client names mags with it); `/1` (no short name) and a list with no version line are read as `/1`, the id standing in | `published::parse_cameras` | empty list | same two |
 | `answers/assignments.txt`, `assignments.cache` | `magvault-assignments/2`: `mag_uuid \| project_uuid \| mag_number \| project_name \| kind`, a line for each project of each mag, in the order it joined them; `/1` (one line a mag, no number: `mag_uuid \| project_uuid \| project_name \| kind`) and a list with no version line are read as `/1` | `published::parse_assignments` | empty list | `serve::exports_read_back_…`, `published::every_list_reads_back_what_it_wrote` |
-| `<config>/locations.txt`, `answers/locations.txt`, `locations.cache` | `magvault-locations/1`: `name \| state \| added_at \| added_by`, state `in use` or `retired`; the name in folder form (letters, digits, `-`; at most 24) | `lists::parse_locations` | refused: the line or format is named, never an empty list (a client would offer no location) | `lists::the_list_is_added_to_retired_from_and_published`, `lists::a_bad_list_is_said_not_skipped` |
+| `<config>/locations.txt`, `answers/locations.txt`, `locations.cache` | `magvault-locations/2`: `name \| state \| added_at \| added_by`, state `in use`, `retired`, `from the field` (typed on a client, offered, waiting for a producer) or `merged into <name>`; `/1` had the first two and is still read; the name in folder form (letters, digits, `-`; at most 24) | `lists::parse_locations` | refused: the line or format is named, never an empty list (a client would offer no location) | `lists::the_list_is_added_to_retired_from_and_published`, `lists::a_bad_list_is_said_not_skipped` |
 | `<config>/people.txt`, `answers/people.txt`, `people.cache` | `magvault-people/1`: `id \| name \| added_at \| added_by`; the id a UUID, fixed for good (a camera operator and a clip's people point to it); the name one spelling (letters, digits, spaces and `-` `'` `.`; at most 48) | `people::parse_people` | refused: the line or format is named, never an empty list | `people::people_are_added_once_renamed_by_id_and_published`, `people::a_bad_people_list_is_said_not_skipped` |
 | `answers/producers.txt` | `magvault-producers/1` | `published::parse_producers` (gate) | no producer | `jobcard::producers_list_roundtrip_…` |
 | `answers/<label>/<folder>.result` | `magvault-commit-result/1` | gate `status` (answers the line alone) | `error: unknown format …` | `gate::commit_result_read_…` |
@@ -193,14 +192,27 @@ action with a second `mag:` is refused. `export-check` carries `export:`: serve 
 copied file of the export and checks its hash (D38). `export-create` with the name of an
 export whose folder was deleted brings that one back, under its own id.
 
-**Key requests.** `key-add` and `key-revoke` (admin only, from the Key module) carry the
+**Key requests.** `key-add` and `key-revoke` (admin only, from the Access screen or `magvault keys`) carry the
 client label in `name:`; `key-add` also carries `public_key: <type> <base64> [comment]`,
 never a private key. serve writes `<config>/client-keys.txt`: the version line
 `format: magvault-client-keys/1`, then `<label> <type> <base64>` per key (the comment is not
 kept), mode 0640. sshd reads it through `magvault authorized-keys <user>`, which prints one
 `restrict,command="… gate … --client <label>" <type> <base64> magvault:<label>` line per key
-for `magvaultclient` and nothing for any other user. A private key the Key module generates
+for `magvaultclient` and nothing for any other user. A private key made on the Access screen
 is written only where the admin chooses (`magvault-client.key` by default, a new file, 0600).
+
+**Access** (PLAN.md D72; admin only). `access-keep` carries `user:`, a line of `users.txt`: somebody
+new, or what they may do changed. `computer-add` carries `name:` (the computer's label), `account:`
+and `public_key:`; a computer of the same account that was let in before gets the new key in place
+of the old. `access-end` carries `account:`: every key of theirs goes, and their line is marked
+`gone`. The accounts themselves are the root helper's. For `mg_<name>`, `magvault authorized-keys`
+prints the lines of that account's own computers, and none once it is gone.
+
+**Joining** (`magvault-join/1`; the reasons: `docs/audits/phase10-design-review.md` §3). A new computer
+logs in as `magvault-join` with the key that the code makes, and sends `computer:` (what it calls
+itself) and `public_key:`. It gets `answer: wait` with `proof:`, then one of `answer: in` with
+`account:` and `label:`, `answer: used` (another computer had the code first) or `answer: refused`.
+An empty line ends each. The connection stays open until the last one; its end means the computer left.
 
 **Reader keys** (`docs/sop/reader-keys.md`). `reader-key-add` carries `name:`,
 `public_key:`, `folders:` (words with commas: `catalogue`, `catalogue-people`, `mags`,
@@ -260,7 +272,7 @@ the changed lines): `path.conf` (`proxy_cache`, `server_host`, `server_user`) an
 `magvault.conf`, for the proxies played in Logging:
 - `proxy_fetch`: `as-you-play` (the default: the selected clip's and the next three),
   `whole-mag` (all of a mag's once it is opened) or `mirror` (every one of `mirror_projects`).
-- `proxy_cache_gb`: what the cache may hold (10^9 bytes; default 50).
+- `proxy_cache_gb`: what the cache may hold (10^9 bytes); not there, Magvault goes by the room on the disk (PLAN.md D73).
 - `mirror_projects`: project names, with commas.
 - `logging_autoplay_seconds`: a clip plays by itself once it has been selected this long
   (0, the default: never).

@@ -78,10 +78,14 @@ pub struct ZData {
     /// Projects with online mags: (id, name), by name.
     pub projects: Vec<(String, String)>,
     pub tabs: Vec<Tab>,
+    /// How many more drives of each zmag plugged in here may fail.
+    pub may_fail: std::collections::BTreeMap<String, usize>,
     pub placements: Vec<Placement>,
     /// Copies queued or running, then the last few finished.
     pub jobs: Vec<CopyJob>,
     pub pulls: Vec<OpenPull>,
+    /// The server's own pool, whose drives are kept well as a zmag's are.
+    pub server: Option<Tab>,
     /// Pools on the system that are not zmags (never touched).
     pub others: Vec<String>,
     /// Serials of drives SMART called failing (the helper refused them).
@@ -91,6 +95,11 @@ pub struct ZData {
 }
 
 impl ZData {
+    /// The pools whose drives are looked after: the server's own, then the zmags.
+    pub fn pools(&self) -> Vec<Tab> {
+        self.server.iter().chain(&self.tabs).cloned().collect()
+    }
+
     /// The cleared mags waiting to be deleted with their size (as stored at ingest; 0 when
     /// the database no longer knows the folder): their files are still on the server.
     /// A mag's display name by its folder (PLAN.md D1); the folder when it has none.
@@ -110,6 +119,15 @@ impl ZData {
             .filter(|p| p.mag_id == mag && p.status == PlacementStatus::Complete)
             .map(|p| p.zmag_id.as_str())
             .collect()
+    }
+
+    /// `two drives may fail`, for a zmag plugged in here.
+    pub fn safety(&self, zmag: &str) -> Option<String> {
+        Some(match self.may_fail.get(zmag)? {
+            0 => "no other drive may fail".into(),
+            1 => "one drive may fail".into(),
+            n => format!("{} drives may fail", crate::setup::plan::number(*n)),
+        })
     }
 
     /// How many copies on `zmag` wait for the check the admin asked for.
@@ -228,7 +246,10 @@ pub fn load(cfg: &Config) -> ZData {
     let mut d = ZData::default();
     let pools = match crate::zmag::zfs::pools() {
         Ok(p) => {
-            d.others = p.others;
+            d.server = crate::storage::own_pool(cfg, &p).map(|p| here(&p, None));
+            d.others = p.others.into_iter().map(|p| p.name).collect();
+            let asked = |p: &Pool| Some((p.name.clone(), crate::zmag::zfs::status(&p.name).ok()?.may_fail()?));
+            d.may_fail = p.zmags.iter().filter_map(asked).collect();
             p.zmags
         }
         Err(e) => {
@@ -304,18 +325,8 @@ pub fn waiting(mags: &std::path::Path) -> Result<Vec<String>> {
 /// A tab per local zmag pool, then per zmag the database knows that is not here (a remote
 /// station's, or a local one not plugged in), by name.
 pub fn tabs(pools: &[Pool], known: &[store::Zmag]) -> Vec<Tab> {
-    let mut t: Vec<Tab> = pools
-        .iter()
-        .map(|p| Tab {
-            id: p.name.clone(),
-            role: p.role.or_else(|| known.iter().find(|z| z.id == p.name).map(|z| z.role)),
-            place: Place::Local { mounted: p.mountpoint.is_some() },
-            health: p.health.clone(),
-            size: p.size,
-            alloc: p.alloc,
-            last_seen: String::new(),
-        })
-        .collect();
+    let mut t: Vec<Tab> =
+        pools.iter().map(|p| here(p, known.iter().find(|z| z.id == p.name).map(|z| z.role))).collect();
     for z in known.iter().filter(|z| !pools.iter().any(|p| p.name == z.id)) {
         t.push(Tab {
             id: z.id.clone(),
@@ -331,6 +342,41 @@ pub fn tabs(pools: &[Pool], known: &[store::Zmag]) -> Vec<Tab> {
     let gone = |t: &Tab| t.place == Place::Away { station: store::Station::Forgotten };
     t.sort_by(|a, b| (gone(a), &a.id).cmp(&(gone(b), &b.id)));
     t
+}
+
+/// The tab of a pool that is open here; `role`: as the database has it.
+fn here(p: &Pool, role: Option<Role>) -> Tab {
+    Tab {
+        id: p.name.clone(),
+        role: p.role.or(role),
+        place: Place::Local { mounted: p.mountpoint.is_some() },
+        health: p.health.clone(),
+        size: p.size,
+        alloc: p.alloc,
+        last_seen: String::new(),
+    }
+}
+
+/// The role a new zmag is proposed: every mag needs a primary and a backup, so the one there
+/// is none of, else the one with less room left.
+pub fn missing_role(tabs: &[Tab]) -> Role {
+    let room = |role: Role| {
+        let of = tabs.iter().filter(|t| t.role == Some(role) && !t.forgotten());
+        of.map(|t| t.size.saturating_sub(t.alloc)).fold(None, |sum: Option<u64>, free| Some(sum.unwrap_or(0) + free))
+    };
+    // `None`, there is none, is less than any room.
+    if room(Role::Backup) < room(Role::Primary) {
+        Role::Backup
+    } else {
+        Role::Primary
+    }
+}
+
+/// The largest zmag of the other role, when a new one of `role` with this much room is
+/// smaller: it cannot hold a copy of everything on that one.
+pub fn larger_partner(tabs: &[Tab], role: Role, room: u64) -> Option<&Tab> {
+    let partners = tabs.iter().filter(|t| t.role == Some(role.other()) && !t.forgotten());
+    partners.max_by_key(|t| t.size).filter(|t| t.size > room)
 }
 
 /// Zmags and mags for the tests of a project sent to a zmag (here and in the Project manager).
@@ -401,6 +447,33 @@ pub(crate) mod fixture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_zmag_is_proposed_the_role_that_is_missing_or_short_of_room() {
+        let zmag =
+            |role, size| Tab { role: Some(role), ..fixture::tab("zmag-01", size, 0, Place::Local { mounted: true }) };
+        let (p, b) = (Role::Primary, Role::Backup);
+        assert_eq!(missing_role(&[]), p);
+        assert_eq!(missing_role(&[zmag(p, 9)]), b);
+        assert_eq!(missing_role(&[zmag(b, 0)]), p);
+        assert_eq!(missing_role(&[zmag(p, 9), zmag(b, 5)]), b);
+        assert_eq!(missing_role(&[zmag(p, 5), zmag(b, 5)]), p);
+        let gone = Tab { place: Place::Away { station: store::Station::Forgotten }, ..zmag(p, 9) };
+        assert_eq!(missing_role(&[gone, zmag(b, 5)]), p);
+    }
+
+    #[test]
+    fn a_new_zmag_that_cannot_hold_all_of_its_partner_is_known_before_it_is_made() {
+        let zmag =
+            |id, role, size| Tab { role: Some(role), ..fixture::tab(id, size, 0, Place::Local { mounted: true }) };
+        let there = [zmag("zmag-01", Role::Primary, 12), zmag("zmag-02", Role::Primary, 9)];
+        let larger = |role, room| larger_partner(&there, role, room).map(|t| t.id.as_str());
+        assert_eq!(larger(Role::Backup, 8), Some("zmag-01"));
+        assert_eq!(larger(Role::Backup, 12), None);
+        assert_eq!(larger(Role::Primary, 1), None, "there is no backup yet");
+        let gone = Tab { place: Place::Away { station: store::Station::Forgotten }, ..there[0].clone() };
+        assert_eq!(larger_partner(&[gone], Role::Backup, 1), None);
+    }
 
     #[test]
     fn the_forgotten_zmags_come_last() {

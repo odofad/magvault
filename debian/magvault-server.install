@@ -1,0 +1,4 @@
+share/package/server/role etc/magvault
+share/package/server/magvault-helper etc/sudoers.d
+share/package/server/magvault etc/stix/apps.d
+share/package/server/magvault-login.sh etc/profile.d

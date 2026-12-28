@@ -10,10 +10,16 @@ Every night at 02:40 the server takes a ZFS snapshot of the mags and of the prox
 
 A mag that is cleared from the server stays in the snapshots, so its space comes back up to 7 nights later.
 
+## The database's own
+
+On a server made by Magvault's setup the database is a dataset of its own. It gets a snapshot every hour; 48 hours of them stay, then one a day for 30 days. `Free their space` never touches these: they are the way back to an hour ago. The units are `magvault-db-snapshots.service` and `magvault-db-snapshots.timer`.
+
 ## Set them up (once)
 
+The setup of a new server does this. On a server set up by hand:
+
 1. `mags` and `proxies` must each be a ZFS dataset of their own.
-2. Dashboard, `f`, then `s`. Type the sudo password. (Or `magvault snapshots setup`.)
+2. Dashboard, `f`, then `s`. Type your password. (Or `magvault snapshots setup`.)
 3. The first snapshots are taken at once, and the row on the Dashboard shows them.
 
 Do it again after `mags` or `proxies` moves to another dataset. It takes no extra snapshot when last night's is there.
@@ -23,7 +29,7 @@ It writes `/etc/magvault/snapshots.conf` and the units `magvault-snapshots.servi
 ## Free their space
 
 1. Dashboard, `f`. Each choice shows what it frees: older than 3 days, older than 1 day, all.
-2. Select one, Enter, Enter again, the sudo password.
+2. Select one, Enter, Enter again, your password.
 
 The numbers are what the snapshots hold. The pool gets about a tenth less back (489 MB of 540 MB in a test). "Can be freed" leaves out what snapshots made by hand, and held ones, hold on to.
 

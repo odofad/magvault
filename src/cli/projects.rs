@@ -268,7 +268,7 @@ pub(super) fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result
     let t = client::Transport::new(cc);
     let known = client::projects(cc, t.as_ref());
     let reqs = client::requirements(cc, t.as_ref());
-    let role = client::producer_role(cc, t.as_ref());
+    let role = client::role(cc, t.as_ref()).map(crate::gate::Role::manages_projects);
     let role_line = match role {
         Some(true) => "this key: producer (may change the Job card of an open project)",
         Some(false) => "this key: operator (the Job card is read-only)",

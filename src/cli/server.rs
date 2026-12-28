@@ -58,7 +58,11 @@ pub(super) fn serve(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
 pub(super) fn ui(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
     cli.reject_unknown(&[])?;
     super::need_terminal()?;
-    tui::server::run(cfg)?;
+    let log = log::Log::new(&cfg.paths.logs);
+    crate::bridge::opened(&log);
+    let ended = tui::server::run(cfg);
+    crate::bridge::closed(&log);
+    ended?;
     Ok(ExitCode::SUCCESS)
 }
 
@@ -122,11 +126,11 @@ pub(super) fn ingest(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
     let cams = profiles::load_cameras(&cfg.paths.cameras).profiles;
     a.source = source_or_card(&cli.positional, &cams, &roots, a.yes)?;
     let out = ingest::run(cfg, a, &super::ui::Terminal)?;
-    println!("ingested {}", out.folder);
-    println!("  folder  {}", out.mag_dir.display());
-    println!("  files   {} ({}) · {}", out.files, out.media, util::human(out.bytes));
+    crate::out!("ingested {}", out.folder);
+    crate::out!("  folder  {}", out.mag_dir.display());
+    crate::out!("  files   {} ({}) · {}", out.files, out.media, util::human(out.bytes));
     if out.proxy_queued {
-        println!("  proxy   320p job queued");
+        crate::out!("  proxy   320p job queued");
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -136,6 +140,11 @@ pub(super) fn ingest(cfg: &config::Config, cli: &mut Cli) -> Result<ExitCode> {
 pub(super) fn gate(cli: &mut Cli) -> Result<ExitCode> {
     if let Some(label) = cli.take("--reader") {
         return reader_gate(cli, label);
+    }
+    if let Some(folder) = cli.take("--join") {
+        cli.reject_unknown(&[])?;
+        crate::join::gate::run(&crate::layout::JoinMail { root: folder.into() })?;
+        return Ok(ExitCode::SUCCESS);
     }
     let spool = cli.take("--spool").ok_or_else(|| Error::new("gate needs --spool".into()))?;
     let results = cli.take("--results").ok_or_else(|| Error::new("gate needs --results".into()))?;

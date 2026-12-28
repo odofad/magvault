@@ -6,7 +6,7 @@ mkclip() { if command -v ffmpeg >/dev/null; then
     ffmpeg -v error -y -f lavfi -i testsrc=size=320x180:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 -ac 2 -t 1 \
       -c:v libx264 -c:a aac -metadata creation_time=2026-11-20T10:00:00Z -f mov "$1"
   else head -c 300000 /dev/urandom > "$1"; fi; }
-sql() { python3 -I -c "import sqlite3,sys; print('\n'.join('|'.join(map(str,r)) for r in sqlite3.connect(sys.argv[1]).execute(sys.argv[2])))" "$SRV/db/magvault.sqlite" "$1"; }
+sql() { python3 -I -c "import sqlite3,sys; print('\n'.join('|'.join(map(str,r)) for r in sqlite3.connect(sys.argv[1], timeout=30).execute(sys.argv[2])))" "$SRV/db/magvault.sqlite" "$1"; }
 SCFG="$W/server"; SRV="$W/srv"
 "$MV" --config "$SCFG" init --root "$SRV" >/dev/null
 # The locations list a mag folder name takes its location from (D37).
@@ -56,7 +56,7 @@ expect_fail "client command refused in server config" "is a client command" ms s
 
 echo "== help"
 top=$("$MV" --help)
-for c in init ingest reconcile serve gate cards sync usb projects project-log staging ui; do grep -qE "^  $c +" <<<"$top" || fail "--help misses $c"; done
+for c in init ingest reconcile serve cards sync usb projects project-log staging ui; do grep -qE "^  $c +" <<<"$top" || fail "--help misses $c"; done
 grep -qE -- "--(project|camera|via|device|spool|verify-hashes|once|scan-root)" <<<"$top" && { echo "$top"; fail "--help dumps command flags"; }
 # One line per command, so it grows with the modules (PLAN.md "Help"): short is under 50,
 # a terminal's height.

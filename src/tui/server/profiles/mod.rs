@@ -1,4 +1,4 @@
-//! The server's Profile Editor (PLAN.md "Profile Editor module"; docs/mockups/profile-editor.md),
+//! The server's Profile editor (PLAN.md "Profile Editor module"; docs/mockups/profile-editor.md),
 //! admin only: 1 the profile types, 2 that type's files, 3 the selected profile's fields
 //! (one row per schema field; the encoder's encode-time rules as "source (locked)"), 4 the
 //! file as it would be written and its checks. `n` new, `c` duplicate, `x` delete (asks),
@@ -173,16 +173,16 @@ pub fn perform(cfg: &Config, app: &mut App, act: ProfAct) {
 }
 
 impl App {
-    /// `p` on the dashboard (and `e` on the Encoder): the admin's Profile Editor; another
+    /// `p` on the dashboard (and `e` on the Encoder): the admin's Profile editor; another
     /// account is told.
-    /// The Profile Editor, for the admin (the producer is refused by `open_module`).
+    /// The Profile editor, for the admin (the producer is refused by `open_module`).
     pub fn open_profiles(&mut self, kind: ProfileKind) -> Option<Action> {
         self.screen = Screen::Profiles;
         self.profiles = Profiles { kind, ..Profiles::default() };
         Some(Action::Profiles(ProfAct::Load))
     }
 
-    /// A key on the Profile Editor.
+    /// A key on the Profile editor.
     pub fn profiles_key(&mut self, k: KeyEvent) -> Option<Action> {
         if let Some(a) = self.profiles.ask.take() {
             return self.profiles_ask(a, k);

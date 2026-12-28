@@ -21,6 +21,10 @@ impl PrivateKey {
         String::from_utf8_lossy(&self.0).into_owned()
     }
 
+    pub(crate) fn of(text: String) -> PrivateKey {
+        PrivateKey(text.into_bytes())
+    }
+
     /// The key's bytes, to write without a copy.
     pub fn bytes(&self) -> &[u8] {
         &self.0
@@ -29,7 +33,7 @@ impl PrivateKey {
     /// A key with this text, for tests of what shows it.
     #[cfg(test)]
     pub fn for_tests(text: &str) -> PrivateKey {
-        PrivateKey(text.as_bytes().to_vec())
+        PrivateKey::of(text.into())
     }
 }
 
@@ -79,13 +83,39 @@ pub fn generate(label: &str) -> Result<Generated> {
     generate_in(&base, label)
 }
 
-/// [`generate`], its private folder in `base`.
-fn generate_in(base: &Path, label: &str) -> Result<Generated> {
+/// The public key of a private one, `ssh-ed25519 <base64>`.
+///
+/// # Errors
+/// No private folder can be made, or ssh-keygen does not take the key.
+pub fn public_of(key: &PrivateKey) -> Result<String> {
+    let base = PathBuf::from("/dev/shm");
+    if !base.is_dir() {
+        crate::bail!("no folder in memory (/dev/shm) to read the key in");
+    }
+    let dir = private_folder(&base)?;
+    let file = dir.join("key");
+    let out = write_private(key, &file).and_then(|_| {
+        crate::cmd::Cmd::new(ssh_keygen()).args(["-y", "-f"]).arg(&file).timeout(crate::cmd::QUICK).run()
+    });
+    // ignore: the folder is in memory, readable by this account only
+    let _ = std::fs::remove_dir_all(&dir);
+    let (kind, blob) = super::parse_public(&out?)?;
+    Ok(format!("{kind} {blob}"))
+}
+
+/// A new folder that no other account can look into.
+pub(crate) fn private_folder(base: &Path) -> Result<PathBuf> {
     let dir = base.join(format!("magvault-key-{}", crate::util::uuid_v4()?));
     std::fs::DirBuilder::new()
         .mode(0o700)
         .create(&dir)
         .ctx(format!("cannot create a private folder in {}", base.display()))?;
+    Ok(dir)
+}
+
+/// [`generate`], its private folder in `base`.
+fn generate_in(base: &Path, label: &str) -> Result<Generated> {
+    let dir = private_folder(base)?;
     let file = dir.join("key");
     let out = crate::cmd::Cmd::new(ssh_keygen())
         .args(["-q", "-t", "ed25519", "-N", "", "-C"])

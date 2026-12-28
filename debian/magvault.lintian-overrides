@@ -1,0 +1,2 @@
+# The Rust crate zlib-rs, a port of zlib, not a copy of the library.
+magvault: embedded-library zlib [usr/bin/magvault]

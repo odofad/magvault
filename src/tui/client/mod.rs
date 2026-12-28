@@ -6,7 +6,7 @@
 //!
 //! Those steps run on a worker thread while the TUI stays on screen: what the CLI would
 //! print and its progress (hashing, rsync, verify, server wait) arrive through the
-//! `out` sink and show as a progress bar and lines. The sudo password is asked in the TUI
+//! `out` sink and show as a progress bar and lines. Your password is asked in the TUI
 //! and handed to `sudo -S` once (never logged). Ctrl-C cancels a running step.
 //!
 //! Files: `app` (state), `keys` (screen keys), `settings` (the Settings screen's keys and save), `popups/` (one file per popup: keys and drawing), `view/` (one file per screen),
@@ -34,6 +34,7 @@ mod targets;
 #[cfg(test)]
 mod tests;
 pub mod view;
+pub mod welcome;
 
 pub use run::run;
 

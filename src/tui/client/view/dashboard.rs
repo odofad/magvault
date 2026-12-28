@@ -12,10 +12,16 @@ fn activity(e: &LogEntry) -> Vec<Line<'static>> {
     std::iter::once(Line::raw(format!(" {}", e.line))).chain(context).collect()
 }
 
+/// A new client, before its first server.
+const NOT_JOINED: &str = "Join this computer to the server: the admin does it (s, server host).";
+
 /// What to do next, and what after that.
 fn next_pane(f: &mut Frame, area: Rect, app: &App) {
     let mut waits = app.waiting().into_iter();
-    let first = waits.next().unwrap_or_else(|| "Insert a camera card, then press i to ingest.".into());
+    // Without a server there is no list of places, and no card can be copied.
+    let joined = app.snap.server != ServerState::NotConfigured || app.snap.lists_at.is_some();
+    let nothing = if joined { "Insert a camera card, then press i to ingest." } else { NOT_JOINED };
+    let first = waits.next().filter(|_| joined).unwrap_or_else(|| nothing.into());
     let mut l = vec![Line::styled(format!(" {first}"), bold())];
     l.extend(waits.next().map(|then| Line::raw(format!(" Then: {then}"))));
     f.render_widget(Paragraph::new(l).block(pane("Next", false)), area);
@@ -113,7 +119,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
 /// Modules: the menu and the keys.
 fn modules_pane(f: &mut Frame, menu: Rect, app: &App) {
     let mut lines = vec![Line::raw("")];
-    for (i, (k, name)) in MENU.iter().enumerate() {
+    for (i, (k, name)) in app.menu().iter().enumerate() {
         lines.push(Line::raw(format!("{}{k}  {name}", sel(i == app.dash_sel))));
         lines.push(Line::raw(""));
     }

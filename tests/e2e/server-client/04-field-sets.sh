@@ -11,21 +11,21 @@ for role, d in (("master", "FIELD-B_M"), ("slave", "FIELD-B_S")):
         f"format: magvault-backup/1\nrole: {role}\nset_id: {sid}\nset_size: 1073741824\nlabel: FIELD-B\n"
         "created: 2026-11-26T20:00:00Z\nhost: test\n\n# mags\n# mag_folder | state | updated\n")
 EOF
-grep -q "USB set FIELD-B  ·  master + slave  ·  1.1 GB  ·  valid  ·  0 mags" <<<"$(mc usb status --scan-root "$USB")" || fail "set status"
+grep -q "USB set FIELD-B  ·  both drives  ·  1.1 GB  ·  valid  ·  0 mags" <<<"$(mc usb status --scan-root "$USB")" || fail "set status"
 mc ingest "$CARD" "${ING[@]}" --via set --set FIELD-B --scan-root "$USB" --no-sync > "$W/i5.out" 2> "$W/i5.err" || { cat "$W/i5.err"; fail "ingest via set"; }
 F5=$(awk '/^ingested /{print $2}' "$W/i5.out")
-diff -r "$USB/FIELD-B_M/$F5" "$USB/FIELD-B_S/$F5" >/dev/null || fail "master and slave copies differ"
+diff -r "$USB/FIELD-B_M/$F5" "$USB/FIELD-B_S/$F5" >/dev/null || fail "first drive and second drive copies differ"
 for d in FIELD-B_M FIELD-B_S; do grep -q "^$F5 | pending | " "$USB/$d/magvault-backup.txt" || fail "$d not pending"; done
 grep -q "WARNING: no field-set backup" "$W/i5.err" && fail "no-backup warning shown although the set holds a copy"
-[ ! -e "$USB/FIELD-B_M/.incoming" ] || { ls -A "$USB/FIELD-B_M/.incoming"; fail "leftovers (or an empty incoming/) on the master"; }
-pass "same mag on master and slave, pending on both, no false warning"
+[ ! -e "$USB/FIELD-B_M/.incoming" ] || { ls -A "$USB/FIELD-B_M/.incoming"; fail "leftovers (or an empty incoming/) on the first drive"; }
+pass "same mag on first drive and second drive, pending on both, no false warning"
 grep -q "1 pending · selectable · Prepare blocked" <<<"$(mc usb status --scan-root "$USB")" || fail "pending status"
 expect_fail "clean refused while pending" "pending server sync; Clean is only offered" mc usb clean --set FIELD-B --yes --scan-root "$USB"
 mc sync --scan-root "$USB" > "$W/s3.out" 2>&1 || { cat "$W/s3.out"; fail "sync of set"; }
 grep -q "synced    $F5  (field set FIELD-B)" "$W/s3.out" || fail "set sync output"
 for d in FIELD-B_M FIELD-B_S; do grep -q "^$F5 | synced | " "$USB/$d/magvault-backup.txt" || fail "$d not synced"; [ -d "$USB/$d/$F5" ] || fail "synced mag removed from $d"; done
 [ -d "$SRV/mags/$F5" ] || fail "set mag not on server"
-pass "sync from the master: committed, marked synced on both drives, mags kept until Clean"
+pass "sync from the first drive: committed, marked synced on both drives, mags kept until Clean"
 grep -q "all synced · \[usb clean\] available" <<<"$(mc usb status --scan-root "$USB")" || fail "clean not offered"
 if [ "$(id -u)" = 0 ]; then
   expect_fail "helper refuses to clean folders that are not mounted drives" "not a mounted drive" mc usb clean --set FIELD-B --yes --scan-root "$USB"
@@ -50,10 +50,10 @@ grep -q "^USB drive /dev/zero already holds ZFS data: it is not prepared, so not
 grep -q "^USB drive /dev/random .*not valid  ·  \[usb prepare\]" <<<"$st" || { echo "$st"; fail "status: clean USB disk (RM=0, TRAN=usb) not offered"; }
 [ "$(grep "^USB drive /dev/random " <<<"$st" | grep -o "not valid" | wc -l)" = 1 ] || { echo "$st"; fail "status: 'not valid' said more than once"; }
 grep -qE "/dev/full|mmcblk|/dev/urandom|EOS" <<<"$st" && { echo "$st"; fail "status offers a camera card / card reader"; }
-grep -q "^USB drive /dev/null is the master of field set TESTSET1: set not mounted. Mount it (both drives for sync and Clean); a set drive is never offered for Prepare$" <<<"$st" || { echo "$st"; fail "status: unmounted set drive"; }
+grep -q "^USB drive /dev/null is the first drive of field set TESTSET1: set not mounted. Mount it (both drives for sync and Clean); a set drive is never offered for Prepare$" <<<"$st" || { echo "$st"; fail "status: unmounted set drive"; }
 grep -q "/dev/null.*\[usb prepare\]" <<<"$st" && { echo "$st"; fail "unmounted set drive offered for Prepare"; }
 pass "usb status: ZFS disk shown with the fix, USB disk with RM=0 offered, unmounted set drive shown as set not mounted (no Prepare), SD slot and card reader not listed"
-expect_fail "prepare-master refuses an unmounted set drive" "/dev/null is the master of field set TESTSET1: set not mounted" \
+expect_fail "prepare-master refuses an unmounted set drive" "/dev/null is the first drive of field set TESTSET1: set not mounted" \
   fl mc usb prepare-master --device /dev/null --label NOPE --yes
 expect_fail "prepare-master refuses a ZFS-signature disk with the fix (before sudo)" "/dev/zero already holds ZFS data: it is not prepared, so nothing on it is lost. Use another drive" \
   fl mc usb prepare-master --device /dev/zero --label NOPE --yes

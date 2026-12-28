@@ -1,0 +1,11 @@
+# Accounts and groups that are there already are left as they are.
+g magvault-admins - -
+g magvault-bins - -
+g magvault-producer - -
+g magvault-spool - -
+u magvault - "Magvault" /var/lib/magvault /bin/bash
+u magvaultclient -:magvault-spool "Magvault client keys" / /bin/sh
+m magvault magvault-producer
+m magvault magvault-spool
+m magvault render
+m magvault video

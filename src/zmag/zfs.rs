@@ -8,7 +8,7 @@ use crate::error::{Context, Result};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// A zmag pool imported on this server.
+/// A pool open on this server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pool {
     pub name: String,
@@ -33,11 +33,11 @@ impl Pool {
     }
 }
 
-/// The pools on this server: the zmags, and the names of the others (never touched).
+/// The pools on this server: the zmags, and the others, of which one may be the server's own.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Pools {
     pub zmags: Vec<Pool>,
-    pub others: Vec<String>,
+    pub others: Vec<Pool>,
 }
 
 fn run(name: &str, args: &[&str]) -> Result<String> {
@@ -133,16 +133,13 @@ pub fn classify(rows: Vec<ListRow>, props: &Props) -> Pools {
         let empty = BTreeMap::new();
         let pr = props.get(&r.name).unwrap_or(&empty);
         let get = |k: &str| pr.get(k).map(String::as_str).filter(|v| *v != "-").unwrap_or("");
-        if get(TYPE_PROP) != TYPE_VALUE {
-            p.others.push(r.name);
-            continue;
-        }
         let mounted = get("mounted") == "yes" && get("mountpoint").starts_with('/');
         let (size, alloc) = match (get("used").parse::<u64>(), get("available").parse::<u64>()) {
             (Ok(u), Ok(a)) => (u + a, u),
             _ => (r.size, r.alloc),
         };
-        p.zmags.push(Pool {
+        let list = if get(TYPE_PROP) == TYPE_VALUE { &mut p.zmags } else { &mut p.others };
+        list.push(Pool {
             role: get(ROLE_PROP).parse().ok(),
             mountpoint: mounted.then(|| PathBuf::from(get("mountpoint"))),
             name: r.name,
@@ -182,6 +179,14 @@ impl Status {
     /// A new or returned drive is being filled now.
     pub fn rebuilds(&self) -> bool {
         self.scan.starts_with("resilver in progress") || self.scan.starts_with("draid rebuild in progress")
+    }
+
+    /// How many more drives may fail now with nothing lost; `None` when its layout is not one
+    /// Magvault makes, or a new drive is being filled.
+    pub fn may_fail(&self) -> Option<usize> {
+        let layout = crate::shared::zmag_rules::ZLayout::parse(&self.layout)?;
+        let out = self.drives.iter().filter(|d| d.state != "ONLINE").count();
+        (!self.rebuilds()).then(|| layout.survives(self.drives.len()).saturating_sub(out))
     }
 }
 
@@ -423,7 +428,7 @@ mod tests {
     #[test]
     fn only_pools_marked_zmag_are_zmags_with_their_role_and_mount() {
         let p = classify(parse_list(LIST), &parse_props(PROPS));
-        assert_eq!(p.others, ["tank"]);
+        assert_eq!(p.others.iter().map(|o| o.name.as_str()).collect::<Vec<_>>(), ["tank"]);
         assert_eq!(p.zmags.len(), 2);
         let z1 = &p.zmags[0];
         assert_eq!(
@@ -463,6 +468,7 @@ mod tests {
     fn status_gives_state_layout_scan_errors_and_each_drive() {
         let s = parse_status(STATUS);
         assert_eq!((s.state.as_str(), s.layout.as_str()), ("DEGRADED", "raidz1"));
+        assert_eq!(s.may_fail(), Some(0), "one drive is out already");
         assert_eq!(s.errors, "No known data errors");
         assert!(s.scan.starts_with("scrub repaired 0B in 01:02:03 with 0 errors"), "{}", s.scan);
         let names: Vec<&str> = s.drives.iter().map(|d| d.name.as_str()).collect();

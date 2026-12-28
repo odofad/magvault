@@ -18,6 +18,8 @@ type sqlite3_stmt = c_void;
 const SQLITE_OK: c_int = 0;
 const SQLITE_BUSY: c_int = 5;
 const SQLITE_LOCKED: c_int = 6;
+const SQLITE_CORRUPT: c_int = 11;
+const SQLITE_NOTADB: c_int = 26;
 const SQLITE_ROW: c_int = 100;
 const SQLITE_DONE: c_int = 101;
 const SQLITE_OPEN_READONLY: c_int = 0x0000_0001;
@@ -132,10 +134,12 @@ impl<T: Into<Value>> From<Option<T>> for Value {
 
 pub type Row = Vec<Value>;
 
-/// The error kind for an SQLite result code: locked past the busy timeout is [`ErrorKind::Busy`].
+/// The error kind for an SQLite result code: locked past the busy timeout is [`ErrorKind::Busy`],
+/// a file that is damaged or no database is [`ErrorKind::Integrity`].
 fn kind_of(rc: c_int) -> ErrorKind {
     match rc {
         SQLITE_BUSY | SQLITE_LOCKED => ErrorKind::Busy,
+        SQLITE_CORRUPT | SQLITE_NOTADB => ErrorKind::Integrity,
         _ => ErrorKind::Other,
     }
 }

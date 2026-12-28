@@ -68,7 +68,6 @@ impl App {
                 match field {
                     Field::Camera => self.set_camera(&v),
                     Field::Format | Field::Gamma | Field::Gamut => self.details.give(field, v),
-                    Field::Location => self.details.location = Some(v),
                     // The last choice is "not on the list": no operator.
                     Field::Operator => {
                         self.details.operator = self.snap.lists.people.get(sel).map(|p| p.id.clone());
@@ -157,7 +156,7 @@ pub(super) fn input_panel(kind: InputKind, text: &str) -> Panel {
 }
 
 /// `lists_from`: why the lists may be short here (empty: the server's, just read), said in
-/// the footer of the Location and Operator pickers.
+/// the footer of the Operator picker.
 pub(super) fn picker_panel(field: Field, items: &[String], s: usize, lists_from: &str) -> Panel {
     let name = match field {
         Field::Project => "Project",
@@ -165,7 +164,6 @@ pub(super) fn picker_panel(field: Field, items: &[String], s: usize, lists_from:
         Field::Format => "File format",
         Field::Gamma => "Gamma",
         Field::Gamut => "Gamut",
-        Field::Location => "Location",
         Field::Operator => "Who shot the card",
         _ => "",
     };
@@ -177,10 +175,10 @@ pub(super) fn picker_panel(field: Field, items: &[String], s: usize, lists_from:
     let foot = match field {
         Field::Project => "  open projects only · (T) temp · Enter pick · e edit · x delete · Esc cancel".to_string(),
         // Offline: the copy this client keeps, with its time.
-        Field::Location | Field::Operator if !lists_from.is_empty() => {
+        Field::Operator if !lists_from.is_empty() => {
             format!("  {lists_from} · Enter pick · Esc cancel")
         }
-        Field::Location | Field::Operator => "  the server's list only · Enter pick · Esc cancel".to_string(),
+        Field::Operator => "  the server's list only · Enter pick · Esc cancel".to_string(),
         _ => "  values from existing profiles only · Enter pick · Esc cancel".to_string(),
     };
     l.extend(crate::tui::widgets::wrap_line(&Line::styled(foot, dim()), 66));
@@ -213,7 +211,7 @@ mod tests {
         };
         to(&mut app, Field::Location);
         press(&mut app, &[key(KeyCode::Enter)]);
-        assert!(matches!(&app.popup, Some(Popup::Picker { items, .. }) if items == &vec!["Maasai-Mara".to_string()]));
+        assert!(matches!(&app.popup, Some(Popup::Places { .. })));
         press(&mut app, &[key(KeyCode::Enter)]);
         assert_eq!(app.details.location.as_deref(), Some("Maasai-Mara"));
         to(&mut app, Field::Operator);
@@ -236,20 +234,12 @@ mod tests {
         // Offline: the footer says it is this client's copy, with its time.
         app.snap.lists.why_short =
             "this client's list, synced 21 Dec 2026 16:21: connect and sync for the server's".into();
-        to(&mut app, Field::Location);
+        to(&mut app, Field::Operator);
         press(&mut app, &[key(KeyCode::Enter)]);
         let s = screen(&app, 150, 42, "location-offline");
         assert!(
             s.contains("this client's list, synced 21 Dec 2026 16:21") && !s.contains("the server's list only"),
             "{s}"
-        );
-        press(&mut app, &[key(KeyCode::Esc)]);
-        // No list on this client: say why, offer nothing.
-        app.snap.lists = crate::ingest::PickLists { why_short: "never synced".into(), ..Default::default() };
-        to(&mut app, Field::Location);
-        press(&mut app, &[key(KeyCode::Enter)]);
-        assert!(
-            matches!(&app.popup, Some(Popup::Message(m)) if m[0] == "No locations on this client's list (never synced).")
         );
     }
 

@@ -53,7 +53,7 @@ pub const HELP: &[&str] = &[
     "",
     "  h holds or releases the selected snapshot (hold tag magvault).",
     "  x destroys it after you confirm (y); it frees about its used space.",
-    "  Held snapshots cannot be destroyed until released. Both ask for the sudo password.",
+    "  Held snapshots cannot be destroyed until released. Both ask for your password.",
     "  Remote stations' zmags are status only here.",
     "",
     "  Tab pane · r read again · Esc back to the zmag manager",
@@ -179,7 +179,7 @@ impl App {
                 let lines = vec![
                     format!("Destroy {} ?", snap.name),
                     format!("Frees about {}. This cannot be undone.", human(snap.used)),
-                    "The sudo password is asked next.".into(),
+                    "Your password is asked next.".into(),
                 ];
                 self.zmag.ask = Some(Ask::Confirm { op: Op::Destroy(snap.name), lines });
             }
@@ -294,10 +294,10 @@ mod tests {
                 assert!(crate::tui::testing::row_has(&sc, want), "{w}x{h}: {want}\n{sc}");
             }
         }
-        // h: hold, after the sudo password (dots on screen, handed to the helper once).
+        // h: hold, after your password (dots on screen, handed to the helper once).
         assert_eq!(one(&mut a, ch('h')), None);
         press(&mut a, &[ch('p'), ch('w')]);
-        assert!(screen(&a, 120, 36).contains("Hold zmag-02@auto-20251122-0200 needs your sudo password."));
+        assert!(screen(&a, 120, 36).contains("Hold zmag-02@auto-20251122-0200 needs your password."));
         assert!(screen(&a, 120, 36).contains("Password  ••▏"));
         assert_eq!(
             one(&mut a, key(KeyCode::Enter)),

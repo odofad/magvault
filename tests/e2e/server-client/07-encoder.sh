@@ -142,7 +142,9 @@ expect_fail "an unknown profile" "no valid encoder profile \"ghost\"" ms encoder
 grep -q "re-queued (every clip is encoded again)" <<<"$(ms encoder requeue "${JA:0:8}")" || fail "requeue cancelled"
 ms encoder resume >/dev/null
 wait_job "$JC" done; wait_job "$JA" done
-[ "$(grep -n "custom job ${JC:0:8} for $EF started" "$SRV"/logs/*.log | cut -d: -f1)" -lt "$(grep -n "custom job ${JA:0:8} for $EF started" "$SRV"/logs/*.log | cut -d: -f1)" ] || fail "priority 3 job did not start first"
+# One stream: with the logs of two days (a run over midnight) grep would name the files.
+started() { cat "$SRV"/logs/*.log | grep -n "custom job ${1:0:8} for $EF started" | cut -d: -f1; }
+[ "$(started "$JC")" -lt "$(started "$JA")" ] || fail "priority 3 job did not start first"
 grep -q "320p job ${J320:0:8} for $EN re-queued" <<<"$(ms encoder requeue "${J320:0:8}")" || fail "requeue done 320p"
 wait_job "$J320" done
 [ "$(sql "select attempts from encoder_jobs where id='$J320'")" = 2 ] || fail "requeued job attempts"
@@ -275,7 +277,7 @@ case " \$* " in *" h264_vaapi "*)
     for a; do last="\$a"; done; : > "\$last"; exit 0
   fi
   echo "Device creation failed: -22 (stand-in ffmpeg: no VAAPI)" >&2; exit 1;; esac
-[ -e "$W/ffslow" ] && [ " \$1" != " -version" ] && sleep 30
+[ -e "$W/ffslow" ] && [ " \$1" != " -version" ] && sleep 30.0417
 exec "$REAL_FF" "\$@"
 EOF
 chmod +x "$W/ffwrap/ffmpeg"
@@ -286,13 +288,14 @@ PATH="$W/ffwrap:$PATH" "$MV" --config "$SCFG" serve > "$W/serve-enc.log" 2>&1 &
 SERVE_PID=$!
 wait_serve
 grep -q "^encoder  GPU · default-320p-gpu · /dev/null$" <<<"$(PATH="$W/ffwrap:$PATH" ms encoder status)" || { ms encoder status; fail "GPU backend with the stand-in device"; }
-# encoder status shows what serve uses: a config change without a restart is only noted.
+# encoder status shows what serve uses, and a changed setting is used without a restart.
+uses() { grep -qE "$1" <<<"$(ms encoder status)"; }
 sed -i 's|^vaapi_device:.*|vaapi_device: /dev/dri/none|' "$SCFG/magvault.conf"
-st=$(ms encoder status)
-grep -q "^encoder  GPU · default-320p-gpu · /dev/null$" <<<"$st" && grep -q "^         magvault.conf changed since serve started (encoder: gpu · CPU default-320p · GPU default-320p-gpu · /dev/dri/none); restart serve to use it$" <<<"$st" || { echo "$st"; fail "status: serve's backend, and the config change noted"; }
+wait_for 15 uses "^encoder  CPU .*/dev/dri/none" || { ms encoder status; fail "a changed device is seen without a restart"; }
+grep -q "INFO   system    magvault.conf changed; its settings are used from now on" "$SRV"/logs/*.log || fail "the change is not in the log"
 sed -i 's|^vaapi_device:.*|vaapi_device: /dev/null|' "$SCFG/magvault.conf"
-grep -q "changed since serve started" <<<"$(ms encoder status)" && fail "config back: no note"
-pass "encoder status: serve's live backend (not the caller's reading of the config); a config change is noted until serve restarts; without serve it says so"
+wait_for 15 uses "^encoder  GPU · default-320p-gpu · /dev/null$" || { ms encoder status; fail "the device changed back"; }
+pass "encoder status: serve's live backend; a changed setting is used without a restart; without serve it says so"
 ms encoder requeue "${J320:0:8}" >/dev/null
 wait_job "$J320" done
 grep -qF "WARN   encoder   320p job ${J320:0:8} for $EF: GPU not usable (ffmpeg exit 1: Device creation failed: -22 (stand-in ffmpeg: no VAAPI) (the VAAPI device /dev/null could not be used: check vaapi_device in magvault.conf; is magvault in group render? check with vainfo)); the rest of the job runs on the CPU profile default-320p" "$SRV"/logs/*.log || fail "GPU failure WARN, with the device hint"
@@ -346,10 +349,10 @@ t0=$(date +%s); wait_job "$JS" cancelled 10
 [ -z "$(find "$SRV/custom_encode" -name '.*.partial')" ] || fail "cancelled clip left its temp file"
 [ ! -e "$SRV/custom_encode/$EF/hevc-hq" ] || { find "$SRV/custom_encode/$EF/hevc-hq"; fail "cancelled job left empty folders"; }
 [ -d "$SRV/custom_encode/$EF/default-320p" ] || fail "cleanup removed another job's output"
-# Only the stand-in's own sleep (its whole command line), not any process that mentions
+# Only the stand-in's own sleep, by a length nobody else uses, not any process that mentions
 # it; the init process may take a moment to reap it.
-for _ in $(seq 30); do pgrep -f '^sleep 30$' >/dev/null || break; sleep 0.1; done
-pgrep -f '^sleep 30$' >/dev/null && { pgrep -af '^sleep 30$'; fail "the cancelled ffmpeg's process group is still running"; }
+for _ in $(seq 30); do pgrep -f '^sleep 30[.]0417$' >/dev/null || break; sleep 0.1; done
+pgrep -f '^sleep 30[.]0417$' >/dev/null && { pgrep -af '^sleep 30[.]0417$'; fail "the cancelled ffmpeg's process group is still running"; }
 grep -q "INFO   encoder   custom job ${JS:0:8} for $EF cancelled (0 of 1 clip done)" "$SRV"/logs/*.log || fail "cancel not logged"
 rm -f "$W/ffslow"
 pass "cancel a running job: ffmpeg (its whole process group) stopped within seconds, temp file and empty folders removed, logged"
@@ -385,17 +388,17 @@ wait encoder queue paused
 send p
 wait encoder queue resumed
 send \\e
-wait p  Profile Editor
+wait p  Profile editor
 send p
-wait Profile Editor  ·  camera profiles
+wait Profile editor  ·  camera profiles
 # The Type pane is three Tabs on; its second row is the encoder profiles.
 send \\t\\t\\t
 down
-wait Profile Editor  ·  encoder profiles
+wait Profile editor  ·  encoder profiles
 wait default-320p.enc
 wait ✓ required fields present
 send \\e
-wait p  Profile Editor
+wait p  Profile editor
 wait m  Project manager
 send q
 exit 0
@@ -404,7 +407,7 @@ rm -f "$ENC/broken.enc"
 python3 "$REPO/tests/tui_pty.py" "$W/enc.script" -- "$MV" --config "$SCFG" ui > "$W/enc.out" 2>&1 || { cat "$W/enc.out"; fail "Encoder TUI"; }
 wait_job "$JX" done; wait_job "$JY" done
 grep -q "INFO   encoder   encoder-pause by $ME: encoder queue paused" "$SRV"/logs/*.log || fail "TUI pause not logged"
-pass "Encoder TUI: t opens the queue; p pause / resume; the Profile Editor opens from the dashboard"
+pass "Encoder TUI: t opens the queue; p pause / resume; the Profile editor opens from the dashboard"
 else
   echo "   (ffmpeg / ffprobe not installed: Encoder section not run)"
   ms encoder resume >/dev/null

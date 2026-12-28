@@ -101,7 +101,7 @@ impl Back {
     fn room(&self) -> Need {
         let what = "Room on the server".to_string();
         match self.needs.free {
-            None => Need { mark: NOT_YET, what, says: "not known: serve looks before it copies".into() },
+            None => Need { mark: NOT_YET, what, says: "not known: the server looks before it copies".into() },
             Some(free) if free < self.needs.size => {
                 Need { mark: FAILED, what, says: format!("{} more is needed", human(self.needs.size - free)) }
             }

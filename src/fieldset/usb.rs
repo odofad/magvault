@@ -13,7 +13,7 @@ use crate::util::{self, esc, human};
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
-pub const SMALLER_FIRST: &str = "Mount the smaller drive first and prepare it as master.";
+pub const SMALLER_FIRST: &str = "Mount the smaller drive first and prepare it as the first drive.";
 
 pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
     let drives = fieldset::drives(scan_roots);
@@ -30,10 +30,11 @@ pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
     };
     let mut sets = sets;
     for s in &mut sets {
-        let slave_seen =
-            unmounted.iter().any(|e| e.contains(&format!("is the slave of field set {}: set not mounted", s.label)));
+        let slave_seen = unmounted
+            .iter()
+            .any(|e| e.contains(&format!("is the second drive of field set {}: set not mounted", s.label)));
         if s.status == SetStatus::Incomplete(fieldset::SLAVE_NOT_PREPARED.into()) && slave_seen {
-            s.status = SetStatus::Incomplete("slave not mounted".into());
+            s.status = SetStatus::Incomplete("second drive not mounted".into());
         }
     }
     for s in &sets {
@@ -44,16 +45,16 @@ pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
                 format!("{p} pending · selectable · Prepare blocked until they are on the server")
             }
             (SetStatus::Incomplete(r), ..) if r == fieldset::SLAVE_NOT_PREPARED => {
-                "prepare the slave (`magvault usb prepare-slave --device <dev> --set <SET>`, or o in the TUI), or connect and mount it".to_string()
+                "prepare the second drive (`magvault usb prepare-slave --device <dev> --set <SET>`, or o in the TUI), or connect and mount it".to_string()
             }
             _ => "mount both drives of the set".to_string(),
         };
         crate::out!("{}", s.line());
         crate::out!("    set id {}  ·  {actions}", s.set_id);
-        for (role, root) in [("master", &s.master), ("slave", &s.slave)] {
+        for (role, root) in [(Role::Master.said(), &s.master), (Role::Slave.said(), &s.slave)] {
             if let Some(r) = root {
                 let free = util::free_bytes(r).map(human).unwrap_or_else(|_| "?".into());
-                crate::out!("    {role:<6} {}  ({free} free)", esc(&r.display().to_string()));
+                crate::out!("    {role:<12} {}  ({free} free)", esc(&r.display().to_string()));
             }
         }
     }
@@ -159,11 +160,15 @@ pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool, su
     let set_size = blocks * fieldset::BLOCK;
     crate::say!();
     crate::say!("  {SMALLER_FIRST}");
-    crate::say!("  Master  {} · {}", disk.path, human(disk.size));
+    crate::say!("  First drive  {} · {}", disk.path, human(disk.size));
     crate::say!("  Set size {}", human(set_size));
-    crate::say!("  ALL DATA ON {} WILL BE DESTROYED. Then: format ext4, write {} (master).", disk.path, fieldset::FILE);
+    crate::say!(
+        "  ALL DATA ON {} WILL BE DESTROYED. Then: format ext4, write {} (first drive).",
+        disk.path,
+        fieldset::FILE
+    );
     crate::say!("  Nothing is written until the sudo password is accepted.");
-    if !yes && !crate::out::confirm("  Confirm size and prepare the master?")? {
+    if !yes && !crate::out::confirm("  Confirm size and prepare the first drive?")? {
         crate::bail!("cancelled; nothing was written");
     }
     let fs_label = format!("{label}{}", Role::Master.suffix());
@@ -186,13 +191,13 @@ pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool, su
     log.info(
         "fieldset",
         &format!(
-            "Prepared master of field set {label} on {} ({}), set size {}",
+            "Prepared the first drive of field set {label} on {} ({}), set size {}",
             disk.path,
             root.display(),
             human(set_size)
         ),
     );
-    crate::say!("  master ready: {label} at {} (set size {})", root.display(), human(set_size));
+    crate::say!("  first drive ready: {label} at {} (set size {})", root.display(), human(set_size));
     Ok(root)
 }
 
@@ -200,34 +205,37 @@ pub fn prepare_master(cc: &ClientConfig, disk: &Disk, label: &str, yes: bool, su
 pub fn prepare_slave(cc: &ClientConfig, disk: &Disk, master: &FieldSet, yes: bool, sudo: Sudo) -> Result<PathBuf> {
     let log = Log::new(&cc.logs);
     let Some(mroot) = &master.master else {
-        crate::bail!("a slave cannot be prepared before its master exists (mount the master)")
+        crate::bail!("a second drive cannot be prepared before the first one is ready (mount it)")
     };
     if master.slave.is_some() {
-        crate::bail!("field set {} already has a slave mounted", master.label);
+        crate::bail!("field set {} already has its second drive mounted", master.label);
     }
     if !master.mags.is_empty() {
-        crate::bail!("the master of {} already holds mags; a slave can only be added to an empty master", master.label);
+        crate::bail!(
+            "the first drive of {} already holds mags; a second drive can only be added to an empty first one",
+            master.label
+        );
     }
     if disk.mounts.iter().any(|m| m == mroot) {
-        crate::bail!("{} is the master of this set", disk.path);
+        crate::bail!("{} is the first drive of this set", disk.path);
     }
     checked(&log, &format!("Prepare of {}", disk.path), fieldset::prepare_allowed(disk.backup.as_ref()))?;
     let (blocks, unused) = fieldset::slave_plan(master.set_size, disk.size)?;
     crate::say!();
-    crate::say!("  The slave must be the same size or larger than the master ({}).", human(master.set_size));
-    crate::say!("  Slave  {} · {}", disk.path, human(disk.size));
+    crate::say!("  The second drive must be as big as the first one ({}) or bigger.", human(master.set_size));
+    crate::say!("  Second drive  {} · {}", disk.path, human(disk.size));
     if unused > 0 {
-        crate::say!("  Will use {} to match master. Rest unused.", human(master.set_size));
+        crate::say!("  Will use {} of it, as much as the first drive has. Rest unused.", human(master.set_size));
     }
     crate::say!(
-        "  ALL DATA ON {} WILL BE DESTROYED. Then: format ext4 limited to {}, write {} (slave).",
+        "  ALL DATA ON {} WILL BE DESTROYED. Then: format ext4 limited to {}, write {} (second drive).",
         disk.path,
         human(master.set_size),
         fieldset::FILE
     );
     crate::say!("  Nothing is written until the sudo password is accepted.");
-    if !yes && !crate::out::confirm("  Confirm and prepare the slave?")? {
-        crate::bail!("cancelled; nothing was written to the slave");
+    if !yes && !crate::out::confirm("  Confirm and prepare the second drive?")? {
+        crate::bail!("cancelled; nothing was written to the second drive");
     }
     let fs_label = format!("{}{}", master.label, Role::Slave.suffix());
     let mount = sudo_checked(
@@ -236,20 +244,21 @@ pub fn prepare_slave(cc: &ClientConfig, disk: &Disk, master: &FieldSet, yes: boo
         fieldset::run_helper(&cc.usb_helper, &["usb-format", &disk.path, &fs_label, &blocks.to_string()], sudo),
     )?;
     let root = mounted_at(&mount)?;
-    let mb = BackupFile::load(mroot)?.ok_or_else(|| Error::new("the master lost its magvault-backup.txt".into()))?;
+    let mb =
+        BackupFile::load(mroot)?.ok_or_else(|| Error::new("the first drive lost its magvault-backup.txt".into()))?;
     let b = BackupFile { role: Role::Slave, created: time::iso_utc(time::now_secs()), host: util::hostname(), ..mb };
     b.save(&root)?;
     log.info(
         "fieldset",
         &format!(
-            "Prepared slave of field set {} on {} ({}), limited to {}",
+            "Prepared the second drive of field set {} on {} ({}), limited to {}",
             master.label,
             disk.path,
             root.display(),
             human(master.set_size)
         ),
     );
-    crate::say!("  slave ready: set {} is complete (master + slave, {})", master.label, human(master.set_size));
+    crate::say!("  second drive ready: set {} is complete (both drives, {})", master.label, human(master.set_size));
     Ok(root)
 }
 
@@ -261,8 +270,10 @@ pub fn waiting_master(scan_roots: &[PathBuf], label: Option<&str>) -> Result<Fie
         .collect();
     match sets.as_slice() {
         [one] => Ok(one.clone()),
-        [] => Err(Error::new("no master without a slave is mounted; prepare the master first (smaller drive)".into())),
-        _ => Err(Error::new("several masters are waiting for a slave; pick one with --set <label>".into())),
+        [] => {
+            Err(Error::new("no set waits for its second drive; prepare the first drive first (the smaller one)".into()))
+        }
+        _ => Err(Error::new("several sets wait for their second drive; pick one with --set <label>".into())),
     }
 }
 
@@ -284,11 +295,11 @@ pub fn prepare_slave_cmd(
 /// The whole popup: warning, pick master, confirm, sudo; then pick slave (smaller refused),
 /// confirm, sudo. Enter at a prompt cancels.
 pub fn prepare_interactive(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Result<()> {
-    crate::say!("Prepare a field backup set · step 1 of 2 · master");
+    crate::say!("Prepare a field backup set · step 1 of 2 · first drive");
     crate::say!("  {SMALLER_FIRST}");
-    crate::say!("  Pick the master first. Its size becomes the set size.");
+    crate::say!("  Pick the first drive. Its size becomes the size of the set.");
     let disks = fieldset::candidate_disks()?;
-    let Some(master_disk) = pick_disk(&disks, None, "master")? else {
+    let Some(master_disk) = pick_disk(&disks, None, "first drive")? else {
         crate::say!("cancelled; nothing was written");
         return Ok(());
     };
@@ -300,10 +311,12 @@ pub fn prepare_interactive(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Result<
     prepare_master(cc, &master_disk, &label, false, Sudo::Prompt)?;
     loop {
         crate::say!();
-        crate::say!("Prepare a field backup set · step 2 of 2 · slave");
+        crate::say!("Prepare a field backup set · step 2 of 2 · second drive");
         let disks = fieldset::candidate_disks()?;
-        let Some(slave_disk) = pick_disk(&disks, Some(&master_disk.path), "slave")? else {
-            crate::say!("cancelled; the master is ready, the set has no slave yet (`magvault usb prepare-slave`)");
+        let Some(slave_disk) = pick_disk(&disks, Some(&master_disk.path), "second drive")? else {
+            crate::say!(
+                "cancelled; the first drive is ready, the set has no second drive yet (`magvault usb prepare-slave`)"
+            );
             return Ok(());
         };
         let master = waiting_master(scan_roots, Some(&label))?;
@@ -358,12 +371,12 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
         );
     }
     crate::say!("Clean field backup set · {}", set.label);
-    crate::say!("  All mags on {} are on the server. Wipe master and slave?", set.label);
+    crate::say!("  All mags on {} are on the server. Wipe both drives?", set.label);
     crate::say!("  Deletes {} on both drives.", crate::util::count(set.mags.len(), "mag folder"));
-    crate::say!("  Keeps the set: {}, set id, size limit and the master / slave roles. No re-prepare.", fieldset::FILE);
+    crate::say!("  Keeps the set: {}, set id, size limit and which drive is the first. No re-prepare.", fieldset::FILE);
     crate::say!("  After clean the set is empty, still valid, ready for new mags. This action is logged.");
     crate::say!("  Nothing is deleted until the sudo password is accepted.");
-    if !yes && !crate::out::confirm("  Wipe master and slave?")? {
+    if !yes && !crate::out::confirm("  Wipe both drives?")? {
         crate::bail!("cancelled; nothing was deleted");
     }
     let out = sudo_checked(
@@ -381,7 +394,7 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
     log.info(
         "fieldset",
         &format!(
-            "Field set {} cleaned: {mags} removed from master and slave ({})",
+            "Field set {} cleaned: {mags} removed from both drives ({})",
             set.label,
             out,
             mags = crate::util::count(n, "mag")
@@ -425,8 +438,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("magvault-sudo-log-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let log = Log::new(&dir);
-        let refused =
-            Err::<(), _>(Error::with(ErrorKind::Refused, "sudo did not accept the password; nothing was run"));
+        let refused = Err::<(), _>(Error::with(ErrorKind::Refused, "that password was not right; nothing was done"));
         assert!(sudo_checked(&log, "Clean of RETEST1", refused).is_err());
         let other = Err::<(), _>(Error::new("magvault-helper usb-clean did not run (…)".into()));
         assert!(sudo_checked(&log, "Clean of RETEST1", other).is_err());
@@ -434,9 +446,7 @@ mod tests {
             std::fs::read_dir(&dir).unwrap().flatten().map(|e| std::fs::read_to_string(e.path()).unwrap()).collect();
         assert_eq!(text.lines().count(), 1, "only the password refusal: {text}");
         assert!(
-            text.contains(
-                "  WARN   fieldset  Clean of RETEST1 refused: sudo did not accept the password; nothing was run"
-            ),
+            text.contains("  WARN   fieldset  Clean of RETEST1 refused: that password was not right; nothing was done"),
             "{text}"
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -519,7 +529,7 @@ mod tests {
             assert!(prepare_slave(&cc, &slave_disk(), m, true, Sudo::Prompt).is_err(), "{m:?}");
         }
         let the_master = Disk { mounts: vec![dir.join("FIELD-A_M")], ..slave_disk() };
-        assert!(prepare_slave(&cc, &the_master, &master, true, Sudo::Prompt).is_err(), "the master's own drive");
+        assert!(prepare_slave(&cc, &the_master, &master, true, Sudo::Prompt).is_err(), "the first drive itself");
         assert!(
             prepare_slave(&cc, &disk("/dev/sdy", 4 * GIB, None), &master, true, Sudo::Prompt).is_err(),
             "smaller than the set"

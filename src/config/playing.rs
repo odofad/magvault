@@ -39,8 +39,8 @@ impl Fetch {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Playing {
     pub fetch: Fetch,
-    /// What the cache may hold, in GB (10^9 bytes).
-    pub limit_gb: u64,
+    /// What the cache may hold, in GB (10^9 bytes); `None`: Magvault decides by the disk.
+    pub limit_gb: Option<u64>,
     /// The projects `mirror` keeps, by name.
     pub mirror: Vec<String>,
     /// Play a clip once it has been selected this long; `None`: never by itself.
@@ -53,7 +53,7 @@ impl Default for Playing {
     fn default() -> Self {
         Playing {
             fetch: Fetch::default(),
-            limit_gb: 50,
+            limit_gb: None,
             mirror: Vec::new(),
             autoplay: None,
             program: crate::player::PROGRAM.into(),
@@ -75,7 +75,7 @@ impl Playing {
             PROXY_FETCH => self.fetch = value.parse().map_err(|_| "must be as-you-play, whole-mag or mirror")?,
             PROXY_CACHE_GB if value.is_empty() => self.limit_gb = or.limit_gb,
             PROXY_CACHE_GB => match value.parse() {
-                Ok(n @ 1..=1_000_000) => self.limit_gb = n,
+                Ok(n @ 1..=1_000_000) => self.limit_gb = Some(n),
                 _ => return Err("must be a whole number of GB, 1 or more"),
             },
             MIRROR_PROJECTS if value.chars().any(char::is_control) => return Err("must be project names, with commas"),
@@ -95,7 +95,7 @@ impl Playing {
     pub fn value(&self, key: &str) -> String {
         match key {
             PROXY_FETCH => self.fetch.to_string(),
-            PROXY_CACHE_GB => self.limit_gb.to_string(),
+            PROXY_CACHE_GB => self.limit_gb.map(|n| n.to_string()).unwrap_or_default(),
             MIRROR_PROJECTS => self.mirror.join(", "),
             AUTOPLAY => self.autoplay.unwrap_or_default().to_string(),
             _ => String::new(),
@@ -124,7 +124,7 @@ mod tests {
             assert_eq!(p.set(k, v), Ok(true));
             assert_eq!(p.value(k), v);
         }
-        assert_eq!((p.fetch, p.limit_gb, p.autoplay), (Fetch::Mirror, 200, Some(3)));
+        assert_eq!((p.fetch, p.limit_gb, p.autoplay), (Fetch::Mirror, Some(200), Some(3)));
         assert_eq!(p.mirror, ["Night", "Day"]);
         assert_eq!(p.set("debug", "yes"), Ok(false), "not one of these");
         p.set(PLAYER, "/opt/magplay").unwrap();

@@ -17,7 +17,7 @@ pub use crate::shared::reader_access::READER_USER;
 pub const FILE: &str = "reader-keys.txt";
 pub const FORMAT: &str = "magvault-reader-keys/1";
 /// What a key without the right to ask for cold mags is told.
-pub const NO_PULLS: &str = "this key may not ask for cold mags; the admin allows it in the Key module";
+pub const NO_PULLS: &str = "this key may not ask for cold mags; the admin allows it on the Access screen";
 /// The highest limit that means anything (KiB/s): 100 GiB/s.
 const KBPS_MAX: u32 = 100 * 1024 * 1024;
 
@@ -51,7 +51,7 @@ impl Part {
         }
     }
 
-    /// What a person reads about it: at most 20 letters, for the Key module's narrow pane.
+    /// What a person reads about it: at most 20 letters, for the Access screen's narrow pane.
     pub fn about(self) -> &'static str {
         match self {
             Part::Catalogue => "with share.txt",
@@ -190,6 +190,7 @@ fn parse_line(line: &str) -> Option<Key> {
         kind: kind.into(),
         blob: blob.into(),
         reads: Some(reads),
+        account: None,
     })
 }
 
@@ -379,7 +380,8 @@ mod tests {
             l
         };
         assert_eq!(left(), ["copying", "cuda", "told"], "a line not read yet stays too");
-        drop(held);
+        // Unlocked, not only closed: a program another test starts just now holds a copy of it.
+        held.unlock().unwrap();
         assert_eq!(left(), ["cuda", "told"]);
         let _ = std::fs::remove_dir_all(&s.root);
     }

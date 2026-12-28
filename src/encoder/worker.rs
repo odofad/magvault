@@ -64,7 +64,7 @@ fn sleep_unless(stop: &AtomicBool, d: Duration) {
     }
 }
 
-fn worker(cfg: Config, stop: Arc<AtomicBool>) {
+fn worker(mut cfg: Config, stop: Arc<AtomicBool>) {
     let log = Log::new(&cfg.paths.logs);
     let db = match Db::open_existing(&cfg.paths.db_file()) {
         Ok(d) => d,
@@ -85,6 +85,8 @@ fn worker(cfg: Config, stop: Arc<AtomicBool>) {
     let mut unreadable = Unreadable::default();
     let mut no_gpu_decode = std::collections::BTreeSet::new();
     while !stop.load(Ordering::SeqCst) {
+        // Between two jobs. ignore: a file that cannot be used is said by serve's own loop.
+        let _ = cfg.look_again();
         let ffmpeg_found = ffmpeg_path();
         logged(&log, "whether ffmpeg is found", db.record_encoder_ffmpeg(ffmpeg_found.as_deref()));
         // The backend serve would use for the next job, also while paused or idle (every 10 s;

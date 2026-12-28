@@ -14,16 +14,17 @@ use crate::projects::Request;
 use crate::tui::picture::Over;
 use crate::tui::splash::Splash;
 use crate::tui::widgets::Note;
-use crate::tui::{logging, look};
+use crate::tui::{logging, look, restore};
 use ratatui::crossterm::event;
 use ratatui::crossterm::event::{Event, KeyEventKind};
 use std::time::{Duration, Instant};
 
 pub fn run(cfg: &Config) -> Result<()> {
-    let user = projects::own_uid().map_or_else(|| "unknown account".to_string(), projects::user_name);
+    let user = projects::person();
     // Not the admin (the account serve runs as): the Project manager only, as the producer.
     let mut app = App::new(&user, !projects::running_as_admin(cfg));
     app.recent_file = crate::cliplog::recent::on_server();
+    app.closed_file = crate::cliplog::closed::on_server();
     crate::interrupt::install();
     let mut terminal = ratatui::init();
     let mut last_refresh = Instant::now();
@@ -34,14 +35,25 @@ pub fn run(cfg: &Config) -> Result<()> {
         if let Some(s) = &splash {
             terminal.draw(|f| look::frame(f, |f| s.draw(f))).map_err(gone)?;
         }
+        let mut lost = restore::is_needed(cfg);
         app.set_data(gather(cfg));
         splash.map_or(Ok(()), |s| s.hold(&mut terminal)).map_err(gone)?;
         while !crate::interrupt::closed() {
+            // Nothing works without the database, and this brings it back.
+            if let Some(l) = lost.take() {
+                if restore::show(cfg, &mut terminal, l, &app.user)? == restore::End::Leave {
+                    return Ok(());
+                }
+                app.set_data(gather(cfg));
+                last_refresh = Instant::now();
+            }
             take_answers(cfg, &mut app);
             log_answers(cfg, &mut app);
+            app.access_news();
             let every = if matches!(app.screen, Screen::Encoder | Screen::Logs | Screen::Zmag) { 2 } else { 5 };
             if last_refresh.elapsed() > Duration::from_secs(every) && app.popup.is_none() {
                 app.set_data(gather(cfg));
+                lost = restore::is_needed(cfg);
                 last_refresh = Instant::now();
                 // New lines (follow mode); the files are read only when they changed.
                 if app.screen == Screen::Logs {
@@ -80,43 +92,65 @@ pub fn run(cfg: &Config) -> Result<()> {
                     reload(cfg, &mut app);
                     last_refresh = Instant::now();
                 }
-                Action::LibLoad => library::load(cfg, &mut app.lib),
-                Action::LibNeeds(mags, name) => library::ask_back(cfg, &mut app, mags, name),
-                Action::BinsLoad => bins::load(cfg, &mut app.bins),
-                Action::BinsRefresh => bins::refresh(cfg, &mut app),
-                Action::SetLoad => settings::load(cfg, &mut app.settings),
-                Action::Profiles(act) => profiles::perform(cfg, &mut app, act),
-                Action::LogsLoad => logs::load(cfg, &mut app.logs),
-                Action::LogLoad | Action::LogSend(..) => log_action(cfg, &mut app, action),
-                Action::Submit(reqs) => submit(cfg, &mut app, &reqs),
-                Action::Zmag(z) => {
-                    // A root action can take a while (zpool create): "running" shows first.
-                    if matches!(z, zmag::ZAct::Helper(..)) {
-                        show(cfg, &mut terminal, &mut app)?;
-                    }
-                    zmag::perform(cfg, &mut app, z);
-                }
-                Action::Readers(r) => {
-                    if matches!(r, super::readers::ReadAct::Helper(..)) {
-                        show(cfg, &mut terminal, &mut app)?;
-                    }
-                    super::readers::perform(cfg, &mut app, r);
-                }
-                Action::Snapshots(s) => {
-                    // The first look, or an action, can take a while: what is on show comes first.
-                    show(cfg, &mut terminal, &mut app)?;
-                    super::snapshots::perform(cfg, &mut app, s);
-                }
-                Action::Keys(k) => {
-                    if let Some(reqs) = clientkeys::perform(cfg, &mut app, k) {
-                        submit(cfg, &mut app, &reqs);
-                    }
-                }
+                other => act(cfg, &mut terminal, &mut app, other)?,
             }
         }
         Ok(())
     })();
+    if res.is_err() || crate::interrupt::closed() {
+        keep_typed(cfg, &mut app);
+    }
     crate::tui::leave(terminal, res)
+}
+
+/// What a key asked for, but for leaving and reading everything again.
+fn act(cfg: &Config, terminal: &mut ratatui::DefaultTerminal, app: &mut App, action: Action) -> Result<()> {
+    match action {
+        // The loop's own.
+        Action::Quit | Action::Refresh => {}
+        Action::LibLoad => library::load(cfg, &mut app.lib),
+        Action::LibNeeds(mags, name) => library::ask_back(cfg, app, mags, name),
+        Action::BinsLoad => bins::load(cfg, &mut app.bins),
+        Action::BinsRefresh => bins::refresh(cfg, app),
+        Action::SetLoad => settings::load(cfg, &mut app.settings),
+        Action::Profiles(act) => profiles::perform(cfg, app, act),
+        Action::LogsLoad => logs::load(cfg, &mut app.logs),
+        Action::LogLoad | Action::LogSend(..) => log_action(cfg, app, action),
+        Action::Submit(reqs) => submit(cfg, app, &reqs),
+        Action::ProjectLog(id) => super::project_manager::log::open(cfg, app, &id),
+        Action::Zmag(z) => {
+            // A root action can take a while (zpool create): "running" shows first.
+            if matches!(z, zmag::ZAct::Helper(..)) {
+                show(cfg, terminal, app)?;
+            }
+            zmag::perform(cfg, app, z);
+        }
+        Action::Readers(r) => {
+            if matches!(r, super::readers::ReadAct::Helper(..)) {
+                show(cfg, terminal, app)?;
+            }
+            super::readers::perform(cfg, app, r);
+        }
+        Action::Snapshots(s) => {
+            // The first look, or an action, can take a while: what is on show comes first.
+            show(cfg, terminal, app)?;
+            super::snapshots::perform(cfg, app, s);
+        }
+        Action::Start(pw) => {
+            show(cfg, terminal, app)?;
+            super::dashboard::perform(cfg, app, pw);
+        }
+        Action::Keys(k) => {
+            if let Some(reqs) = clientkeys::perform(cfg, app, k) {
+                submit(cfg, app, &reqs);
+            }
+        }
+        Action::Access(a) => {
+            show(cfg, terminal, app)?;
+            super::access::perform(cfg, app, a);
+        }
+    }
+    Ok(())
 }
 
 fn show(cfg: &Config, terminal: &mut ratatui::DefaultTerminal, app: &mut App) -> Result<()> {
@@ -139,7 +173,7 @@ fn log_picture(cfg: &Config, app: &mut App) {
     // It shows as soon as it is made: what the screen has read of the photo can be older.
     let file = photo.and_then(|(m, c)| {
         let dir = cfg.paths.proxies.join("db").join(&m.mag.folder);
-        match crate::library::gate::proxy_ext(&dir, &c.rel) {
+        match crate::library::rows::proxy_ext(&dir, &c.rel) {
             Ok(ext) => ext.map(|ext| dir.join(format!("{}.{ext}", c.rel))),
             Err(e) => {
                 crate::log::dbg("logging", &format!("the preview of {} is not shown: {e}", c.rel));
@@ -157,7 +191,7 @@ fn reload(cfg: &Config, app: &mut App) {
         Screen::Logging => log_load(cfg, app),
         Screen::Library => library::load(cfg, &mut app.lib),
         Screen::Settings => settings::load(cfg, &mut app.settings),
-        Screen::Keys => clientkeys::load(cfg, &mut app.clientkeys),
+        Screen::Access => super::access::load(cfg, app),
         Screen::Zmag => zmag::perform(cfg, app, zmag::ZAct::Load),
         _ => {}
     }
@@ -195,10 +229,9 @@ fn batch_ended(cfg: &Config, app: &mut App, end: BatchEnd) {
                 send(cfg, app, &kept, before);
             }
         }
-        BatchEnd::TimedOut => app.not_sent(format!(
-            "no answer from serve within {} s; the request stays queued and is applied when serve gets to it",
-            ANSWER_WAIT.as_secs()
-        )),
+        BatchEnd::TimedOut => {
+            app.not_sent("the server has not answered yet; your change is kept and is done when it does".into())
+        }
     }
 }
 
@@ -261,8 +294,24 @@ fn log_load(cfg: &Config, app: &mut App) {
 fn log_clips(cfg: &Config, app: &mut App, fresh: logging::Fresh) {
     let Some(mag) = app.log.mag().map(|m| m.mag.clone()) else { return };
     match logging::load_clips(cfg, &mag) {
-        Ok(open) => app.log.set_clips(&mag.id, open, fresh),
+        Ok(open) => {
+            app.log.set_clips(&mag.id, open, fresh);
+            app.closed_file.as_deref().into_iter().for_each(|f| app.log.take_closed(f));
+        }
         Err(e) => app.log.data.error = Some(e.into_msg()),
+    }
+}
+
+/// The window was closed: what was still being typed goes to serve, which applies it with or
+/// without a screen (PLAN.md D67).
+fn keep_typed(cfg: &Config, app: &mut App) {
+    let (reqs, closed) = app.log.closing();
+    log_send(cfg, app, &reqs);
+    if let logging::SaveState::Failed(why) = &app.log.save {
+        crate::log::Log::new(&cfg.paths.logs).warn("logging", why);
+    }
+    if let Some(Err(e)) = closed.zip(app.closed_file.as_deref()).map(|(c, f)| c.write(f)) {
+        crate::log::dbg("logging", e.msg());
     }
 }
 
@@ -296,7 +345,7 @@ fn log_answers(cfg: &Config, app: &mut App) {
     let answer = |id: &str| result(cfg, id);
     let action = match app.requests.unwaited_end(answer, Instant::now(), ANSWER_WAIT) {
         None => return,
-        Some(UnwaitedEnd::TimedOut) => return app.log_timed_out(ANSWER_WAIT.as_secs()),
+        Some(UnwaitedEnd::TimedOut) => return app.log_timed_out(),
         Some(UnwaitedEnd::Answers(answers)) => app.log_answers(answers),
     };
     match action {
@@ -425,6 +474,41 @@ mod tests {
         assert_eq!(app.screen, Screen::Dashboard);
         let card = std::fs::read_to_string(dir.join(crate::magcard::FILE_NAME)).unwrap();
         assert!(card.contains("A/C1.MP4 | Broll_Medium_001 | b-roll | medium |"), "{card}");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn a_description_still_typed_when_the_window_closes_is_applied_and_can_be_taken_back() {
+        let s = testkit::server("tui-log-closed");
+        testkit::project(&s.db, P, "Night", Kind::Real, Some(25));
+        testkit::mag_on_disk(&s, M, P, &[("A/C1.MP4", b"one")]);
+        for d in [crate::layout::PRODUCER_ANSWERS, crate::layout::PRODUCER_SPOOL, crate::layout::ADMIN_SPOOL] {
+            std::fs::create_dir_all(d.at(&s.cfg)).unwrap();
+        }
+        let alive = crate::layout::PRODUCER_ANSWERS.at(&s.cfg).join(crate::layout::ALIVE_FILE);
+        std::fs::write(alive, format!("alive {} 1 idle\n", crate::time::now_secs())).unwrap();
+        let file = s.root.join("closed.txt");
+        let open = || {
+            let mut app = App::new("op", true);
+            (app.screen, app.closed_file) = (Screen::Logging, Some(file.clone()));
+            log_load(&s.cfg, &mut app);
+            app.log.pane = logging::Pane::Clips;
+            app
+        };
+        let mut app = open();
+        for c in "dSun".chars() {
+            app.on_key(KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+        }
+        // The screen is gone when serve applies it.
+        keep_typed(&s.cfg, &mut app);
+        projects::apply_spool(&s.cfg, &s.db, &s.log);
+        let saved = || crate::mag::store::clip_log(&s.db, &testkit::clip_id(M, 0)).unwrap().unwrap().description;
+        assert_eq!(saved(), "Sun");
+        let mut app = open();
+        let back = app.on_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL)).unwrap();
+        log_action(&s.cfg, &mut app, back);
+        serve(&s, &mut app);
+        assert_eq!(saved(), "");
         let _ = std::fs::remove_dir_all(&s.root);
     }
 }

@@ -6,6 +6,7 @@ use crate::tui::forms::ReqField;
 use crate::tui::nav;
 use crate::tui::question::Question;
 
+pub mod log;
 pub mod view;
 
 impl App {
@@ -22,6 +23,7 @@ impl App {
             }
             KeyCode::Char('r') => Some(Action::Refresh),
             KeyCode::Char('l') => self.open_lists(),
+            KeyCode::Enter => self.open_project_log(),
             KeyCode::Char('n') => {
                 if !self.busy() {
                     self.popup = Some(Popup::Form(Form {

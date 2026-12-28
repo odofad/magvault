@@ -30,13 +30,12 @@ Every folder above `event_folder` must let these accounts pass (`x`).
 
 ## A new server
 
-`magvault init` writes the line. Start serve once, then give the folders their groups:
+Nothing to do: the setup writes the line, and serve gives each folder it makes the group of the table, when that group is on the computer and serve's account is in it. The server's package makes both so. On a server set up by hand, make the groups before serve's first start; a folder that is there already keeps the group it has.
+
+`events/` and `imports/` keep serve's own group until outside scripts use them:
 
 ```sh
-EF=/srv/magvault/event_folder
-sudo chgrp magvault-spool "$EF/answers"
-sudo chgrp magvault-producer "$EF/inbox/producer" "$EF/answers/producer"
-sudo chgrp magvault-scripts "$EF/events" "$EF/imports"   # when outside scripts use them
+sudo chgrp magvault-scripts <event_folder>/events <event_folder>/imports
 ```
 
 `readers/` and `library/` get their groups when the first program gets read access (`docs/sop/read-access.md`).

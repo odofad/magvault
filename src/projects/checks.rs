@@ -1,13 +1,23 @@
 //! The per-module checks of a request's fields (after its action is known): Logging,
-//! Library, Settings, Key module and Zmag manager requests.
+//! Library, Settings, Access and Zmag manager requests.
 
 use super::{action::RequestAction, request::Request};
 use crate::error::{Error, Result};
+use crate::shared::access_rules::valid_account;
 use crate::textfile::check_card_field;
 
 /// A Key request names a key's label; one that adds a key carries a public key Magvault accepts.
 pub(super) fn check_keys(r: &Request) -> Result<()> {
     let b = r.keys()?;
+    match r.action {
+        RequestAction::AccessKeep if b.user.is_none() => crate::bail!("{} names nobody", r.action),
+        RequestAction::AccessKeep => return Ok(()),
+        RequestAction::AccessEnd | RequestAction::ComputerAdd if !valid_account(&b.account) => {
+            crate::bail!("{:?} is not an account of somebody with access", b.account)
+        }
+        RequestAction::AccessEnd => return Ok(()),
+        _ => {}
+    }
     if !crate::gate::valid_client(&b.label) {
         crate::bail!("{:?} is not a client label", b.label);
     }
@@ -62,7 +72,7 @@ pub(super) fn check_library(r: &Request) -> Result<()> {
 }
 
 /// A Settings request changes known roots, each to a one-line path.
-/// A Profile Editor request: a profile id (it is the file name, so never a path), only the
+/// A Profile editor request: a profile id (it is the file name, so never a path), only the
 /// type's own fields, a copy only of a new profile (PLAN.md D51).
 pub(super) fn check_profile(r: &Request) -> Result<()> {
     let b = r.profile()?;

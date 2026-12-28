@@ -237,6 +237,26 @@ name: cart-p
 format: magvault-request/1
 seq: 7
 request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: access-keep
+user: mg_thabo | 40001 | person | producer | active | 2026-12-28 | Thabo Nkosi
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: access-end
+account: mg_thabo
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: computer-add
+name: cart-p
+public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKWl4vXVRGxLhPaCj0nJgjQIwdHYWJ9oFsOXpc7KjLMm
+account: mg_thabo
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
 action: reader-key-add
 name: cuda
 public_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKWl4vXVRGxLhPaCj0nJgjQIwdHYWJ9oFsOXpc7KjLMm
@@ -359,6 +379,19 @@ seq: 7
 request_id: cce28b9f-0000-4000-8000-0000000000ff
 action: location-retire
 name: Night
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: location-confirm
+name: Night
+---
+format: magvault-request/1
+seq: 7
+request_id: cce28b9f-0000-4000-8000-0000000000ff
+action: location-merge
+name: Night
+target: Maasai-Mara
 ---
 format: magvault-request/1
 seq: 7

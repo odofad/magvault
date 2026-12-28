@@ -37,8 +37,8 @@ pub const FIXED_PROPS: [(&str, &str); 10] = [
 pub const CHECK_PROP: (&str, &str) = ("primarycache", "metadata");
 
 /// Nothing on a zmag runs, acts as a device, or is shared (security review 2026-12-12, S1):
-/// set on every dataset of a zmag before it is mounted, and on every new zmag. A zmag only
-/// holds footage.
+/// set on every dataset of a zmag before it is mounted, and on every new zmag; the same for
+/// a new server's folders and a pool that is moved here. They only hold footage and records.
 pub const SAFE_PROPS: [(&str, &str); 5] =
     [("setuid", "off"), ("devices", "off"), ("exec", "off"), ("sharenfs", "off"), ("sharesmb", "off")];
 
@@ -128,13 +128,13 @@ impl ZLayout {
 }
 
 /// The layouts offered for `drives` (PLAN.md D33), the default first: a mirror of 2; raidz1
-/// or a 3-way mirror of 3; raidz2 or raidz1 of 4–6; raidz2 or raidz3 of 7–12 (no wide
+/// or a 3-way mirror of 3; raidz1 or raidz2 of 4–6; raidz2 or raidz3 of 7–12 (no wide
 /// raidz1: its rebuild takes long enough for a second failure). None outside 2–12.
 pub fn layouts_for(drives: usize) -> &'static [ZLayout] {
     match drives {
         2 => &[ZLayout::Mirror],
         3 => &[ZLayout::Raidz1, ZLayout::Mirror],
-        4..=6 => &[ZLayout::Raidz2, ZLayout::Raidz1],
+        4..=6 => &[ZLayout::Raidz1, ZLayout::Raidz2],
         7..=MAX_DRIVES => &[ZLayout::Raidz2, ZLayout::Raidz3],
         _ => &[],
     }
@@ -142,6 +142,13 @@ pub fn layouts_for(drives: usize) -> &'static [ZLayout] {
 
 pub fn layout_allowed(layout: ZLayout, drives: usize) -> bool {
     layouts_for(drives).contains(&layout)
+}
+
+/// The room a pool of drives of these sizes has for footage: its data drives, each used at
+/// the smallest size, less about 3% for ZFS.
+pub fn room(layout: ZLayout, sizes: &[u64]) -> u64 {
+    let data = layout.data_drives(sizes.len()) as u64;
+    sizes.iter().min().map_or(0, |m| m * data / 100 * 97)
 }
 
 pub fn valid_role(role: &str) -> bool {
@@ -210,7 +217,7 @@ mod tests {
         assert!(layouts_for(1).is_empty() && layouts_for(13).is_empty() && layouts_for(0).is_empty());
         assert_eq!(layouts_for(2), [Mirror]);
         assert_eq!(layouts_for(3), [Raidz1, Mirror]);
-        assert_eq!(layouts_for(6), [Raidz2, Raidz1]);
+        assert_eq!(layouts_for(6), [Raidz1, Raidz2]);
         assert_eq!(layouts_for(7), [Raidz2, Raidz3], "no wide raidz1");
         for n in MIN_DRIVES..=MAX_DRIVES {
             for &l in layouts_for(n) {

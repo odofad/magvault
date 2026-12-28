@@ -85,7 +85,8 @@ sys.stdout.buffer.write(bytes(out[:n]))' "$1" "$2"; }
 run "help" "$MV" --help
 run "version" "$MV" --version
 run "about" "$MV" about
-for c in $("$MV" --help | awk '/^  [a-z-]+ {2,}/{print $1}' | sort -u); do
+# The last three are run by programs only, so the list leaves them out.
+for c in $({ "$MV" --help | awk '/^  [a-z-]+ {2,}/{print $1}'; printf '%s\n' gate authorized-keys upgrade; } | sort -u); do
   run "help $c" "$MV" help "$c"
 done
 run "help: unknown command" "$MV" help bogus
@@ -261,6 +262,8 @@ run "zmags clear: nothing waits" ms zmags clear
 run "zmags new: needs a role" ms zmags new sdx sdy
 run "zmags smart: not a disk" ms zmags smart sda1
 run "zmags status: --role refused" ms zmags status zmag-01 --role primary
+run "access (nobody yet)" ms access
+run "access remove: nobody" ms access remove mg_nobody --yes
 run "keys (none yet)" ms keys
 run "keys add" ms keys add cart-a "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhsRwcY8+2oRZpGhP3swNvgr+R1ZhOQlX0KsHazwtEn someone@host"
 run "keys add: the same key again" ms keys add cart-b "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhsRwcY8+2oRZpGhP3swNvgr+R1ZhOQlX0KsHazwtEn someone@host"

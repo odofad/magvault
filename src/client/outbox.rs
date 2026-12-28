@@ -400,7 +400,14 @@ mod tests {
         let held = o.sending().unwrap();
         assert!(held.is_some() && o.sending().unwrap().is_none());
         drop(held);
-        assert!(o.sending().unwrap().is_some());
+        // A program that another test starts at this moment holds the file until it runs.
+        let free = || {
+            (0..100).any(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                o.sending().unwrap().is_some()
+            })
+        };
+        assert!(free());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

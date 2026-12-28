@@ -5,7 +5,9 @@ use super::build::FORMAT;
 use crate::cliplog::Lists;
 use crate::db::{Db, FromRow, NamedRow};
 use crate::error::{Error, Result};
+use crate::library::rows::LibMag;
 use crate::lists::{species, Location, Person, State};
+use crate::mag::store::{MagState, MagStatus};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -81,6 +83,35 @@ pub fn claims(db: &Db) -> Result<Vec<crate::claims::Claim>> {
         "SELECT m.folder, c.holder, c.name, c.since, c.until
            FROM main.claims c JOIN main.mags m ON m.uuid = c.mag_uuid ORDER BY m.folder",
         &[],
+    )
+}
+
+/// The catalogue's word for a cold mag whose folder is on the server too.
+const WARM_AND_COLD: &str = "hot_and_cold";
+
+impl FromRow for LibMag {
+    fn from_row(r: &NamedRow) -> Result<Self> {
+        let said = r.text("state")?;
+        let both = said == WARM_AND_COLD;
+        let status = if both { MagStatus::Cold } else { r.parse("state")? };
+        Ok(LibMag {
+            mag: MagState { id: r.text("uuid")?, folder: r.text("folder")?, status },
+            name: r.text("name")?,
+            on_server: both || status == MagStatus::Online,
+        })
+    }
+}
+
+/// A project's mags as the Library lists them, newest folder first.
+///
+/// # Errors
+/// A database error.
+pub fn mags_of(db: &Db, project: &str) -> Result<Vec<LibMag>> {
+    db.query_as(
+        "SELECT m.uuid, m.folder, m.state, CASE l.display_name WHEN '' THEN m.folder ELSE l.display_name END AS name
+           FROM main.mag_projects l JOIN main.mags m ON m.uuid = l.mag_uuid
+          WHERE l.project_uuid = ?1 ORDER BY m.folder DESC",
+        &[project.into()],
     )
 }
 

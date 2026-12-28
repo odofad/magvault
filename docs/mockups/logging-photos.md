@@ -96,7 +96,7 @@ Photo 014 is selected and not logged. The values in brackets are photo 013's.
 ║ → opens a burst · m mark · Shift+↓ marks a run   ║│ Notes        —  x add                                                                          │
 ║                                                  ║│ In brackets = suggested from photo 013. Enter accepts and goes to the next unlogged photo.     │
 ╚══════════════════════════════════════════════════╝└────────────────────────────────────────────────────────────────────────────────────────────────┘
- Next: Enter accepts Wildlife, Wide, Lion · or a type: w p l b t · r rate · Space look closer · n next unlogged · c complete · F1 all keys · Esc back
+ Next: Enter accepts Wildlife, Wide, Lion · or a type: w p l b t · r rate · Space whole screen · n next unlogged · c complete · F1 all keys · Esc back
 ```
 
 What changed from the video layout, and why:
@@ -143,7 +143,7 @@ What changed from the video layout, and why:
 ║ 13 of 1,480 photos logged                    ║│ Location  Mana-Pools  the mag's · g      Rating   ☆☆☆☆☆  r then 1-5  │
 ║ → opens a burst · m mark · Shift+↓ a run     ║│ Description  —  d                        Notes    —  x add           │
 ╚══════════════════════════════════════════════╝└──────────────────────────────────────────────────────────────────────┘
- Next: Enter accepts Wildlife, Wide, Lion · or a type: w p l b t · Space look closer · F1 all keys · Esc back
+ Next: Enter accepts Wildlife, Wide, Lion · or a type: w p l b t · Space whole screen · F1 all keys · Esc back
 ```
 
 ## A burst, opened

@@ -18,7 +18,8 @@ Colour matters (PNG too): **[c]**.
 | Export bins | `bins` | list of exports; one export's clips; empty |
 | Settings | `settings` | as admin; as a producer: refused with a notice (Settings are the admin's); a value refused **[c]** |
 | Logs | `logs` | today's log following; a WARN and an ERROR line **[c]**; filtered |
-| Key module | `keys` | key list; generate (key shown: redact the key body in the capture); Esc on the shown private key (revoked); USB export (until Phase 10 removes it); accept a public key |
+| Access | `access` | people, shared computers, keys of before, programs; the form of a person; the code (redact it); the three words; a computer let in; take away, asked; a program's key generated (redact the key body), Esc on it (revoked) |
+| Welcome (client) | `welcome` | nothing typed; a code not taken **[c]**; the three words; let in; on a computer that has a server (This computer, `c`) |
 | Zmag manager, main | `zmag` | no zmag; one zmag selected with mags and copies; nine zmags (tab strip scrolled, ‹ ›); a forgotten zmag selected; a remote station's zmag; copy running with progress; a burst of `c` kept while waiting **[c]**; eject confirm; forget popup (name typed); import (`i`) password popup |
 | Zmag snapshots | `zmag-snaps` | list; hold / release; confirm destroy popup; a held snapshot refused for destroy **[c]** |
 | Zmag pool health | `zmag-health` | ONLINE pool **[c]**; DEGRADED pool with a drive FAULTED and the `[!] replace` line **[c]**; multipath drive with both paths up; a path down (amber row and `[!]` line) **[c]**; SMART panel after `m` (ATA, SAS); replace popup with nothing chosen; replace popup with a drive chosen; a drive SMART failing in the replace popup (red, skipped) **[c]**; "not listed" line in the replace popup, whole **[c]**; helper refusal of a failing drive (notice popup) |
@@ -37,7 +38,7 @@ Colour matters (PNG too): **[c]**.
 | Prepare (USB) | `prepare` | drive list; confirm; password popup; done |
 | Clean | `clean` | confirm with the mags count; done |
 | Job card | `jobcard` | an open project's requirements; editing as a producer key; refused for a non-producer key **[c]** |
-| Settings | `csettings` | client values; a value refused **[c]** |
+| This computer | `csettings` | the facts, the pick |
 | Stubs | `cstub` | Logging and Server dashboard stubs (say what they are) |
 | About | `cabout` | F1 help with the `F2 About Magvault` line; the About popup, as on the server (D44) |
 

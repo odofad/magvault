@@ -72,7 +72,8 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     detected_pane(f, det, app, det_w);
     card_pane(f, cardp, app, card_in);
 
-    let what = if locked { "copying; the card stays in until it is done.".to_string() } else { ingest_next(app) };
+    let what =
+        if locked { format!("{}; the card stays in until it is done.", locked_by(app)) } else { ingest_next(app) };
     let bold = bold();
     f.render_widget(Paragraph::new(format!(" Next: {what}")).style(bold), next);
     project_pane(f, proj, app, right_in);
@@ -89,7 +90,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let keys = if locked {
         " x abort ingest · F1 all keys · the rest waits until the copy is checked".to_string()
     } else {
-        let pull = if app.source.is_some() { "p PULL" } else { "" };
+        let pull = if app.source.is_some() { "p pull" } else { "" };
         next_keys(&[pull, "Enter pick", "←→ pane", "n new project"], "Esc dashboard")
     };
     show_keys(f, foot, &keys);
@@ -329,7 +330,8 @@ fn detail_rows(app: &App, width: usize) -> Vec<Line<'static>> {
         (None, Some(h)) => format!("{} (from card)", h.split(" (").next().unwrap_or(h)),
         (None, None) => "(not on the card)".to_string(),
     };
-    let location = d.location.clone().unwrap_or_else(|| "(pick one)".into());
+    let new = if d.new_place { " (new)" } else { "" };
+    let location = d.location.as_ref().map_or_else(|| "(pick one)".into(), |l| format!("{l}{new}"));
     let operator = match app.snap.lists.people.iter().find(|p| Some(&p.id) == d.operator.as_ref()) {
         Some(p) => p.name.clone(),
         None => "(not set)".into(),
@@ -404,7 +406,7 @@ fn folder_preview(app: &App) -> String {
     format!("{}_{location}_{camera}_{kind}_…", if date.is_empty() { "?" } else { &date })
 }
 
-/// Ingest bar: PULL and the route, or the running pull (progress, stages).
+/// Ingest bar: pull and the route, or the running pull (progress, stages).
 fn pull_bar(f: &mut Frame, bar: Rect, app: &App) {
     match app.job.as_ref().filter(|j| j.inline) {
         Some(j) => {
@@ -413,7 +415,10 @@ fn pull_bar(f: &mut Frame, bar: Rect, app: &App) {
             f.render_widget(block, bar);
             let [top, stages] = Layout::vertical([Constraint::Length(1), Constraint::Length(1)]).areas(inner);
             let [abort, gauge] = Layout::horizontal([Constraint::Length(11), Constraint::Fill(1)]).areas(top);
-            f.render_widget(Paragraph::new(if j.cancelling { " stopping…" } else { " copying" }).style(dim()), abort);
+            f.render_widget(
+                Paragraph::new(if j.cancelling { " stopping…" } else { doing(&j.stage) }).style(dim()),
+                abort,
+            );
             if j.total > 0 {
                 f.render_widget(super::job::progress_of(j, gauge), gauge);
             } else {
@@ -424,8 +429,8 @@ fn pull_bar(f: &mut Frame, bar: Rect, app: &App) {
         None => {
             f.render_widget(
                 Paragraph::new(with_key(
-                    " p PULL",
-                    format!("   {}  · SHA-256 verified · folder {}", app.route_text(), folder_preview(app)),
+                    " p pull",
+                    format!("   {}  · every file checked · folder {}", app.route_text(), folder_preview(app)),
                 ))
                 .block(pane("Ingest", false)),
                 bar,
@@ -510,6 +515,7 @@ fn server_row(app: &App, cur: &str) -> String {
         // §14 allowed: the server state's on-screen word, not a stored state.
         ServerState::Ready(_) => "ready".to_string(),
         ServerState::CommitterDown(..) => "not taking mags right now: the mag waits here".to_string(),
+        ServerState::NoAccess(_) => "no access: the mag waits here".to_string(),
         ServerState::Offline(..) => "offline: the mag waits here".to_string(),
         ServerState::NotConfigured => "none configured".into(),
         ServerState::Connecting => "connecting…".into(),
@@ -529,7 +535,7 @@ fn set_row(app: &App, cur: &str, k: usize) -> Line<'static> {
     let action = if crate::fieldset::clean_allowed(s).is_ok() {
         "c Clean"
     } else if s.master.is_some() && s.slave.is_none() && s.mags.is_empty() {
-        "o Prepare slave"
+        "o Prepare second drive"
     } else if !used && s.status == crate::fieldset::SetStatus::Valid {
         "Enter copy here instead"
     } else {
@@ -563,14 +569,35 @@ fn with_key(key: &str, text: String) -> Line<'static> {
     l
 }
 
-/// `● hash  ○ copy  ○ verify  ○ server commit` from the current progress label.
+/// The stages of a pull, the word in the progress label that says each, and what is done then.
+const STAGES: [(&str, &str, &str); 5] = [
+    ("hash", "hashing", " reading"),
+    ("copy", "copying", " copying"),
+    ("verify", "verifying", " checking"),
+    ("send", "uploading", " sending"),
+    ("server check", "server", " server"),
+];
+
+/// Which of them the label says; the server's also has "verifying" in it.
+fn stage_of(label: &str) -> Option<usize> {
+    let s = label.to_lowercase();
+    STAGES.iter().rposition(|(_, k, _)| s.contains(k))
+}
+
+fn doing(label: &str) -> &'static str {
+    stage_of(label).map_or(" starting", |i| STAGES[i].2)
+}
+
+/// What the pull that locks the screen does now.
+fn locked_by(app: &App) -> &'static str {
+    app.job.as_ref().map_or("copying", |j| doing(&j.stage).trim_start())
+}
+
+/// `✓ hash  ● copy  ○ verify  ○ send  ○ server check` from the current progress label.
 fn pull_stages(stage: &str) -> Line<'static> {
-    const STAGES: [(&str, &str); 4] =
-        [("hash", "hashing"), ("copy", "copying"), ("verify", "verifying"), ("server commit", "server")];
-    let s = stage.to_lowercase();
-    let cur = STAGES.iter().position(|(_, k)| s.contains(k));
+    let cur = stage_of(stage);
     let mut spans = vec![Span::raw(" ")];
-    for (i, (name, _)) in STAGES.iter().enumerate() {
+    for (i, (name, ..)) in STAGES.iter().enumerate() {
         let (dot, style) = match cur {
             Some(c) if i < c => ("✓ ", good()),
             Some(c) if i == c => ("● ", accent()),
@@ -648,5 +675,20 @@ mod tests {
         let s = screen(&app, 150, 42, "no-ffprobe");
         assert!(s.contains("! ffprobe not found") && s.contains("sudo apt install ffmpeg"), "{s}");
         assert!(app.log.iter().any(|l| l.contains("ffprobe not found")));
+    }
+
+    #[test]
+    fn the_bar_says_what_is_done_now() {
+        assert_eq!(doing(""), " starting", "before the first of them");
+        for (label, word, stage) in [
+            ("hashing", " reading", "● hash"),
+            ("copying", " copying", "● copy"),
+            ("verifying", " checking", "● verify"),
+            ("uploading", " sending", "● send"),
+            ("server verifying", " server", "● server check"),
+        ] {
+            assert_eq!(doing(label), word);
+            assert!(pull_stages(label).to_string().contains(stage), "{}", pull_stages(label));
+        }
     }
 }

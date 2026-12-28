@@ -1,4 +1,4 @@
-# Profile Editor mockup (ratatui)
+# Profile editor mockup (ratatui)
 
 > **Design reference.** Built in Phase 5 (16 December 2026): `src/tui/server/profiles` (the screen) and `src/profile_edit.rs` (the work, shared with `magvault profiles`).
 > Character-grid drawings at the two sizes from the GUI technical spec (150x42 comfortable, 120x36 minimum). Colours, glyphs, key letters and all sample values are placeholders until the shared theme is defined.
@@ -10,7 +10,7 @@ Behaviour source of truth is `PLAN.md` ("Camera profiles", "Encoder profiles", "
 ## Camera profile, 150x42
 
 ```text
- MAGVAULT  ·  Profile Editor  ·  camera profiles                                                                admin (magvault) · unsaved changes
+ MAGVAULT  ·  Profile editor  ·  camera profiles                                                                admin (magvault) · unsaved changes
 ┌─ 1 Type ───────────┐┌─ 2 cameras/ ───────────────┐╔═ 3 Edit sony-a7siii.cam ═════════════════════════════╗┌─ 4 File on disk / checks ──────────────┐
 │                    ││                            │║                                                      ║│ name: Sony A7S III                     │
 │ ▶ Camera           ││ ▶ sony-a7siii.cam          │║ name                 Sony A7S III                    ║│ id: sony-a7siii                        │
@@ -57,7 +57,7 @@ Behaviour source of truth is `PLAN.md` ("Camera profiles", "Encoder profiles", "
 ## Camera profile, 120x36 (minimum)
 
 ```text
- MAGVAULT  ·  Profile Editor  ·  camera profiles                                  admin (magvault) · unsaved changes
+ MAGVAULT  ·  Profile editor  ·  camera profiles                                  admin (magvault) · unsaved changes
 ┌─ 1 Type ──────┐┌─ 2 cameras/ ───────────┐╔═ 3 Edit sony-a7siii.cam ══════════════════╗┌─ 4 File on disk / checks ────┐
 │               ││                        │║                                           ║│ name: Sony A7S III           │
 │ ▶ Camera      ││ ▶ sony-a7siii.cam      │║ name                Sony A7S III          ║│ id: sony-a7siii              │
@@ -98,7 +98,7 @@ Behaviour source of truth is `PLAN.md` ("Camera profiles", "Encoder profiles", "
 ## Encoder profile, 150x42
 
 ```text
- MAGVAULT  ·  Profile Editor  ·  encoder profiles                                                               admin (magvault) · unsaved changes
+ MAGVAULT  ·  Profile editor  ·  encoder profiles                                                               admin (magvault) · unsaved changes
 ┌─ 1 Type ───────────┐┌─ 2 encoders/ ──────────────┐╔═ 3 Edit default-320p.enc ════════════════════════════╗┌─ 4 File on disk / checks ──────────────┐
 │                    ││                            │║                                                      ║│ name: default-320p                     │
 │   Camera           ││ ▶ default-320p.enc         │║ name                 default-320p                    ║│ id: default-320p                       │
@@ -145,7 +145,7 @@ Behaviour source of truth is `PLAN.md` ("Camera profiles", "Encoder profiles", "
 ## Encoder profile, 120x36 (minimum)
 
 ```text
- MAGVAULT  ·  Profile Editor  ·  encoder profiles                                 admin (magvault) · unsaved changes
+ MAGVAULT  ·  Profile editor  ·  encoder profiles                                 admin (magvault) · unsaved changes
 ┌─ 1 Type ──────┐┌─ 2 encoders/ ──────────┐╔═ 3 Edit default-320p.enc ═════════════════╗┌─ 4 File on disk / checks ────┐
 │               ││                        │║                                           ║│ name: default-320p           │
 │   Camera      ││ ▶ default-320p.enc     │║ name                default-320p          ║│ id: default-320p             │

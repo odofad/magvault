@@ -6,10 +6,8 @@ use super::super::view::{footer, header};
 use super::super::*;
 use crate::mag::shown;
 use crate::tui::forms::ReqField;
-use crate::tui::look;
 use crate::tui::question;
-use crate::tui::widgets::{bold, dim, key_words, look_mark, needs_look, next_keys, show_keys};
-use ratatui::text::Span;
+use crate::tui::widgets::{bold, dim, key_words, needs_look, next_keys, show_keys};
 
 pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &App) {
     let [list, detail] = Layout::horizontal([Constraint::Percentage(45), Constraint::Fill(1)]).areas(area);
@@ -64,7 +62,6 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
         let log = Log {
             lines: app.data.logs.get(&p.id).map_or(&[], Vec::as_slice),
             total: app.data.log_totals.get(&p.id).copied().unwrap_or(0),
-            project: &p.name,
         };
         log_part(&mut d, &log, detail.width);
         d.push(Line::raw(""));
@@ -75,11 +72,10 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
     f.render_widget(Paragraph::new(d).wrap(Wrap { trim: false }).block(pane("Details", false)), detail);
 }
 
-/// A project's log for the pane: its latest lines, how many it has in all, its name.
+/// A project's log for the pane: its latest lines, and how many it has in all.
 struct Log<'a> {
     lines: &'a [LogLine],
     total: usize,
-    project: &'a str,
 }
 
 /// How many log lines the pane shows: 4 when it is wide, 2 when narrow (a line wraps over
@@ -93,7 +89,7 @@ fn log_shown(width: u16) -> usize {
 }
 
 /// The project's latest log lines, newest first; a long line wraps under its own start.
-/// The rest are counted (all of the project's lines) and left to `magvault projects show`.
+/// The rest are counted (all of the project's lines) and left to Enter ([`super::log`]).
 fn log_part(d: &mut Vec<Line<'static>>, log: &Log, width: u16) {
     d.push(Line::styled("  Project log (latest first)", bold()));
     if log.lines.is_empty() {
@@ -101,22 +97,12 @@ fn log_part(d: &mut Vec<Line<'static>>, log: &Log, width: u16) {
     }
     let inner = (width as usize).saturating_sub(2);
     let shown = log_shown(width).min(log.lines.len());
-    for LogLine { at, level, message: msg } in log.lines.iter().rev().take(shown) {
-        let mark = if level == crate::log::Level::Warn.as_str() { look::LOOK } else { " " };
-        let line = Line::from(vec![
-            Span::styled(format!("  {}  ", crate::time::stored_when(at)), dim()),
-            Span::styled(format!("{mark} "), look_mark()),
-            Span::raw(msg.clone()),
-        ]);
-        d.extend(crate::tui::widgets::wrap_line(&line, inner));
+    for line in log.lines.iter().rev().take(shown) {
+        d.extend(crate::tui::widgets::wrap_line(&super::log::row(line), inner));
     }
     let more = log.total.max(log.lines.len()).saturating_sub(shown);
     if more > 0 {
-        let name = crate::util::shell_word(log.project);
-        d.push(Line::styled(
-            format!("  … {lines}: magvault projects show {name} --all", lines = crate::util::count(more, "older line")),
-            dim(),
-        ));
+        d.push(key_words(&format!("  Enter all of it · {}", crate::util::count(more, "older line"))));
     }
 }
 
@@ -197,7 +183,7 @@ pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
         l.push(needs_look(format!("  {e}")));
         l.push(Line::raw(""));
     }
-    l.push(key_words("  ↑↓ row · type the name · ←→ change a list · Enter send to serve · Esc cancel"));
+    l.push(key_words("  ↑↓ row · type the name · ←→ change a list · Enter save · Esc cancel"));
     (title, l, 96)
 }
 
@@ -224,7 +210,7 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
 fn keys_line(app: &App) -> String {
     let now: &[&str] = match app.selected().map(|p| (p.kind, p.open)) {
         Some((Kind::Temp, true)) => &["a approve", "m merge into a project", "e edit", "n new project"],
-        Some((Kind::Real, true)) => &["n new project", "e edit", "c close"],
+        Some((Kind::Real, true)) => &["n new project", "e edit", "c close", "Enter its log"],
         Some((Kind::Real | Kind::Temp, false)) => &["c reopen", "n new project"],
         Some((Kind::Unassigned, _)) | None => &["n new project", "l lists"],
     };
@@ -238,8 +224,8 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  The right pane lists the selected project's mags, read only: name,",
         "  camera, frame rate, shoot day and logged clips. Sorting mags into",
         "  projects is the Library's.",
-        "  Every change is a request that serve checks and applies; the answer",
-        "  shows at the bottom. serve logs it with your account.",
+        "  The server checks every change and makes it; what it says",
+        "  shows at the bottom, and the log has it with your name.",
         "",
         "  n   new real project: name and frame rate required; resolution,",
         "      GOP and notes optional",
@@ -254,6 +240,7 @@ pub(in crate::tui::server) fn help() -> Panel {
         "      or approved, not closed",
         "  l   the locations and people lists ingest picks from: add a name,",
         "      retire a location (never taken again), correct a person's name",
+        "  Enter  all of the project's log",
         "  d   details (UUIDs) · r refresh · Esc dashboard",
         "",
     ];
@@ -350,10 +337,7 @@ mod tests {
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
             assert!(s.contains("line 11:") && !s.contains("line 9:"), "{s}");
-            assert!(
-                s.contains("… 11 older lines: magvault projects show ACME --all") && s.contains("FX6     01"),
-                "{s}"
-            );
+            assert!(s.contains("Enter all of it   11 older lines") && s.contains("FX6     01"), "{s}");
         }
         // More mags than rows: the rest are counted, never drawn below the pane.
         let many: Vec<ProjectMagRow> = (1..=9).cycle().take(30).map(|n| row(n, "FX6", "25 fps", 0, 1, "")).collect();

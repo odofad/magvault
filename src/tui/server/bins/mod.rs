@@ -128,7 +128,7 @@ impl App {
     /// `v`: ask before serve reads every file of the export (PLAN.md D38).
     fn ask_full_check(&mut self) -> Option<Action> {
         if self.producer {
-            self.bins.note = Some("admin only: the full check is a request to serve".into());
+            self.bins.note = Some("only an administrator can have an export checked".into());
             return None;
         }
         if self.busy() {
@@ -335,7 +335,7 @@ mod tests {
         let mut a = browser();
         a.producer = true;
         assert!(press(&mut a, &[ch('v')]).is_empty() && a.popup.is_none());
-        assert!(a.bins.note.as_deref().unwrap().contains("admin only"));
+        assert!(a.bins.note.as_deref().unwrap().contains("only an administrator"));
         a.producer = false;
         press(&mut a, &[ch('v')]);
         assert!(matches!(&a.popup, Some(Popup::Confirm(q)) if q.text[0].contains("Bamba-Cutaways (1 mag)")));

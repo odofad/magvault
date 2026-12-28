@@ -3,7 +3,6 @@
 //! fills it in (`tui::client::playlink`); a server has no display, so no player.
 
 use super::Place;
-use crate::config::Fetch;
 use crate::player::{Opened, Position};
 use crate::tui::widgets::{dim, good, look_mark, needs_look, pane};
 use crate::util::cut;
@@ -101,10 +100,11 @@ pub struct Deck {
     pub at: Position,
     pub ended: bool,
     pub sound: Sound,
-    pub fetch: Fetch,
     pub bytes: u64,
-    pub limit_gb: u64,
+    pub limit: u64,
     pub full: bool,
+    /// It is beside the screens in the one window: `F11` shows it large.
+    pub in_window: bool,
     /// About the clip, or the player.
     pub note: Option<String>,
 }
@@ -135,6 +135,11 @@ impl Deck {
         Some(format!("{how} · {} / {} · {sound}{channels}", clock(self.at.seconds), clock(o.seconds)))
     }
 
+    /// This key makes a clip that stands still play.
+    pub fn begins(&self, p: Press) -> bool {
+        self.open.is_some() && self.at.rate == 0 && matches!(p, Press::Toggle | Press::Back | Press::Forward)
+    }
+
     /// The first line: the player, and the clip in it.
     fn first(&self) -> Line<'static> {
         if let Running::No(why) = &self.running {
@@ -157,12 +162,12 @@ impl Deck {
     /// The last line: what is wrong, or how the cache fills.
     fn last(&self) -> (String, bool) {
         let gb = self.bytes as f64 / 1e9;
-        let cache = format!("Fetch {} · cache {gb:.1} of {} GB", self.fetch.label(), self.limit_gb);
+        let cache = format!("Proxies kept here: {gb:.1} of {:.0} GB", self.limit as f64 / 1e9);
         if let Some(n) = &self.note {
             return (n.clone(), true);
         }
         if self.full {
-            return (format!("{cache} · full: let a mag go (u), or allow more in Settings"), true);
+            return (format!("{cache} · full: let a mag go (u)"), true);
         }
         let more = match (self.software, self.silent) {
             (true, _) => " · drawn by the CPU: it may stutter",
@@ -194,8 +199,12 @@ pub(super) fn draw(f: &mut Frame, area: Rect, place: Place, d: &Deck) {
             Line::styled(cut(&d.last().0, w), dim()),
         ],
         (Place::Client, _) => {
-            let keys = if w >= 90 {
+            let keys = if w >= 90 && d.in_window {
+                "Space  j k l play · ←/→ frame · [ ] 5 s · . sound · F11 the video large, and back"
+            } else if w >= 90 {
                 "Space  j k l play · ←/→ frame · [ ] 5 s · . sound · the same keys work in the player window"
+            } else if d.in_window {
+                "Space  j k l play · ←/→ frame · [ ] 5 s · . sound · F11 large"
             } else {
                 "Space  j k l play · ←/→ frame · [ ] 5 s · . sound"
             };
@@ -227,12 +236,15 @@ mod tests {
         assert!(text(d.first()).contains("playing -2× · 1:01 / 0:41 · CH2 · 8"), "{}", text(d.first()));
         d.open.as_mut().unwrap().channels_total = 24;
         assert!(text(d.first()).ends_with("8 of 24 channels"));
+        assert!(!d.begins(Press::Toggle), "it plays already");
+        d.at.rate = 0;
+        assert!(d.begins(Press::Toggle) && d.begins(Press::Back) && !d.begins(Press::Step(1)));
         d.proxy = Proxy::Coming;
         assert_eq!(text(d.first()), "MagPlay  ◌ fetching the proxy …", "not the clip before");
         d.running = Running::No("magplay is not installed".into());
         assert_eq!(text(d.first()), "MagPlay  no player: magplay is not installed");
-        (d.bytes, d.limit_gb) = (1_250_000_000, 50);
-        assert_eq!(d.last(), ("Fetch as you play · cache 1.2 of 50 GB".into(), false));
+        (d.bytes, d.limit) = (1_250_000_000, 50_000_000_000);
+        assert_eq!(d.last(), ("Proxies kept here: 1.2 of 50 GB".into(), false));
         d.full = true;
         assert!(d.last().1 && d.last().0.contains("full"));
     }

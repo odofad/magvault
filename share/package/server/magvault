@@ -1,0 +1,2 @@
+health=/run/magvault/health
+max_age_minutes=5

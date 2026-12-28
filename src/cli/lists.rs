@@ -7,7 +7,7 @@
 use super::args::{confirmed, Cli};
 use crate::client::{self, Locations, People, Synced};
 use crate::error::{Error, Result};
-use crate::lists::{self, Location, Person};
+use crate::lists::{self, Location, Person, State};
 use crate::projects::Request;
 use crate::{config, time, util};
 
@@ -34,8 +34,17 @@ pub(super) fn server_locations(cfg: &config::Config, cli: &mut Cli) -> Result<()
             confirmed(yes, &format!("retire {}: it leaves the pickers and is never taken again", l.name))?;
             super::common::send_all(cfg, &[Request::location_retire(&l.name)?], wait)
         }
-        ("list" | "add" | "retire", _) => bail!("locations {sub}: wrong arguments (see `magvault locations --help`)"),
-        (other, _) => bail!("unknown locations action {other:?} (list, add, retire)"),
+        ("confirm", [name]) => super::common::send_all(cfg, &[Request::location_confirm(name)?], wait),
+        // §14 allowed: the word typed after `locations`.
+        ("merge", [name, into]) => {
+            confirmed(yes, &format!("{} is {}: its mags say that from now on", util::esc(name), util::esc(into)))?;
+            super::common::send_all(cfg, &[Request::location_merge(name, into)?], wait)
+        }
+        // §14 allowed: as above.
+        ("list" | "add" | "retire" | "confirm" | "merge", _) => {
+            bail!("locations {sub}: wrong arguments (see `magvault locations --help`)")
+        }
+        (other, _) => bail!("unknown locations action {other:?} (list, add, retire, confirm, merge)"),
     }
 }
 
@@ -100,15 +109,20 @@ fn print(lines: &[String]) -> Result<()> {
 
 /// One line per location, in use first, then the retired ones.
 fn location_lines(list: &[Location]) -> Vec<String> {
-    let mut out = vec![format!("{:<26}{:<10}{:<22}added by", "location", "state", "added")];
+    let mut out = vec![format!("{:<26}{:<16}{:<22}added by", "location", "state", "added")];
     let (in_use, retired): (Vec<&Location>, Vec<&Location>) = list.iter().partition(|l| l.in_use());
+    let waiting = list.iter().filter(|l| l.state == State::FromField).count();
     for l in in_use.iter().chain(&retired) {
-        out.push(format!("{:<26}{:<10}{:<22}{}", l.name, l.state.as_str(), l.added_at, l.added_by));
+        out.push(format!("{:<26}{:<16}{:<22}{}", l.name, l.state, l.added_at, l.added_by));
     }
     out.push(match in_use.len() {
         0 => "no locations yet (`magvault locations add <name>`)".to_string(),
         n => format!("{n} in use, {} retired", retired.len()),
     });
+    if waiting > 0 {
+        let n = util::count(waiting, "place");
+        out.push(format!("{n} from the field: `magvault locations confirm <name>`, or `merge <name> <the right one>`"));
+    }
     out
 }
 
@@ -147,7 +161,6 @@ fn client_lines<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lists::State;
 
     fn loc(name: &str, state: State) -> Location {
         Location { name: name.into(), state, added_at: "2026-12-21T09:00:00Z".into(), added_by: "anna".into() }
@@ -159,6 +172,8 @@ mod tests {
         assert!(lines[1].starts_with("Mara ") && lines[2].starts_with("Arusha "), "{lines:?}");
         assert!(lines[2].contains("retired"));
         assert_eq!(lines.last().unwrap(), "1 in use, 1 retired");
+        let waits = location_lines(&[loc("Tsavo", State::FromField)]);
+        assert!(waits[2] == "1 in use, 0 retired" && waits[3].starts_with("1 place from the field"), "{waits:?}");
         assert!(location_lines(&[]).last().unwrap().starts_with("no locations yet"));
     }
 

@@ -118,7 +118,7 @@ const SCREENS: [Screen; 12] = [
     Screen::Bins,
     Screen::Settings,
     Screen::Logs,
-    Screen::Keys,
+    Screen::Access,
     Screen::Zmag,
     Screen::Profiles,
     Screen::Damaged,
@@ -211,6 +211,8 @@ fn the_header_says_server_and_tells_unknown_from_down() {
     assert_eq!(server_state(None), "server ?");
     assert_eq!(server_state(Some(&ServeState::Alive)), "server running");
     assert_eq!(server_state(Some(&ServeState::Down("not running".into()))), "server not running: not running");
+    let stopped = server_state(Some(&ServeState::Stopped(1_798_404_587)));
+    assert!(stopped.starts_with("server not running: stopped 27 Dec 2026 ") && !stopped.contains('Z'), "{stopped}");
     let line = "serve state unknown: cannot read .producer-results/serve.alive: Permission denied";
     assert_eq!(
         server_state(ServeState::parse(line).as_ref()),
@@ -227,7 +229,7 @@ fn one_module_table_gives_the_menu_the_letters_the_keys_line_and_the_admin_rule(
     assert!(!letters.contains(&'f'), "the snapshots");
     let mut p = app();
     assert_eq!(p.menu().len(), 5, "the producer's own five");
-    use super::view::dashboard_keys;
+    use super::dashboard::keys as dashboard_keys;
     assert_eq!(dashboard_keys(&p), " Enter Project manager · ↑↓ move · F1 all keys · q quit");
     let mut a = admin();
     assert!(dashboard_keys(&a).contains(" · f snapshots · "), "{}", dashboard_keys(&a));

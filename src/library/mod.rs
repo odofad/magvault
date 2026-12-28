@@ -1,8 +1,9 @@
 //! The Library module's server side (PLAN.md "Library module", "Export bins",
 //! "exportcard.txt", D35): exports of whole mags, their cards in the bins folder, and the
 //! cold-pull requests an export makes for the Zmag manager. The server TUI's Library screen
-//! and `magvault exports` send the changes as requests; serve applies them ([`apply`]). The
-//! gate answers read-only questions about them ([`gate`]).
+//! and `magvault exports` send the changes as requests; serve applies them ([`apply`]). A
+//! client only looks, at its copy of the catalogue ([`source`]); the gate refuses its export
+//! requests ([`gate`]).
 //!
 //! An export is a folder `bins/<name>/` holding `exportcard.txt` (the record, [`card`]) and
 //! a copy of each of its mags; the database indexes it ([`store`]). serve's worker copies
@@ -14,6 +15,7 @@ pub mod card;
 pub mod export;
 pub mod gate;
 pub mod grant;
+pub mod rows;
 pub mod search;
 pub mod sort;
 pub mod source;

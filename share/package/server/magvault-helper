@@ -1,0 +1,7 @@
+# Magvault's one root helper (PLAN.md D18). The password is asked every time.
+Defaults!/usr/lib/magvault/magvault-helper timestamp_timeout=0
+magvault ALL=(root) /usr/lib/magvault/magvault-helper
+%magvault-admins ALL=(root) /usr/lib/magvault/magvault-helper
+# The admins open Magvault as the archive's own account, with their own password (PLAN.md
+# D68). Magvault and nothing else: no shell.
+%magvault-admins ALL=(magvault) /usr/bin/magvault

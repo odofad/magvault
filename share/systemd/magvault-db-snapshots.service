@@ -1,0 +1,13 @@
+# Written by Magvault (its setup, or `magvault snapshots setup`).
+# One snapshot of the database's dataset, named in /etc/magvault/db-snapshots.conf; those of
+# 48 hours and of 30 days are kept.
+[Unit]
+Description=Magvault: hourly snapshot of the database
+After=zfs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/magvault/magvault-helper snapshots-take-db
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateNetwork=yes

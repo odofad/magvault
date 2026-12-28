@@ -32,7 +32,7 @@ pub const HELP: &[&str] = &[
     "",
     "  Space marks a mag, a marks all (or none). u puts the selected or marked mags back",
     "  online at once (nothing is copied). x clears them from the server: type yes, Enter;",
-    "  serve moves each folder aside at once, then the sudo password lets the helper delete",
+    "  each folder is moved aside at once, then your password lets Magvault delete",
     "  its files (they belong to the client account). If the password was not",
     "  given then, they wait, and x finishes those first. The zmag copies stay; a cold pull brings a mag back.",
     "",
@@ -160,7 +160,7 @@ pub fn draw(f: &mut Frame, area: Rect, b: &Bin, d: &ZData) {
     if !d.waiting.is_empty() {
         l.push(Line::raw(""));
         let mags = crate::util::count(d.waiting.len(), "cleared mag");
-        l.push(needs_look(cut(&format!(" {mags} still to be deleted: x (sudo password)"), w.saturating_sub(2))));
+        l.push(needs_look(cut(&format!(" {mags} still to be deleted: x (your password)"), w.saturating_sub(2))));
         for (f, size) in waiting.iter().take(4) {
             l.push(Line::styled(format!("       {}{:>11}", listed(d, f, LIST_W), human(*size)), dim()));
         }
@@ -254,7 +254,7 @@ mod tests {
         assert!(screen(&a, 150, 42).contains("zmag-03  backup · forgotten · its copies do not count"));
         // i imports, after the password.
         press(&mut a, &[ch('i')]);
-        assert!(screen(&a, 120, 36).contains("Import the zmags on the attached drives needs your sudo password."));
+        assert!(screen(&a, 120, 36).contains("Import the zmags on the attached drives needs your password."));
         for (w, h) in [(150, 42), (120, 36)] {
             // The bin is empty, so the last line does not name it.
             let s = screen(&a, w, h);
@@ -306,12 +306,12 @@ mod tests {
         d.waiting = vec![d.bin[0].folder.clone()];
         a.zmag.set_data(d);
         super::super::ask_to_delete(&mut a.zmag);
-        assert!(matches!(&a.zmag.ask, Some(Ask::Password { op: Op::Clear(root), .. }) if root == "/srv/magvault/mags"));
+        assert!(matches!(&a.zmag.ask, Some(Ask::Password { op: Op::Clear(root), .. }) if root == "/mnt/magvault/mags"));
         assert!(!a.zmag.clear_after);
         press(&mut a, &[key(KeyCode::Esc)]);
         // Cancelled: the bin says what waits; x asks again.
         let s = screen(&a, 120, 36);
-        assert!(s.contains("! 1 cleared mag still to be deleted: x (sudo password)"), "{s}");
+        assert!(s.contains("! 1 cleared mag still to be deleted: x (your password)"), "{s}");
         // Its files are still on the server: the total says so, and its row has its size.
         let size = crate::util::human(a.zmag.data.bin[0].size);
         assert!(s.contains(&format!("+ {size} waiting to be deleted")), "{s}");

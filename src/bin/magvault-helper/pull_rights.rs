@@ -119,7 +119,7 @@ pub(super) fn pulls(args: &[String]) {
         die(&format!("{account:?} is not a program's account name"));
     }
     if account == READER_USER {
-        die("a reader key has a right of its own; it is given in the Key module");
+        die("a reader key has a right of its own; it is given on the Access screen");
     }
     let (dir, shown) = own_folder(event_folder);
     let shown = shown.display();

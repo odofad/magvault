@@ -2,11 +2,12 @@
 //! One popup, opened with `l` in the Project manager (producers and the admin) and with
 //! Ctrl+L in Settings (the admin; D10's Logging setup takes it over in Phase 8). Tab switches
 //! the list; `a` adds a name; `x` retires a location (asks first: a retired name is never
-//! taken again); `c` corrects a person's name (the id stays). Each change is a request serve
+//! taken again); a place from the field is confirmed with Enter, or merged into another with
+//! `m`; `c` corrects a person's name (the id stays). Each change is a request serve
 //! applies and logs with the account. `magvault locations` and `magvault people` do the same.
 
 use super::*;
-use crate::lists::{Location, Person};
+use crate::lists::{places, Location, Person, State};
 use crate::tui::nav;
 use crate::tui::question::{answer, keys, Answer};
 use crate::tui::widgets::{bold, key_words, needs_look};
@@ -34,6 +35,8 @@ pub struct Lists {
     pub typing: Option<(Typing, String)>,
     /// The location `x` asks about; Enter retires it.
     pub retiring: Option<String>,
+    /// The place from the field `m` merges, and the chosen place of [`targets`].
+    pub merging: Option<(String, usize)>,
     /// The last line said: what went wrong, or what was not done.
     pub error: Option<String>,
 }
@@ -44,8 +47,14 @@ impl App {
         if self.busy() {
             return None;
         }
-        self.popup =
-            Some(Popup::Lists(Lists { tab: Tab::Locations, sel: 0, typing: None, retiring: None, error: None }));
+        self.popup = Some(Popup::Lists(Lists {
+            tab: Tab::Locations,
+            sel: 0,
+            typing: None,
+            retiring: None,
+            merging: None,
+            error: None,
+        }));
         // Read again: another session may have changed the lists.
         Some(Action::Refresh)
     }
@@ -58,7 +67,11 @@ impl App {
         if let Some(name) = l.retiring.take() {
             return self.lists_retiring(l, name, k);
         }
+        if let Some((name, at)) = l.merging.take() {
+            return self.lists_merging(l, name, at, k);
+        }
         let rows = rows(&l, &self.data);
+        let waits = waiting(&l, &self.data).map(|p| p.name.clone());
         match k.code {
             KeyCode::Esc => return None,
             KeyCode::Tab | KeyCode::BackTab => {
@@ -72,9 +85,13 @@ impl App {
                 let what = if l.tab == Tab::Locations { Typing::AddLocation } else { Typing::AddPerson };
                 l.typing = Some((what, String::new()));
             }
+            KeyCode::Enter if waits.is_some() => {
+                return self.lists_send(l, Request::location_confirm(&waits.unwrap_or_default()));
+            }
+            KeyCode::Char('m') if waits.is_some() => l.merging = waits.map(|name| (name, 0)),
             KeyCode::Char('x') if l.tab == Tab::Locations => match self.data.locations.get(l.sel) {
                 Some(loc) if loc.in_use() => l.retiring = Some(loc.name.clone()),
-                Some(loc) => l.error = Some(format!("{} is retired already", loc.name)),
+                Some(loc) => l.error = Some(format!("{} is {} already", loc.name, loc.state)),
                 None => {}
             },
             KeyCode::Char('c') if l.tab == Tab::People => {
@@ -98,16 +115,39 @@ impl App {
             return None;
         }
         if answer(k) == Answer::Yes {
-            return match Request::location_retire(&name) {
-                Ok(r) => Some(Action::Submit(vec![r])),
-                Err(e) => {
-                    l.error = Some(e.into_msg());
-                    self.popup = Some(Popup::Lists(l));
-                    None
-                }
-            };
+            return self.lists_send(l, Request::location_retire(&name));
         }
         l.error = Some(format!("{name} not retired; nothing sent"));
+        self.popup = Some(Popup::Lists(l));
+        None
+    }
+
+    fn lists_send(&mut self, mut l: Lists, r: crate::error::Result<Request>) -> Option<Action> {
+        match r {
+            Ok(r) => Some(Action::Submit(vec![r])),
+            Err(e) => {
+                l.error = Some(e.into_msg());
+                self.popup = Some(Popup::Lists(l));
+                None
+            }
+        }
+    }
+
+    /// Which place the one from the field is: Enter merges it, Esc keeps the list.
+    fn lists_merging(&mut self, mut l: Lists, name: String, mut at: usize, k: KeyEvent) -> Option<Action> {
+        let targets = targets(&self.data.locations, &name);
+        match k.code {
+            KeyCode::Esc => l.error = Some(format!("{name} not merged; nothing sent")),
+            KeyCode::Enter if at < targets.len() => {
+                return self.lists_send(l, Request::location_merge(&name, &targets[at]));
+            }
+            c => {
+                if nav::moves(c) {
+                    at = nav::step(c, at, targets.len());
+                }
+                l.merging = Some((name, at));
+            }
+        }
         self.popup = Some(Popup::Lists(l));
         None
     }
@@ -138,6 +178,21 @@ impl App {
     }
 }
 
+/// The chosen place, when it came from the field and waits for an answer.
+fn waiting<'a>(l: &Lists, d: &'a Data) -> Option<&'a Location> {
+    let on = (l.tab == Tab::Locations).then(|| d.locations.get(l.sel)).flatten();
+    on.filter(|p| p.state == State::FromField)
+}
+
+/// The places one from the field can be merged into, those that look like it first.
+fn targets(list: &[Location], name: &str) -> Vec<String> {
+    let sure: Vec<Location> = list.iter().filter(|l| l.state == State::InUse).cloned().collect();
+    let (mut out, _) = places::like(&sure, name);
+    let others: Vec<String> = sure.into_iter().map(|l| l.name).filter(|n| !out.contains(n)).collect();
+    out.extend(others);
+    out
+}
+
 fn rows(l: &Lists, d: &Data) -> usize {
     match l.tab {
         Tab::Locations => d.locations.len(),
@@ -152,7 +207,7 @@ fn typed_request(what: &Typing, text: &str, d: &Data) -> std::result::Result<Req
         Typing::AddLocation => {
             let name = crate::lists::location_name(text)?;
             if let Some(l) = d.locations.iter().find(|l| l.name.eq_ignore_ascii_case(&name)) {
-                return Err(format!("{} is on the list already ({})", l.name, l.state.as_str()));
+                return Err(format!("{} is on the list already ({})", l.name, l.state));
             }
             made(Request::location_add(&name))
         }
@@ -180,7 +235,9 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
         Tab::People => lines.extend(people_lines(&d.people, l.sel)),
     }
     lines.push(Line::raw(""));
-    if let Some(name) = &l.retiring {
+    if let Some((name, at)) = &l.merging {
+        lines.extend(merge_lines(&targets(&d.locations, name), name, *at));
+    } else if let Some(name) = &l.retiring {
         lines.push(Line::styled(format!("  Retire {name}?"), bold()));
         lines.push(Line::raw("  It leaves the pickers and is never taken again; mags that have it keep it."));
         lines.push(keys("retire it", "keep it"));
@@ -191,8 +248,12 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
             Typing::Correct(_) => "Corrected name",
         };
         lines.push(Line::raw(format!("  {label}: {text}▏")));
-        lines.push(key_words("  Enter send to serve · Esc cancel"));
+        lines.push(key_words("  Enter save · Esc cancel"));
     } else {
+        if let Some(p) = waiting(l, d) {
+            lines.push(Line::raw(format!("  {} was typed in the field. Is it a place of its own?", p.name)));
+            lines.push(key_words("  Enter confirm · m merge into another place"));
+        }
         lines.push(Line::styled(
             match l.tab {
                 Tab::Locations => "  ↑↓ · a add · x retire (asks) · Tab people · Esc close",
@@ -207,6 +268,22 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
     ("Locations and people".into(), lines, 84)
 }
 
+/// The question which place it is, a part of the list around the chosen one.
+fn merge_lines(targets: &[String], name: &str, at: usize) -> Vec<Line<'static>> {
+    const SHOWN: usize = 8;
+    let mut out = vec![Line::styled(format!("  Which place is {name}?"), bold())];
+    if targets.is_empty() {
+        out.push(Line::raw("  There is no confirmed place on the list yet."));
+        out.push(key_words("  Esc back"));
+        return out;
+    }
+    let shown = targets.iter().enumerate().skip(at.saturating_sub(SHOWN - 1)).take(SHOWN);
+    out.extend(shown.map(|(i, t)| Line::raw(format!("  {}{t}", sel(i == at)))));
+    out.push(Line::raw("  Its mags say that place from now on; only their folders keep the typed name."));
+    out.push(key_words("  Enter merge · Esc back"));
+    out
+}
+
 fn location_lines(list: &[Location], at: usize) -> Vec<Line<'static>> {
     if list.is_empty() {
         return vec![Line::styled("  no locations yet: a adds one", dim())];
@@ -215,7 +292,7 @@ fn location_lines(list: &[Location], at: usize) -> Vec<Line<'static>> {
         .iter()
         .enumerate()
         .map(|(i, x)| {
-            let line = format!("  {}{:<26}{:<9}added by {}", sel(i == at), x.name, x.state.as_str(), x.added_by);
+            let line = format!("  {}{:<26}{:<16}added by {}", sel(i == at), x.name, x.state, x.added_by);
             if x.in_use() {
                 Line::raw(line)
             } else {
@@ -244,7 +321,6 @@ fn people_lines(list: &[Person], at: usize) -> Vec<Line<'static>> {
 mod tests {
     use super::super::tests::{app, ch, key, press, screen};
     use super::*;
-    use crate::lists::State;
 
     fn with_lists(mut a: App) -> App {
         let loc = |n: &str, state| Location { name: n.into(), state, added_at: "t".into(), added_by: "anna".into() };
@@ -294,6 +370,32 @@ mod tests {
             (r[0].action, r[0].list().unwrap().name.as_str()),
             (RequestAction::LocationAdd, "Ngorongoro-Crater")
         );
+    }
+
+    #[test]
+    fn a_place_from_the_field_is_confirmed_or_merged() {
+        let mut a = with_lists(app());
+        let new = Location { name: "Masai-Mara".into(), state: State::FromField, ..a.data.locations[1].clone() };
+        a.data.locations.insert(0, new);
+        press(&mut a, &[ch('m'), ch('l')]);
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("Masai-Mara was typed in the field") && s.contains("2 in use"), "{s}");
+        let acts = press(&mut a, &[key(KeyCode::Enter)]);
+        let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
+        assert_eq!((r[0].action, r[0].list().unwrap().name.as_str()), (RequestAction::LocationConfirm, "Masai-Mara"));
+        press(&mut a, &[ch('l'), ch('m')]);
+        let s = screen(&a, 150, 42);
+        assert!(s.contains("Which place is Masai-Mara?") && s.contains("▶ Maasai-Mara"), "{s}");
+        press(&mut a, &[key(KeyCode::Esc)]);
+        assert!(screen(&a, 120, 36).contains("Masai-Mara not merged; nothing sent"));
+        let acts = press(&mut a, &[ch('m'), key(KeyCode::Enter)]);
+        let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
+        let b = r[0].list().unwrap();
+        assert_eq!((b.name.as_str(), b.into.as_str()), ("Masai-Mara", "Maasai-Mara"));
+        // A place that waits for nothing has neither key.
+        press(&mut a, &[ch('l'), key(KeyCode::Down), key(KeyCode::Down)]);
+        assert!(press(&mut a, &[key(KeyCode::Enter), ch('m')]).is_empty());
+        assert!(!screen(&a, 120, 36).contains("Which place"));
     }
 
     #[test]

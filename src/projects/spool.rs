@@ -457,7 +457,7 @@ fn say_inboxes(cfg: &Config, log: &Log, held: &mut Held) {
             "readers",
             &format!(
                 "{name} closed its folder in the inbox, so serve cannot read its requests; \
-                 Settings, a, then s (or `magvault readers setup`) mends it"
+                 Access (k), then s, sets it right"
             ),
         );
     }

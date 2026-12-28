@@ -55,11 +55,17 @@ pub enum Op {
         event_folder: String,
     },
     ReadersSetup(Vec<String>),
-    /// Take a snapshot of these folders every night (D36).
+    /// The accounts of the people and the computers that have access (D72).
+    Access(crate::access::root::Root),
+    /// Take a snapshot of these folders every night (D36), and of the database's every hour
+    /// when it is a dataset of its own.
     SnapshotsSetup {
         mags: String,
         proxies: String,
+        db: Option<String>,
     },
+    /// Open the server's own drives when they are closed, and start the service again.
+    Start,
     /// Destroy these daily snapshots, to free their space.
     SnapshotsClear {
         names: Vec<String>,
@@ -127,9 +133,13 @@ impl Op {
                 a.extend(folders.iter().cloned());
                 a
             }
-            Op::SnapshotsSetup { mags, proxies } => {
-                vec!["snapshots-setup".to_string(), mags.clone(), proxies.clone()]
+            Op::SnapshotsSetup { mags, proxies, db } => {
+                let mut a = vec!["snapshots-setup".to_string(), mags.clone(), proxies.clone()];
+                a.extend(db.clone());
+                a
             }
+            Op::Access(root) => root.args(),
+            Op::Start => vec!["serve-start".to_string()],
             Op::SnapshotsClear { names, .. } => {
                 let mut a = vec!["snapshots-clear".to_string()];
                 a.extend(names.iter().cloned());
@@ -145,6 +155,8 @@ impl Op {
                 "readers"
             }
             Op::SnapshotsSetup { .. } | Op::SnapshotsClear { .. } => "snapshots",
+            Op::Access(_) => "keys",
+            Op::Start => "serve",
             _ => "zmag",
         }
     }
@@ -176,6 +188,8 @@ impl Op {
             Op::ReadersPulls { account, .. } => format!("Take the right to ask for cold mags from {account}"),
             Op::ReadersSetup(_) => "Set the readers' access on the archive".into(),
             Op::SnapshotsSetup { .. } => "Set up the daily snapshots".into(),
+            Op::Access(root) => root.what(),
+            Op::Start => "Start the server again".into(),
             Op::SnapshotsClear { what, .. } => format!("Free snapshot space ({what})"),
         }
     }
@@ -218,6 +232,8 @@ impl Op {
             Op::ReadersPulls { account, .. } => format!("the right of {account} to ask for cold mags is changed"),
             Op::ReadersSetup(_) => "the readers' access is set".into(),
             Op::SnapshotsSetup { .. } => "the daily snapshots are set up".into(),
+            Op::Access(root) => root.done(),
+            Op::Start => "the server runs".into(),
             Op::SnapshotsClear { names, .. } => {
                 format!("{snapshots} destroyed", snapshots = crate::util::count(names.len(), "daily snapshot"))
             }
@@ -229,17 +245,19 @@ impl Op {
 /// (sudo refused the password, or the helper refused or failed); and its messages (and the
 /// tools'), which come back as lines, never on the terminal.
 pub fn call(op: &Op, password: Option<Secret>) -> (Result<String>, Vec<String>) {
-    if password.is_none() && !crate::fieldset::is_root() {
-        return (Err(crate::error::Error::new("sudo needs the password; nothing was run".to_string())), Vec::new());
+    call_verb(&op.args(), password)
+}
+
+/// [`call`] for a verb and its arguments as they are: the setup's steps, which run before
+/// there are settings, a log or a server (`crate::setup`).
+pub fn call_verb(args: &[String], password: Option<Secret>) -> (Result<String>, Vec<String>) {
+    if password.is_none() && crate::bridge::errand::needs_password() {
+        return (Err(crate::error::Error::new("a password is needed; nothing was done".to_string())), Vec::new());
     }
-    // The helper's messages come back as lines: the program-wide output sink (a client job's)
-    // is left alone.
-    let args = op.args();
-    let (out, lines) = run_helper_lines(
-        &PathBuf::from(HELPER),
-        &args.iter().map(String::as_str).collect::<Vec<_>>(),
-        Sudo::Given(password),
-    );
+    let (out, lines) = match crate::bridge::errand::send(args, password.as_ref()) {
+        Some(answer) => answer,
+        None => run_here(args, password),
+    };
     match (out, explain(&lines)) {
         (Err(_), Some(why)) => (Err(crate::error::Error::new(why)), shown(&lines)),
         // sudo refused the password: its own lines ("Authentication required but not
@@ -247,6 +265,16 @@ pub fn call(op: &Op, password: Option<Secret>) -> (Result<String>, Vec<String>) 
         (Err(e), None) if e.kind() == crate::error::ErrorKind::Refused => (Err(e), Vec::new()),
         (out, _) => (out, lines),
     }
+}
+
+fn run_here(args: &[String], password: Option<Secret>) -> (Result<String>, Vec<String>) {
+    // The helper's messages come back as lines: the program-wide output sink (a client job's)
+    // is left alone.
+    run_helper_lines(
+        &PathBuf::from(HELPER),
+        &args.iter().map(String::as_str).collect::<Vec<_>>(),
+        Sudo::Given(password),
+    )
 }
 
 /// A root action that ran: the helper's output, and the answer said and logged.
@@ -339,7 +367,8 @@ fn check_after_rebuild(cfg: &crate::config::Config, log: &crate::log::Log, pool:
 
 /// The helper speaks as `magvault-helper: …`; the tools it runs speak as themselves.
 const HELPER_SAYS: &str = "magvault-helper: ";
-const TOOLS: [&str; 7] = ["zpool", "zfs", "smartctl", "groupadd", "usermod", "gpasswd", "systemctl"];
+const TOOLS: [&str; 9] =
+    ["zpool", "zfs", "smartctl", "groupadd", "usermod", "gpasswd", "systemctl", "runuser", "chown"];
 
 /// Why an action that sudo let run did not happen: the tool's own last line (`zpool
 /// refused: raidz contains devices of different sizes`), else the helper's refusal. `None`
@@ -348,8 +377,10 @@ fn explain(lines: &[String]) -> Option<String> {
     let last = lines.iter().rev().find_map(|l| l.strip_prefix(HELPER_SAYS))?;
     let tool_said = lines.iter().rev().find(|l| !l.starts_with(HELPER_SAYS) && !l.trim().is_empty());
     Some(match (tool_said, last.split_whitespace().next()) {
+        // Magvault itself, run as the archive's account: its own words are the reason.
+        (Some(t), Some("runuser")) => t.trim().trim_start_matches("error: ").to_string(),
         (Some(t), Some(tool)) if TOOLS.contains(&tool) => format!("{tool} refused: {}", t.trim()),
-        _ => format!("the helper refused: {last}"),
+        _ => last.to_string(),
     })
 }
 
@@ -445,7 +476,7 @@ mod tests {
         let clear = Op::SnapshotsClear { names: vec!["t/m@a".into(), "t/p@a".into()], what: "all".into() };
         assert_eq!(clear.args(), ["snapshots-clear", "t/m@a", "t/p@a"]);
         assert!(clear.module() == "snapshots" && clear.says_itself());
-        let setup = Op::SnapshotsSetup { mags: "/m".into(), proxies: "/p".into() };
+        let setup = Op::SnapshotsSetup { mags: "/m".into(), proxies: "/p".into(), db: None };
         assert_eq!(setup.args(), ["snapshots-setup", "/m", "/p"]);
         let snaps = include_str!("../bin/magvault-helper/snapshots.rs");
         assert!(snaps.contains("\"snapshots-setup\"") && snaps.contains("\"snapshots-clear\""));
@@ -469,7 +500,7 @@ mod tests {
         let own = v(&["magvault-helper: sdm and sdo are two paths to the same disk; a zmag is four different disks"]);
         assert_eq!(
             explain(&own).unwrap(),
-            "the helper refused: sdm and sdo are two paths to the same disk; a zmag is four different disks"
+            "sdm and sdo are two paths to the same disk; a zmag is four different disks"
         );
         assert_eq!(shown(&own), own);
         assert_eq!(explain(&v(&["Sorry, try again."])), None, "sudo refused: its own message stands");
@@ -481,7 +512,7 @@ mod tests {
             return; // as root the helper runs without sudo
         }
         let (out, lines) = call(&Op::Scrub("zmag-01".into()), None);
-        assert_eq!(out.unwrap_err().into_msg(), "sudo needs the password; nothing was run");
+        assert_eq!(out.unwrap_err().into_msg(), "a password is needed; nothing was done");
         assert!(lines.is_empty());
     }
 }

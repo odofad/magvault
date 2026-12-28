@@ -590,7 +590,9 @@ mod tests {
         // A file on the zmag that cannot be read: the copy counts no longer, and is made again.
         testkit::unreadable(Some(&there));
         store::suspect(&s.db, "zmag-01", Some(M), "test").unwrap();
-        let old = std::fs::metadata(&there).unwrap();
+        // Held open, so its number is not given to the new file.
+        let held = std::fs::File::open(&there).unwrap();
+        let old = held.metadata().unwrap();
         assert_eq!(copy("t2b"), PlacementStatus::Failed, "the drive still cannot read it");
         testkit::unreadable(None);
         {

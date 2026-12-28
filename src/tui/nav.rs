@@ -26,6 +26,15 @@ pub fn moves(k: KeyCode) -> bool {
     by(k) != 0
 }
 
+/// The next (1) or the one before (-1) of a form's fields: `Tab` and `↓`, `Shift+Tab` and `↑`.
+pub fn field(k: KeyCode) -> Option<i32> {
+    match k {
+        KeyCode::Tab | KeyCode::Down => Some(1),
+        KeyCode::BackTab | KeyCode::Up => Some(-1),
+        _ => None,
+    }
+}
+
 /// `Home` and `End` are the text's there.
 pub fn moves_beside_text(k: KeyCode) -> bool {
     moves(k) && !matches!(k, KeyCode::Home | KeyCode::End)
@@ -44,6 +53,12 @@ pub fn step(k: KeyCode, at: usize, len: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_form_is_walked_with_tab_and_the_arrows() {
+        assert_eq!([KeyCode::Tab, KeyCode::Down, KeyCode::BackTab, KeyCode::Up].map(field), [1, 1, -1, -1].map(Some));
+        assert_eq!(field(KeyCode::Home), None);
+    }
 
     #[test]
     fn a_list_is_walked_and_its_ends_hold() {

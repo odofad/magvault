@@ -8,6 +8,7 @@ use crate::client::{self, Transport};
 use crate::config::ClientConfig;
 use crate::discover::{self, Card};
 use crate::fieldset::{self, Candidate, FieldSet};
+use crate::gate::Role;
 use crate::probe;
 use crate::profiles::{self, CameraProfile};
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,6 +26,8 @@ pub enum ServerState {
     CommitterDown(String, String),
     /// Gate not reachable (host, why).
     Offline(String, String),
+    /// It answers, and does not take this computer's key (host).
+    NoAccess(String),
 }
 
 impl ServerState {
@@ -34,13 +37,17 @@ impl ServerState {
             ServerState::Ready(_) => "server ready",
             ServerState::CommitterDown(..) => "server not taking mags",
             ServerState::Offline(..) => "server offline",
+            ServerState::NoAccess(_) => "no access any more",
             ServerState::NotConfigured => "no server configured",
             ServerState::Connecting => "connecting…",
         }
     }
     pub fn host(&self) -> &str {
         match self {
-            ServerState::Ready(h) | ServerState::CommitterDown(h, _) | ServerState::Offline(h, _) => h,
+            ServerState::Ready(h)
+            | ServerState::CommitterDown(h, _)
+            | ServerState::Offline(h, _)
+            | ServerState::NoAccess(h) => h,
             ServerState::NotConfigured | ServerState::Connecting => "",
         }
     }
@@ -78,8 +85,8 @@ pub struct Snapshot {
     pub requirements: BTreeMap<String, Requirements>,
     /// Notes of local temp projects (for the edit screen).
     pub temp_notes: BTreeMap<String, String>,
-    /// This client's key is a producer key (may change the Job card); None: never known.
-    pub producer: Option<bool>,
+    /// What this client's key may do; None: never known.
+    pub role: Option<Role>,
     pub cameras: Vec<CameraProfile>,
     /// The locations and people this client has (synced copies, D37, D39), with why a list
     /// may be short (never synced, or synced when).
@@ -105,6 +112,11 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    /// May this computer change the Job card?
+    pub fn manages_projects(&self) -> bool {
+        self.role.is_some_and(Role::manages_projects)
+    }
+
     pub fn empty(staging: PathBuf) -> Snapshot {
         Snapshot {
             server: ServerState::Connecting,
@@ -120,7 +132,7 @@ impl Snapshot {
             projects: Vec::new(),
             requirements: BTreeMap::new(),
             temp_notes: BTreeMap::new(),
-            producer: None,
+            role: None,
             cameras: Vec::new(),
             lists: crate::ingest::PickLists::default(),
             lists_at: None,
@@ -176,6 +188,7 @@ fn ask(t: Option<&Transport>) -> (ServerState, Option<i64>) {
             ServerStatus::Ready => (ServerState::Ready(t.describe()), h.clock_off),
             ServerStatus::CommitterDown(why) => (ServerState::CommitterDown(t.describe(), why), h.clock_off),
         },
+        Err(e) if e.kind() == crate::error::ErrorKind::NoAccess => (ServerState::NoAccess(t.describe()), None),
         Err(e) => (ServerState::Offline(t.describe(), e.msg().lines().next().unwrap_or("").to_string()), None),
     }
 }
@@ -267,7 +280,7 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
         projects,
         requirements,
         temp_notes: crate::client::temps::load(cc).into_iter().map(|t| (t.id, t.notes)).collect(),
-        producer: client::producer_role(cc, t_online),
+        role: client::role(cc, t_online),
         cameras,
         lists_at: lists.synced.zip(client::projects_read_at(cc)).map(|(l, p)| l.min(p)),
         lists,

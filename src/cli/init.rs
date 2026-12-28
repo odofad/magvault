@@ -10,7 +10,7 @@ pub(super) fn run(cli: &mut Cli) -> Result<()> {
     let root = cli.take("--root").map(PathBuf::from);
     let mode = cli.take("--mode");
     let server = cli.take("--server");
-    cli.reject_unknown(&["--write-pointer"])?;
+    cli.reject_unknown(&["--write-pointer", "--server-layout"])?;
     if !cli.positional.is_empty() {
         bail!("init takes no positional arguments");
     }
@@ -20,7 +20,11 @@ pub(super) fn run(cli: &mut Cli) -> Result<()> {
             if server.is_some() {
                 bail!("--server is only for --mode client");
             }
-            init::run(&PathBuf::from(&dir), root.as_deref(), cli.flag(&["--write-pointer"]))?
+            let folders = match cli.flag(&["--server-layout"]) {
+                true => init::Folders::ServerLayout,
+                false => init::Folders::BelowRoot,
+            };
+            init::run(&PathBuf::from(&dir), root.as_deref(), folders, cli.flag(&["--write-pointer"]))?
         }
         Some("client") => {
             init::run_client(&PathBuf::from(&dir), root.as_deref(), server.as_deref(), cli.flag(&["--write-pointer"]))?

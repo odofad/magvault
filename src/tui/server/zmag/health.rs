@@ -1,7 +1,7 @@
 //! The pool health screen (`p`; docs/mockups/zmag-manager.md "Pool / drive health"): the
-//! zmags, the selected pool's state, errors, last scrub and drives, and a SMART panel for the
+//! server's own pool and the zmags, the selected pool's state, errors, last scrub and drives, and a SMART panel for the
 //! selected drive. `b` scrub, `r` replace the drive with a raw one, `t` SMART self-test, `m`
-//! read SMART: each asks for the sudo password. Local pools only; a remote station's zmag
+//! read SMART: each asks for your password. Local pools only; a remote station's zmag
 //! shows "not managed here".
 
 use super::view::health_word;
@@ -38,7 +38,7 @@ pub enum Pick {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Health {
-    /// The selected pool (an index into the tabs).
+    /// The selected pool (an index into `ZData::pools`).
     pub psel: usize,
     pub status: Option<Status>,
     pub error: Option<String>,
@@ -68,8 +68,9 @@ pub const HELP: &[&str] = &[
     "  and logged as a WARN. SMART reads the disk through the first path.",
     "",
     "  b scrub the pool · n put a new, raw drive in the selected one's place (resilver runs",
-    "  by itself) · t SMART self-test · m read SMART. Each asks for the sudo password.",
-    "  Local pools only: a remote station's zmag is not managed here.",
+    "  by itself) · t SMART self-test · m read SMART. Each asks for your password.",
+    "  The server's own drives stand first, then the zmags. Only what is plugged in here: a",
+    "  remote station's zmag is not managed here.",
     "",
     "  Tab pane · ↑↓ move · r read again · Esc back to the zmag manager",
 ];
@@ -127,12 +128,15 @@ impl Health {
 impl App {
     /// `p` in the main view.
     pub(super) fn open_health(&mut self) -> Option<Action> {
-        self.zmag.sub = Sub::Health(Box::new(Health { psel: self.zmag.tab, ..Health::default() }));
+        self.zmag.sub = Sub::Health(Box::new(Health {
+            psel: self.zmag.tab + self.zmag.data.server.iter().len(),
+            ..Health::default()
+        }));
         Some(Action::Zmag(ZAct::Load))
     }
 
     pub(super) fn health_key(&mut self, k: KeyEvent) -> Option<Action> {
-        let tabs = self.zmag.data.tabs.clone();
+        let tabs = self.zmag.data.pools();
         let Sub::Health(h) = &mut self.zmag.sub else { return None };
         if let Some(p) = h.pick {
             return self.pick_key(p, k);
@@ -153,7 +157,7 @@ impl App {
                 h.dsel = nav::step(c, h.dsel, h.status.as_ref().map_or(0, |s| s.drives.len()));
             }
             KeyCode::Char('b' | 'n' | 't' | 'm') if here.is_none() => {
-                self.status = Some(Note::warn("not managed here: pool actions are for local zmags only".into()));
+                self.status = Some(Note::warn("not managed here: only the drives plugged in here are".into()));
             }
             KeyCode::Char('b') => return self.zmag.sudo_step(Op::Scrub(here?)),
             KeyCode::Char(c @ ('t' | 'm')) => {
@@ -183,7 +187,7 @@ impl App {
 
     /// Choosing the replacement drive: ↑↓, Enter (then the password), Esc.
     fn pick_key(&mut self, pick: Pick, k: KeyEvent) -> Option<Action> {
-        let tabs = self.zmag.data.tabs.clone();
+        let tabs = self.zmag.data.pools();
         let Sub::Health(h) = &mut self.zmag.sub else { return None };
         // ↑↓ move among the usable drives only: a failing one is never under the cursor.
         let usable = h.usable();
@@ -242,18 +246,19 @@ pub fn draw(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
             l.push(needs_look(" Nothing chosen yet: check the serial, then ↑↓."));
         }
         l.push(Line::styled(" Red: SMART failing; skipped, never chosen.", dim()));
-        l.push(key_words(" ↑↓ choose · Enter replace (asks sudo password) · Esc cancel"));
+        l.push(key_words(" ↑↓ choose · Enter replace (asks your password) · Esc cancel"));
         popup_frame(f, area, "Replace drive", l, 70);
     }
 }
 
 fn pools(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
     let mut l = vec![Line::raw("")];
-    for (i, t) in d.tabs.iter().enumerate() {
+    for (i, t) in d.pools().iter().enumerate() {
         let on = i == h.psel;
         match &t.place {
             Place::Local { .. } => {
-                l.push(Line::from(vec![Span::raw(format!(" {}{:<12}", sel(on), t.id)), health_word(&t.health, 0)]))
+                let name = if i < d.server.iter().len() { "this server" } else { &t.id };
+                l.push(Line::from(vec![Span::raw(format!(" {}{name:<12}", sel(on))), health_word(&t.health, 0)]))
             }
             Place::Away { .. } => {
                 let what = if t.remote() { "remote" } else { "away" };
@@ -265,7 +270,7 @@ fn pools(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
     if let Some(s) = &h.status {
         if s.state != "ONLINE" {
             l.push(Line::raw(""));
-            l.push(needs_look(format!(" {} is {}", d.tabs.get(h.psel).map_or("", |t| t.id.as_str()), s.state)));
+            l.push(needs_look(format!(" {} is {}", d.pools().get(h.psel).map_or("", |t| t.id.as_str()), s.state)));
             for dr in s.drives.iter().filter(|x| x.state != "ONLINE") {
                 l.push(needs_look(format!(" {} {}", dr.name, dr.state)));
             }
@@ -276,7 +281,8 @@ fn pools(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
 
 fn status_pane(f: &mut Frame, area: Rect, h: &Health, d: &ZData) {
     let w = area.width.saturating_sub(2) as usize;
-    let t = h.tab(&d.tabs);
+    let pools = d.pools();
+    let t = h.tab(&pools);
     let mut l = vec![Line::raw("")];
     match (&h.status, t) {
         (Some(s), Some(t)) => {
@@ -353,13 +359,13 @@ fn smart_pane(f: &mut Frame, area: Rect, h: &Health) {
             format!("SMART · selected drive {drive}")
         }
         _ => {
-            l.push(key_words(" m reads SMART for the selected drive (sudo password)."));
+            l.push(key_words(" m reads SMART for the selected drive (your password)."));
             format!("SMART · selected drive {}", h.drive().unwrap_or("-"))
         }
     };
     l.push(Line::raw(""));
-    l.push(Line::raw(" b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART"));
-    l.push(Line::styled(" zpool actions need the sudo password. Local pools only.", dim()));
+    l.push(Line::raw(" b  scrub   n  new drive in its place   t  SMART self-test   m  refresh SMART"));
+    l.push(Line::styled(" These ask for your password.", dim()));
     f.render_widget(Paragraph::new(l).block(pane(&title, false)), area);
 }
 
@@ -405,7 +411,7 @@ mod tests {
                 "zmag-03",
                 "not managed here",
                 "SMART · selected drive sde",
-                "b  scrub   r  replace drive   t  SMART self-test   m  refresh SMART",
+                "b  scrub   n  new drive in its place   t  SMART self-test   m  refresh SMART",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{hh}: {want}\n{s}");
             }

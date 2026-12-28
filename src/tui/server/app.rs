@@ -24,8 +24,8 @@ pub enum Screen {
     Settings,
     /// PLAN.md "Logs module" (read-only).
     Logs,
-    /// PLAN.md "Key module" (admin only).
-    Keys,
+    /// The programs' keys, on the Access screen (admin only).
+    Access,
     /// PLAN.md "Zmag manager" (admin only).
     Zmag,
     /// PLAN.md "Profile Editor module" (admin only).
@@ -35,8 +35,22 @@ pub enum Screen {
 }
 
 impl Screen {
+    /// Its page in the manual.
+    pub fn page(self) -> &'static str {
+        match self {
+            Screen::Dashboard => "server-health",
+            Screen::Projects => "producer",
+            Screen::Logging => "logging",
+            Screen::Library | Screen::Bins | Screen::Damaged => "library",
+            Screen::Access => "accounts",
+            Screen::Zmag => "zmags",
+            Screen::Logs => "troubleshooting",
+            Screen::Encoder | Screen::Settings | Screen::Profiles => "manual",
+        }
+    }
+
     /// `d` shows or hides the details (UUIDs, paths) here. The Zmag manager uses `d` for
-    /// its own actions; the Profile Editor has no details; in Logging `d` is the description
+    /// its own actions; the Profile editor has no details; in Logging `d` is the description
     /// (PLAN.md D60).
     pub fn has_details(self) -> bool {
         !matches!(self, Screen::Zmag | Screen::Profiles | Screen::Logging | Screen::Damaged)
@@ -79,6 +93,8 @@ pub struct Data {
     pub serve: Option<crate::gate::ServeState>,
     /// The health file (PLAN.md D34) as a reader sees it; `None` before the first read.
     pub health: Option<crate::health::Check>,
+    /// What everything is kept on, and what is still to do on a new server.
+    pub storage: crate::storage::View,
     /// The daily snapshots of mags and proxies (PLAN.md D36).
     pub snapshots: crate::snapshots::View,
     /// The mags asked back from a zmag, each as one line, the oldest first.
@@ -154,16 +170,22 @@ pub enum Popup {
     /// A notice of an action that did not run: its reason (the last line) in amber.
     Failed(String, Vec<String>),
     Help,
-    /// The About page (from the help: `a`).
+    /// The About page (from the help: F2).
     About,
+    /// The manual (from the help: F3).
+    Manual(crate::tui::manual::Manual),
     /// Esc on a changed project form: Enter drops the changes, Esc goes back to it.
     Discard(Form),
     /// The locations and people lists (`l` in the Project manager, Ctrl+L in Settings).
     Lists(super::lists::Lists),
-    /// Settings `a`: the programs with read access (PLAN.md D36).
+    /// Access: a program on this server that reads (PLAN.md D36).
     Readers(super::readers::Readers),
+    /// Dashboard `o`: the server started again, with the password being typed.
+    Start(crate::tui::password::Pw),
     /// Dashboard `f`: the daily snapshots and freeing their space (PLAN.md D36).
     Snapshots(super::snapshots::Snapshots),
+    /// Project manager, Enter: all of a project's log.
+    ProjectLog(super::project_manager::log::ProjectLog),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -172,6 +194,8 @@ pub enum Action {
     Refresh,
     /// Send these requests to serve (in order) and wait for the answers.
     Submit(Vec<Request>),
+    /// Project manager: read all of this project's log (its id).
+    ProjectLog(String),
     /// Library: read the lists and the export again.
     LibLoad,
     /// Library: what bringing these mags (ids, and their name) back needs, then the question.
@@ -184,15 +208,18 @@ pub enum Action {
     SetLoad,
     /// Logs: read the day files again (when they changed).
     LogsLoad,
-    /// The Key module's work (read, generate, list drives, write the private key).
+    /// The work of the programs' keys (read, generate, list drives, write the private key).
     Keys(super::clientkeys::KeyAct),
+    Access(super::access::AccessAct),
     /// The Zmag manager's work (read the pools and the database, run the root helper).
     Zmag(super::zmag::ZAct),
-    /// Apps with read access: read who has it, run the root helper.
+    /// A program on this server that reads: look at its account, run the root helper.
     Readers(super::readers::ReadAct),
+    /// Start the server again, with the password (none as root).
+    Start(Option<crate::tui::password::Pw>),
     /// Snapshots: read them, run the root helper.
     Snapshots(super::snapshots::SnapAct),
-    /// The Profile Editor's work (read, create, save, delete).
+    /// The Profile editor's work (read, create, save, delete).
     Profiles(super::profiles::ProfAct),
     /// Logging: read the mag list (and the selected mag's clips).
     LogLoad,
@@ -223,6 +250,8 @@ pub struct App {
     pub log: crate::tui::logging::Logbook,
     /// Where this account's last picked animals are kept; none in the tests.
     pub recent_file: Option<std::path::PathBuf>,
+    /// Where a description saved as the window closed says what was there before (D67).
+    pub closed_file: Option<std::path::PathBuf>,
     /// The Library screen.
     pub lib: super::library::Library,
     /// The Export bins browser.
@@ -231,8 +260,9 @@ pub struct App {
     pub settings: super::settings::Settings,
     /// The Logs viewer.
     pub logs: super::logs::Logs,
-    /// The Key module (a generated private key lives here until it is written).
+    /// The programs' keys (a generated private key lives here until it is written).
     pub clientkeys: super::clientkeys::KeyScreen,
+    pub access: super::access::AccessScreen,
     /// The Zmag manager.
     pub zmag: super::zmag::Zmags,
     pub profiles: super::profiles::Profiles,
@@ -252,7 +282,7 @@ pub enum Module {
     Logs,
     Encoder,
     Settings,
-    Keys,
+    Access,
     Zmag,
     Profiles,
 }
@@ -296,31 +326,28 @@ pub const MODULES: [ModuleRow; 10] = [
         key: 's',
         name: "Settings",
         short: "Settings",
-        admin_only: &[
-            "Settings are the admin's: path.conf is changed by the account serve runs as.",
-            "Ask the admin (magvault) to change path.conf.",
-        ],
+        admin_only: &["Settings are the administrator's.", "Ask the administrator to change them."],
     },
     ModuleRow {
-        module: Module::Keys,
+        module: Module::Access,
         key: 'k',
-        name: "Key module",
-        short: "Keys",
-        admin_only: &["Client keys are the admin's: only magvault can grant or revoke access."],
+        name: "Access",
+        short: "Access",
+        admin_only: &["Who has access is the administrators' to say."],
     },
     ModuleRow {
         module: Module::Zmag,
         key: 'z',
         name: "Zmag manager",
         short: "Zmags",
-        admin_only: &["Zmags are the admin's: only magvault copies to them and manages their pools."],
+        admin_only: &["Zmags are the administrator's: only they copy to them and look after their drives."],
     },
     ModuleRow {
         module: Module::Profiles,
         key: 'p',
-        name: "Profile Editor",
+        name: "Profile editor",
         short: "Profiles",
-        admin_only: &["Camera and encoder profiles are the admin's (magvault)."],
+        admin_only: &["Camera and encoder profiles are the administrator's."],
     },
 ];
 
@@ -340,11 +367,13 @@ impl App {
             jfollow: true,
             log: crate::tui::logging::Logbook::default(),
             recent_file: None,
+            closed_file: None,
             lib: super::library::Library::default(),
             bins: super::bins::Bins::default(),
             settings: super::settings::Settings::default(),
             logs: super::logs::Logs::default(),
             clientkeys: super::clientkeys::KeyScreen::default(),
+            access: super::access::AccessScreen::default(),
             zmag: super::zmag::Zmags::default(),
             profiles: super::profiles::Profiles::default(),
             damaged: super::damaged::Cursor::default(),
@@ -396,10 +425,9 @@ impl App {
             None if ok => Note::good(text),
             None => Note::warn(text),
         });
-        // The Key module's own note said "sent to serve": the answer takes its place.
-        let keys = &mut self.clientkeys;
-        if self.screen == super::Screen::Keys && !ok && matches!(keys.flow, super::clientkeys::Flow::List) {
-            keys.note = self.status.clone();
+        // The Access screen's own note said "sent to serve": the answer takes its place.
+        if self.screen == super::Screen::Access && !ok && self.access_at_rest() {
+            self.clientkeys.note = self.status.clone();
         }
         if self.profiles.pending.is_some() {
             return Action::Profiles(super::profiles::ProfAct::Answered { ok });
@@ -439,14 +467,12 @@ fn summary(answers: &[Outcome]) -> (bool, String) {
     let refused: Vec<&Outcome> = answers.iter().filter(|o| !o.ok()).collect();
     match (refused.first(), answers.last()) {
         (Some(first), _) if refused.iter().all(|o| o.status == Status::Refused) => {
-            (false, format!("{} of {n} refused: {} (each in the log)", refused.len(), first.message))
+            (false, format!("{} of {n} refused: {}", refused.len(), first.message))
         }
-        (Some(first), _) => {
-            (false, format!("{} of {n} not done; the first {} (each in the log)", refused.len(), first.said()))
-        }
+        (Some(first), _) => (false, format!("{} of {n} not done; the first {}", refused.len(), first.said())),
         // Accepted, not done: a copy or a job serve accepted is queued. What it says comes
         // first, since the line may be cut.
-        (None, Some(last)) => (true, format!("{n} accepted by serve; the last: {} (each in the log)", last.message)),
+        (None, Some(last)) => (true, format!("{n} taken by the server; the last: {}", last.message)),
         (None, None) => (true, String::new()),
     }
 }
@@ -484,11 +510,12 @@ mod tests {
         let mut a = app();
         press(&mut a, &[ch('m')]);
         a.requests.sent(vec![Request::new(RequestAction::Close).unwrap()], None);
-        assert!(screen(&a, 120, 36).contains("sent 1 request to serve; waiting for the answer"));
+        assert!(screen(&a, 120, 36).contains("1 change sent to the server, waiting"));
         // A key refused while waiting says so instead of being lost behind the waiting line.
-        a.status = Some(Note::warn("still waiting for serve's answer to the last request".into()));
-        assert!(screen(&a, 120, 36)
-            .contains("still waiting for serve's answer to the last request (1 request sent, waiting)"));
+        a.status = Some(Note::warn("the server has not answered the last change yet".into()));
+        assert!(
+            screen(&a, 120, 36).contains("the server has not answered the last change yet (1 change sent, waiting)")
+        );
         // A key that would start a change says the same: one rule, one message.
         a.status = None;
         press(&mut a, &[ch('n')]);
@@ -509,20 +536,17 @@ mod tests {
             }
         };
         let six: Vec<Outcome> = (1..=6).map(|i| o(true, &format!("copy of mag {i} to zmag-11 queued"))).collect();
-        assert_eq!(
-            summary(&six),
-            (true, "6 accepted by serve; the last: copy of mag 6 to zmag-11 queued (each in the log)".into())
-        );
+        assert_eq!(summary(&six), (true, "6 taken by the server; the last: copy of mag 6 to zmag-11 queued".into()));
         let mut mixed = six.clone();
         mixed[2] = o(false, "mag 3 is already on zmag-11");
-        assert_eq!(summary(&mixed), (false, "1 of 6 refused: mag 3 is already on zmag-11 (each in the log)".into()));
+        assert_eq!(summary(&mixed), (false, "1 of 6 refused: mag 3 is already on zmag-11".into()));
         assert_eq!(summary(&six[..2]).1, "copy of mag 1 to zmag-11 queued · copy of mag 2 to zmag-11 queued");
         // Two long answers (copies named by their folders) would not fit: the count instead.
         let long = |i: u8| {
             Outcome { message: format!("copy of 20261127_18915ef1-0000-4000-8000-00000000000{i} to zmag-02 queued; it runs when serve's copy worker is free"), ..six[0].clone() }
         };
         let two = summary(&[long(1), long(2)]).1;
-        assert!(two.starts_with("2 accepted by serve; the last: copy of 20261127_18915ef1"), "{two}");
+        assert!(two.starts_with("2 taken by the server; the last: copy of 20261127_18915ef1"), "{two}");
         a.not_sent("serve down: not running; the Project manager needs serve running (nothing was sent)".into());
         assert!(screen(&a, 120, 36).contains("nothing was sent"));
     }

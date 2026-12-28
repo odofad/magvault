@@ -127,7 +127,7 @@ mod tests {
     fn a_set_that_is_not_whole_is_no_target_and_says_why() {
         let mut app = in_ingest_with_card();
         let mut half = set("FIELD-A", None);
-        half.status = SetStatus::Incomplete("no slave".into());
+        half.status = SetStatus::Incomplete("no second drive".into());
         app.snap.sets = vec![half];
         assert_eq!(app.route().unwrap(), (Via::Staging, false));
         to_targets_row(&mut app, 2);

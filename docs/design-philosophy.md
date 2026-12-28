@@ -19,7 +19,7 @@ SHA-256 is computed the first time the card is read. Every later copy (field USB
 All core modules are ratatui screens. The system can boot straight into the tool. A mouse-first desktop client may be built later as a sister project beside Magvault, but the terminal version must always be complete and usable on its own.
 
 ## 5. Unix users, not application accounts
-There are no Magvault logins. The server runs as `magvault` (admin). Today clients share the user `magvaultclient`, and each is known by its own SSH key. Before the first release each person gets a system user of their own, and what they may do follows from its groups. Privileged operations go through one root-owned helper with a password every time. No root login.
+There are no Magvault logins. The server runs as `magvault` (admin). Each person has a system user of their own, for all their computers, and what they may do follows from its groups. A computer is let in with a code and makes its own key. Privileged operations go through one root-owned helper with a password every time. No root login.
 
 ## 6. One best way, few choices
 Magvault picks the best way and says what it is. A setting or a question is added only when the person's answer really matters, and then it has a default. The app never makes a person type a command that it can run itself; the one exception is bringing back a lost database.

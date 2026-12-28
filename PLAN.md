@@ -4,7 +4,7 @@ The design, the decisions and the roadmap. Builds on the README and NOTES.md; `d
 
 ## Decisions at a glance
 
-Every decision (D1–D67, in "Decisions 2026-12-12" below) and where it stands on 26 December 2026. **Built** means in the code; a phase means decided and waiting for it; **moved out** means a sister project's (`docs/project-scope-features.md` in `odofad/MagStudio`).
+Every decision (D1–D73, in "Decisions 2026-12-12" below) and where it stands on 28 December 2026. **Built** means in the code; a phase means decided and waiting for it; **moved out** means a sister project's (`docs/project-scope-features.md` in `odofad/MagStudio`).
 
 | D | What | Stands |
 |---|---|---|
@@ -26,8 +26,8 @@ Every decision (D1–D67, in "Decisions 2026-12-12" below) and where it stands o
 | D15 | The database dataset | Phase 9 |
 | D16 | Dashboard blocks (server) | Phase 9 |
 | D17 | ZFS on the server | Phase 9 (the main-pool rule follows MagStudio's layout) |
-| D18 | Config and system files | Phase 9 |
-| D19 | Moving the pool to a new server | Phase 9 |
+| D18 | Config and system files | built (Phase 9), the copy as a record (D69) |
+| D19 | Moving the pool to a new server | built (Phase 9, D69) |
 | D20 | Encryption | the operator's (ZFS native or LUKS); nothing to build |
 | D21 | Packaging | Phase 9 |
 | D22 | Clients and Connections | moved out |
@@ -75,7 +75,13 @@ Every decision (D1–D67, in "Decisions 2026-12-12" below) and where it stands o
 | D64 | The user workflows: what the owner settled | decided 26 December; "Ready for the field" built the same day; the rest with 8b, Phase 9 and Phase 10 |
 | D65 | The look of the screens | decided 26 December, reviewed 27 December; built |
 | D66 | A cold mag back with one key, and the damaged mag screen | decided 27 December, in alpha; drawn and reviewed on Forgejo issue 53 |
-| D67 | The one window on a desktop: it fills the screen, and closing it ends everything safely | decided 27 December. Closing is built; the window itself comes with the package (Phase 9) |
+| D67 | The one window on a desktop: it fills the screen, and closing it ends everything safely | decided 27 December. Built (Phase 9, D71) |
+| D68 | A new server is set up on a screen, by the package; how it is built | 27 December. Built (Phase 9); the client's packages: D71 |
+| D69 | A pool moved to another server: its record, and whose files they become | 27 December. Built (Phase 9) |
+| D70 | What the server asked of the admin, and does by itself now | 27 December. Built (Phase 9) |
+| D71 | A client's one window and its two packages | 27 December. Built (Phase 9) |
+| D72 | One account per person: how D32 and D64 are built, and in what order | 28 December. Being built (Phase 10) |
+| D73 | What the client decides about itself: "This computer" shows facts and one pick | 28 December. Built |
 
 ## Goal
 
@@ -1264,8 +1270,8 @@ Magvault handles original camera media and production metadata. The main risks a
 | Another app on the server reads the archive (D36) | Read-only by ACL (`magvault-readers`: `r-x`, never an owner, never in a writing group; the helper refuses such accounts). It reads a published catalogue, never the live database, so it cannot block serve. Writes come back only as imports (D31). See `docs/app-access.md`. |
 | A reader key is stolen, or the program that holds it is hostile (D36) | The key runs only the gate in reader mode: `rrsync -ro` in the folders on its own line, one copy at a time, with a limit if the admin set one. No shell, no forwarding, no terminal, an empty environment. The account reads as a local reader does, so the kernel refuses writes, uploads, the database, the logs and the config even if the gate were wrong. It writes only its mailbox: lines serve reads as text, limited per minute. It can copy what it was given, with the names in `magcard.txt`; revoking the key ends that at the next login. |
 | A stolen or misused client key changes mags it uploaded (D36) | Each mag folder in `mags/` is serve's own (0750), made before the upload is checked; the uploaded files are moved into it, and an upload with a hard link is refused. The upload account cannot enter it. Left: a process of that account that still has a file open as the commit starts. |
-| Export lists across clients (security review 2026-12-12, S12) | Accepted for now (decided 2026-12-12): one team, one archive, so every client key sees every export and may add to or start one (which can bring a cold mag back). Per-key control over exports (an owner, others read only) comes with stricter client keys in a later version: D32, from Phase 10. |
-| The gate's account reads the whole database (Phase 5 hardware test, 19 December 2026) | Accepted until Phase 8. The Library verbs open the database read-only as `magvaultclient`, so the account has read access to the file (`docs/sop/client-gate.md`). It cannot write it, the file holds no secret, and every key already sees projects, mags, clips and exports through the gate (S12). From Phase 8 the gate answers from the published catalogue copy (D41) and the grant is removed. |
+| Export lists across clients (security review 2026-12-12, S12) | Closed: exports are the server admin's (D35), and since 28 December 2026 the gate does not list them. The catalogue names the exports a mag is on. |
+| The clients' account reads the whole database (Phase 5 hardware test, 19 December 2026) | Closed on 28 December 2026: the gate opens no database. It answers from the published catalogue (D41) and lists, and a client's `magvault mags` reads the client's own copy. A new server gives the account no right on the database, and an older one takes it back when it is brought up to date. |
 | One client deletes another's uploads | A client's key runs only the gate, and the gate roots `rrsync -wo` in that client's own folder. The folders themselves all belong to the one account `magvaultclient`: someone who gets a shell as that account on the server could delete every upload that is not committed yet (the test server, 23 December 2026), and nothing else. Known and accepted: the clients keep a mag until it is committed. |
 
 ### Phase gate
@@ -1805,7 +1811,7 @@ Moved out of Magvault on 18 December 2026, with its design, to a sister project 
 
 - **On the system, as the OS expects** (D21): binaries, the helper, systemd units, the sudoers rule, `/etc/magvault` (the pointer file and the helper's own settings, root owned). The root helper only ever reads its settings from `/etc/magvault`.
 - **On the config dataset:** everything else (`path.conf`, `magvault.conf`, profiles, `logging.conf`, `species.txt`).
-- **A copy of the system files** is kept in the pool (`system-backup/` on the config dataset) with a sha256 manifest and the numeric user and group IDs. It is refreshed whenever one of them changes. It is only read by `magvault install` when restoring.
+- *Since D69 the pool keeps a record of its server in place of this copy.* **A copy of the system files** is kept in the pool (`system-backup/` on the config dataset) with a sha256 manifest and the numeric user and group IDs. It is refreshed whenever one of them changes. It is only read by `magvault install` when restoring.
 
 ### D19. Moving the pool to a new server
 
@@ -1823,12 +1829,19 @@ No Magvault export or import step. ZFS checksums and snapshots carry the integri
 
 ### D21. Packaging
 
-- Magvault is installed from a **PPA** and follows the Debian / Ubuntu packaging rules:
+- Magvault is installed from the owner's own package site, **`ppa.painteddog.tv`** (owner, 28 December 2026; before: a PPA on Launchpad), and follows the Debian / Ubuntu packaging rules:
   - binaries in `/usr/bin`, the helper in `/usr/lib/magvault/`, systemd units in the package, `/etc/magvault` for system settings;
   - users and groups made by the package's install script;
   - dependencies (rsync, ffmpeg, zfsutils-linux, smartmontools, …) from the OS package manager.
-- Launchpad builds from source with no network, so the source package carries every Rust dependency (`cargo vendor`).
-- Supported: Ubuntu LTS (server or desktop).
+- The site builds from source with no network, with its own tool (`ppa-build`): that tool puts every Rust dependency into the source package (`cargo vendor`) and tells the build its commit. `debian/` is what the tool needs and nothing more: a version with a Debian revision (`0.1.0~alpha1-1`), and `debian/copyright` written in the build from the crates that are there. There is no second way to make the packages.
+- Supported: Ubuntu 26.04 LTS (server or desktop). The site builds for 26.10 too.
+- **Two parts of the site.** `experimental` gets what is on `dev`, built each night when `dev` moved; `main` is stable, and a version goes there by the owner's hand or with their yes. So:
+  - a merge into `dev` raises the version in `debian/changelog`: the site never replaces a version it has;
+  - only tested code reaches `dev`, never `dev2` straight to the site;
+  - the install manual names the stable part only. The test server alone reads `experimental`, and takes a new build only when a test plan says so, so that the report names the build;
+  - Magvault is not updated without a person: the upgrade screen (D68) goes with a new version. The manual says that a computer needs the internet for an update;
+  - the site's signing key arrives with the first install, in one step that the manual gives;
+  - packages hold no machine's name or address, and nothing from the tests. The computer where Magvault is developed has no key to the site.
 
 ### D22. Clients and Connections
 
@@ -2015,7 +2028,7 @@ Replaces "a set of 4 drives in ZFS RAIDZ1". A zmag may have 2 to 12 drives, as l
 | 7–12 | raidz2, raidz3 | 2 or 3 | N−2 or N−3 drives |
 
 - Above 6 drives raidz1 is not offered: rebuilding a wide raidz1 of large drives takes long enough for a second failure to be a real risk (`docs/design-philosophy.md` §6, opinionated on purpose).
-- **Create:** the operator marks 2 to 12 drives; the confirm pane shows the layouts allowed for that count, each with its usable size and how many drives it can lose. The default: a mirror of 2, raidz1 of 3, raidz2 from 4 (`l` chooses another; marking a drive goes back to the default). Usable size is worked out from the smallest drive, as today.
+- **Create:** the operator marks 2 to 12 drives; the confirm pane shows the layouts allowed for that count, each with its usable size and how many drives it can lose. The default: a mirror of 2, raidz1 of 3 to 6, raidz2 from 7 (owner, 28 December 2026: rather 4 drives in raidz1 and a second set than two-drive parity; until then raidz2 from 4) (`l` chooses another; marking a drive goes back to the default). Usable size is worked out from the smallest drive, as today.
 - **The helper** takes the layout and the drives and checks the count against this table itself (`src/shared/zmag_rules.rs`, compiled into both binaries), as it checks every other argument.
 - **Unchanged:** the fixed and safe properties, the safe import ("Local operation"), the multipath and SMART-failing checks, drive replace, and the evict rule: a mag goes cold only with complete copies on two different zmags. A zmag's own parity is against a dead drive; the two-zmag rule is against a lost zmag.
 - Existing 4-drive raidz1 zmags stay valid as they are.
@@ -2063,7 +2076,7 @@ The owner's decision on 18 December 2026: Magvault's Library becomes a simple fi
 - The client Library (browse through the gate, the 320p proxy cache and `p` pull, `magvault mags pull`, offline export lists).
 - Playback (mpv), the advanced search form, the two tabs, the photo filter, editors (D12).
 - D11's display-name bin folders and D32's per-owner export folders.
-- These designs move to the Library sister project, which reads Magvault's files and events and the gate's read-only `library-*` answers (they stay).
+- These designs move to the Library sister project, which reads Magvault's files and events, and the published catalogue (D36, D41). (The gate's read-only `library-*` answers went on 28 December 2026: they opened the database for the clients' account, and the catalogue holds the same.)
 
 **What stays for outside programs:** the 320p proxies (and photo previews, D30) are still made for every committed mag and kept in `proxies/`, for the sister project and other tools to read.
 
@@ -2086,7 +2099,7 @@ The owner's decision on 18 December 2026: Magvault's Library becomes a simple fi
 
 The owner's request on 18 December 2026: other apps may read the database, the archives and the proxies, through files and safely, and only Magvault writes. The full specification is `docs/app-access.md`. In short:
 
-- **Readers** are apps under their own system account in the group `magvault-readers`, added by the admin (Settings → Apps with read access, `magvault readers`, the helper with the sudo password). The helper refuses root, serve's account, client accounts and any account in a group that writes.
+- **Readers** are apps under their own system account in the group `magvault-readers`, added by the admin (the Access screen, `magvault readers`, the helper with the sudo password). The helper refuses root, serve's account, client accounts and any account in a group that writes.
 - **Read-only by the kernel:** a POSIX ACL `group:magvault-readers:r-x` (and a default entry) on `mags/`, `proxies/` and `bins/` (ZFS `acltype=posixacl`). `.incoming`, `db/`, config, logs and a mag's `.magvault/` carry an entry that gives readers nothing.
 - **The database is read as a catalogue**, never live: serve publishes `event_folder/readers/catalogue-1.sqlite` (schema `magvault-catalogue/1`: projects, mags, files with SHA-256, clips and logging, proxies, copies, exports), rebuilt within 10 s of a change (SQLite's `data_version` says one happened, D46) and replaced atomically. Readers open it `mode=ro&immutable=1`, so they take no locks. `share.txt` (`magvault-share/1`) says where everything is.
 - **Copying** a mag is pointing at its folder and copying; verify against the SHA-256; a block clone on the same pool where ZFS allows. Media, sidecars and the MHL never change after commit; `magcard.txt` and proxies are replaced only atomically.
@@ -2114,7 +2127,7 @@ The owner's decision on 18 December 2026: the mag folder name carries more reada
 - **The name:** `<YYYYMMDD>_<Location>_<Camera>_<Kind>_<mag-uuid>`, e.g. `20250520_Maasai-Mara_FX6_video_4f1c9a2e-…`. `<Kind>` is `video`, `photo` or `mixed`, decided by Magvault from the card's content at ingest (D40, added 18 December 2026). The date stays first (folders sort by shoot day), the UUID last (no two mags ever clash). Parts are separated by `_`; inside a part only letters, digits and `-` (a space becomes `-`). Location at most 24 characters, camera at most 12. **Never renamed**, as before.
 - **Camera:** the camera profile's `short_name:` (D2), chosen at ingest and now required. `Mixed` for a mixed-camera card (`mixed_cameras`). A later correction of `short_name:` changes the screens, not the folder.
 - **Location:** where the card was mainly shot. Each clip keeps its own Location in Logging.
-- **Locations come only from the server.** One list, `locations.txt` on the config dataset (`magvault-locations/1`), one spelling per place, already in folder form. It is added to on the server only. Clients get the list from the server whenever they connect, like the project list, and keep a copy for offline work. Ingest offers a **picker only**: typing filters the list and never makes a new name. The CLI's `--location` must match a name on the list exactly; `--yes` without it refuses. An operator cannot misspell a location.
+- **Locations come only from the server** (*changed on 28 December 2026, D75: a camera person may type a place that is on no list*)**.** One list, `locations.txt` on the config dataset (`magvault-locations/1`), one spelling per place, already in folder form. It is added to on the server only. Clients get the list from the server whenever they connect, like the project list, and keep a copy for offline work. Ingest offers a **picker only**: typing filters the list and never makes a new name. The CLI's `--location` must match a name on the list exactly; `--yes` without it refuses. An operator cannot misspell a location.
 - **The SOP:** a shoot's locations are confirmed on the server and synced to every client **before the team heads out**. The client shows when its list was last synced and how many locations it holds, so the check is part of leaving. A location missing on an offline client is a breach of the SOP: ingest refuses, with a message saying to connect and sync. The card stays on its SD card until then.
 - **Ingest shows the full folder name** before the operator confirms, because it cannot be changed afterwards. A wrong pick stays in the folder name for good; the database and the screens can be corrected, as with the mag card's name snapshot (D2).
 - **Reading names:** code takes the date from the front and the UUID from the end, never the middle, so `<YYYYMMDD>_<mag-uuid>` folders stay valid. Everything that names a mag folder follows: the mag card, field backups, zmag copies and their manifests, events (D29), import file names (D31), exports (D35) and the catalogue (D36).
@@ -2557,7 +2570,7 @@ The owner decided on 21 December 2026, from the Phase 5 close run on the test se
 
 - **The fault.** Before `effbf98` the probe took an interlaced MXF's `avg_frame_rate` even when ffprobe gave half the rate there (a CX350's 50i stored as `25/2i`, shown 12.5i). New ingests read 25i; mags ingested before kept 12.5i.
 - **The fix.** At each start serve probes again every clip whose stored rate is interlaced and below 20 frames a second, from its file in the mags folder, and stores what ffprobe now reads (`mag::rerate`). Each changed mag is logged (INFO `frame rate read again in <folder>: <clip> 12.5i → 25i; …`). A clip whose mag is not on the server, or that ffprobe cannot read, keeps its rate, with one WARN that says how many; a later start tries again. A fixed clip is not read again, so this runs once in practice.
-- **What shows it.** `magvault mags show` has a `rate` line (the clips' rates); the gate's `library-clips` answer carries each clip's rate (`magvault-library-clips/2`, `/1` still read).
+- **What shows it.** `magvault mags show` has a `rate` line (the clips' rates); on a client too.
 
 ### D58. Proxies follow MagPlay's proxy sheet; a gap is filled by repeating a frame (decided 2026-12-24)
 
@@ -2714,7 +2727,7 @@ The five safety gaps, as they were closed (issues 16 to 20):
 
 The owner said yes to these seven points of the design review (Forgejo issues 24 to 31, label `design`). They change older text in this file where it says otherwise.
 
-1. **No typed commands, also for the admin.** The one exception is bringing back a lost database (`docs/sop/lost-database.md`).
+1. **No typed commands, also for the admin.** The one exception was bringing back a lost database; it has its screen since D76.
 2. **Format, gamma and gamut are plain facts on Ingest,** from the card and the camera profile. They are asked only when Magvault cannot tell.
 3. **Staging is always cleaned** once two verified copies exist, never before. The switch that turns this off goes.
 4. **`x` takes away, on every screen,** and always asks first. `d` is never an action. Logging uses `x` for the note and `d` for the description today; which letters they get instead is still open (issue 29).
@@ -2843,5 +2856,130 @@ Two screens take the last typed commands for footage away from the admin. The dr
 Tried on an ordinary Ubuntu desktop, 27 December 2026: Magvault on the left and MagPlay on the right, in one window, draws well there. The owner on how it opens: "full screen or the terminal x click".
 
 - **It fills the screen**, on a person's own computer as on one that only dumps and logs. The way out is Magvault's own `q`. On a person's own computer `q` leaves at once; "Log out / Shut down" is asked only where nothing is behind Magvault.
-- **Closing the window any other way** (a × click, Alt+F4, the dock, logging out, a dropped SSH session) is as safe as `q`. The step that runs is stopped as an abort stops it, and waited for: nothing half copied is counted as a mag or left behind, and the log says what was stopped. The player ends with Magvault. What was entered in Logging was saved as it was entered; only text still being typed is lost.
+- **Closing the window any other way** (a × click, Alt+F4, the dock, logging out, a dropped SSH session) is as safe as `q`. The step that runs is stopped as an abort stops it, and waited for: nothing half copied is counted as a mag or left behind, and the log says what was stopped. The player ends with Magvault. What was entered in Logging was saved as it was entered; text still being typed is saved too (below).
 - **The package** brings the layout, which ends itself when its window goes, the name "Magvault" and the rhino for the dock, and a font with which 120 columns fit beside the player on 1920 x 1080. Nobody sets any of it (Phase 9).
+- **Closing saves what is being typed** (owner, 27 December 2026). A description, a note or a name still being typed when the window closes is saved, also when the terminal or the SSH session is lost. The designer's conditions: it goes through the same save as Enter (the same checks and log line, and Ctrl+Z undoes it next time); typed fields only; Esc still throws the text away; and when the save cannot finish within the close's wait, the text is kept and shown when that photo or clip is opened again, never dropped in silence. Built 28 December: on a client the text goes into the outbox, which waits for nothing and which every start sends on; on the server it goes to `serve` as any change does. What the clips had before is in `logging-closed.txt`, so that Ctrl+Z works the next time that mag is opened. A note is only ever added, so it has no Ctrl+Z.
+
+### D68. Setting a server up: how it is built (2026-12-27)
+
+The planner's workflow (Forgejo issue 34), the designer's conditions, and the builder's choices inside D15 to D21, D32, D33 and D52. Drawn in `docs/mockups/setup.md`.
+
+- **Two packages for the server's computer**: `magvault` (the program, its manual) and `magvault-server` (the accounts, the unit, the root helper, sudo's rule, the role). They install nothing that has to be typed after them. serve waits until there are settings.
+- **`magvault` opens the setup by itself** on a computer with the server's package and no settings. It lists empty drives only, proposes every one of the most common size, and offers no layout. `erase 6 drives` is typed back; the password is asked once, and also opens the dashboard at the end. `magvault install` is the same from the command line.
+- **Each step is one verb of the root helper**, and each looks first whether it is done. A setup that stopped, at any step, goes on there the next time; no drive is erased twice. The file that names the settings comes with the last step but one, so a half-made server is never opened as a whole one.
+- **A drive's own health** (SMART) needs root, so it is checked after the password and before anything is erased. A failing drive is taken out of the proposal, and the words are typed again.
+- **An older server is brought up to date where it is** (states C and D of issue 34). It is one whose service still stands in `/etc/systemd/system`: that is what "set up by hand" is read from, and the last step but two takes it away, so an update that stopped is found again. The archive's own account does what is the archive's (`magvault upgrade <step>`): the database is copied and the update tried on a second copy, a client key with a role's name is renamed, and the old shipped sound of the 320p profiles is changed. Root does the rest, and moves what the package replaces to `/var/backups/magvault`. sshd's files are left alone. Tried from a version of 20 December (schema 5) with a mag in it.
+- **An administrator acts for the archive.** The root helper takes a member of `magvault-admins` for the account `magvault` where it asks whose folder something is.
+- **The settings are the only owner of paths.** `/srv/magvault` is where a new server is made, and is named in one file (`src/shared/setup_rules.rs`; measure `server_folder_by_name`). An older server keeps its folders where they are, and nothing offers to move them.
+- **The database is a dataset of its own**, snapshotted every hour and kept for 48 hours, then one a day for 30 days (D18). Mags and proxies keep their nightly snapshots, seven of each.
+- **The bridge.** A server's archive belongs to the account `magvault`, which has no password and cannot log in. The person who sets the server up joins the group `magvault-admins`, and sudo's rule lets that group run `/usr/bin/magvault` as `magvault`: Magvault, and no shell. Magvault asks for their own password in its own popup. The log names who opened and who closed it, and root's actions name the person. An action that needs root (a zmag's pool, say) asks for that same password: the program the person opened stays outside the bridge, as themselves, and runs the root helper for the screens inside (D70). A server set up by hand, whose account has a password, works as before. It was to go with Phase 10; its security review keeps it, for administrators only (28 December 2026, D72).
+- **Owner, 27 December 2026:** the setup of a new server on real empty drives is tested as part of the alpha's deployment, not before it.
+
+### D69. A pool moved to another server: how it is built (2026-12-27)
+
+The builder's choices inside D18, D19 and D68, for the journey drawn on Forgejo issue 34. Screens: `docs/mockups/setup.md` §5.
+
+- **No copy of system files, but a record.** D18 kept a copy of the system files on the pool, to put back "what the package does not make". Since D68 there is nothing of that kind: the package and the setup's steps make every one, and make them again on the new computer. What cannot be made again is which number was whose, so serve writes that: `server.txt` in the config folder (`magvault-server/1`): the computer's name, when serve last ran there, the version, the schema, how many mags, projects and clients, and the numbers of Magvault's accounts and groups. Written at its start, every hour and when it stops. It holds no secret.
+- **Found without a password, looked into with one.** A closed pool named as the setup names one (`vault`, `vault2`) opens the panel. With the password the root helper opens the pool read only, below `/run`, reads the record and closes it: not a byte on the drives changes. A pool without a server's mark, a pool of a newer Magvault, and two servers' pools at once are refused in words.
+- **Opened by force, once.** A server that broke never closed its pool, so ZFS takes it for one in use. The person has read whose it is and that the old server must not use the drives meanwhile; then it is opened with `-f`. Before anything is mounted, every mount point it brings is checked to be in `/srv/magvault` or `/srv/exports`.
+- **The files are given to this computer's accounts**, by number, with the ACLs' entries: the accounts keep the numbers Ubuntu gave them here. What is of nobody Magvault knows becomes the archive's, and its ACL entries go, since that number may be anybody here. Where old and new numbers cross, it goes by numbers nobody has, in two passes, and may stop at any file. No file's content is read or written.
+- **No sharing comes along** (28 December 2026, Forgejo issue 68). `sharenfs`, `sharesmb`, `setuid` and `devices` are switched off on every dataset before anything is mounted, as `exec` is: a child keeps its own setting whatever its parent has. The switches are the zmags' (`SAFE_PROPS`). When the old server shared a folder, the screen says which, beside that step.
+- **The people keep their access** (28 December 2026, D72). Their accounts are made before the files are given away, with the numbers they had, and "Everybody has their access again" is a step after the administrator's.
+- **Then the setup's own steps**, so a move that stopped goes on like a setup that stopped. The database is copied and an update tried on the copy first.
+- **Not taken over:** other programs' read access (their accounts are not there yet: Settings gives it again), and the old computer's name and address, which the clients know (docs/sop/set-up-a-server.md).
+- **Not built:** a pool that a server set up by hand was on. It has no mark and may hold other things; Magvault leaves it alone.
+
+### D70. What the server asked of the admin, and does by itself now (2026-12-27)
+
+The builder's choices for Forgejo issues 52 (the designer's list of what the server's procedures still made a person do) and 30 (Settings), with D16's Storage block.
+
+- **A root action over the bridge.** The program a person opens on a server stays outside, as that person, while the screens run as `magvault` behind it. The two talk over a socket with no file, each checking by number who the other is. For a root action the inner one hands the password and the helper's arguments over, and the outer one runs the root helper through `sudo`, as always with the password every time. So a person's own password is enough for everything, and the log names them.
+- **The Dashboard** has three blocks. *Status*: the health lines in plain words, footage at risk first, and under each what to do with its key (`tui/server/plain.rs`, the same table as `docs/sop/server-health.md`). The health file itself keeps its words: other programs read them. *Still to do*, on a new server only: let the first computer in, make two zmags. *Storage*: the drives, the newest copy of the database, the mags here and cold, the zmags.
+- **`o` starts the server again** (the root helper's `serve-start`): its own pool is opened when it is closed, the folders are mounted, the service is started. When it stops again, its last words are on the screen. It never opens another server's pool: without `-f`, and only when the pool's record (D69) names this computer. When the drives are closed even the settings are away, so `magvault` alone offers the same before anything else, and never the setup of a new server.
+- **A docked zmag is taken in by itself.** The package's udev rule sees a drive of a zmag and starts `magvault-docked.service`, which waits until every drive of it is here (two minutes at most) and then does what `i` does. One with a drive missing is left for a person. An ejected zmag stays ejected until it is plugged in again. A zmag that was filled by a server where the account `magvault` had another number is given to this one's.
+- **The server's own drives** stand first on the health screen (`z`, then `p`): scrub, SMART and a new drive in a failed one's place work there as for a zmag. The health file watches that pool too, and says when the database had no hourly snapshot for 25 hours (the Dashboard is amber after 2).
+- **A new zmag's role** is proposed: the one that is missing, else the one with less room.
+- **Settings shows the folders as facts** (owner, 26 December 2026). `magvault settings set` stays for a server that was set up by hand.
+- **What a zmag survives is said** (the designer's conditions, 28 December): the Zmag manager says of each zmag here how many drives may still fail, and a new one that is smaller than the largest zmag of the other role says so before anything is erased. A mag always goes to a zmag of its role with room for it, so a small backup never stops halfway. A zmag there is, is never offered another layout.
+- **The layout of a new zmag stays a question** (owner, 28 December 2026): with 4 to 6 drives `l` says whether one or two may fail, in those words and with the room each gives, and one is chosen already, as the zmags there are. For another count nothing is asked; `magvault zmags create --layout` still takes the others of D33. The designer had proposed to drop the question. The archive's own pool is not a zmag: the setup makes it raidz2 from 4 drives and asks nothing.
+
+### D71. A client's one window and its packages: how they are built (2026-12-27)
+
+The builder's choices inside D67, with the planner's page and Forgejo issues 58, 59 and 63. Drawn in `docs/mockups/window.md`.
+
+- **Two packages for a client.** `magvault-desktop` adds the Magvault icon to an ordinary Ubuntu. `magvault-field` is for a computer without a desktop, which starts straight into Magvault. Neither goes together with `magvault-server`. Nobody types anything after them: the first start makes the person's folders (`~/magvault`). Cards can be copied once the computer has seen its server, which has the list of places; joining is the admin's to do until Phase 10, and the dashboard says so.
+- **sway draws the window**, inside the desktop's or on the whole screen, with foot as the terminal. Both come from Ubuntu. Magvault speaks to sway over its own socket; no key belongs to sway, so none is taken from the screens.
+- **The terminal gets the characters the screens are drawn for** (120 x 36, and 150 x 42 from 2560 pixels wide), with the text as large as 63 % of the width allows. The player has the rest, from the first screen on. Where a character would be narrower than 8 pixels (a small laptop), the screens have the whole window and the player is behind them. When the window goes to another screen everything is fitted again: the terminal keeps its text size, so sway draws the whole window larger or smaller (28 December).
+- **`F11` shows the video large, and back.** Not `f`, which is a letter of Logging's; in the large video `f` and `Esc` lead back too. The logging keys work there. A key that opens something to type or pick brings the screens back first, so nobody types into what they cannot see. On a small screen a clip that begins to play is shown large by itself.
+- **Closing the window in any way ends all of it** (D67): the terminal is told, Magvault stops the running step and waits for it, and the player goes. Magvault that stopped with an error stays readable until Enter.
+- **Without a desktop** `magvault-field.service` runs the window on the first screen, as the person Ubuntu's installer made. It starts again when it ends, so there `q` asks: shut down, restart, or stay. Cards and drives are opened by `udiskie`, as a desktop would. The other screens (Ctrl+Alt+F2) still give the admin a login. A monitor that goes off stops nothing.
+- **The computer stays awake while a step runs**, with the lid closed too. Ubuntu puts a laptop on its battery to sleep after 15 minutes, in the middle of a card.
+
+### D72. One account per person: how it is built (2026-12-28)
+
+D32 and D64 as they stand after the security review (`docs/audits/phase10-design-review.md`), which the designer and the code reviewer read (Forgejo issue 34). The review holds the reasons; this is what is built, and in what order. Each step is tested on the virtual machines and goes to `dev2` by itself; a server goes on working for the clients it has after every one.
+
+**What changes in D32 and D68**
+- The bridge of D68 stays for administrators. A second group with rights on nearly every folder would protect nothing, as an administrator can do it all through the root helper.
+- `n`, `e` and `x` on one screen, **Access**, replace the Key module. A computer joins with a code; no key is generated, pasted or carried.
+- The administrator's own screen makes the code and keeps its secret in memory; serve never has it. Closing the screen ends the code, and nothing has to be cleaned up after a crash (28 December, while it was built; the review's §3 says how).
+- The owner's answers, 28 December 2026: no home folders until there is something to keep in one (D32); Magvault's own file for sshd on the test server, for Magvault's accounts only. The alpha server is asked for again.
+
+**The order**
+1. *Built 28 December 2026.* The gate opens no database; the clients' account loses its right to read it.
+2. *Built 28 December 2026.* **The record of who has access**: `users.txt` in the settings (`magvault-users/1`), its owner `src/access/`, with the rules for a name and a number in `shared/`, so that the root helper checks by the same ones.
+3. *Built 28 December 2026.* **The root helper's verbs**: make a person, a computer's folders, the two flags, a password, take away. A new administrator types a password of their own on the server's Access screen (`p`), twice; only an administrator has one, and it goes when they stop being one. The group `magvault-clients` for what every client reads; it writes the loggers' claims and nothing else.
+4. *Built 28 December 2026.* **Logging in as oneself**: the login shell, sshd's block, the key lines, the gate as the person's account. The old shared account works beside it.
+5. *Built 28 December 2026.* **Who sent a request**: a producer by the system's group, never by a list in the settings. `producer_keys` still counts for a key of before, and goes with the last of them.
+6. *Built 28 December 2026.* **The join**: the code, the slow function, the door, the words, `magvault access` and `magvault join`; "Access" on the server and "Welcome" on a new client. A computer that joins loses its key of before, found by the computer's name; the administrator reads that before letting it in.
+   - *The door is seen, not taken for open* (28 December 2026, Forgejo issue 70; the designer's three points). sshd is asked each time whether it would take the keys of a person's account and of the join account, and reads its settings again each time. When the admin's own SSH settings name who may log in, Magvault leaves them as they are and says what to add: at the setup's step, which then says "not yet" and holds up nothing else, in "Still to do" on the dashboard, and in the place of a code, which is not made while the door is shut.
+   - *Nothing for the network before the door is seen open* (28 December 2026, Forgejo issue 71, from the built code's security review; the designer's rule). A code, an account and a password are given only after sshd has read Magvault's lines again and shows that it keeps to them for these accounts: the key only, no password, no forwarding. For a password that is asked for the very account. Until then the answer is the line of "Still to do". sshd reads the lines also when something else keeps the door shut, so that nobody whom its own list lets in is without them.
+   - *A new password goes to the root helper by its name* (the same issue). It came as the second line, after sudo's; where sudo asks nobody, the first line was still there and was taken for it. The helper takes the last line only when it is named as the new password, and sees that another one is kept before it says so. The command line takes a new password from the keyboard only, never from a script's input.
+7. *Built 28 December 2026.* **The server's screens from a client**: "Archive server" on an administrator's dashboard (`a`), the gate's word `server`. For administrators only: a producer changes the projects on the Job card, and screens of their own on the server would need the right to read the whole database, which step 1 took from every client.
+8. *Built 28 December 2026.* **A moved server and an older one**: the people come back with their numbers and what they may do, as a step of the setup (`setup-people`); somebody whose number is taken on the new computer is named and let in again by hand. A password is not on the pool, so an administrator types a new one. The shared account of before needs no closing: once its last key is gone, sshd is given none for it.
+9. The procedures and manuals with the docs thread, the built code's own security review, and the short test on the test server.
+
+### D73. This computer: facts, and one pick (2026-12-28)
+
+From the usability review before alpha (Forgejo issue 76). The client's Settings asked for six typed values that a person cannot know. It is now called **This computer** and has no typed row.
+
+- **The server is a fact.** Since D72 a typed name reaches nothing; `c` connects to another server with a code.
+- **Magvault decides how much room proxies may take:** a fifth of the room on their disk (what is free and what they take already), at least 20 GB, while 50 GB stays free for cards, and never less than 2 GB. It follows the disk, so cards that come in push old proxies out. `proxy_cache_gb` in the file still sets it.
+- **Proxies come as clips are played.** `whole-mag` and `mirror` stay in the file and on the command line, not on the screen.
+- **One pick:** whether a clip plays by itself, after 1 or 3 seconds, or not. It is saved at once.
+
+### D74. One small package to double-click (2026-12-28)
+
+Issue 75. Nobody types a package source or a key.
+
+- **`magvault-setup` holds the package site's address and its key,** and nothing else. It is opened with a double-click, or installed with `apt install ./magvault-setup.deb`. Magvault itself comes through apt (the owner's rule).
+- **What the computer becomes.** With a desktop it is a person's own computer. Without one, one question is asked: it keeps the archive, or it copies cards and logs. Where a Magvault package is installed already, nothing is changed.
+- **A service does the work** once apt is free, waits for the internet, and tries again every 20 seconds until it worked. `magvault-setup` shows how far it is, as an icon on a desktop and as a command elsewhere, and opens Magvault at the end.
+- **`--no-remove`:** the installation never takes a package away.
+- **The server's own screen opens Magvault** for a member of `magvault-admins` or `sudo` who logs in there. Leaving Magvault logs out; `c` opens a command line. Nothing changes over SSH.
+- **A changed signing key** is the one case that needs care: the setup package that carries the new key has to come out while the old one still signs.
+
+### D75. A place made in the field (2026-12-28)
+
+The owner's rule of issue 36, built. A card is never held back for its place.
+
+- **Ingest on a client:** Location is one line to type in. The places narrow as a name is typed; the ones a letter away stand under "Did you mean"; what is on no list stands last as "a new place". On the command line, `--location <name> --new-place`; without `--new-place` a name on no list is refused, and the near ones are named.
+- **It travels in the mag card** like any location, so a set of field drives carries it too. The client offers it for the next card, also before it met the server.
+- **At the server** it joins `locations.txt` with the mag's commit, as `from the field`, and every computer offers it. The Dashboard says that it waits.
+- **A producer answers** in Locations and people: Enter confirms it, `m` merges it into the place it is. The mags and clips say that place from then on, their cards are written again, and a mag that arrives later with the old name follows. The folder keeps the typed name (D37).
+- **A restored database** takes the location from a newer mag card, as it can change now.
+- **A retired name** is not taken again, in the field neither.
+
+### D76. A lost database comes back on a screen (2026-12-28)
+
+Issue 72, point 11. The command of D62 stays for a script; nobody has to type it (D63, point 1 had this one exception, and it goes).
+
+- **When the database is gone or cannot be read,** Magvault on the server opens on one panel in place of the dashboard: what is lost, which copy is the newest whole one, from when and where. Enter and the password bring it back.
+- **Three steps that tick:** the database (`restore::run`, unchanged: newest whole copy, then the newer mag cards; the old file is set aside), the server is started, and every mag is compared with its card. A step that fails is tried again from there.
+- **An empty folder is told apart:** then a drive is rather not connected, and the panel says to connect it first. Without any copy it says what no mag card has, and that a zmag may hold one.
+- **It closes by itself** when the database is there again. Another account than the administrator's is told who brings it back.
+- **Not covered:** damage deep inside a file that still opens while serve runs; the daily copy finds that and the health line says it.
+
+### D77. The manual is inside Magvault (2026-12-28)
+
+The pages of `docs/sop/` are built into the program, so they are there without the internet and are always those of the version in use. F1 on a screen gives its keys, F3 from there the manual at that screen's page, and Tab the contents. `magvault manual [<page>]` prints them. A new page in `docs/sop/` needs its name in `src/manual.rs`; a test compares the two.

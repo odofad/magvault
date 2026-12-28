@@ -90,8 +90,12 @@ impl Claim {
         self.released || parse_iso(&self.until).is_none_or(|t| t <= now)
     }
 
-    /// For another logger: `being logged by dit-a, until 25 Dec 2026 18:00 at the latest`.
+    /// For another logger: `being logged by dit-a, until 25 Dec 2026 18:00 at the latest`. Its
+    /// own logger, who does not know the end yet, is told no time.
     pub fn said(&self) -> String {
+        if self.until.is_empty() {
+            return format!("being logged by {}", self.holder.name);
+        }
         let until = crate::time::stored_when(&self.until);
         format!("being logged by {}, until {until} at the latest", self.holder.name)
     }
@@ -416,6 +420,7 @@ mod tests {
             "{}",
             a.said()
         );
+        assert_eq!(Claim::here("m").said(), "being logged by this client", "no time is known yet");
         // Its holder renews it, but not at every value.
         assert_eq!(take(&d, MAG, &who("dit-a"), 4, T + 60).unwrap(), Taken::Yes(a.clone()));
         let Taken::Yes(more) = take(&d, MAG, &who("dit-a"), 4, T + RENEW_EVERY).unwrap() else { panic!("its own") };

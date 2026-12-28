@@ -131,8 +131,8 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     config::ensure_roots(&cfg.paths)?;
     config::check_incoming(&cfg.paths)?;
     // Log retention on startup, then every 24 h below (PLAN.md "Logs module").
-    let retention = || crate::logretention::run(&cfg.paths.logs, cfg.settings.log_retention_days, &log);
-    retention();
+    let retention = |c: &Config| crate::logretention::run(&c.paths.logs, c.settings.log_retention_days, &log);
+    retention(cfg);
     let mut retained = std::time::Instant::now();
     let mut held = Held::default();
     let db = Db::open_existing(&cfg.paths.db_file()).inspect_err(|e| log.error("system", e.msg(), &[]))?;
@@ -150,6 +150,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     let mut health = crate::health::Writer::default();
     // The daily copy of the database (PLAN.md D62); not for `--once`.
     let mut copies = db::backups::Daily::default();
+    let mut record = crate::setup::record::Writer::default();
     interrupt::install();
     if !once {
         crate::encoder::record_live(cfg, &db, &log);
@@ -168,9 +169,12 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
     if !once {
         say_started(cfg, &spool, &log);
     }
+    let (mut now, mut said_settings) = (cfg.clone(), None);
     loop {
+        settings_now(&mut now, &mut said_settings, &log);
+        let cfg = &now;
         if retained.elapsed() >= RETENTION_EVERY {
-            retention();
+            retention(cfg);
             tidy_shared(cfg);
             retained = std::time::Instant::now();
         }
@@ -183,10 +187,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         imports.look(cfg, &db, &log);
         say_once(&log, &mut said_lists, publish_lists(cfg, &db, &results));
         drain_client_logs("client", &spool, &log, &mut rates);
-        if let Some(mailbox) = crate::layout::reader_mailbox(cfg) {
-            drain_client_logs("reader", &mailbox, &log, &mut reader_rates);
-            crate::keys::reader::tidy_mailbox(&cfg.dir, &mailbox);
-        }
+        drain_reader_logs(cfg, &log, &mut reader_rates);
         crate::event_folder::client_inboxes(cfg, &log);
         for (client, folder) in ready_requests(&spool) {
             log.debug("serve", &format!("accepted commit request {folder} from client {client}"));
@@ -199,6 +200,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         events.publish(cfg, &db, &log);
         if !once {
             copies.look(&db, &cfg.paths.db_dir, &log);
+            record.look(cfg, &db, &log);
             health.notice(&db, &log, events.take_problems());
             health.tick(cfg, &db, &log);
         }
@@ -219,6 +221,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         crate::library::export::drain(cfg, &db, &log);
         crate::catalogue::once(cfg, &log);
     } else {
+        crate::setup::record::write(cfg, &db, &log);
         log.info("system", "serve stopped");
     }
     Ok(())
@@ -295,6 +298,33 @@ fn publish_lists(cfg: &Config, db: &Db, results: &Path) -> Result<()> {
     crate::projects::export_assignments(db, results)?;
     export_cameras(cfg, results)?;
     crate::lists::publish(cfg, results)
+}
+
+/// The lines of the programs on other machines, and what they left behind.
+fn drain_reader_logs(cfg: &Config, log: &Log, rates: &mut BTreeMap<String, ClientRate>) {
+    if let Some(mailbox) = crate::layout::reader_mailbox(cfg) {
+        drain_client_logs("reader", &mailbox, log, rates);
+        crate::keys::reader::tidy_mailbox(&cfg.dir, &mailbox);
+    }
+}
+
+/// A change of magvault.conf is used from the next piece of work. A file that cannot be used
+/// is a WARN, once until the reason changes; the settings of before stay.
+fn settings_now(cfg: &mut Config, said: &mut Option<String>, log: &Log) {
+    match cfg.look_again() {
+        Ok(changed) => {
+            if changed || said.is_some() {
+                log.info("system", "magvault.conf changed; its settings are used from now on");
+            }
+            *said = None;
+        }
+        Err(e) => {
+            if said.as_deref() != Some(e.msg()) {
+                log.warn("system", &format!("{}; the settings of before stay in use", e.msg()));
+            }
+            *said = Some(e.into_msg());
+        }
+    }
 }
 
 /// A list not published this pass is a WARN, said once until the reason changes, and
@@ -538,23 +568,7 @@ fn check_and_commit(cfg: &Config, db: &Db, log: &Log, dir: &Path, commit: &Commi
     }
     debug_assert_eq!(expected_of(&entries).len(), rec.manifest.len());
     let mut rec = rec;
-    let kind = project.kind().as_str();
-    if rec.project_uuid != project.id() || rec.project_name != project.name() || card.projects.len() != 1 {
-        // The server's values win: a temp the producer renamed, approved or merged (the
-        // UUID then is the real project's). Rewrite the uploaded magcard before it moves
-        // into mags/ (magcard.txt is an MHL ignore pattern, so the ASC MHL history stays
-        // valid). The commit puts the mag's number on it.
-        let mut card = card;
-        card.projects = catalog::one_project(project.id(), project.name());
-        if project.kind() == crate::projects::Kind::Real {
-            card.header.retain(|(k, _)| k != "project_requirements" && k != "project_notes");
-        }
-        atomic_write(&dir.join(magcard::FILE_NAME), card.render()?.as_bytes())?;
-    }
-    rec.project_uuid = project.id().to_string();
-    rec.project_name = project.name().to_string();
-    rec.projects = catalog::one_project(project.id(), project.name());
-    rec.project_kind = kind.to_string();
+    take_servers_values(cfg, &project, card, &mut rec, dir)?;
     // The server's own requirements check (authoritative; the client showed the warning).
     let req = ingest::project_requirements(db, &project)?;
     let check = req.check(&crate::cardinfo::summarize(&probe));
@@ -569,6 +583,37 @@ fn check_and_commit(cfg: &Config, db: &Db, log: &Log, dir: &Path, commit: &Commi
         crate::cardinfo::summarize(&probe).media(),
         project.name()
     ))
+}
+
+/// The server's values win over the upload's: a place that is on the list (one made in the
+/// field joins it now, a merged one is where it went), and a temp the producer renamed,
+/// approved or merged (the UUID then is the real project's). The uploaded magcard is rewritten
+/// before it moves into mags/ (magcard.txt is an MHL ignore pattern, so the ASC MHL history
+/// stays valid). The commit puts the mag's number on it.
+fn take_servers_values(
+    cfg: &Config,
+    project: &ProjectChoice,
+    mut card: MagCard,
+    rec: &mut catalog::MagRecord,
+    dir: &Path,
+) -> Result<()> {
+    let now = time::iso_utc(time::now_secs());
+    let place = crate::lists::places::arrive(cfg, &rec.facts.location, &rec.ingested_by, &now)?;
+    let same = place == rec.facts.location && rec.project_uuid == project.id() && rec.project_name == project.name();
+    if !same || card.projects.len() != 1 {
+        card.projects = catalog::one_project(project.id(), project.name());
+        card.set("location", &place);
+        if project.kind() == crate::projects::Kind::Real {
+            card.header.retain(|(k, _)| k != "project_requirements" && k != "project_notes");
+        }
+        atomic_write(&dir.join(magcard::FILE_NAME), card.render()?.as_bytes())?;
+    }
+    rec.facts.location = place;
+    rec.project_uuid = project.id().to_string();
+    rec.project_name = project.name().to_string();
+    rec.projects = catalog::one_project(project.id(), project.name());
+    rec.project_kind = project.kind().as_str().to_string();
+    Ok(())
 }
 
 /// The project named in a client's magcard (PLAN.md "Temp project names"): the project

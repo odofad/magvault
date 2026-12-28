@@ -84,7 +84,7 @@ pub fn confirm_not_dumped(
         DumpStatus::Safe { server: true } => (format!("already dumped: this card was ingested here as mag {earlier} ({})", status.text()), String::new()),
         DumpStatus::Dumped | DumpStatus::Safe { server: false } => (
             format!("already dumped: this card was ingested here as mag {earlier} ({})", status.text()),
-            " To finish the first copy, run `magvault sync` instead.".to_string(),
+            " The first copy is sent by itself when the server answers.".to_string(),
         ),
         DumpStatus::Matches { .. } => (
             format!("already dumped: the files on this card match mag {earlier}, ingested from another volume (an image or copy of this card)"),
@@ -123,7 +123,7 @@ impl Report {
         let mut v = vec![
             format!("ingested {}", self.folder),
             format!("  route   {}", self.route),
-            format!("  server  {}", if self.synced { "committed" } else { "pending (run `magvault sync`)" }),
+            format!("  server  {}", if self.synced { "committed" } else { "pending; sent when the server answers" }),
         ];
         if let Some(kept) = self.staging_kept {
             v.push(format!("  staging {}", if kept { "kept" } else { "removed (two backups)" }));
@@ -209,6 +209,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
 
     interrupt::install();
     client::remember_project(cc, &project)?;
+    client::remember_place(cc, a.base.new_place.then_some(d.facts.location.as_str()), &log);
     let job = Ingest {
         cc,
         a: &a,
@@ -258,7 +259,7 @@ fn route_line(cc: &ClientConfig, a: &ClientArgs) -> String {
     match (a.via, a.mirror_set) {
         (Via::Staging, false) => format!("card → local staging {} → server", cc.staging.display()),
         (Via::Staging, true) => format!("card → local staging {} + field set → server", cc.staging.display()),
-        (Via::Set, _) => "card → field set (master, then slave) → server".to_string(),
+        (Via::Set, _) => "card → field set (both drives) → server".to_string(),
         (Via::Direct, _) => "card → server (no local copy)".to_string(),
     }
 }
@@ -281,7 +282,7 @@ fn plan_lines(
             format!("server      {} (not contacted: --no-sync; mag stays pending)", t.describe())
         }
         (Some(t), false) => {
-            format!("server      {} NOT reachable: the mag stays pending until `magvault sync`", t.describe())
+            format!("server      {} NOT reachable: the mag is sent when it answers", t.describe())
         }
         (None, _) => "server      none configured: the mag stays pending".to_string(),
     });
@@ -408,10 +409,7 @@ impl Ingest<'_> {
             Via::Set => {
                 let s = set.as_mut().expect("set chosen");
                 put_on_set(s, folder, &m.entries, ui, |dir, list| self.fill_from_card(m, dir, list))?;
-                log.info(
-                    "fieldset",
-                    &format!("Mag {folder} copied to field set {} master and slave (pending)", s.label),
-                );
+                log.info("fieldset", &format!("Mag {folder} copied to both drives of field set {} (pending)", s.label));
                 note(cc, What::DumpedToSet, folder, "");
                 local = Some(s.roots()?.0.join(folder));
             }
@@ -421,8 +419,8 @@ impl Ingest<'_> {
     }
 
     /// Send the mag to the server when it answered: from the local copy, or straight from
-    /// the card. Whether the server has committed it; a failure leaves it pending, except
-    /// on the direct route or after an interrupt.
+    /// the card. Whether the server has committed it; a failure or an interrupt leaves it
+    /// pending, except on the direct route.
     fn send(&self, m: &NewMag, set: &mut Option<FieldSet>, local: Option<&Path>) -> Result<bool> {
         let (cc, log, ui, folder) = (self.cc, self.log, self.ui, &m.folder);
         let mut synced = false;
@@ -447,24 +445,23 @@ impl Ingest<'_> {
                     self.committed(folder, set, local)?;
                 }
                 Err(e) if self.a.via == Via::Direct => return Err(e),
-                Err(e) if interrupt::requested() => return Err(e),
-                Err(e) => {
-                    ui.say(&format!("warning: server sync failed: {}", esc(e.msg().lines().next().unwrap_or(""))));
-                    crate::client::queue_issue(
-                        cc,
-                        Level::Error,
-                        &format!(
-                            "ingest: Mag {folder} not synced, stays pending: {}",
-                            e.msg().lines().next().unwrap_or("")
-                        ),
+                // The copy here is whole and checked: only its sending was stopped.
+                Err(_) if interrupt::requested() => {
+                    let msg = format!(
+                        "Mag {folder} is safe on this computer; sending it was stopped, and it goes with the next"
                     );
+                    ui.say(&msg);
+                    log.warn("sync", &msg);
                     note(cc, What::Waits, folder, "");
-                    log.write(
-                        Level::Warn,
-                        "sync",
-                        &format!("Mag {folder} not synced; stays pending"),
-                        std::slice::from_ref(&e.into_msg()),
-                    );
+                }
+                Err(e) => {
+                    let why = e.msg().lines().next().unwrap_or("").to_string();
+                    ui.say(&format!("warning: server sync failed: {}", esc(&why)));
+                    let issue = format!("ingest: Mag {folder} not synced, stays pending: {why}");
+                    crate::client::queue_issue(cc, Level::Error, &issue);
+                    note(cc, What::Waits, folder, "");
+                    let line = format!("Mag {folder} not synced; stays pending");
+                    log.write(Level::Warn, "sync", &line, std::slice::from_ref(&e.into_msg()));
                 }
             }
         }
@@ -516,7 +513,7 @@ impl Ingest<'_> {
                 );
                 if !synced && set.is_none() {
                     let msg = format!(
-                        "no field-set backup and the server has not confirmed {folder}: the only copies are {} and the card. Keep the card until `magvault sync` succeeds.",
+                        "no field-set backup and the server has not confirmed {folder}: the only copies are {} and the card. Keep the card until the server has the mag.",
                         cc.staging.join(&folder).display()
                     );
                     self.ui.say(&format!("WARNING: {msg}"));
@@ -579,13 +576,13 @@ fn same_internal(a: &Path, b: &Path) -> Result<()> {
     let fa = internal_files(a)?;
     let fb = internal_files(b)?;
     if fa != fb {
-        crate::bail!("integrity error: magcard / ASC MHL files differ between copies");
+        return Err(ingest::not_the_same("magcard.txt or ascmhl"));
     }
     for rel in fa {
         let ha = crate::hash::hash_file(&a.join(&rel), false, &mut |_| true)?.sha256;
         let hb = crate::hash::hash_file(&b.join(&rel), false, &mut |_| true)?.sha256;
         if ha != hb {
-            crate::bail!("integrity error: {rel} differs between copies");
+            return Err(ingest::not_the_same(&rel));
         }
     }
     Ok(())
@@ -636,11 +633,11 @@ pub fn put_on_set(
         std::fs::create_dir(&ss.dir).ctx(format!("cannot create {}", ss.dir.display()))?;
         copy_whole_mag(&sm.dir, &ss.dir, &ss.list, entries, ui)?;
         interrupt::check()?;
-        std::fs::rename(&sm.dir, &mt).ctx("cannot move the mag into place on the master")?;
+        std::fs::rename(&sm.dir, &mt).ctx("cannot move the mag into place on the first drive")?;
         if let Err(e) = std::fs::rename(&ss.dir, &stt) {
             // Undo on failure; the error below is reported, and leftovers are cleaned with incoming/.
             let _ = std::fs::rename(&mt, &sm.dir);
-            return Err(Error::new(format!("cannot move the mag into place on the slave: {e}")));
+            return Err(Error::new(format!("cannot move the mag into place on the second drive: {e}")));
         }
         crate::textfile::sync_dir(&m);
         crate::textfile::sync_dir(&s);
@@ -747,7 +744,7 @@ mod tests {
             Report { folder: "20261201_a".into(), route: "card → server".into(), synced: false, staging_kept: None };
         assert_eq!(
             r.lines(),
-            ["ingested 20261201_a", "  route   card → server", "  server  pending (run `magvault sync`)"]
+            ["ingested 20261201_a", "  route   card → server", "  server  pending; sent when the server answers"]
         );
         let r = Report { synced: true, staging_kept: Some(false), ..r };
         assert_eq!(r.lines()[2..], ["  server  committed", "  staging removed (two backups)"]);

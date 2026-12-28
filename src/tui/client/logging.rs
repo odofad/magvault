@@ -58,7 +58,12 @@ pub(super) fn screen(f: &mut Frame, area: Rect, app: &App) {
 impl App {
     pub(super) fn open_logging(&mut self) -> Option<Action> {
         self.screen = Screen::Logging;
+        let deck = std::mem::take(&mut self.logbook.deck);
         self.logbook = Logbook::at(Place::Client);
+        if self.window.is_some() {
+            // The player was there before the screen, and goes on.
+            self.logbook.deck = deck;
+        }
         self.log_news = None;
         Some(Action::Logging(LogAct::Open))
     }
@@ -83,6 +88,11 @@ impl App {
             }
         };
         Some(Action::Logging(act))
+    }
+
+    /// The screens wait for something typed or picked, or are not at Logging any more.
+    pub(super) fn asks_something(&self) -> bool {
+        self.popup.is_some() || self.screen != Screen::Logging || !self.logbook.at_rest()
     }
 
     /// Open a complete mag again?
@@ -138,7 +148,10 @@ pub(super) fn read(cc: &ClientConfig, app: &mut App) {
 fn read_clips(cc: &ClientConfig, app: &mut App) {
     let Some(mag) = app.logbook.mag().map(|m| m.mag.clone()) else { return };
     match load_clips(cc, &mag) {
-        Ok(open) => app.logbook.set_clips(&mag.id, open, Fresh::Current),
+        Ok(open) => {
+            app.logbook.set_clips(&mag.id, open, Fresh::Current);
+            app.logbook.take_closed(&state::LOGGING_CLOSED.at(cc));
+        }
         Err(e) => app.logbook.data.error = Some(e.into_msg()),
     }
 }
@@ -191,6 +204,25 @@ pub(super) fn perform(cc: &ClientConfig, app: &mut App, link: Option<&Sender<Lin
             tell(Link::Send);
         }
         LogAct::Drop(seq) => settle(cc, app, |o| o.drop_entry(seq)),
+    }
+}
+
+/// The window was closed: what was still being typed goes into the outbox, which every start
+/// sends on and the screen shows until then. Nothing waits for a server.
+pub(super) fn keep_typed(cc: &ClientConfig, app: &mut App, log: &Log) {
+    let typed = app.logbook.edit.is_some();
+    let (reqs, closed) = app.logbook.closing();
+    if reqs.is_empty() {
+        return;
+    }
+    keep(cc, app, &reqs, &SaveState::Kept);
+    if let Some(Err(e)) = closed.map(|c| c.write(&state::LOGGING_CLOSED.at(cc))) {
+        log.warn("logging", e.msg());
+    }
+    match &app.logbook.save {
+        SaveState::Failed(why) => log.warn("logging", why),
+        _ if typed => log.info("logging", "the window was closed while a text was typed: it is saved"),
+        _ => {}
     }
 }
 
@@ -321,5 +353,21 @@ mod tests {
         assert_eq!(reqs.last().unwrap().action, RequestAction::LogReopen);
         press(&mut a, &[key(KeyCode::F(1))]);
         assert!(both(&a)[1].contains("f shows it"), "{}", both(&a)[1]);
+    }
+
+    #[test]
+    fn a_text_still_typed_when_the_window_closes_is_in_the_outbox() {
+        let cc = ClientConfig::for_tests(&crate::testkit::scratch("tui-client-log-closed"));
+        let log = Log::new(&cc.logs);
+        let mut a = logging();
+        keep_typed(&cc, &mut a, &log);
+        assert!(Outbox::of(&cc).entries().unwrap().is_empty(), "nothing was typed");
+        press(&mut a, &[ch('d'), ch('S'), ch('u'), ch('n')]);
+        keep_typed(&cc, &mut a, &log);
+        let kept = Outbox::of(&cc).entries().unwrap();
+        assert_eq!(kept[0].request.action, RequestAction::LogItems);
+        assert!(state::LOGGING_CLOSED.at(&cc).exists());
+        assert!(crate::testkit::log_text(&cc.logs).contains("closed while a text was typed: it is saved"));
+        let _ = std::fs::remove_dir_all(&cc.dir);
     }
 }

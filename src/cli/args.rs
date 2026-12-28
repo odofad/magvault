@@ -18,12 +18,18 @@ pub(super) struct Cli {
 /// here (a unit test checks it), so `--follow=x` is refused, not taken as an unknown option.
 pub(super) const FLAGS: &[&str] = &[
     "--people",
+    "--producer",
+    "--admin",
+    "--shared",
     "--yes",
     "-y",
     "--all",
     "--all-320p",
     "--verify-hashes",
     "--write-pointer",
+    "--server-layout",
+    "--layout",
+    "--screens",
     "--help",
     "-h",
     "--version",
@@ -31,6 +37,7 @@ pub(super) const FLAGS: &[&str] = &[
     "--mirror-set",
     "--no-sync",
     "--mixed-ok",
+    "--new-place",
     "--allow-empty",
     "--force",
     "--details",
@@ -45,6 +52,8 @@ pub(super) const FLAGS: &[&str] = &[
 /// this file must be listed here (a unit test checks it). Anything that is neither here nor
 /// in FLAGS is unknown: it never swallows the next argument, and the command reports it.
 pub(super) const VALUE_OPTIONS: &[&str] = &[
+    "--computer",
+    crate::bridge::errand::OPTION,
     "--config",
     "--camera",
     "--client",
@@ -55,6 +64,7 @@ pub(super) const VALUE_OPTIONS: &[&str] = &[
     "--gamma",
     "--gamut",
     "--into",
+    "--join",
     "--kbps",
     "--label",
     "--layout",
@@ -98,7 +108,7 @@ pub(super) const VALUE_OPTIONS: &[&str] = &[
 ];
 
 pub(super) fn parse_cli() -> Result<Cli> {
-    parse_args(std::env::args().skip(1))
+    parse_args(super::shell::arguments(std::env::args().skip(1).collect())?.into_iter())
 }
 
 pub(super) fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Cli> {
@@ -135,7 +145,7 @@ pub(super) fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Cli> 
             };
             if name == "--config" {
                 cli.config = Some(value);
-            } else {
+            } else if name != crate::bridge::errand::OPTION {
                 cli.opts.push((name, Some(value)));
             }
         } else if cli.command.is_none() {
@@ -236,6 +246,7 @@ pub(super) fn base_args(cli: &mut Cli) -> Result<ingest::Args> {
         allow_empty: cli.flag(&["--allow-empty"]),
         force: cli.flag(&["--force"]),
         location: cli.take("--location"),
+        new_place: false,
         operator: cli.take("--operator"),
         requirements,
         source: PathBuf::new(),

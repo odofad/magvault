@@ -209,7 +209,7 @@ fn tab_strip(z: &Zmags, w: usize) -> Line<'static> {
 }
 
 /// `zmag-02  backup · local · ONLINE` and the usage line.
-pub fn tab_head(t: &Tab, held: usize) -> [Line<'static>; 2] {
+pub fn tab_head(t: &Tab, held: usize, safety: Option<String>) -> [Line<'static>; 2] {
     let role = t.role.map_or("role ?", |r| r.as_str());
     let (place, style) = match &t.place {
         Place::Local { mounted: true } => {
@@ -228,6 +228,7 @@ pub fn tab_head(t: &Tab, held: usize) -> [Line<'static>; 2] {
     } else {
         format!(" {} · {held} mags", human(t.size))
     };
+    let usage = safety.map_or(usage.clone(), |s| format!("{usage} · {s}"));
     [Line::from(vec![Span::raw(format!(" {}  {role} · ", t.id)), Span::styled(place, style)]), Line::raw(usage)]
 }
 
@@ -245,14 +246,17 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
     match z.zmag() {
         None => {
             lines.push(Line::raw(" No zmag here yet."));
-            lines.push(Line::styled(" Plug one in (serve lists it), or n makes one from 2 to 12 raw drives.", dim()));
+            lines.push(Line::styled(
+                " Plug one in (it is listed by itself), or n makes one from 2 to 12 raw drives.",
+                dim(),
+            ));
         }
         Some(t) => {
             let rows = z.data.contents(&t.id);
             let held = rows.iter().filter(|(p, _, _)| p.status == PlacementStatus::Complete).count();
             // The size, and what is said after it, keep their room.
             let name_w = w.saturating_sub(3 + 11 + 2 + 13).min(LIST_W);
-            lines.extend(tab_head(t, held));
+            lines.extend(tab_head(t, held, z.data.safety(&t.id)));
             lines.push(Line::raw(""));
             lines.push(Line::styled(format!("   {}{:>11}", shown::heads(name_w), "SIZE"), dim()));
             let room = (area.height as usize).saturating_sub(2 + lines.len() + 3);
@@ -282,8 +286,8 @@ fn contents_pane(f: &mut Frame, area: Rect, z: &Zmags) {
     let remote = z.data.tabs.iter().filter(|t| t.remote()).map(|t| t.id.as_str()).collect::<Vec<_>>();
     lines.push(match remote.as_slice() {
         [] => Line::raw(""),
-        [one] => Line::styled(format!(" {one} is a remote station (SSH): status only"), dim()),
-        many => Line::styled(cut(&format!(" {} are remote stations (SSH): status only", many.join(", ")), w), dim()),
+        [one] => Line::styled(format!(" {one} is on another computer: shown only"), dim()),
+        many => Line::styled(cut(&format!(" {} are on other computers: shown only", many.join(", ")), w), dim()),
     });
     f.render_widget(Paragraph::new(lines).block(pane("Zmag contents", z.pane == Pane::Contents)), area);
 }
@@ -406,7 +410,7 @@ fn clear_lines(
     l
 }
 
-/// The confirmation or the sudo password, over the screen.
+/// The confirmation or your password, over the screen.
 fn ask(
     f: &mut Frame,
     area: Rect,
@@ -442,16 +446,16 @@ fn ask(
             // The action can be long (a create names up to twelve drives): wrapped inside the
             // popup's margin, never into its border.
             let mut l = vec![Line::raw("")];
-            let ask = format!("{} needs your sudo password.", op.what());
+            let ask = format!("{} needs your password.", op.what());
             l.extend(crate::tui::widgets::wrap(&ask, 70).into_iter().map(|t| Line::raw(format!("  {t}"))));
             l.extend([
                 Line::raw(""),
                 Line::raw(format!("  Password  {}▏", "•".repeat(text.0.chars().count()))),
                 Line::raw(""),
                 key_words("  Enter run · Esc or Ctrl-C cancel (nothing is run)"),
-                Line::styled("  The password goes to sudo only; it is never logged.", dim()),
+                Line::styled("  Your password is used once, and never kept or logged.", dim()),
             ]);
-            popup_frame(f, area, "sudo", l, 76);
+            popup_frame(f, area, "Your password", l, 76);
         }
     }
 }
@@ -466,8 +470,8 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
             "  Right: the selected zmag (← →): role, where it is, state, usage, its mags.",
             "  A remote station's zmag is status only here.",
             "",
-            "  c copies the selected mag to the selected zmag: rsync of the whole mag",
-            "    directory by serve, then every file is checked against its SHA-256.",
+            "  c copies the selected mag to the selected zmag: the whole mag, then",
+            "    every file is checked against the mag's own list.",
             "  v checks every file of the selected mag's copy on the selected zmag again;",
             "    V does it for every copy on that zmag, and pressed again stops the rest.",
             "    A copy found damaged is suspect: the mag is copied there again by itself.",
@@ -483,7 +487,7 @@ pub fn help(z: &Zmags) -> (String, Vec<Line<'static>>, u16) {
             "  Every mounted zmag receives, by itself, the mags that have no copy on a zmag of",
             "    its role yet (primary, then backup); c copies one to a zmag of your choice.",
             "  s snapshots · p pool health · n new zmag (2 to 12 raw drives) · r read again · Tab pane",
-            "  Pool and drive actions ask for the sudo password every time.",
+            "  Pool and drive actions ask for your password every time.",
             "",
         ],
         Sub::Snaps(_) => super::snaps::HELP,
@@ -525,12 +529,12 @@ mod tests {
                 "project all projects",
                 "[zmag-01]",
                 "zmag-01  primary · local · ONLINE",
-                "3.5 TB used of 15.0 TB · 5 mags",
+                "3.5 TB used of 15.0 TB · 5 mags · one drive may fail",
                 "● Bamba · FX6 · Mag 02 → zmag-02   copying, then checked",
                 " 41%  87.0 GB / 212.0 GB",
                 "queued  Bamba · FX6 · Mag 06, Bamba · FX6 · Mag 05 → zmag-02",
                 "Cold pulls  Bamba · FX6 · Mag 05 for the export Bamba_Cutaways: dock zmag-03 · u lists them",
-                "zmag-03 is a remote station (SSH): status only",
+                "zmag-03 is on another computer: shown only",
             ] {
                 assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
             }

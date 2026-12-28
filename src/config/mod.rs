@@ -18,8 +18,9 @@ pub mod roots;
 mod server;
 mod settings;
 pub use client::{
-    check_host, check_not_tmp, check_setting, check_user, editable, load_client, save_settings, ClientConfig,
-    ServerLink, CLIENT_PATH_KEYS, DEFAULT_HELPER, DEFAULT_PROXY_CACHE, PROXY_CACHE, SERVER_HOST, SERVER_USER,
+    check_host, check_not_tmp, check_setting, check_user, editable, load_client, save_settings, typed_host,
+    ClientConfig, ServerLink, SshKeys, CLIENT_PATH_KEYS, DEFAULT_HELPER, DEFAULT_PROXY_CACHE, PROXY_CACHE, SERVER_HOST,
+    SERVER_KEY, SERVER_KNOWN, SERVER_USER,
 };
 pub use playing::{
     check_playing, Fetch, Playing, AUTOPLAY, MIRROR_PROJECTS, PLAYING_KEYS, PROXY_CACHE_GB, PROXY_FETCH,

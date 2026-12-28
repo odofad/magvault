@@ -189,33 +189,36 @@ fn create_op(d: &ZData, role: Option<&str>, layout: Option<&str>, disks: &[Strin
     Ok(Op::Create { name, role, layout, disks })
 }
 
-/// The sudo password, asked on the terminal without echo (or one line on stdin, for a
+/// Your password, asked on the terminal without echo (or one line on stdin, for a
 /// script); none when already root. Never kept: it goes to `sudo -S` for this one call.
 pub(super) fn password(op: &Op) -> Result<Option<Secret>> {
-    use std::io::{BufRead, IsTerminal, Write};
-    if crate::fieldset::is_root() {
+    use std::io::{IsTerminal, Write};
+    if !crate::bridge::errand::needs_password() {
         return Ok(None);
     }
     if !std::io::stdin().is_terminal() {
-        // Read into a Secret so the line itself is wiped too.
-        let mut line = Secret(String::new());
-        std::io::stdin().lock().read_line(&mut line.0)?;
-        let pw = Secret(line.0.trim_end_matches(['\n', '\r']).to_string());
-        drop(line);
+        let pw = stdin_secret()?;
         if pw.0.is_empty() {
-            bail!("{} needs the sudo password: on the terminal, or one line on stdin; nothing was run", op.what());
+            bail!("{} needs your password: on the terminal, or one line on stdin; nothing was run", op.what());
         }
         return Ok(Some(pw));
     }
-    eprint!("{} needs your sudo password: ", op.what());
+    eprint!("{} needs your password: ", op.what());
     std::io::stderr().flush().ok();
     let typed = read_hidden();
     eprintln!();
     typed.map(Some)
 }
 
+/// The next line of stdin, read into a Secret so that the line itself is wiped too.
+pub(super) fn stdin_secret() -> Result<Secret> {
+    let mut line = Secret(String::new());
+    std::io::BufRead::read_line(&mut std::io::stdin().lock(), &mut line.0)?;
+    Ok(Secret(line.0.trim_end_matches(['\n', '\r']).to_string()))
+}
+
 /// A line typed with no echo; Esc or Ctrl+C cancels.
-fn read_hidden() -> Result<Secret> {
+pub(super) fn read_hidden() -> Result<Secret> {
     use ratatui::crossterm::event::{read, Event, KeyCode, KeyEventKind, KeyModifiers};
     use ratatui::crossterm::terminal::{disable_raw_mode, enable_raw_mode};
     enable_raw_mode().map_err(|e| Error::new(format!("cannot read the password: {e}")))?;

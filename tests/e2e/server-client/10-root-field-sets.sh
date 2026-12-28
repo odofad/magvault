@@ -9,18 +9,18 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   truncate -s 64M "$W/m64.img"; truncate -s 96M "$W/s96.img"; truncate -s 48M "$W/s48.img"
   L64=$(losetup -f --show "$W/m64.img"); L96=$(losetup -f --show "$W/s96.img"); L48=$(losetup -f --show "$W/s48.img")
   LOOPS="$L64 $L96 $L48"
-  mc usb prepare-master --device "$L64" --label FIELD-L --yes > "$W/p1.out" 2>&1 || { cat "$W/p1.out"; fail "prepare master"; }
-  grep -q "Mount the smaller drive first and prepare it as master." "$W/p1.out" || fail "smaller-first warning"
+  mc usb prepare-master --device "$L64" --label FIELD-L --yes > "$W/p1.out" 2>&1 || { cat "$W/p1.out"; fail "prepare first drive"; }
+  grep -q "Mount the smaller drive first and prepare it as the first drive." "$W/p1.out" || fail "smaller-first warning"
   MM=$MEDIA/FIELD-L_M
-  mountpoint -q "$MM" && grep -q "^role: master" "$MM/magvault-backup.txt" && grep -q "^set_size: 67108864$" "$MM/magvault-backup.txt" || fail "master prepared"
-  [ "$(findmnt -n -o FSTYPE "$MM")" = ext4 ] || fail "master is not ext4"
-  pass "master: ext4, mounted at $MM, set size 64 MiB"
+  mountpoint -q "$MM" && grep -q "^role: master" "$MM/magvault-backup.txt" && grep -q "^set_size: 67108864$" "$MM/magvault-backup.txt" || fail "first drive prepared"
+  [ "$(findmnt -n -o FSTYPE "$MM")" = ext4 ] || fail "first drive is not ext4"
+  pass "first drive: ext4, mounted at $MM, set size 64 MiB"
   st=$(mc usb status)
-  grep -q "USB set FIELD-L  ·  master only  ·  67.1 MB  ·  NOT USABLE: slave not prepared (or not connected)  ·  0 mags" <<<"$st" \
-    && grep -q "prepare the slave" <<<"$st" || { echo "$st"; fail "half-prepared set status"; }
-  pass "a master without its slave is 'master only · slave not prepared', not 'master + slave'"
-  expect_fail "smaller slave refused" "smaller slave is refused" mc usb prepare-slave --device "$L48" --yes
-  [ ! -e $MEDIA/FIELD-L_S ] || fail "something was prepared on the smaller slave"
+  grep -q "USB set FIELD-L  ·  first drive only  ·  67.1 MB  ·  NOT USABLE: second drive not prepared (or not connected)  ·  0 mags" <<<"$st" \
+    && grep -q "prepare the second drive" <<<"$st" || { echo "$st"; fail "half-prepared set status"; }
+  pass "a first drive without its second drive is 'first drive only · second drive not prepared', not 'both drives'"
+  expect_fail "smaller second drive refused" "smaller second drive is refused" mc usb prepare-slave --device "$L48" --yes
+  [ ! -e $MEDIA/FIELD-L_S ] || fail "something was prepared on the smaller second drive"
   # The helper never formats an unmounted ext4 drive whose label looks like a set drive,
   # even one Magvault itself would not accept as a set label, and it judges the label on
   # the drive, not udev's records (Wave 1 retests of 1164b02 and ade3657). udev is paused
@@ -44,20 +44,20 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
   else
     pass "a reused blank drive formats (no udev here: the stale-label case is not exercised)"
   fi
-  mc usb prepare-slave --device "$L96" --yes > "$W/p2.out" 2>&1 || { cat "$W/p2.out"; fail "prepare slave"; }
-  grep -q "Will use 67.1 MB to match master. Rest unused." "$W/p2.out" || { cat "$W/p2.out"; fail "limit message"; }
+  mc usb prepare-slave --device "$L96" --yes > "$W/p2.out" 2>&1 || { cat "$W/p2.out"; fail "prepare second drive"; }
+  grep -q "Will use 67.1 MB of it, as much as the first drive has. Rest unused." "$W/p2.out" || { cat "$W/p2.out"; fail "limit message"; }
   MS=$MEDIA/FIELD-L_S
-  [ "$(df -B1 --output=size "$MM" | tail -1)" = "$(df -B1 --output=size "$MS" | tail -1)" ] || fail "slave filesystem not limited to the master size"
-  grep -q "^role: slave" "$MS/magvault-backup.txt" || fail "slave file"
+  [ "$(df -B1 --output=size "$MM" | tail -1)" = "$(df -B1 --output=size "$MS" | tail -1)" ] || fail "second drive filesystem not limited to the first drive size"
+  grep -q "^role: slave" "$MS/magvault-backup.txt" || fail "second drive file"
   [ "$(grep ^set_id "$MM/magvault-backup.txt")" = "$(grep ^set_id "$MS/magvault-backup.txt")" ] || fail "set ids differ"
-  pass "larger slave limited to the master size (same filesystem size), same set id"
+  pass "larger second drive limited to the first drive size (same filesystem size), same set id"
   mc ingest "$CARD" "${ING[@]}" --via set --set FIELD-L --no-sync > "$W/i8.out" 2>/dev/null || fail "ingest to loop set"
   F8=$(awk '/^ingested /{print $2}' "$W/i8.out")
   [ ! -e "$MM/.incoming" ] && [ ! -e "$MS/.incoming" ] || { ls -la "$MM" "$MS"; fail "ingest left an incoming/ folder on the set"; }
   expect_fail "Prepare blocked while pending (Magvault)" "Prepare waits until every mag is on the server" mc usb prepare-master --device "$L64" --label FIELD-X --yes
   expect_fail "Prepare blocked while pending (helper)" "pending server sync" "$HELPER" usb-format "$L64" FIELD-X_M 16384
   expect_fail "Clean refused while pending" "pending server sync" mc usb clean --set FIELD-L --yes
-  grep -q "WARN   fieldset  Prepare of $L64 refused: FIELD-L (master) holds 1 mag pending server sync" "$CLI"/logs/*.log \
+  grep -q "WARN   fieldset  Prepare of $L64 refused: FIELD-L (first drive) holds 1 mag pending server sync" "$CLI"/logs/*.log \
     && grep -q "WARN   fieldset  Clean of FIELD-L refused: FIELD-L still holds 1 mag pending server sync" "$CLI"/logs/*.log || fail "client-side refusals not logged"
   pass "client-side Prepare and Clean refusals are logged as WARN (Wave 1 retest)"
   mc sync --set FIELD-L > "$W/s4.out" 2>&1 || { cat "$W/s4.out"; fail "sync loop set"; }
@@ -73,7 +73,7 @@ if [ "$(id -u)" = 0 ] && command -v losetup >/dev/null && command -v mkfs.ext4 >
     [ -z "$(grep -v '^#' "$r/magvault-backup.txt" | grep '|' || true)" ] || fail "mag list not empty"
   done
   grep -q "^role: master" "$MM/magvault-backup.txt" && grep -q "^role: slave" "$MS/magvault-backup.txt" || fail "roles lost"
-  grep -q "USB set FIELD-L  ·  master + slave  ·  67.1 MB  ·  valid  ·  0 mags" <<<"$(mc usb status)" || fail "set not valid and empty after clean"
+  grep -q "USB set FIELD-L  ·  both drives  ·  67.1 MB  ·  valid  ·  0 mags" <<<"$(mc usb status)" || fail "set not valid and empty after clean"
   grep -q "INFO   fieldset  Field set FIELD-L cleaned: 1 mag removed" "$CLI"/logs/*.log || fail "clean not logged"
   pass "clean: mags removed from both drives; set id, size, roles kept; set valid and empty; logged"
   mc ingest "$CARD" "${ING[@]}" --via set --set FIELD-L --no-sync >/dev/null 2>&1 || fail "set not reusable after clean"
@@ -91,9 +91,9 @@ down
 down
 wait c Clean
 send c
-wait All mags on FIELD-L are on the server. Wipe master and slave?
+wait All mags on FIELD-L are on the server. Wipe both drives?
 send \\r
-wait FIELD-L  master + slave 67.1 MB · valid · empty
+wait FIELD-L  both drives 67.1 MB · valid · empty
 send \\e
 wait Modules
 send q
@@ -116,14 +116,14 @@ TUI
   done
   [ -n "$LT64" ] || { LT64=$(losetup -f --show "$W/t64.img"); LT96=$(losetup -f --show "$W/t96.img"); }
   LOOPS="$LOOPS $LT64 $LT96"
-  echo "   (TUI Prepare drives: master $LT64, slave $LT96)"
+  echo "   (TUI Prepare drives: first drive $LT64, second drive $LT96)"
   cat > "$W/tui5.script" <<TUI
 wait Modules
 send i
 wait Targets
 send \\t\\t\\t\\t
 send o
-wait Mount the smaller drive first and prepare it as master.
+wait Mount the smaller drive first and prepare it as the first drive.
 # d: device names (hidden by default) so the bot can find its loop device.
 send d
 seek $LT64
@@ -133,18 +133,18 @@ send e
 send \\x7f\\x7f\\x7f\\x7f\\x7f\\x7f\\x7fFIELD-T\\r
 wait label FIELD-T
 send \\r
-wait step 2 of 2 · slave of FIELD-T
+wait step 2 of 2 · second drive of FIELD-T
 seek $LT96
-wait Will use 67.1 MB to match master. Rest unused.
+wait Will use 67.1 MB of it, as much as the first drive has. Rest unused.
 send \\r
 waitwith WILL BE DESTROYED. | $LT96
 # Esc on the slave confirmation: back to the list, logged, nothing written; then confirm.
 send \\e
-wait Will use 67.1 MB to match master. Rest unused.
+wait Will use 67.1 MB of it, as much as the first drive has. Rest unused.
 send \\r
 waitwith WILL BE DESTROYED. | $LT96
 send \\r
-wait FIELD-T  master + slave 67.1 MB · valid · empty
+wait FIELD-T  both drives 67.1 MB · valid · empty
 send \\e
 wait Modules
 send q
@@ -154,10 +154,10 @@ TUI
   for r in M S; do
     mountpoint -q "$MEDIA/FIELD-T_$r" && [ "$(findmnt -n -o FSTYPE "$MEDIA/FIELD-T_$r")" = ext4 ] || fail "TUI prepare: FIELD-T_$r"
   done
-  [ "$(df -B1 --output=size "$MEDIA/FIELD-T_M" | tail -1)" = "$(df -B1 --output=size "$MEDIA/FIELD-T_S" | tail -1)" ] || fail "TUI slave not limited"
-  grep -q "INFO   usb       prepare slave of FIELD-T cancelled at the confirmation; master already prepared, slave not written" "$CLI"/logs/*.log || fail "slave-step Esc not logged"
-  grep -q "USB set FIELD-T  ·  master + slave  ·  67.1 MB  ·  valid" <<<"$(mc usb status)" || fail "TUI-prepared set not valid"
-  pass "TUI: Prepare popup → master (label edited) → slave (larger, limited) through the same Prepare code"
+  [ "$(df -B1 --output=size "$MEDIA/FIELD-T_M" | tail -1)" = "$(df -B1 --output=size "$MEDIA/FIELD-T_S" | tail -1)" ] || fail "TUI second drive not limited"
+  grep -q "INFO   usb       prepare second drive of FIELD-T cancelled at the confirmation; first drive already prepared, second drive not written" "$CLI"/logs/*.log || fail "slave-step Esc not logged"
+  grep -q "USB set FIELD-T  ·  both drives  ·  67.1 MB  ·  valid" <<<"$(mc usb status)" || fail "TUI-prepared set not valid"
+  pass "TUI: Prepare popup → first drive (label edited) → second drive (larger, limited) through the same Prepare code"
 else
   echo "== root section skipped (needs root, losetup, mkfs.ext4): Prepare/Clean on real drives not run"
 fi

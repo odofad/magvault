@@ -14,6 +14,7 @@ use crate::cardinfo::Requirements;
 use crate::cliplog::Value;
 use crate::error::{Error, Result};
 use crate::imports::apply::Shown;
+use crate::shared::access_rules::User;
 
 /// A request of `action`, which must carry exactly `slots` (a writer that names the action
 /// at run time, as the CLI's `encoder pause` does).
@@ -211,7 +212,7 @@ impl Request {
     // ---- Settings, keys, zmags ---------------------------------------------------------
 
     /// `settings-save`: the changed `path.conf` roots, (key, value).
-    /// `profile-save`: the draft's fields, as the Profile Editor has them (PLAN.md D51).
+    /// `profile-save`: the draft's fields, as the Profile editor has them (PLAN.md D51).
     pub fn profile_save(d: &crate::profile_edit::Draft) -> Result<Request> {
         let b = ProfileBody {
             kind: d.kind,
@@ -239,13 +240,14 @@ impl Request {
     pub fn key_add(label: &str, public_key: &str) -> Result<Request> {
         with(
             RequestAction::KeyAdd,
-            Body::Keys(KeyBody { label: label.into(), public_key: public_key.into(), reads: None }),
+            Body::Keys(KeyBody { label: label.into(), public_key: public_key.into(), ..KeyBody::default() }),
         )
     }
 
     /// `reader-key-add`: a key for a program on another machine, and what it may read.
     pub fn reader_key_add(label: &str, public_key: &str, reads: crate::keys::reader::Reads) -> Result<Request> {
-        let b = KeyBody { label: label.into(), public_key: public_key.into(), reads: Some(reads) };
+        let b =
+            KeyBody { label: label.into(), public_key: public_key.into(), reads: Some(reads), ..KeyBody::default() };
         with(RequestAction::ReaderKeyAdd, Body::Keys(b))
     }
 
@@ -266,6 +268,22 @@ impl Request {
     /// `key-revoke`.
     pub fn key_revoke(label: &str) -> Result<Request> {
         with(RequestAction::KeyRevoke, Body::Keys(KeyBody { label: label.into(), ..KeyBody::default() }))
+    }
+
+    /// `access-keep`: this person or shared computer has access, as here.
+    pub fn access_keep(user: &User) -> Result<Request> {
+        with(RequestAction::AccessKeep, Body::Keys(KeyBody { user: Some(user.clone()), ..KeyBody::default() }))
+    }
+
+    /// `access-end`: every key of `account` goes; the name and the number stay taken.
+    pub fn access_end(account: &str) -> Result<Request> {
+        with(RequestAction::AccessEnd, Body::Keys(KeyBody { account: account.into(), ..KeyBody::default() }))
+    }
+
+    /// `computer-add`: the computer `label` of `account`, with the public key it made.
+    pub fn computer_add(account: &str, label: &str, public_key: &str) -> Result<Request> {
+        let (account, label, public_key) = (account.into(), label.into(), public_key.into());
+        with(RequestAction::ComputerAdd, Body::Keys(KeyBody { account, label, public_key, ..KeyBody::default() }))
     }
 
     /// `zmag-copy`: mag `mag_id` to zmag `zmag`.
@@ -304,6 +322,17 @@ impl Request {
         with(RequestAction::LocationRetire, Body::Lists(ListBody { name: name.into(), ..ListBody::default() }))
     }
 
+    /// `location-confirm`: a place from the field stays on the list.
+    pub fn location_confirm(name: &str) -> Result<Request> {
+        with(RequestAction::LocationConfirm, Body::Lists(ListBody { name: name.into(), ..ListBody::default() }))
+    }
+
+    /// `location-merge`: a place from the field is `into`, a place of the list.
+    pub fn location_merge(name: &str, into: &str) -> Result<Request> {
+        let b = ListBody { name: name.into(), into: into.into(), ..ListBody::default() };
+        with(RequestAction::LocationMerge, Body::Lists(b))
+    }
+
     /// `person-add`: a person joins the people list (PLAN.md D39), as typed; serve gives them
     /// an id and checks the name.
     pub fn person_add(name: &str) -> Result<Request> {
@@ -312,7 +341,10 @@ impl Request {
 
     /// `person-rename`: the person `id` gets a corrected name, everywhere it is shown.
     pub fn person_rename(id: &str, name: &str) -> Result<Request> {
-        with(RequestAction::PersonRename, Body::Lists(ListBody { person: id.into(), name: name.into() }))
+        with(
+            RequestAction::PersonRename,
+            Body::Lists(ListBody { person: id.into(), name: name.into(), ..ListBody::default() }),
+        )
     }
 
     /// `zmag-forget`.

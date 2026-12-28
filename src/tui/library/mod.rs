@@ -7,7 +7,7 @@
 //! This module holds the state and its keys' effects, reads it from the server's database
 //! ([`load`]), and draws the panes ([`view`]). The client's Library went with D35.
 
-use crate::library::gate::LibProject;
+use crate::library::rows::LibProject;
 use crate::library::source::MagDetail;
 use crate::mag::store::{MagState, MagStatus, ProjectMag};
 use crate::projects::Request;

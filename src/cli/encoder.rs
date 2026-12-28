@@ -47,9 +47,6 @@ pub(super) fn server_encoder(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
             } else {
                 println!("encoder  serve is not running; from magvault.conf: {}", live.backend);
             }
-            if let Some(now) = &live.config_changed {
-                println!("         magvault.conf changed since serve started ({now}); restart serve to use it");
-            }
             if live.ffmpeg_missing {
                 println!("WARNING  {}", encoder::FFMPEG_MISSING);
             }

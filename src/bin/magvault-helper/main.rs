@@ -23,9 +23,25 @@
 //!       Which accounts read the archive as other programs do, and the ACL entries that let
 //!       them (PLAN.md D36), for the `magvault` user on the server.
 //!
+//!   access-… (see access.rs beside this file)
+//!       The accounts of the people and the shared computers that have access, their
+//!       computers' folders, and taking it all away (PLAN.md D72).
+//!
 //!   snapshots-… (see snapshots.rs beside this file)
 //!       The daily snapshots of mags and proxies: set up, taken by a systemd timer, and
-//!       destroyed to free their space.
+//!       destroyed to free their space; and the hourly ones of the database.
+//!
+//!   setup-… (see setup.rs beside this file)
+//!       What makes a new computer Magvault's server: the pool, the datasets, the settings,
+//!       the snapshots, the clients' way in, the first admin and the service.
+//!
+//!   serve-start (see service.rs beside this file)
+//!       Magvault's service started again, its pool and folders first.
+//!
+//!   upgrade-… (see upgrade.rs beside this file)
+//!       What brings a server that was set up by hand up to date, where it is.
+//!
+//! `/etc/magvault/role` (server or client) refuses the other side's verbs (role.rs, D52).
 //!
 //! Every argument is validated here; the caller is not trusted. Loop devices are accepted
 //! only when /etc/magvault/allow-loop-devices exists (test machines).
@@ -37,6 +53,9 @@ mod rules;
 // The way Magvault runs a tool (no shell, a clean environment here), its errors and its
 // libc wrappers: the same files as the main program, compiled in (the helper links nothing
 // of Magvault).
+#[path = "../../shared/access_rules.rs"]
+#[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
+mod access_rules;
 #[path = "../../shared/acl.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every function is used here")]
 mod acl;
@@ -49,6 +68,12 @@ mod error;
 #[path = "../../shared/reader_access.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
 mod reader_access;
+#[path = "../../shared/server_record.rs"]
+#[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
+mod server_record;
+#[path = "../../shared/setup_rules.rs"]
+#[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
+mod setup_rules;
 #[path = "../../shared/snapshot_rules.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
 mod snapshot_rules;
@@ -62,9 +87,18 @@ mod time;
 #[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
 mod zmag_rules;
 // The zmag verbs (Phase 4), the readers' and the snapshots' (D36), beside this file.
+mod access;
+mod docked;
+mod moved;
+mod owners;
 mod pull_rights;
 mod readers;
+mod role;
+mod service;
+mod setup;
 mod snapshots;
+mod sshd;
+mod upgrade;
 mod zmag;
 
 use cmd::Cmd;
@@ -399,17 +433,27 @@ fn main() {
         die("must run as root (through sudo)");
     }
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(verb) = args.first() {
+        role::check(verb);
+    }
     match args.first().map(String::as_str) {
         Some("usb-format") => usb_format(&args[1..]),
         Some("usb-clean") => usb_clean(&args[1..]),
         Some(verb)
             if zmag::dispatch(verb, &args[1..])
                 || readers::dispatch(verb, &args[1..])
-                || snapshots::dispatch(verb, &args[1..]) => {}
+                || access::dispatch(verb, &args[1..])
+                || snapshots::dispatch(verb, &args[1..])
+                || setup::dispatch(verb, &args[1..])
+                || moved::dispatch(verb, &args[1..])
+                || service::dispatch(verb, &args[1..])
+                || upgrade::dispatch(verb, &args[1..]) => {}
         _ => die(
             "usage: magvault-helper usb-format <device> <fs-label> <blocks> | usb-clean <master-mount> <slave-mount> \
              | zmag-create|zmag-export|zmag-import|zmag-clear|zmag-scrub|zmag-replace|zmag-smart|zmag-selftest|zmag-hold|zmag-release|zmag-destroy … \
-             | readers-add|readers-remove|readers-pulls|readers-setup … | snapshots-setup|snapshots-take|snapshots-clear …",
+             | readers-add|readers-remove|readers-pulls|readers-setup … | access-setup|access-add|access-computer|access-flags|access-logins|access-gone … | snapshots-setup|snapshots-take|snapshots-take-db|snapshots-clear … \
+             | setup-pool … | setup-folders|setup-settings|setup-snapshots|setup-door|setup-admin|setup-start | moved-look | moved-open <pool id> \
+             | upgrade-look|upgrade-database|upgrade-settings|upgrade-snapshots|upgrade-start|upgrade-proxies",
         ),
     }
 }

@@ -76,6 +76,16 @@ fn differing_keys(local: &str, shipped: &str) -> String {
     }
 }
 
+/// The folders of a new server as its setup makes them (MagStudio's server layout): the
+/// exports beside Magvault's own tree, and the profiles in datasets of their own.
+fn server_layout(root: &Path) -> String {
+    let own = |key: &str| format!("{key}: {}", root.join(key).display());
+    path_conf(root)
+        .replace(&own("bins"), &format!("bins: {}", crate::shared::setup_rules::EXPORTS))
+        .replace("cameras: cameras", &own("cameras"))
+        .replace("encoders: encoders", &own("encoders"))
+}
+
 fn path_conf(root: &Path) -> String {
     let r = |p: &str| root.join(p).display().to_string();
     format!(
@@ -129,10 +139,11 @@ const CLIENT_MAGVAULT_CONF: &str = "format: magvault/1\n\
 debug: no\n\
 # Seconds ingest and sync wait for a server whose committer (magvault serve) is down.\n\
 committer_wait: 120\n\
-# Proxies for Logging: as-you-play, whole-mag or mirror (of the projects named), and how many\n\
-# GB of them are kept. logging_autoplay_seconds: play a clip once selected this long (0: off).\n\
+# Proxies for Logging: as-you-play, whole-mag or mirror (of the projects named).\n\
+# logging_autoplay_seconds: play a clip once selected this long (0: off).\n\
 proxy_fetch: as-you-play\n\
-proxy_cache_gb: 50\n\
+# How many GB of them are kept at most; left out, Magvault goes by the room on the disk.\n\
+# proxy_cache_gb: 50\n\
 # mirror_projects: Project-A, Project-B\n\
 logging_autoplay_seconds: 0\n\
 # ffprobe when it is not on PATH (non-interactive sessions, services):\n\
@@ -182,8 +193,21 @@ pub fn starter_camera(file: &str) -> Option<&'static str> {
     STARTER_CAMERAS.iter().find(|(n, _)| *n == file).map(|(_, t)| *t)
 }
 
-pub fn run(dir: &Path, root: Option<&Path>, write_pointer: bool) -> Result<Done> {
-    let (dir, mut created) = config_files(dir, root, &path_conf, MAGVAULT_CONF)?;
+/// Where a new server's folders go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Folders {
+    /// All below the root.
+    BelowRoot,
+    /// As the setup makes them ([`server_layout`]).
+    ServerLayout,
+}
+
+pub fn run(dir: &Path, root: Option<&Path>, folders: Folders, write_pointer: bool) -> Result<Done> {
+    let paths = match folders {
+        Folders::BelowRoot => path_conf,
+        Folders::ServerLayout => server_layout,
+    };
+    let (dir, mut created) = config_files(dir, root, &paths, MAGVAULT_CONF)?;
 
     let cfg = config::load(&dir)?;
     config::ensure_roots(&cfg.paths)?;
@@ -229,6 +253,26 @@ fn client_path_conf(root: &Path, server: Option<&str>) -> String {
     )
 }
 
+/// A client by its package that opens Magvault for the first time: its folders are made in
+/// the person's home. The admin joins it to the server then, which has the list of places that
+/// a card needs.
+///
+/// # Errors
+/// There is no home folder, or it cannot be written.
+pub fn new_client() -> Result<std::path::PathBuf> {
+    let home = std::env::var_os("HOME").ok_or_else(|| crate::error::Error::new("HOME is not set".into()))?;
+    let dir = new_client_in(Path::new(&home))?;
+    pointer_to(&dir)?;
+    Ok(dir)
+}
+
+fn new_client_in(home: &Path) -> Result<std::path::PathBuf> {
+    let root = home.join("magvault");
+    let dir = root.join("config");
+    run_client(&dir, Some(&root), None, false)?;
+    Ok(dir)
+}
+
 /// `magvault init --mode client`: client config directory, staging, logs, starter profiles.
 pub fn run_client(dir: &Path, root: Option<&Path>, server: Option<&str>, write_pointer: bool) -> Result<Done> {
     let (dir, mut created) = config_files(dir, root, &|r| client_path_conf(r, server), CLIENT_MAGVAULT_CONF)?;
@@ -268,6 +312,18 @@ mod tests {
     }
 
     #[test]
+    fn a_new_client_has_its_folders_and_no_server_yet() {
+        let home = crate::testkit::scratch("init-new-client");
+        let dir = new_client_in(&home).unwrap();
+        assert_eq!(dir, home.join("magvault/config").canonicalize().unwrap());
+        let cc = config::load_client(&dir).unwrap();
+        assert_eq!(cc.staging, home.join("magvault/staging"));
+        assert!(cc.server.is_none() && cc.logs.is_dir());
+        assert!(std::fs::read_dir(&cc.cameras).unwrap().count() > 5, "it knows the cameras");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
     fn the_files_init_writes_hold_only_known_keys() {
         // E3: a fresh install must not warn about its own config files.
         let none = |text: &str, known: &[&str]| {
@@ -275,6 +331,11 @@ mod tests {
             assert!(w.is_empty(), "{w:?}");
         };
         none(&path_conf(Path::new("/srv/magvault")), config::SERVER_PATH_KEYS);
+        let layout = server_layout(Path::new("/srv/magvault"));
+        none(&layout, config::SERVER_PATH_KEYS);
+        for line in ["bins: /srv/exports/magvault\n", "cameras: /srv/magvault/cameras\n", "db: /srv/magvault/db\n"] {
+            assert!(layout.contains(line), "{layout}");
+        }
         none(MAGVAULT_CONF, config::SERVER_SETTINGS_KEYS);
         none(&client_path_conf(Path::new("/home/op/mv"), Some("server")), config::CLIENT_PATH_KEYS);
         none(CLIENT_MAGVAULT_CONF, config::CLIENT_SETTINGS_KEYS);

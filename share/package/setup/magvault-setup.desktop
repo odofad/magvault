@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Magvault
+Comment=Magvault is being installed
+Exec=/usr/bin/magvault-setup
+Icon=system-software-install
+Categories=AudioVideo;

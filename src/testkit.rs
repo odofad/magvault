@@ -50,7 +50,7 @@ impl Drop for Server {
 
 pub fn server(name: &str) -> Server {
     let root = scratch(name);
-    crate::init::run(&root.join("config"), Some(&root.join("data")), false).unwrap();
+    crate::init::run(&root.join("config"), Some(&root.join("data")), crate::init::Folders::BelowRoot, false).unwrap();
     let cfg = crate::config::load(&root.join("config")).unwrap();
     let db = Db::open(&cfg.paths.db_file()).unwrap();
     crate::db::ensure_schema(&db).unwrap();

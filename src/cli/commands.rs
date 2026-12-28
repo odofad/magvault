@@ -91,10 +91,18 @@ const fn free(name: &'static str, help: &'static str, run: FreeRun) -> Command {
     Command { name, help, run: Run::Free(run) }
 }
 
+/// Commands that sshd or the root helper runs, and nobody types: `magvault --help` leaves
+/// them out.
+#[cfg(test)]
+const RUN_BY_PROGRAMS: [&str; 3] = ["gate", "authorized-keys", "upgrade"];
+
 /// Every command, in the order of `magvault --help`.
 pub(super) const COMMANDS: &[Command] = &[
     free("init", help::INIT, |cli| done(super::init::run(cli))),
+    free("window", super::window::HELP, super::window::run),
+    free("install", super::install::HELP, |cli| done(super::install::run(cli))),
     both("ingest", help::INGEST, super::server::ingest, super::client::ingest),
+    server("upgrade", super::upgrade::HELP, |c, cli| done(super::upgrade::run(c, cli))),
     server("reconcile", help::RECONCILE, super::server::reconcile),
     server("database", super::database::HELP, |c, cli| done(super::database::server_database(c, cli))),
     server("serve", help::SERVE, super::server::serve),
@@ -116,11 +124,13 @@ pub(super) const COMMANDS: &[Command] = &[
         super::outbox::client_logging,
     ),
     server("profiles", help::PROFILES, |c, cli| done(super::profiles::server_profiles(c, cli))),
+    server("access", super::access::HELP, |c, cli| done(super::access::server_access(c, cli))),
     server("keys", super::keys::HELP, |c, cli| done(super::keys::server_keys(c, cli))),
     server("zmags", super::zmags::HELP, |c, cli| done(super::zmags::server_zmags(c, cli))),
     server("readers", super::readers::HELP, |c, cli| done(super::readers::server_readers(c, cli))),
     server("damaged", super::damaged::HELP, |c, cli| done(super::damaged::server_damaged(c, cli))),
     server("snapshots", super::snapshots::HELP, |c, cli| done(super::snapshots::server_snapshots(c, cli))),
+    free("join", super::join::HELP, |cli| done(super::join::run(cli))),
     client("sync", help::SYNC, super::client::sync),
     client("usb", help::USB, |cc, cli| done(super::usb::command(cc, cli))),
     client("staging", help::STAGING, |cc, cli| done(super::staging::command(cc, cli))),
@@ -128,6 +138,7 @@ pub(super) const COMMANDS: &[Command] = &[
     both("ui", help::UI, super::server::ui, super::client::ui),
     both("status", help::STATUS, super::server::status, super::client::status),
     free("about", help::ABOUT, super::print_about),
+    free("manual", help::MANUAL, super::print_manual),
     free("cards", help::CARDS, |cli| done(super::cards::run(cli))),
     both(
         "projects",
@@ -193,7 +204,8 @@ mod tests {
     fn the_top_help_lists_every_command_in_the_table_and_no_other() {
         let listed = top_names();
         for c in COMMANDS {
-            assert!(listed.iter().any(|n| n == c.name), "{} is not in `magvault --help`", c.name);
+            let typed = !RUN_BY_PROGRAMS.contains(&c.name);
+            assert_eq!(listed.iter().any(|n| n == c.name), typed, "{} in `magvault --help`", c.name);
         }
         for n in &listed {
             assert!(find(n).is_some(), "`magvault --help` lists {n}, which is not a command");

@@ -21,6 +21,16 @@ const AHEAD: usize = 3;
 /// How many proxies that are here are looked at in one go.
 const LOOK: usize = 200;
 const GB: u64 = 1_000_000_000;
+/// What the proxies may take when nobody set it (PLAN.md D73): a fifth of the room, at least
+/// this much, while so much stays free for cards; and never less than Logging needs to play.
+const AT_LEAST: u64 = 20 * GB;
+const FOR_CARDS: u64 = 50 * GB;
+const TO_PLAY: u64 = 2 * GB;
+
+/// The limit on a disk with `room` for them: what is free, and what they take already.
+fn decided(room: u64) -> u64 {
+    (room / 5).max(AT_LEAST).min(room.saturating_sub(FOR_CARDS)).max(TO_PLAY)
+}
 
 /// The mag folder of a proxy's path; `None` for a path that is not one in the cache.
 pub fn mag_of(rel: &str) -> Option<&str> {
@@ -33,7 +43,8 @@ pub fn mag_of(rel: &str) -> Option<&str> {
 #[derive(Debug, Clone)]
 pub struct Cache {
     root: PathBuf,
-    limit: u64,
+    /// As the settings have it.
+    limit: Option<u64>,
 }
 
 /// A mag in the cache.
@@ -46,7 +57,16 @@ pub struct Held {
 
 impl Cache {
     pub fn of(cc: &ClientConfig) -> Cache {
-        Cache { root: cc.proxy_cache.clone(), limit: cc.playing.limit_gb * GB }
+        Cache { root: cc.proxy_cache.clone(), limit: cc.playing.limit_gb.map(|n| n * GB) }
+    }
+
+    /// How many bytes it may hold, while it holds `held`.
+    pub fn limit(&self, held: u64) -> u64 {
+        self.limit.unwrap_or_else(|| {
+            // It is made with the first proxy; until then its disk is that of a folder above.
+            let there = self.root.ancestors().find(|p| p.exists()).unwrap_or(&self.root);
+            crate::util::free_bytes(there).map_or(AT_LEAST, |free| decided(free + held))
+        })
     }
 
     /// A proxy's file here, whether it has come yet or not.
@@ -109,9 +129,10 @@ impl Cache {
     /// The cache cannot be read, or a mag cannot be deleted from it.
     fn make_room(&self, keep: &BTreeSet<String>) -> Result<Room> {
         let held = self.held()?;
-        let mut room = Room { bytes: held.iter().map(|h| h.bytes).sum(), ..Room::default() };
+        let bytes = held.iter().map(|h| h.bytes).sum();
+        let mut room = Room { bytes, limit: self.limit(bytes), ..Room::default() };
         for h in held.iter().filter(|h| !keep.contains(&h.folder)) {
-            if room.bytes <= self.limit {
+            if room.bytes <= room.limit {
                 break;
             }
             let dir = self.mag(&h.folder);
@@ -119,7 +140,7 @@ impl Cache {
             room.bytes -= h.bytes;
             room.gone.push(h.folder.clone());
         }
-        room.full = room.bytes > self.limit;
+        room.full = room.bytes > room.limit;
         Ok(room)
     }
 }
@@ -147,6 +168,7 @@ fn bytes_in(dir: &Path) -> Result<u64> {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Room {
     pub bytes: u64,
+    pub limit: u64,
     /// Over its limit, and every mag in it has to stay: nothing more is fetched.
     pub full: bool,
     pub gone: Vec<String>,
@@ -413,10 +435,17 @@ mod tests {
     }
 
     #[test]
+    fn the_room_for_proxies_follows_the_disk() {
+        for (room, want) in [(1_000, 200), (150, 30), (90, 20), (60, 10), (40, 2)] {
+            assert_eq!(decided(room * GB), want * GB, "{room} GB");
+        }
+    }
+
+    #[test]
     fn a_full_cache_lets_the_mag_opened_longest_ago_go_and_never_one_being_logged() {
         let (s, cc) = client("px-room", &["db/a/1.mp4", "db/b/1.mp4", "db/c/1.mp4", "db/d/1.mp4"]);
         let mut f = Fetcher::new(&cc).unwrap();
-        f.cache.limit = 25;
+        f.cache.limit = Some(25);
         for (i, m) in ["db/a/1.mp4", "db/b/1.mp4"].iter().enumerate() {
             f.want(want(&[m]));
             all(&mut f);
@@ -429,7 +458,7 @@ mod tests {
         std::fs::write(cc.proxy_cache.join("db/theirs/x.mp4"), [0; 100]).unwrap();
         let logging = |m: &str, l: &[&str]| Want { logging: l.iter().map(|s| s.to_string()).collect(), ..want(&[m]) };
         f.want(logging("db/c/1.mp4", &["a"]));
-        let gone = Step::Went(Room { bytes: 20, full: false, gone: vec!["b".into()] });
+        let gone = Step::Went(Room { bytes: 20, limit: 25, full: false, gone: vec!["b".into()] });
         assert_eq!(all(&mut f), [gone], "a is older, and being logged");
         f.want(logging("db/d/1.mp4", &["a", "c"]));
         all(&mut f);

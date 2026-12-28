@@ -20,12 +20,22 @@ pub enum Role {
 }
 
 impl Role {
+    /// As the set's file has it.
     pub fn as_str(self) -> &'static str {
         match self {
             Role::Master => "master",
             Role::Slave => "slave",
         }
     }
+
+    /// As a person reads it.
+    pub fn said(self) -> &'static str {
+        match self {
+            Role::Master => "first drive",
+            Role::Slave => "second drive",
+        }
+    }
+
     /// Filesystem label suffix, so both drives can be mounted side by side.
     pub fn suffix(self) -> &'static str {
         match self {
@@ -164,15 +174,15 @@ pub struct FieldSet {
 }
 
 /// Why an empty master has no slave with it (see `sets`).
-pub const SLAVE_NOT_PREPARED: &str = "slave not prepared (or not connected)";
+pub const SLAVE_NOT_PREPARED: &str = "second drive not prepared (or not connected)";
 
 impl FieldSet {
     /// Which drives of the set are mounted: `master + slave`, `master only`, `slave only`.
     pub fn roles(&self) -> &'static str {
         match (self.master.is_some(), self.slave.is_some()) {
-            (true, true) => "master + slave",
-            (true, false) => "master only",
-            (false, true) => "slave only",
+            (true, true) => "both drives",
+            (true, false) => "first drive only",
+            (false, true) => "second drive only",
             (false, false) => "no drive",
         }
     }
@@ -259,20 +269,20 @@ pub fn sets(drives: &[Drive]) -> Vec<FieldSet> {
         set.status = if masters.len() > 1 || slaves.len() > 1 {
             SetStatus::Inconsistent("more than one drive with the same role is mounted".into())
         } else if masters.is_empty() {
-            SetStatus::Incomplete("master not mounted".into())
+            SetStatus::Incomplete("first drive not mounted".into())
         } else if slaves.is_empty() {
             // Mags are only written to a complete set, so a master with mags has a slave
             // somewhere; an empty master may not have one yet (the slave step was
             // cancelled). `usb status` says "slave not mounted" when it sees the slave drive.
             SetStatus::Incomplete(
-                if masters[0].1.mags.is_empty() { SLAVE_NOT_PREPARED } else { "slave not mounted" }.into(),
+                if masters[0].1.mags.is_empty() { SLAVE_NOT_PREPARED } else { "second drive not mounted" }.into(),
             )
         } else {
             let (m, s) = (masters[0].1, slaves[0].1);
             if m.set_size != s.set_size || m.label != s.label {
-                SetStatus::Inconsistent("master and slave disagree on size or label".into())
+                SetStatus::Inconsistent("the two drives disagree on size or label".into())
             } else if !same_list(&m.mags, &s.mags) {
-                SetStatus::Inconsistent("master and slave mag lists differ".into())
+                SetStatus::Inconsistent("the two drives' mag lists differ".into())
             } else {
                 SetStatus::Valid
             }
@@ -353,7 +363,7 @@ pub fn slave_plan(set_size: u64, slave_bytes: u64) -> Result<(u64, u64)> {
         return Err(Error::with(
             ErrorKind::Refused,
             format!(
-                "the slave ({}) is smaller than the master ({}). A smaller slave is refused: start a new set with the smaller drive as master",
+                "the second drive ({}) is smaller than the first drive ({}). A smaller second drive is refused: start a new set with the smaller drive first",
                 human(slave_bytes),
                 human(set_size)
             ),
@@ -368,7 +378,7 @@ pub fn prepare_allowed(existing: Option<&BackupFile>) -> Result<()> {
         let p = b.pending();
         if p > 0 {
             crate::bail!(
-                "{} ({}) holds {mags} pending server sync; Prepare waits until every mag is on the server (they are sent by themselves)", b.label, b.role.as_str(), mags = crate::util::count(p, "mag"));
+                "{} ({}) holds {mags} pending server sync; Prepare waits until every mag is on the server (they are sent by themselves)", b.label, b.role.said(), mags = crate::util::count(p, "mag"));
         }
     }
     Ok(())
@@ -441,7 +451,7 @@ mod tests {
         assert_eq!(set, 64 * 1024 * 1024);
         let err = slave_plan(set, 48 * 1024 * 1024).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::Refused);
-        assert!(err.msg().contains("smaller slave is refused"), "{}", err.msg());
+        assert!(err.msg().contains("smaller second drive is refused"), "{}", err.msg());
         assert_eq!(slave_plan(set, set).unwrap(), (set / BLOCK, 0));
         assert_eq!(slave_plan(set, 96 * 1024 * 1024).unwrap(), (set / BLOCK, 32 * 1024 * 1024));
     }
@@ -477,23 +487,27 @@ mod tests {
         let only_master = sets(&[drive("A", m.clone())]);
         assert_eq!(
             only_master[0].status,
-            SetStatus::Incomplete("slave not mounted".into()),
-            "a master with mags had a complete set"
+            SetStatus::Incomplete("second drive not mounted".into()),
+            "a first drive with mags had a complete set"
         );
-        assert!(only_master[0].line().starts_with("USB set FIELD-A  ·  master only  ·  "), "{}", only_master[0].line());
+        assert!(
+            only_master[0].line().starts_with("USB set FIELD-A  ·  first drive only  ·  "),
+            "{}",
+            only_master[0].line()
+        );
         assert!(clean_allowed(&only_master[0]).is_err());
         // An empty master alone: the slave step may never have happened (hardware test
         // 2026-12-02: Esc on the slave confirmation left RETEST1 as master only).
         let new_master = sets(&[drive("A", bf(Role::Master, &[]))]);
         assert_eq!(new_master[0].status, SetStatus::Incomplete(SLAVE_NOT_PREPARED.into()));
         assert!(
-            new_master[0].line().contains("  ·  master only  ·  ")
-                && new_master[0].line().contains("NOT USABLE: slave not prepared (or not connected)")
+            new_master[0].line().contains("  ·  first drive only  ·  ")
+                && new_master[0].line().contains("NOT USABLE: second drive not prepared (or not connected)")
         );
         let only_slave = sets(&[drive("B", bf(Role::Slave, &[]))]);
         assert!(
-            only_slave[0].line().contains("  ·  slave only  ·  ")
-                && only_slave[0].line().contains("NOT USABLE: master not mounted")
+            only_slave[0].line().contains("  ·  second drive only  ·  ")
+                && only_slave[0].line().contains("NOT USABLE: first drive not mounted")
         );
 
         let differ = sets(&[drive("A", m), drive("B", bf(Role::Slave, &[]))]);

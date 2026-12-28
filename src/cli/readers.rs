@@ -1,6 +1,6 @@
 //! `magvault readers` (PLAN.md D36): the programs on this server with read access. The list
-//! needs no root; add, remove and setup are the root helper's, with the sudo password every
-//! time, as Settings → Apps with read access runs them. Admin only.
+//! needs no root; add, remove and setup are the root helper's, with your password every
+//! time, as the Access screen runs them. Admin only.
 
 use super::args::{confirmed, Cli};
 use super::zmags_root::password;
@@ -33,10 +33,11 @@ USAGE
              without it takes that away again
 
 add makes the groups magvault-readers and magvault-library the first time, and lets them
-read what is there: this can take a while on a large archive. setup does that part alone,
-to mend it. The account must exist; one that writes anything of Magvault's is refused. Each
-action asks the sudo password and is logged. magvaultreader is the account all reader keys
-log in as; add makes it when it is not there. A program sees the change at its next start.
+read what is there: this can take a while on a large archive. setup does what is missing of
+that, also for the programs on other machines. The account must exist; one that writes
+anything of Magvault's is refused. Each action asks your password and is logged.
+magvaultreader is the account all reader keys log in as; add makes it when it is not there.
+A program sees the change at its next start.
 
 EXAMPLE
   magvault readers add speciesnet
@@ -74,7 +75,10 @@ pub(super) fn server_readers(cfg: &config::Config, cli: &mut Cli) -> Result<()> 
         ["pulls", account, word @ ("yes" | "no")] => {
             readers::access(cfg).pulls(name(account)?, if *word == "yes" { May::Yes } else { May::No })
         }
-        ["setup"] => Op::ReadersSetup(readers::folders(cfg)),
+        ["setup"] => {
+            let a = readers::access(cfg);
+            readers::cure(&a).unwrap_or(Op::ReadersSetup(a.folders))
+        }
         _ => bail!("readers: wrong arguments (see `magvault readers --help`)"),
     };
     refuse(&op)?;
@@ -102,6 +106,9 @@ fn name(account: &str) -> Result<String> {
 }
 
 /// The list as text.
+/// What sets right what is wrong, as `list` and `magvault keys` say it.
+pub(super) const MEND: &str = "`magvault readers setup` mends it";
+
 fn lines(a: &Access) -> Vec<String> {
     let mut out: Vec<String> = a
         .readers
@@ -116,7 +123,7 @@ fn lines(a: &Access) -> Vec<String> {
     if out.is_empty() {
         out.push("no program has read access (magvault readers add <account>)".into());
     }
-    out.extend(readers::problems(a, "`magvault readers setup` mends it").into_iter().map(|p| format!("WARNING: {p}")));
+    out.extend(readers::problems(a, MEND).into_iter().map(|p| format!("WARNING: {p}")));
     match &a.share {
         Some(s) => out.push(format!("where everything is, for a reader: {}", s.display())),
         None => out.push("no catalogue: path.conf has no event_folder".into()),

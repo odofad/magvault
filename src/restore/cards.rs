@@ -231,6 +231,7 @@ fn update(db: &Db, f: &Found) -> Result<()> {
     let rec = catalog::record_from_card(&f.card)?;
     ensure_projects(db, f)?;
     link(db, f, &rec.mag_uuid)?;
+    mags::set_location(db, &rec.mag_uuid, &rec.facts.location, &rec.updated_at)?;
     mags::set_operator(db, &rec.mag_uuid, &rec.facts.camera_operator, &rec.updated_at)?;
     logging(db, f, &rec.mag_uuid)
 }
@@ -269,7 +270,7 @@ fn proxies(cfg: &Config, db: &Db, f: &Found, rec: &MagRecord, clips: &[String]) 
     let root = cfg.paths.proxies.join("db").join(&f.folder);
     let mut wanted = Vec::new();
     for c in mags::clips_of(db, &rec.mag_uuid)?.into_iter().filter(|c| clips.contains(&c.id)) {
-        let there = crate::library::gate::proxy_ext(&root, &c.relative_path).ctx("cannot read its proxies")?;
+        let there = crate::library::rows::proxy_ext(&root, &c.relative_path).ctx("cannot read its proxies")?;
         match there {
             Some(_) => mags::set_proxy_status(db, &c.id, ProxyStatus::Ready, &rec.updated_at)?,
             None => wanted.push(c.id),

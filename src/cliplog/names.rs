@@ -80,6 +80,10 @@ impl Lists {
             Value::Location(name) if !name.is_empty() && lists::find(&self.locations, &name).is_none() => {
                 Err(format!("location {name:?} is not on the locations list"))
             }
+            Value::Location(name) => {
+                let into = lists::find(&self.locations, &name).and_then(|l| l.merged_into().map(str::to_string));
+                Ok(Value::Location(into.unwrap_or(name)))
+            }
             other => Ok(other),
         }
     }

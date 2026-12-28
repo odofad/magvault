@@ -1,5 +1,5 @@
 //! Prepare a field backup set in two steps: pick and confirm the master (its size is the
-//! set size), then a slave of the same size or larger. Each step asks for the sudo password
+//! set size), then a slave of the same size or larger. Each step asks for your password
 //! before it writes; Esc is logged at both steps.
 
 use super::*;
@@ -40,13 +40,13 @@ impl App {
         // Logged at both steps (hardware test 2026-12-02: Esc on the slave
         // confirmation, after the master was written, left no log line).
         let what = match (&p.step, p.confirm) {
-            (PrepStep::Master, true) => "prepare master cancelled at the confirmation; nothing written".to_string(),
+            (PrepStep::Master, true) => "prepare first drive cancelled at the confirmation; nothing written".to_string(),
             (PrepStep::Master, false) => "prepare cancelled; nothing written".to_string(),
             (PrepStep::Slave { label, .. }, true) => format!(
-                "prepare slave of {label} cancelled at the confirmation; master already prepared, slave not written"
+                "prepare second drive of {label} cancelled at the confirmation; first drive already prepared, second drive not written"
             ),
             (PrepStep::Slave { label, .. }, false) => format!(
-                "slave step cancelled; master of {label} already prepared, set not usable until a slave is prepared"
+                "second drive step cancelled; the first drive of {label} already prepared, set not usable until a second drive is prepared"
             ),
         };
         self.log(what.clone());
@@ -57,7 +57,7 @@ impl App {
         Some(Action::PrepareCancelled(what))
     }
 
-    /// Enter: pick the drive (unless it is refused), confirm it, then the sudo password.
+    /// Enter: pick the drive (unless it is refused), confirm it, then your password.
     fn prepare_pick(&mut self, p: PrepareState, rows: &[usize]) -> Option<Action> {
         let disk = rows.get(p.sel).and_then(|&i| match &self.snap.drives[i] {
             DriveRow::Disk(c) => c.disk.clone().ok(),
@@ -82,7 +82,7 @@ impl App {
             }
             return None;
         }
-        // Confirmed: the sudo password next (in the TUI), then the step runs.
+        // Confirmed: your password next (in the TUI), then the step runs.
         let op = match &p.step {
             PrepStep::Master => SudoOp::PrepareMaster { disk, label: p.label.clone() },
             PrepStep::Slave { label, .. } => SudoOp::PrepareSlave { disk, label: label.clone() },
@@ -159,7 +159,10 @@ impl App {
                 (Ok(d), PrepStep::Slave { set_size, .. }) => match fieldset::slave_plan(*set_size, d.size) {
                     Err(e) => Some(format!("Refused: {}", e.msg())),
                     Ok((_, 0)) => None,
-                    Ok(_) => Some(format!("Will use {} to match master. Rest unused.", human(*set_size))),
+                    Ok(_) => Some(format!(
+                        "Will use {} of it, as much as the first drive has. Rest unused.",
+                        human(*set_size)
+                    )),
                 },
             },
         });
@@ -180,8 +183,9 @@ impl App {
                 self.update_prepare_note();
             }
             None => {
-                self.popup =
-                    Some(Popup::Message(vec![format!("Master of {label} prepared; mount it to add the slave.")]))
+                self.popup = Some(Popup::Message(vec![format!(
+                    "First drive of {label} prepared; mount it to add the second drive."
+                )]))
             }
         }
     }
@@ -192,12 +196,12 @@ pub(super) fn panel(app: &App, ps: &PrepareState) -> Panel {
     let rows = app.prepare_rows();
     let (title, intro) = match &ps.step {
         PrepStep::Master => (
-            "Prepare USB drive · step 1 of 2 · master".to_string(),
-            "Mount the smaller drive first and prepare it as master.".to_string(),
+            "Prepare USB drive · step 1 of 2 · first drive".to_string(),
+            "Mount the smaller drive first and prepare it as the first drive.".to_string(),
         ),
         PrepStep::Slave { label, set_size, .. } => (
-            format!("Prepare USB drive · step 2 of 2 · slave of {label}"),
-            format!("The slave must be the same size or larger than the master ({}).", human(*set_size)),
+            format!("Prepare USB drive · step 2 of 2 · second drive of {label}"),
+            format!("The second drive must be as big as the first one ({}) or bigger.", human(*set_size)),
         ),
     };
     let mut l =
@@ -223,12 +227,12 @@ pub(super) fn panel(app: &App, ps: &PrepareState) -> Panel {
         l.push(if n.starts_with("Will use") { Line::raw(format!("  {n}")) } else { needs_look(format!("  {n}")) });
     }
     l.extend(step_lines(app, ps, disk));
-    l.push(Line::raw("  Nothing is written until the sudo password is accepted."));
+    l.push(Line::raw("  Nothing is written until your password is accepted."));
     if !tech {
         l.push(key_words("  d shows device names"));
     }
     l.push(Line::raw(""));
-    l.push(key_words("  Esc  Cancel · nothing is written until sudo is accepted"));
+    l.push(key_words("  Esc  Cancel · nothing is written until the password is accepted"));
     (title, l, 96)
 }
 
@@ -238,23 +242,25 @@ fn step_lines(app: &App, ps: &PrepareState, disk: Option<&Disk>) -> Vec<Line<'st
     let mut l = Vec::new();
     match (&ps.step, disk, ps.confirm) {
         (PrepStep::Master, Some(d), true) => {
-            l.push(Line::raw(format!("  Master   {}", disk_name(d, tech))));
+            l.push(Line::raw(format!("  First drive   {}", disk_name(d, tech))));
             l.push(Line::raw(format!("  Set size {}   label {}  (e edit)", human(d.size / 4096 * 4096), ps.label)));
             l.push(needs_look(format!("  ALL DATA ON THIS DRIVE ({}) WILL BE DESTROYED.", disk_name(d, tech))));
-            l.push(key_words("  Enter  Confirm size then the sudo password;"));
-            l.push(Line::raw("  then: format ext4, write magvault-backup.txt (master)."));
+            l.push(key_words("  Enter  Confirm size then your password;"));
+            l.push(Line::raw("  then: format ext4, write magvault-backup.txt (first drive)."));
         }
         (PrepStep::Slave { .. }, Some(d), true) => {
-            l.push(Line::raw(format!("  Slave    {}", disk_name(d, tech))));
+            l.push(Line::raw(format!("  Second drive    {}", disk_name(d, tech))));
             l.push(needs_look(format!("  ALL DATA ON THIS DRIVE ({}) WILL BE DESTROYED.", disk_name(d, tech))));
-            l.push(key_words("  Enter  Confirm then the sudo password;"));
-            l.push(Line::raw("  then: limit to the set size, write magvault-backup.txt (slave)."));
+            l.push(key_words("  Enter  Confirm then your password;"));
+            l.push(Line::raw("  then: limit to the set size, write magvault-backup.txt (second drive)."));
         }
         (PrepStep::Master, _, _) => {
-            l.push(Line::raw("  Enter  pick as master"));
-            l.push(Line::raw("  Pick the master first. Its size becomes the set size."));
+            l.push(Line::raw("  Enter  pick as the first drive"));
+            l.push(Line::raw("  Pick the first drive. Its size becomes the size of the set."));
         }
-        (PrepStep::Slave { .. }, _, _) => l.push(Line::raw("  Enter  pick as slave · a smaller drive is refused")),
+        (PrepStep::Slave { .. }, _, _) => {
+            l.push(Line::raw("  Enter  pick as the second drive · a smaller drive is refused"))
+        }
     }
     l
 }
@@ -276,12 +282,12 @@ mod tests {
         press(&mut app, &[ch('o')]);
         let s = screen(&app, 150, 42, "prepare-master");
         for want in [
-            "Prepare USB drive · step 1 of 2 · master",
-            "Mount the smaller drive first and prepare it as master.",
+            "Prepare USB drive · step 1 of 2 · first drive",
+            "Mount the smaller drive first and prepare it as the first drive.",
             "ST500LM021 · 64.0 GB · NEW_64",
             "ST500LM021 · 128.0 GB · NEW_128",
             "this drive already holds ZFS data",
-            "Esc Cancel   nothing is written until sudo is accepted",
+            "Esc Cancel   nothing is written until the password is accepted",
         ] {
             assert!(s.contains(want), "prepare popup misses {want:?}\n{s}");
         }
@@ -306,18 +312,21 @@ mod tests {
         assert!(s.contains("label FIELD-A"), "{s}");
         press(&mut app, &[key(KeyCode::Esc)]);
         assert!(matches!(&app.popup, Some(Popup::Prepare(p)) if !p.confirm));
-        // Confirm → the sudo password, in the TUI; Esc cancels (reported), Enter runs.
+        // Confirm → your password, in the TUI; Esc cancels (reported), Enter runs.
         assert!(press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]).is_empty());
         assert!(matches!(&app.popup, Some(Popup::Password { .. })));
         for c in "s3cret".chars() {
             press(&mut app, &[ch(c)]);
         }
         let s = screen(&app, 150, 42, "sudo-prompt");
-        assert!(s.contains("Prepare the master of FIELD-A needs your sudo password."), "{s}");
+        assert!(s.contains("Prepare the first drive of FIELD-A needs your password."), "{s}");
         assert!(s.contains("Password  ••••••"), "{s}");
         assert!(!s.contains("s3cret"), "the password is never shown");
         let acts = press(&mut app, &[key(KeyCode::Esc)]);
-        assert!(matches!(acts.as_slice(), [Action::SudoCancelled(w)] if w == "Prepare master of FIELD-A"), "{acts:?}");
+        assert!(
+            matches!(acts.as_slice(), [Action::SudoCancelled(w)] if w == "Prepare the first drive of FIELD-A"),
+            "{acts:?}"
+        );
         assert!(app.popup.is_none());
         press(&mut app, &[ch('o'), key(KeyCode::Enter), key(KeyCode::Enter)]);
         for c in "s3cret".chars() {
@@ -348,36 +357,43 @@ mod tests {
         m.set_size = 64 * GB;
         m.master = Some(PathBuf::from("/media/op/NEW_64"));
         m.slave = None;
-        m.status = SetStatus::Incomplete("slave not mounted".into());
+        m.status = SetStatus::Incomplete("second drive not mounted".into());
         s.sets = vec![m];
         app.set_snapshot(s);
         app.master_prepared("FIELD-A");
         let shown = screen(&app, 150, 42, "prepare-slave");
-        assert!(shown.contains("step 2 of 2 · slave of FIELD-A"), "{shown}");
-        assert_eq!(app.prepare_rows(), vec![1, 2, 3], "the master (/dev/sdb) is not offered as its own slave");
+        assert!(shown.contains("step 2 of 2 · second drive of FIELD-A"), "{shown}");
+        assert_eq!(
+            app.prepare_rows(),
+            vec![1, 2, 3],
+            "the first drive (/dev/sdb) is not offered as its own second drive"
+        );
         assert!(shown.contains("▶ ST500LM021 · 128.0 GB · NEW_128"), "{shown}");
         // Rows: NEW_128, NEW_32, ZFS disk. The larger one: "Will use …".
         let p = |app: &App| match &app.popup {
             Some(Popup::Prepare(p)) => p.note.clone().unwrap_or_default(),
             _ => String::new(),
         };
-        assert_eq!(p(&app), "Will use 64.0 GB to match master. Rest unused.");
+        assert_eq!(p(&app), "Will use 64.0 GB of it, as much as the first drive has. Rest unused.");
         // Esc on the slave confirmation (the master is already written): back to the list, and
         // logged.
         let acts = press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Esc)]);
         assert!(
-            matches!(acts.as_slice(), [Action::PrepareCancelled(w)] if w == "prepare slave of FIELD-A cancelled at the confirmation; master already prepared, slave not written"),
+            matches!(acts.as_slice(), [Action::PrepareCancelled(w)] if w == "prepare second drive of FIELD-A cancelled at the confirmation; first drive already prepared, second drive not written"),
             "{acts:?}"
         );
         assert!(matches!(&app.popup, Some(Popup::Prepare(p)) if !p.confirm));
-        assert!(app.log.iter().any(|l| l.contains("slave not written")));
+        assert!(app.log.iter().any(|l| l.contains("second drive not written")));
         press(&mut app, &[key(KeyCode::Down)]);
         assert!(
-            p(&app).starts_with("Refused: the slave (32.0 GB) is smaller than the master (64.0 GB)"),
+            p(&app).starts_with("Refused: the second drive (32.0 GB) is smaller than the first drive (64.0 GB)"),
             "{}",
             p(&app)
         );
-        assert!(press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]).is_empty(), "a smaller slave is refused");
+        assert!(
+            press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]).is_empty(),
+            "a smaller second drive is refused"
+        );
         press(&mut app, &[key(KeyCode::Up)]);
         let acts = press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]);
         assert!(

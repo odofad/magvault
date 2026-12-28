@@ -1,0 +1,28 @@
+.TH MAGVAULT 1 "December 2026" "Magvault" "User Commands"
+.SH NAME
+magvault \- archive and retrieval system for camera media
+.SH SYNOPSIS
+.B magvault
+.RI [ command ]
+.SH DESCRIPTION
+Without a command
+.B magvault
+opens its screens. On a server that is not set up yet it opens the setup.
+.PP
+Everything the screens do can be done with a command too.
+.B magvault \-\-help
+lists the commands, and
+.BI "magvault " "command" " \-\-help"
+explains one.
+.SH FILES
+.TP
+.I /etc/magvault/config-dir
+names the folder that holds Magvault's settings on this computer.
+.TP
+.I ~/.config/magvault/config-dir
+the same for one person; it goes first.
+.SH EXIT STATUS
+0 when the command did what was asked, 1 when it failed, 2 when it was not understood.
+.SH SEE ALSO
+.BR rsync (1),
+.BR zfs (8)

@@ -294,7 +294,7 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║                                ║│ ║  Enter  pick as master                                                     ║tional)                            │
 ║                                ║│ ║                                                                            ║                                   │
 ║                                ║│ ║  Pick the master first. Its size becomes the set size.                     ║ pull                              │
-║                                ║│ ║  Nothing is written until the sudo password is accepted.                   ║mma/gamut                          │
+║                                ║│ ║  Nothing is written until your password is accepted.                   ║mma/gamut                          │
 ║ r rescan    ↑↓ item            ║│ ║                                                                            ║hoot day  ✓ target                 │
 ╚════════════════════════════════╝└─║                                                                            ║───────────────────────────────────┘
 ┌─ Ingest ──────────────────────────║                                                                            ║───────────────────────────────────┐
@@ -479,7 +479,7 @@ Field USB only; it has nothing to do with zmag primary/backup roles. A field bac
 ║                      ║  Enter  pick as master                                                 ║II S-Log3          ▾  │
 ║                      ║                                                                        ║ S-Gamut3.Cine     ▾  │
 ║                      ║  Pick the master first. Its size becomes the set size.                 ║1/2026  guessed       │
-║                      ║  Nothing is written until the sudo password is accepted.               ║ional)                │
+║                      ║  Nothing is written until your password is accepted.               ║ional)                │
 ║                      ║                                                                        ║                      │
 ║                      ║                                                                        ║pull                  │
 ║                      ║                                                                        ║ma/gamut              │

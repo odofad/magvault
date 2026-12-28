@@ -1,0 +1,6 @@
+Template: magvault-setup/kind
+Type: select
+Choices: It keeps the archive, It copies cards and logs
+Description: What is this computer for?
+ One computer of a company keeps the archive: it has the drives, and it is
+ always on. The others copy camera cards and log what is on them.

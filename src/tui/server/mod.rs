@@ -1,6 +1,6 @@
 //! Server `magvault ui` (PLAN.md "Producer key", "Project manager — Phase 2"): a read-only
 //! dashboard and the Project manager. The producer reaches it by SSH login as
-//! `magvault-producer`; the admin (`magvault`) also gets the Encoder, Settings, Key module
+//! `magvault-producer`; the admin (`magvault`) also gets the Encoder, Settings, Access
 //! and Zmag manager.
 //!
 //! Read-only by construction: the database is opened read-only, and every change is a
@@ -13,15 +13,16 @@
 //! "Library module"): an export, its card and its cold-pull requests. The Export bins
 //! browser (PLAN.md "Export bins browser") only reads; it opens an export in the Library.
 //! Settings (PLAN.md "Settings module", admin only) sends new `path.conf` roots to serve.
-//! The Logs viewer (PLAN.md "Logs module") only reads the day files. The Key module
-//! (PLAN.md "Key module", admin only) sends client keys to serve; a private key it
-//! generates stays in the screen until it is written out. The Zmag manager (PLAN.md "Zmag
+//! The Logs viewer (PLAN.md "Logs module") only reads the day files. Access
+//! (PLAN.md D72, admin only) lets people and computers in; a private key it generates for a
+//! program stays in the screen until it is written out. The Zmag manager (PLAN.md "Zmag
 //! manager", admin only) sends copies to serve; pool and drive actions run
-//! the root helper with the sudo password.
+//! the root helper with your password.
 //!
 //! Files: `app` (the state, and `MODULES`: each module's dashboard letter, name and who may
 //! open it), `keys` (the dashboard, the shared keys and popups, then each screen's own),
-//! `view` (the header, footer, dashboard and popups; each screen's frame and F1 help are in
+//! `dashboard` (its panes; `plain`: the health lines in plain words), `view` (the header,
+//! footer and popups; each screen's frame and F1 help are in
 //! its folder), `data` (what the dashboard shows), `requests` (what was sent to serve and
 //! waits for its answer), `run` (the terminal loop), one folder per
 //! screen with its state, keys and drawing (`project_manager`, `encoder`, `logging`,
@@ -42,10 +43,12 @@ use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 use std::time::Duration;
 
+pub mod access;
 mod app;
 pub mod bins;
 pub mod clientkeys;
 pub mod damaged;
+mod dashboard;
 mod data;
 mod encoder;
 mod keys;
@@ -53,6 +56,7 @@ pub mod library;
 pub mod lists;
 pub mod logging;
 pub mod logs;
+mod plain;
 pub mod profiles;
 mod project_manager;
 pub mod readers;

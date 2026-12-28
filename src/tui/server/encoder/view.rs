@@ -139,20 +139,17 @@ pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [R
 pub(in crate::tui::server) fn help() -> Panel {
     let lines = [
         "",
-        "  serve runs one job at a time: highest priority first, then oldest.",
+        "  The server runs one job at a time: highest priority first, then oldest.",
         "  320p proxies: height 320, aspect kept, exact fps, a keyframe every second,",
         "  every audio channel a stream of its own. A frame is repeated only where the",
         "  source has a gap (WARN in the log). GPU (VAAPI) when the device works, else",
         "  CPU; a GPU failure is redone on CPU (WARN).",
-        "  Every key is a request to serve.",
         "",
         "  Every mag's 320p proxies are queued and made by themselves.",
         "",
         "  p      pause / resume the queue (a running clip finishes first)",
         "  Enter  try a failed job again (asks first; clips already done are kept)",
         "  d details · r refresh · Esc dashboard (the queue refreshes every 2 s)",
-        "",
-        "  Jobs of your own, priorities and cancelling: magvault encoder --help",
         "",
     ];
     ("Help · Encoder".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)

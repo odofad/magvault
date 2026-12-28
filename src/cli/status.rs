@@ -10,8 +10,8 @@ use std::path::PathBuf;
 
 /// This key's role: the server's fresh answer, the last known one, or none.
 enum Role {
-    Answered(bool),
-    LastKnown(bool),
+    Answered(gate::Role),
+    LastKnown(gate::Role),
     Unknown,
 }
 
@@ -42,7 +42,7 @@ pub(super) fn client_status(cc: &config::ClientConfig, scan_roots: &[PathBuf]) -
         },
     };
     let online = matches!(server, Server::Ready(_) | Server::CommitterDown(..));
-    let role = match (client::producer_role(cc, if online { t.as_ref() } else { None }), online) {
+    let role = match (client::role(cc, if online { t.as_ref() } else { None }), online) {
         (Some(p), true) => Role::Answered(p),
         (Some(p), false) => Role::LastKnown(p),
         (None, _) => Role::Unknown,
@@ -72,12 +72,10 @@ fn client_lines(server: &Server, role: &Role, staging: usize, sets: &[(String, u
         }
         Server::Offline(host, why) => format!("offline ({host}): mags wait locally; {why}"),
     };
-    let key = |producer: bool| {
-        if producer {
-            "producer key: may change the Job card"
-        } else {
-            "operator key: the Job card is read-only"
-        }
+    let key = |role: gate::Role| match role {
+        gate::Role::Admin => "administrator: may open the server's screens, and change the Job card",
+        gate::Role::Producer => "producer key: may change the Job card",
+        gate::Role::Operator => "operator key: the Job card is read-only",
     };
     let role = match role {
         Role::Answered(p) => key(*p).to_string(),
@@ -165,7 +163,7 @@ mod tests {
     fn the_client_says_the_server_this_keys_role_and_what_waits() {
         let up = Server::Ready("magvaultclient@archive".into());
         assert_eq!(
-            client_lines(&up, &Role::Answered(true), 1, &[("FIELD-A".into(), 2)]),
+            client_lines(&up, &Role::Answered(gate::Role::Producer), 1, &[("FIELD-A".into(), 2)]),
             [
                 "server   ready (magvaultclient@archive): uploads are verified and committed",
                 "role     producer key: may change the Job card",
@@ -173,14 +171,14 @@ mod tests {
             ]
         );
         let down = Server::CommitterDown("magvaultclient@archive".into(), "serve down: not running".into());
-        let l = client_lines(&down, &Role::Answered(false), 0, &[]);
+        let l = client_lines(&down, &Role::Answered(gate::Role::Operator), 0, &[]);
         assert_eq!(l[0], "server   server up, committer down (magvaultclient@archive): the server answers but does not commit; serve down: not running");
         assert_eq!(
             l[1..],
             ["role     operator key: the Job card is read-only", "pending  none: every mag is on the server"]
         );
         let off = Server::Offline("magvaultclient@archive".into(), "ssh: connection refused".into());
-        let l = client_lines(&off, &Role::LastKnown(true), 0, &[]);
+        let l = client_lines(&off, &Role::LastKnown(gate::Role::Producer), 0, &[]);
         assert_eq!(l[0], "server   offline (magvaultclient@archive): mags wait locally; ssh: connection refused");
         assert_eq!(l[1], "role     producer key: may change the Job card (last known)");
         let l = client_lines(&Server::NotConfigured, &Role::Unknown, 0, &[]);

@@ -57,7 +57,7 @@ pub enum Loops {
 }
 
 /// The `lsblk -P -b` columns the drive list reads (the WWN groups a disk's paths).
-pub const COLUMNS: &str = "NAME,KNAME,SIZE,TYPE,FSTYPE,PTTYPE,MOUNTPOINT,PKNAME,MODEL,SERIAL,WWN";
+pub const COLUMNS: &str = "NAME,KNAME,SIZE,TYPE,FSTYPE,LABEL,PTTYPE,MOUNTPOINT,PKNAME,MODEL,SERIAL,WWN";
 
 type Row = std::collections::BTreeMap<String, String>;
 
@@ -187,6 +187,18 @@ pub struct Found {
     /// Every block device's serial and WWN, by name, so a pool's drives can be told apart
     /// by more than `sdX` ([`ids`]).
     pub ids: std::collections::BTreeMap<String, DriveId>,
+    /// The names of the ZFS pools that drives here are of, open or not.
+    pub pools: Vec<String>,
+}
+
+/// The pools in `lsblk`'s output, by name, each once.
+fn pools(text: &str) -> Vec<String> {
+    let rows = text.lines().map(crate::fieldset::disks::lsblk_pairs);
+    let mut all: Vec<String> =
+        rows.filter(|r| get(r, "FSTYPE") == "zfs_member").map(|r| get(&r, "LABEL")).filter(|l| !l.is_empty()).collect();
+    all.sort();
+    all.dedup();
+    all
 }
 
 /// What tells a disk apart beyond its kernel name, which can change at the next boot.
@@ -240,7 +252,7 @@ pub fn list() -> crate::error::Result<Found> {
         if std::path::Path::new(crate::fieldset::disks::ALLOW_LOOP).exists() { Loops::Listed } else { Loops::Hidden };
     let text =
         crate::cmd::Cmd::new("lsblk").args(["-P", "-b", "-o", COLUMNS]).c_locale().timeout(crate::cmd::QUICK).run()?;
-    Ok(Found { raw: raw(&text, loops), left_out: left_out(&text), ids: ids(&text) })
+    Ok(Found { raw: raw(&text, loops), left_out: left_out(&text), ids: ids(&text), pools: pools(&text) })
 }
 
 #[cfg(test)]
@@ -329,6 +341,7 @@ NAME="loop4" PATH="/dev/loop4" SIZE="0" TYPE="loop" RM="0" HOTPLUG="0" TRAN="" F
         assert_eq!((d.size, d.model.as_str()), (4000787030016, "ST4000VN006"));
         // The OS disk (ext4) and the old pool member (zfs_member) are in use: not left out.
         assert!(left_out(LSBLK).is_empty());
+        assert_eq!(pools(LSBLK), ["old", "zmag-02"]);
         let blank = "NAME=\"sdq\" SIZE=\"4000787030016\" TYPE=\"disk\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"\"\nNAME=\"sdq1\" SIZE=\"4000000000000\" TYPE=\"part\" FSTYPE=\"\" MOUNTPOINT=\"\" PKNAME=\"sdq\"\n";
         assert_eq!(left_out(blank).iter().map(|o| o.drive.as_str()).collect::<Vec<_>>(), ["sdq"]);
         // A partition table with no partition in it: not raw, named.

@@ -241,6 +241,43 @@ pub fn set_operator(db: &Db, mag: &str, person: &str, now: &str) -> Result<()> {
     .map(drop)
 }
 
+/// The place `from` is `to`: its mags, and the clips that name it. The mags whose cards say it.
+///
+/// # Errors
+/// A database error.
+pub fn move_place(db: &Db, from: &str, to: &str, now: &str) -> Result<Vec<super::MagRef>> {
+    let mags = db.query_as(
+        &format!(
+            "SELECT m.id, m.folder, {} FROM mags m WHERE m.location = ?1
+                OR EXISTS (SELECT 1 FROM clips c WHERE c.mag_id = m.id AND c.location = ?1) ORDER BY m.folder",
+            super::FIRST_PROJECT
+        ),
+        &[from.into()],
+    )?;
+    db.execute("UPDATE clips SET location = ?2 WHERE location = ?1", &[from.into(), to.into()])?;
+    db.execute(
+        "UPDATE mags SET location = ?2, updated_at = ?3 WHERE location = ?1",
+        &[from.into(), to.into(), now.into()],
+    )?;
+    Ok(mags)
+}
+
+/// The mag's location, as a mag card written later has it (a place from the field that was
+/// merged). An old card has none, and changes nothing.
+///
+/// # Errors
+/// A database error.
+pub fn set_location(db: &Db, mag: &str, location: &str, now: &str) -> Result<()> {
+    if location.is_empty() {
+        return Ok(());
+    }
+    db.execute(
+        "UPDATE mags SET location = ?2, updated_at = ?3 WHERE id = ?1",
+        &[mag.into(), location.into(), now.into()],
+    )
+    .map(drop)
+}
+
 /// The animals logged on a project's mags, the most used first: the picker's short list.
 ///
 /// # Errors

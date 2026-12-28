@@ -2,33 +2,30 @@
 
 **Who this is for:** the server's admin (`docs/app-access.md` §9).
 
-Status: tested in the test suite, 26 December 2026; not yet on a server.
+Status: a missing and a damaged database were both brought back on a test machine, 28 December 2026; not yet on a real server.
 
 The mags are safe without the database: each one carries its own mag card. This brings the
 database back.
 
 ## When
 
-- `magvault serve` says `no database at …` and the disk it was on is really gone, or
-- it says `database disk image is malformed`, or
-- the health file says `database not read`.
-
-First check that every disk is mounted. A database that is only not mounted is not lost.
+Magvault on the server opens on **The database is lost**, or **The database is damaged**, in place of the dashboard.
 
 ## Steps
 
-1. Stop serve: `sudo systemctl stop magvault-serve`
-   Then work as serve's account: `sudo -u magvault -i`.
-2. See what copies there are: `magvault database`
-3. Bring it back: `magvault database restore`
-   A copy you kept under another name: add `--from <file>`. Every mag card then wins over it,
-   because its name does not say how old it is.
-4. Read what it says. A mag it could not restore is named, with the reason.
-5. Back on your own account, start serve: `sudo systemctl start magvault-serve`
-6. As `magvault` again, compare every mag with its card: `magvault reconcile --all`
+1. **Is every drive connected?** If the screen says that a drive may not be connected, connect it and press `r`. A database that is only out of reach is not lost.
+2. **Connect the zmags** you have at hand. They hold copies of the database too, and the mags that are no longer on the server.
+3. Read which copy it found, and from when. Press `Enter` and give your password.
+4. **Wait** while three steps tick: the database is brought back, the server is started, and every mag is compared with its card.
+5. A mag that could not be read is named, with the reason. `Enter` opens the dashboard.
 
-The zmags should be mounted: they hold copies of the database too, and the mags that are no
-longer on the server.
+**If a step did not work,** the reason stands under it. `Enter` tries again from there.
+
+**If the dashboard opens and the health line says the database cannot be read,** or to use a copy you kept yourself, do it by hand:
+
+1. `sudo systemctl stop magvault-serve`, then `sudo -u magvault -i`
+2. `magvault database` lists the copies. `magvault database restore --from <file>` takes yours. Every mag card then wins over it, because its name does not say how old it is.
+3. `exit`, then `sudo systemctl start magvault-serve`
 
 ## What comes back
 

@@ -1,4 +1,4 @@
-//! Drawing the Profile Editor (docs/mockups/profile-editor.md): 1 Type, 2 the type's files,
+//! Drawing the Profile editor (docs/mockups/profile-editor.md): 1 Type, 2 the type's files,
 //! 3 Edit (one row per schema field), 4 File on disk / checks; the questions over them.
 
 use super::{Ask, Pane, Profiles, Then};
@@ -17,7 +17,7 @@ use ratatui::Frame;
 pub fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &super::App) {
     let p = &app.profiles;
     let unsaved = if p.dirty() { "  ·  unsaved changes" } else { "" };
-    let title = format!("Profile Editor  ·  {} profiles{unsaved}", p.kind);
+    let title = format!("Profile editor  ·  {} profiles{unsaved}", p.kind);
     super::super::view::header(f, head, &title, app);
     draw(f, body, p);
     show_keys(f, keys, &keys_line(&app.profiles));
@@ -223,7 +223,7 @@ fn ask(f: &mut Frame, area: Rect, p: &Profiles, a: &Ask) {
         }
         Ask::Discard(t) => {
             let what = match t {
-                Then::Leave => "leave the Profile Editor",
+                Then::Leave => "leave the Profile editor",
                 Then::Reload => "read the files again",
                 Then::File(_) | Then::Kind(_) => "open another profile",
             };
@@ -247,21 +247,21 @@ pub fn help() -> (String, Vec<Line<'static>>, u16) {
     let lines = [
         "",
         "  Camera (.cam) and encoder (.enc) profiles: the files in the cameras and",
-        "  encoders folders (path.conf) are the source of truth. Admin only.",
+        "  encoders folders are what counts. For administrators.",
         "",
         "  Tab pane · ↑↓ type, file or field · Enter edit a field (Enter keeps, Esc puts",
         "  it back). The id is the file name: c duplicates under another id.",
         "  Pane 4 shows the file as a save writes it (only changed lines change;",
         "  comments and other keys stay) and its checks: ✖ blocks the save, ! warns",
-        "  (an encoder profile queued jobs or magvault.conf use).",
+        "  (an encoder profile that waiting jobs or the settings use).",
         "  Encoders: frame rate, aspect and audio channels are always the source's.",
         "",
         "  n new · c duplicate · x delete (asks) · r reload · Ctrl+S save",
         "  Esc dashboard (asks when there are unsaved changes). Saves and deletes are",
-        "  logged (profiles). magvault profiles does the same from the command line.",
+        "  logged (profiles).",
         "",
     ];
-    ("Help · Profile Editor".into(), lines.iter().map(|l| Line::raw(*l)).collect(), 86)
+    ("Help · Profile editor".into(), lines.iter().map(|l| Line::raw(*l)).collect(), 86)
 }
 
 #[cfg(test)]

@@ -102,7 +102,7 @@ impl Proxies {
             if listed.0 != dir {
                 listed = (dir.to_path_buf(), files_in(&root.join(dir))?);
             }
-            if let Some(ext) = listed.1.iter().find_map(|n| crate::library::gate::proxy_ext_of(n, file)) {
+            if let Some(ext) = listed.1.iter().find_map(|n| crate::library::rows::proxy_ext_of(n, file)) {
                 self.found.insert(clip, format!("{}.{ext}", below.display()));
             }
         }

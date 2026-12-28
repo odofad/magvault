@@ -1,6 +1,6 @@
 //! `magvault snapshots` (PLAN.md D36): the daily snapshots of mags and proxies, what they
 //! hold and what freeing them gives back. The list needs no root; setup and clear are the
-//! root helper's, with the sudo password every time, as Dashboard → Snapshots runs them.
+//! root helper's, with your password every time, as Dashboard → Snapshots runs them.
 //! Admin only.
 
 use super::args::{confirmed, Cli};
@@ -28,7 +28,7 @@ list shows what they hold and what each choice would free (a dry run). setup wri
 /etc/magvault/snapshots.conf, takes the first snapshots and starts the timer; run again, it
 puts all that right (and takes one only when last night's is missing). clear destroys only
 the timer's own snapshots (magvault-auto-…) of those two datasets: never the database's,
-never one made by hand, never a held one. Both ask the sudo password and are logged.
+never one made by hand, never a held one. Both ask your password and are logged.
 
 EXAMPLE
   magvault snapshots

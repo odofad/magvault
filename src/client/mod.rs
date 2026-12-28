@@ -27,9 +27,9 @@ pub mod temps;
 mod transport;
 
 pub use caches::{
-    check_server_camera, choose_project, locations, people, pick_lists, producer_role, project_requirements, projects,
-    projects_read_at, remember_project, requirements, server_cameras, with_server_short_names, Locations, People,
-    Synced,
+    check_server_camera, choose_project, locations, people, pick_lists, project_requirements, projects,
+    projects_read_at, remember_place, remember_project, requirements, role, server_cameras, with_server_short_names,
+    Locations, People, Synced,
 };
 pub use issues::{finish_issues, queue_issue, Issues};
 pub use transport::{parse_serve, Hello, ServerStatus, Transport, COMMITTER_DOWN};

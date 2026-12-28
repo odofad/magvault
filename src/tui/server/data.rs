@@ -14,7 +14,11 @@ use std::collections::BTreeSet;
 /// The lists pickers offer (D37, D39); one that cannot be read is the screen's error.
 fn read_lists(cfg: &Config, d: &mut Data) {
     match (crate::lists::locations(cfg), crate::lists::people(cfg)) {
-        (Ok(l), Ok(p)) => (d.locations, d.people) = (l, p),
+        (Ok(mut l), Ok(p)) => {
+            // The ones that wait for an answer first.
+            l.sort_by_key(|l| l.state != crate::lists::State::FromField);
+            (d.locations, d.people) = (l, p);
+        }
         (Err(e), _) | (_, Err(e)) => d.error = Some(e.into_msg()),
     }
 }
@@ -43,6 +47,7 @@ pub fn gather(cfg: &Config) -> Data {
         serve: Some(crate::gate::serve_state(&crate::layout::PRODUCER_ANSWERS.at(cfg))),
         health: Some(crate::health::read(&crate::health::path(), crate::time::now_secs())),
         snapshots: crate::snapshots::read(cfg),
+        storage: crate::storage::read(cfg),
         ..Default::default()
     };
     let r = (|| -> Result<()> {
@@ -67,18 +72,20 @@ pub fn gather(cfg: &Config) -> Data {
     if let Err(e) = r {
         d.error = Some(e.into_msg());
     }
+    // The mags in the health lines by their names, as everywhere on a screen; a damaged one
+    // is found by its folder and has its own line.
+    if let Some(crate::health::Check::Problems(lines)) = &mut d.health {
+        let named = |l: &String| crate::mag::names::in_answer(cfg, l, crate::mag::shown::on_screen);
+        for l in lines.iter_mut().filter(|l| !l.starts_with(crate::health::IN_MAG)) {
+            *l = named(l);
+        }
+    }
     read_lists(cfg, &mut d);
     if let Ok(db) = Db::open_readonly(&cfg.paths.db_file()) {
         // What the running serve uses, not this account's reading of the config.
         let live = crate::encoder::live(cfg, &db);
-        d.backend = if live.from_serve {
-            live.backend
-        } else {
-            format!("serve not running; from magvault.conf: {}", live.backend)
-        };
-        if let Some(now) = live.config_changed {
-            d.backend = format!("{} · magvault.conf changed ({now}): restart serve to use it", d.backend);
-        }
+        d.backend =
+            if live.from_serve { live.backend } else { format!("the server is stopped; set: {}", live.backend) };
         if live.ffmpeg_missing {
             d.backend = format!("{} · ffmpeg not found: jobs stay queued", d.backend);
         }

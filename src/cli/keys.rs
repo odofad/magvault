@@ -2,15 +2,14 @@
 //! keys by label and fingerprint; a key generated here or a public key pasted, sent to serve
 //! as `key-add`; a key revoked (`key-revoke`). With `--folders` the key is a reader key, for
 //! a program on another machine (D36): `reader-key-add`, `reader-key-set`. The checks, the answers and the log
-//! lines are the Key module's.
+//! lines are the Access screen's.
 //!
 //! A generated private key is printed once, or written with `--out` to a new file only its
 //! owner can read, and never kept on the server. Not written and not confirmed as saved, it
 //! is discarded and its public key revoked, as when the screen is left.
 //!
-//! Phase 10 (D32) builds on this: a key becomes a system user (the sudo step, `--producer`
-//! and `--admin` as groups, revoke locks the account). The USB export of the screen is not
-//! here: Phase 10 removes it (D22, D27); `--out` writes to a mounted stick as to any path.
+//! A person's computer is let in with a code instead (`magvault access`, `magvault join`,
+//! D72); this stays for programs, and for a client's key of before.
 
 use super::args::{confirmed, Cli};
 use crate::error::{Error, Result};
@@ -82,7 +81,7 @@ pub(super) fn server_keys(cfg: &config::Config, cli: &mut Cli) -> Result<()> {
             for l in list_lines(&list) {
                 println!("{l}");
             }
-            if let Some(p) = crate::readers::keys_problem(&crate::readers::access(cfg)) {
+            if let Some(p) = crate::readers::keys_problem(&crate::readers::access(cfg), super::readers::MEND) {
                 println!("WARNING: {p}");
             }
             Ok(())
@@ -285,6 +284,7 @@ mod tests {
             kind: "ssh-ed25519".into(),
             blob: keys::parse_public(keys::fixtures::ED_A).unwrap().1,
             reads: None,
+            account: None,
         };
         let list = vec![k.clone()];
         assert!(list_lines(&list)[1].starts_with("dit-cart-a") && list_lines(&list)[1].contains("SHA256:"));

@@ -1,10 +1,10 @@
 //! `magvault gate` — the forced command for client SSH keys (PLAN.md Implementation
 //! defaults: "forced-command gate", "per-client incoming spool via rrsync -wo", "clients
 //! never write directly to mags/"). Runs as `magvaultclient` on the server. The key line,
-//! served by `magvault authorized-keys` from the Key module (docs/sop/client-gate.md; the
+//! served by `magvault authorized-keys` from `client-keys.txt` (docs/sop/client-gate.md; the
 //! server config is added with `--config`):
 //!
-//!   restrict,command="/usr/local/bin/magvault gate --spool /magvault/mags/.incoming/.clients \
+//!   restrict,command="/usr/bin/magvault gate --spool /magvault/mags/.incoming/.clients \
 //!     --results /magvault/event_folder/answers --client dit-a" ssh-ed25519 AAAA… dit-a
 //!
 //! Allowed commands (`SSH_ORIGINAL_COMMAND`), nothing else:
@@ -20,7 +20,9 @@
 //!                      serve reads the upload for its check
 //!   projects           open projects as `uuid | name | kind` lines (kind real / temp)
 //!   requirements       requirements of open projects as `uuid | fps=25 res=HD` lines
-//!   role               `producer` or `operator`: may this key change the Job card
+//!   role               `admin`, `producer` or `operator`: what this key may do
+//!   server             the server's own screens, on a terminal: an administrator's own key
+//!                      only (PLAN.md D72); Magvault asks their password there
 //!   jobcard <project-uuid> fps=25 [res=HD] [gop=intra]
 //!                      producer keys only: change an open project's requirements; serve
 //!                      applies it (logged with this key's label) and the answer is printed
@@ -38,18 +40,16 @@
 //!                      the server log (PLAN.md "Client issues on the server log")
 //!   log-claim <mag folder>, log-send, log-answers <id> …
 //!                      Logging from a client (PLAN.md D41): `cliplog::gate`
-//!   library-projects, library-mags <project>, library-clips <mag>, library-export <export>,
-//!   library-exports    read-only Library answers (versioned, `library::gate`): `magvault
-//!                      mags` on a client, and the Library sister project
 //!   export-…           refused: exports are the server admin's (PLAN.md D35); the refusal
 //!                      is queued for the server log
 //!
-//! The Library verbs and the proxy download read the server's database (read-only) and
-//! paths, so the gate loads the server config named on the key's command line
+//! The gate never opens the database: what a client may know is in the published catalogue and
+//! lists (measure `gate_opens_the_database`). `log-claim` and the proxy download need the
+//! server's folders, so the gate loads the server config named on the key's command line
 //! (`magvault --config <dir> gate …`; never looked up, so a key without it gets a refusal
 //! naming the option). The gate's user needs read access to the config's `path.conf` and
-//! `magvault.conf`, the database file and its folder, `bins/` and `proxies/db/`: the list and
-//! the grants are in `docs/sop/client-gate.md`. The other verbs need no config.
+//! `magvault.conf`, and to `proxies/db/`: the list and the grants are in
+//! `docs/sop/client-gate.md`. The other verbs need no config.
 //!
 //! Results are written by `magvault serve` (as `magvault`) into a folder the client can read
 //! but not write, so a client cannot forge "committed".
@@ -107,7 +107,9 @@ const LINE_MAX: usize = 300;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ServeState {
     Alive,
-    /// Not running, stopped, or a heartbeat too old to trust.
+    /// It said when it stopped (epoch seconds). Over the wire it is one of [`Self::Down`].
+    Stopped(i64),
+    /// Not running, or a heartbeat too old to trust.
     Down(String),
     /// The heartbeat is there but cannot be read (an account outside its group: "down"
     /// would be a wrong answer, Phase 5 hardware test, finding 4).
@@ -149,6 +151,7 @@ impl std::fmt::Display for ServeState {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ServeState::Alive => f.write_str(ALIVE_WORDS),
+            ServeState::Stopped(at) => write!(f, "{DOWN_WORDS}stopped at {}", crate::time::iso_utc(*at)),
             ServeState::Down(why) => write!(f, "{DOWN_WORDS}{why}"),
             ServeState::Unknown(why) => write!(f, "{UNKNOWN_WORDS}{why}"),
         }
@@ -176,7 +179,7 @@ pub fn serve_state(results: &Path) -> ServeState {
             None => down("unreadable heartbeat".into()),
         },
         ["stopped", t, ..] => match ts(t) {
-            Some(t) => down(format!("stopped at {}", crate::time::iso_utc(t as i64))),
+            Some(t) => ServeState::Stopped(t as i64),
             None => down("stopped".into()),
         },
         _ => down("not running".into()),
@@ -242,7 +245,7 @@ pub fn client_label(l: &str) -> bool {
     valid_client(l) && !crate::layout::ROLES.contains(&l)
 }
 
-/// `config`: the server's config folder (`--config`), for the Library verbs and the proxy
+/// `config`: the server's config folder (`--config`), for `log-claim` and the proxy
 /// download; `None` refuses them.
 pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Option<&str>) -> Result<()> {
     if !client_label(client) {
@@ -270,12 +273,10 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
             crate::bail!("this needs the server config: add --config <server config dir> to this key's gate command")
         }
     };
-    if let Some(answer) = crate::library::gate::gate_verb(&words, &server_cfg) {
+    if let Some(no) = crate::library::gate::refusal(&words) {
         // As a Job card refusal: one that never reached serve goes to the server log here.
-        if let (Err(e), Some(v)) = (&answer, words.first().filter(|v| v.starts_with("export-"))) {
-            queue_lines(&mine, &[(Level::Warn, format!("{v} by client key {client} refused: {}", e.msg()))]);
-        }
-        return reply(&answer?);
+        queue_lines(&mine, &[(Level::Warn, format!("{} by client key {client} refused: {}", words[0], no.msg()))]);
+        return Err(no);
     }
     let key = crate::cliplog::gate::Key { label: client, spool, results };
     if let Some(answer) = crate::cliplog::gate::gate_verb(&key, &words, &server_cfg) {
@@ -310,10 +311,8 @@ pub fn run(spool: &Path, results: &Path, client: &str, rrsync: &Path, config: Op
         // PLAN.md "Producer key": the gate checks the key label. `role` says whether this
         // key may change the Job card; `jobcard` queues the change for serve (which checks
         // again and applies it) and prints serve's answer.
-        ["role"] => {
-            reply_line(if is_producer(results, client)? { "producer" } else { "operator" })?;
-            Ok(())
-        }
+        ["role"] => reply_line(role(results, client)?.word()),
+        ["server"] => screens(),
         ["jobcard", project, req @ ..] => jobcard((spool, results), &mine, client, project, req),
         ["assignments"] => reply(&published(results, List::Assignments.file_name())?),
         // PLAN.md D34: the health file, or why it cannot be trusted (read-only). Always the
@@ -355,7 +354,7 @@ fn debug_label(words: &[&str]) -> String {
         [v, a] if *v == "commit" || *v == "status" => format!("{v} {}", clean_line(a)),
         ["log-answers", ..] => "log-answers".to_string(),
         ["log-claim", a] => format!("log-claim {}", clean_line(a)),
-        [v, ..] if v.starts_with("library-") || v.starts_with("export-") => clean_line(v),
+        [v, ..] if v.starts_with("export-") => clean_line(v),
         ["jobcard", a, ..] => format!("jobcard {}", clean_line(a)),
         [v] => clean_line(v),
         _ => "refused command".to_string(),
@@ -491,6 +490,65 @@ pub(crate) fn reply(text: &str) -> Result<()> {
 /// One line of the answer.
 fn reply_line(line: &str) -> Result<()> {
     reply(&format!("{line}\n"))
+}
+
+/// What the holder of a client key may do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    /// Dumps cards and logs, as everybody.
+    Operator,
+    Producer,
+    /// Runs the server, and may do all that a producer may.
+    Admin,
+}
+
+impl Role {
+    pub fn word(self) -> &'static str {
+        match self {
+            Role::Operator => "operator",
+            Role::Producer => "producer",
+            Role::Admin => "admin",
+        }
+    }
+
+    pub fn parse(word: &str) -> Option<Role> {
+        [Role::Operator, Role::Producer, Role::Admin].into_iter().find(|r| r.word() == word)
+    }
+
+    /// May they change the Job card?
+    pub fn manages_projects(self) -> bool {
+        self != Role::Operator
+    }
+}
+
+fn role(results: &Path, client: &str) -> Result<Role> {
+    Ok(match runs_the_server() {
+        true => Role::Admin,
+        false if is_producer(results, client)? => Role::Producer,
+        false => Role::Operator,
+    })
+}
+
+/// The account this runs as is an administrator's own (PLAN.md D72).
+fn runs_the_server() -> bool {
+    let who = crate::projects::own_uid().map(crate::projects::user_name).unwrap_or_default();
+    crate::access::is_admin(&who)
+}
+
+/// The server's own screens, on the terminal of an administrator's computer: this program is
+/// replaced by Magvault as they would start it on the server, where it asks their password.
+/// No word of the client's reaches it.
+fn screens() -> Result<()> {
+    if !runs_the_server() {
+        return Err(Error::with(ErrorKind::Refused, "only an administrator opens the server's screens"));
+    }
+    if !std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+        crate::bail!("the server's screens need a terminal");
+    }
+    let exe = std::env::current_exe().ctx("cannot find the magvault binary")?;
+    let term = std::env::var("TERM").unwrap_or_default();
+    let clean = Cmd::new(exe).clear_env().env("PATH", "/usr/bin:/bin").env("TERM", term).env("LANG", "C.UTF-8");
+    Err(clean.exec()).ctx("cannot open the server's screens")
 }
 
 /// Is this key label listed as a producer key (`<results>/producers.txt`, written by serve)?

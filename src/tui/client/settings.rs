@@ -1,96 +1,112 @@
-//! The client's Settings screen (PLAN.md "Settings module", client;
-//! docs/mockups/settings.md): the shared rows (`tui::settings`) for what the client may
-//! change in its own files: the proxy cache, how it fills and plays, and the server host and
-//! user (a name only). No server paths, no admin settings. A save writes the client's files directly (it
-//! is the client's own; nothing goes to the server) and is logged in the client's log.
+//! "This computer" (`s`; PLAN.md "Settings module", client; docs/mockups/settings.md): which
+//! server it works with, what it keeps and where, as facts, and the one thing a person picks:
+//! whether a clip plays by itself. The pick is saved at once in the client's own file, and
+//! logged in its log. `c` connects to another server with a code. The files hold more, for
+//! `magvault settings set`.
 
-use super::app::{Action, App, Popup, Screen};
-use crate::config::{self, ClientConfig, PROXY_CACHE, SERVER_HOST, SERVER_USER};
-use crate::config::{AUTOPLAY, MIRROR_PROJECTS, PROXY_CACHE_GB, PROXY_FETCH};
-use crate::tui::settings::{Edit, Step};
+use super::app::{Action, App, Screen};
+use crate::client::proxies::Cache;
+use crate::config::{ClientConfig, ServerLink, AUTOPLAY};
 use crate::tui::widgets::Note;
-use ratatui::crossterm::event::KeyEvent;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use std::path::PathBuf;
 
-/// Read the client's settings from its files (read again, so a save shows at once).
-pub fn load(cc: &ClientConfig, s: &mut crate::tui::settings::Settings) {
-    s.config = cc.dir.clone();
-    let fresh = config::load_client(&cc.dir);
-    let cc = match &fresh {
-        Ok(c) => c,
-        Err(e) => {
-            s.error = Some(e.msg().to_string());
-            cc
-        }
-    };
-    let how = |key| if matches!(key, SERVER_HOST | SERVER_USER) { Edit::Limited } else { Edit::Free };
-    s.set_rows(config::editable(cc).into_iter().map(|(k, v)| (k.to_string(), v, how(k))).collect());
-    s.error = fresh.err().map(|e| e.into_msg());
+/// What a clip waits before it plays by itself, in seconds; 0: it never does.
+const WAITS: [u64; 3] = [0, 1, 3];
+
+/// The server this computer works with.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Server {
+    #[default]
+    None,
+    /// The test transport: on this computer.
+    Here,
+    Named {
+        host: String,
+        account: String,
+    },
 }
 
-/// The words a row's key is shown with.
-pub fn label(key: &str) -> &str {
-    match key {
-        PROXY_CACHE => "proxy cache",
-        PROXY_FETCH => "fetch",
-        PROXY_CACHE_GB => "cache size",
-        MIRROR_PROJECTS => "mirror",
-        AUTOPLAY => "autoplay",
-        SERVER_HOST => "server host",
-        SERVER_USER => "server user",
-        other => other,
-    }
+#[derive(Debug, Clone, Default)]
+pub struct Settings {
+    pub server: Server,
+    /// Where cards are copied to first.
+    pub cards: PathBuf,
+    /// Where the proxies are kept.
+    pub proxies: PathBuf,
+    /// What they take, and what they may.
+    pub held: u64,
+    pub limit: u64,
+    pub autoplay: u64,
+    pub error: Option<String>,
+    pub note: Option<Note>,
+    /// What was saved and is not in use yet.
+    pub saved: Option<String>,
+    /// This computer is to be let in with a code.
+    pub joining: bool,
+}
+
+/// Read them from the client's files (read again, so a save shows at once).
+pub fn load(cc: &ClientConfig, s: &mut Settings) {
+    let fresh = crate::config::load_client(&cc.dir);
+    let cc = fresh.as_ref().unwrap_or(cc);
+    s.server = match &cc.server {
+        None => Server::None,
+        Some(ServerLink::Local { .. }) => Server::Here,
+        Some(ServerLink::Ssh { user, host, .. }) => Server::Named { host: host.clone(), account: user.clone() },
+    };
+    (s.cards, s.proxies) = (cc.staging.clone(), cc.proxy_cache.clone());
+    s.autoplay = cc.playing.autoplay.unwrap_or_default();
+    let cache = Cache::of(cc);
+    let held = cache.held().map(|h| h.iter().map(|h| h.bytes).sum());
+    s.error = fresh.as_ref().err().or(held.as_ref().err()).map(|e| e.msg().to_string());
+    s.held = held.unwrap_or(0);
+    s.limit = cache.limit(s.held);
+}
+
+/// The next wait to the right or left of `now`, which the file may have set to another one.
+fn next_wait(now: u64, k: KeyCode) -> u64 {
+    let at = WAITS.iter().position(|w| *w >= now).unwrap_or(WAITS.len() - 1);
+    let by = if k == KeyCode::Left { WAITS.len() - 1 } else { 1 };
+    WAITS[(at + by) % WAITS.len()]
 }
 
 impl App {
-    /// `s` on the dashboard: read the client's settings.
+    /// `s` on the dashboard.
     pub fn open_settings(&mut self) -> Option<Action> {
         self.screen = Screen::Settings;
         let saved = self.settings.saved.take();
-        self.settings = crate::tui::settings::Settings { saved, ..Default::default() };
+        self.settings = Settings { saved, ..Default::default() };
         Some(Action::SetLoad)
     }
 
-    /// A key on the Settings screen (no popup open).
+    /// A key on the screen (no popup open).
     pub fn settings_key(&mut self, k: KeyEvent) -> Option<Action> {
-        let step = self.settings.key(k);
-        if step != Step::Stay {
-            self.settings.note = None;
+        self.settings.note = None;
+        match k.code {
+            KeyCode::Left | KeyCode::Right => {
+                let wait = next_wait(self.settings.autoplay, k.code);
+                return Some(Action::SetSave(vec![(AUTOPLAY.into(), wait.to_string())]));
+            }
+            KeyCode::Char('c') => {
+                // A step that runs ends on the server it began with.
+                self.settings.joining = self.job.is_none();
+                self.settings.note =
+                    self.job.is_some().then(|| Note::warn("a step is still running; c again when it is done".into()));
+            }
+            KeyCode::Char('r') => return Some(Action::SetLoad),
+            KeyCode::Esc => self.screen = Screen::Dashboard,
+            _ => {}
         }
-        match step {
-            Step::Stay => None,
-            Step::Save(changes) => Some(Action::SetSave(changes)),
-            Step::Refused(why) => {
-                self.settings.note = Some(Note::warn(why));
-                None
-            }
-            Step::Unchanged => {
-                self.settings.note = Some(Note::good(crate::tui::settings::UNCHANGED.into()));
-                None
-            }
-            Step::Reload => Some(Action::SetLoad),
-            Step::Leave => {
-                self.screen = Screen::Dashboard;
-                None
-            }
-            Step::Help => {
-                self.popup = Some(Popup::Help(Screen::Settings));
-                None
-            }
-            Step::Details => {
-                self.show_tech = !self.show_tech;
-                None
-            }
-        }
+        None
     }
 
-    /// A save ended: say so (the rows are read again by the caller).
+    /// A save ended: say so (the facts are read again by the caller).
     pub fn settings_saved(&mut self, r: Result<Vec<String>, String>) {
         self.settings.note = Some(match r {
             Ok(said) => {
-                let said = said.join("; ");
-                let note = Note::good(format!("saved ({said}); used once the step that runs now is done"));
-                self.settings.saved = Some(said);
-                note
+                self.settings.saved = Some(said.join("; "));
+                Note::good("saved; used once the step that runs now is done".into())
             }
             Err(e) => Note::warn(e),
         });
@@ -98,14 +114,13 @@ impl App {
 
     /// Settings were saved and nothing runs or is asked: the screens can start again on them.
     pub(super) fn settings_due(&mut self) -> Option<String> {
-        let typing = self.screen == Screen::Settings && (self.settings.dirty() || self.settings.editing.is_some());
-        let at_rest = matches!(self.screen, Screen::Settings | Screen::Dashboard) && !typing;
+        let at_rest = matches!(self.screen, Screen::Settings | Screen::Dashboard);
         let free = self.job.is_none() && self.popup.is_none();
         (free && at_rest).then(|| self.settings.saved.take()).flatten()
     }
 
-    pub(super) fn settings_in_use(&mut self, said: &str) {
-        self.settings.note = Some(Note::good(format!("saved and in use ({said})")));
+    pub(super) fn settings_in_use(&mut self) {
+        self.settings.note = Some(Note::good("saved".into()));
     }
 }
 
@@ -113,82 +128,59 @@ impl App {
 mod tests {
     use super::*;
     use crate::tui::client::tests::{ch, key, press, screen, snapshot};
-    use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
     fn client(name: &str) -> ClientConfig {
         let dir = crate::testkit::scratch(name).join("config");
         std::fs::create_dir_all(&dir).unwrap();
-        let conf = "format: magvault-client-path/1\nmode: client\n# kept\nstaging: ../staging\nlogs: ../logs\ncameras: cameras\nserver_host: archive\n";
+        let conf = "format: magvault-client-path/1\nmode: client\n# kept\nstaging: ../staging\nlogs: ../logs\ncameras: cameras\nserver_host: archive\nserver_user: mg_thabo\n";
         std::fs::write(dir.join("path.conf"), conf).unwrap();
-        config::load_client(&dir).unwrap()
+        crate::config::load_client(&dir).unwrap()
     }
 
     #[test]
-    fn the_client_shows_its_proxy_cache_and_server_and_saves_its_own_file() {
+    fn the_facts_are_read_and_the_one_pick_is_saved_at_once() {
         let cc = client("tui-client-settings");
         let mut a = App::new(snapshot(), Vec::new());
         assert!(matches!(press(&mut a, &[ch('s')]).as_slice(), [Action::SetLoad]));
         load(&cc, &mut a.settings);
-        let rows: Vec<(&str, Edit)> = a.settings.rows.iter().map(|r| (r.key.as_str(), r.edit)).collect();
-        assert_eq!((rows[0], rows[5]), ((PROXY_CACHE, Edit::Free), (SERVER_HOST, Edit::Limited)));
-        assert_eq!((a.settings.rows[5].value.as_str(), rows.len()), ("archive", 7));
-        // The path is cut on screen when the test's folder path is long: read it from the row.
-        assert!(a.settings.rows[0].value.ends_with("client-proxies"), "{}", a.settings.rows[0].value);
-        for want in [
-            "MAGVAULT   Settings",
-            "Client settings",
-            "proxy cache",
-            "fetch        as-you-play",
-            "cache size   50",
-            "server host  archive",
-            "server user  magvaultclient",
-            "limited edit",
-            "Not shown on the client",
-            "server paths, admin settings",
-            "file      client path.conf",
-        ] {
-            let s = screen(&a, 120, 36, "client-settings");
-            assert!(crate::tui::testing::row_has(&s, want), "{want}\n{s}");
+        for (w, h) in [(120, 36), (150, 42)] {
+            let s = screen(&a, w, h, "client-settings");
+            for want in
+                ["This computer", "Server", "archive", "Proxies kept", "◀ Off ▶", "c   connect to another server"]
+            {
+                assert!(crate::tui::testing::row_has(&s, want), "{w}x{h}: {want}\n{s}");
+            }
+            assert!(!s.contains("mg_thabo"), "behind d\n{s}");
         }
-        press(&mut a, &[key(KeyCode::Down), key(KeyCode::Enter)]);
-        a.settings.editing.as_mut().unwrap().set("everything");
-        press(&mut a, &[key(KeyCode::Enter)]);
-        assert!(screen(&a, 120, 36, "client-settings-fetch").contains("✖ must be as-you-play, whole-mag or mirror"));
-        press(&mut a, &[key(KeyCode::Enter)]);
-        a.settings.editing.as_mut().unwrap().set("whole-mag");
-        press(&mut a, &[key(KeyCode::Enter)]);
-        press(&mut a, &[KeyCode::Down; 4].map(key));
-        press(&mut a, &[key(KeyCode::Enter)]);
-        a.settings.editing.as_mut().unwrap().set("-oProxyCommand=x");
-        press(&mut a, &[key(KeyCode::Enter)]);
-        assert!(!a.settings.rows[5].check.ok(), "never an ssh option");
-        press(&mut a, &[key(KeyCode::Enter)]);
-        a.settings.editing.as_mut().unwrap().set("archive.local");
-        press(&mut a, &[key(KeyCode::Enter)]);
-        let acts = press(&mut a, &[KeyEvent::new(KeyCode::Char('s'), KeyModifiers::CONTROL)]);
+        press(&mut a, &[ch('d')]);
+        assert!(screen(&a, 120, 36, "client-settings-details").contains("mg_thabo"));
+        let acts = press(&mut a, &[key(KeyCode::Right)]);
         let [Action::SetSave(changes)] = acts.as_slice() else { panic!("{acts:?}") };
-        let said = config::save_settings(&cc, changes).map_err(|e| e.into_msg());
-        a.settings_saved(said);
+        assert_eq!(changes.as_slice(), [(AUTOPLAY.to_string(), "1".to_string())]);
+        a.settings_saved(crate::config::save_settings(&cc, changes).map_err(|e| e.into_msg()));
         load(&cc, &mut a.settings);
-        let link = config::load_client(&cc.dir).unwrap().server.map(|l| format!("{l:?}")).unwrap_or_default();
-        assert!(link.contains("archive.local"), "{link}");
-        assert_eq!(config::load_client(&cc.dir).unwrap().playing.fetch, config::Fetch::WholeMag);
-        assert!(std::fs::read_to_string(cc.dir.join("path.conf")).unwrap().contains("# kept\n"), "the rest kept");
-        assert!(!a.settings.dirty(), "read again after the save");
-        let s = screen(&a, 120, 36, "client-settings-saved");
-        assert!(s.contains("saved (proxy_fetch:") && s.contains("✓ a valid name"), "{s}");
+        assert!(screen(&a, 120, 36, "client-settings-pick").contains("◀ After 1 second ▶"));
         // In use at once, but never under a step that runs.
         a.start_job("Sync pending mags");
         assert_eq!(a.settings_due(), None);
+        press(&mut a, &[ch('c')]);
+        assert!(!a.settings.joining, "a step runs");
         a.job = None;
         a.screen = Screen::Ingest;
         assert_eq!(a.settings_due(), None, "a card may be chosen there");
         a.screen = Screen::Dashboard;
         press(&mut a, &[ch('s')]);
-        let said = a.settings_due().expect("free now, and not forgotten on the way");
-        assert_eq!(a.settings_due(), None, "once");
-        a.settings_in_use(&said);
-        assert!(screen(&a, 120, 36, "client-settings-in-use").contains("saved and in use (proxy_fetch:"));
+        assert!(a.settings_due().is_some() && a.settings_due().is_none(), "not forgotten on the way, and once");
+        press(&mut a, &[ch('c')]);
+        assert!(a.settings.joining);
         let _ = std::fs::remove_dir_all(cc.dir.parent().unwrap());
+    }
+
+    #[test]
+    fn the_pick_goes_round_and_takes_in_what_the_file_says() {
+        let right = |n| next_wait(n, KeyCode::Right);
+        assert_eq!((right(0), right(1), right(3)), (1, 3, 0));
+        assert_eq!((next_wait(0, KeyCode::Left), next_wait(3, KeyCode::Left)), (3, 1));
+        assert_eq!((right(2), right(60)), (0, 0), "one that only the file has");
     }
 }

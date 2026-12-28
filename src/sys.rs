@@ -37,7 +37,38 @@ extern "C" {
     fn syncfs(fd: c_int) -> c_int;
     #[cfg_attr(target_pointer_width = "32", link_name = "posix_fadvise64")]
     fn posix_fadvise(fd: c_int, offset: i64, len: i64, advice: c_int) -> c_int;
+    fn getsockopt(fd: c_int, level: c_int, name: c_int, value: *mut Peer, len: *mut u32) -> c_int;
     fn fsetxattr(fd: c_int, name: *const c_char, value: *const u8, size: usize, flags: c_int) -> c_int;
+}
+
+/// `struct ucred`: the process at the other end of a local socket, as it connected.
+#[repr(C)]
+#[derive(Default)]
+struct Peer {
+    pid: c_int,
+    uid: u32,
+    gid: u32,
+}
+
+/// The account of the process at the other end of a local socket; the kernel says it, not
+/// the process.
+///
+/// # Errors
+/// The socket has no other end.
+pub fn peer(s: &std::os::unix::net::UnixStream) -> std::io::Result<u32> {
+    use std::os::fd::AsRawFd;
+    const SOL_SOCKET: c_int = 1;
+    const SO_PEERCRED: c_int = 17;
+    let mut p = Peer { uid: u32::MAX, ..Peer::default() };
+    let mut len = std::mem::size_of::<Peer>() as u32;
+    // SAFETY: s is open for the whole call; at most len bytes are written into p, which is
+    // as the kernel lays it out.
+    let rc = unsafe { getsockopt(s.as_raw_fd(), SOL_SOCKET, SO_PEERCRED, &mut p, &mut len) };
+    if rc == 0 && p.uid != u32::MAX {
+        Ok(p.uid)
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
 }
 
 /// `W_OK` for `access`.

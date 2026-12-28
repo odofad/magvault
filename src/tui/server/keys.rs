@@ -4,6 +4,7 @@
 
 use super::{Action, App, Module, Popup, Screen, MODULES, WAITING};
 use crate::projects::{Request, RequestAction};
+use crate::tui::manual::Manual;
 use crate::tui::nav;
 use crate::tui::question::{answer, Answer};
 use crate::tui::widgets::Note;
@@ -42,7 +43,7 @@ impl App {
         }
         // The reader key's form has rows to explain, and F1 is no text.
         let form = matches!(self.clientkeys.flow, super::clientkeys::Flow::Program(_));
-        if k.code == KeyCode::F(1) && self.screen == Screen::Keys && form {
+        if k.code == KeyCode::F(1) && self.screen == Screen::Access && form {
             self.popup = Some(Popup::Help);
             return None;
         }
@@ -55,7 +56,7 @@ impl App {
             Screen::Bins => self.bins_key(k),
             Screen::Settings => self.settings_key(k),
             Screen::Logs => self.logs_key(k),
-            Screen::Keys => self.keys_key(k),
+            Screen::Access => self.access_key(k),
             Screen::Zmag => self.zmag_key(k),
             Screen::Profiles => self.profiles_key(k),
             Screen::Damaged => self.damaged_key(k),
@@ -74,8 +75,8 @@ impl App {
                 let l = &self.lib;
                 l.naming.is_none() && l.picker.is_none() && !l.search.as_ref().is_some_and(|s| s.typing)
             }
-            Screen::Settings => self.settings.editing.is_none() && self.settings.asking.is_none(),
-            Screen::Keys => matches!(self.clientkeys.flow, super::clientkeys::Flow::List),
+            Screen::Settings => true,
+            Screen::Access => self.access_at_rest(),
             Screen::Zmag => {
                 let picking = matches!(&self.zmag.sub, super::zmag::Sub::Health(h) if h.pick.is_some());
                 self.zmag.ask.is_none() && !picking
@@ -103,6 +104,7 @@ impl App {
             }
             KeyCode::Char('r') => Some(Action::Refresh),
             KeyCode::Char('f') => self.open_snapshots(),
+            KeyCode::Char('o') => self.open_start(),
             KeyCode::Char('h') => self.open_damaged(),
             KeyCode::Char(c) => MODULES.iter().find(|m| m.key == c).and_then(|m| self.open_module(m.module)),
             _ => None,
@@ -141,7 +143,7 @@ impl App {
                 Some(Action::Refresh)
             }
             Module::Settings => self.open_settings(),
-            Module::Keys => self.open_keys(),
+            Module::Access => self.open_access(),
             Module::Zmag => self.open_zmag(),
             Module::Profiles => self.open_profiles(crate::profile_edit::ProfileKind::Camera),
         }
@@ -164,7 +166,19 @@ impl App {
                 self.popup = Some(Popup::About);
                 None
             }
+            Popup::Help if k.code == KeyCode::F(3) => {
+                self.popup = Some(Popup::Manual(Manual::at(self.screen.page())));
+                None
+            }
+            Popup::Manual(m) => {
+                self.popup = m.key(k).map(Popup::Manual);
+                None
+            }
             Popup::Message(_) | Popup::Notice(..) | Popup::Failed(..) | Popup::Help | Popup::About => None,
+            Popup::ProjectLog(log) => {
+                self.popup = log.key(k).map(Popup::ProjectLog);
+                None
+            }
             Popup::Confirm(ask) => match answer(k) {
                 Answer::Yes => Some(Action::Submit(ask.reqs)),
                 Answer::No => None,
@@ -176,13 +190,8 @@ impl App {
             Popup::Back(b) => self.back_key(b, k),
             Popup::Merge { temp, into, sel } => self.merge_key(temp, into, sel, k),
             Popup::Lists(l) => self.lists_key(l, k),
-            // The popup's own help, in its place.
-            Popup::Readers(mut r) if k.code == KeyCode::F(1) && r.step == super::readers::Step::Rest => {
-                r.step = super::readers::Step::Help;
-                self.popup = Some(Popup::Readers(r));
-                None
-            }
             Popup::Readers(r) => self.readers_key(r, k),
+            Popup::Start(pw) => self.start_key(pw, k),
             Popup::Snapshots(s) => self.snapshots_key(s, k),
             Popup::Discard(f) => {
                 if answer(k) != Answer::Yes {
@@ -241,7 +250,7 @@ mod tests {
             Screen::Bins,
             Screen::Settings,
             Screen::Logs,
-            Screen::Keys,
+            Screen::Access,
             Screen::Zmag,
             Screen::Profiles,
             Screen::Damaged,

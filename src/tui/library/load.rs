@@ -3,7 +3,7 @@
 //! see), and the facts and details only the screen shows.
 
 use super::{at, Library, Selected};
-use crate::library::gate::{LibClip, LibProject};
+use crate::library::rows::{LibClip, LibProject};
 use crate::library::source::{Database, MagDetail, Source};
 use crate::library::store::OpenPull;
 use crate::library::ExportName;

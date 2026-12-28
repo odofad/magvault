@@ -44,7 +44,7 @@ pub const REQUIREMENTS_CACHE: StateFile =
     StateFile { name: "requirements.cache", what: "the server's project requirements" };
 /// The server's camera profiles, as last read (`magvault-cameras/2`).
 pub const CAMERAS_CACHE: StateFile = StateFile { name: "cameras.cache", what: "the server's camera profiles" };
-/// Whether this client's key is a producer key, as last read (`magvault-role/1`).
+/// What this client's key may do, as last read (`magvault-role/1`).
 pub const ROLE_CACHE: StateFile = StateFile { name: "role.cache", what: "this key's role" };
 /// Mags assigned to the client's projects, for the pull-back (`magvault-assignments/2`).
 pub const ASSIGNMENTS_CACHE: StateFile = StateFile { name: "assignments.cache", what: "the server's mag assignments" };
@@ -64,11 +64,16 @@ pub const OUTBOX: StateFile = StateFile { name: "outbox", what: "Logging's chang
 /// The animals last picked in Logging here (`magvault-recent-animals/1`, PLAN.md D60).
 pub const RECENT_ANIMALS: StateFile = StateFile { name: "recent-animals.txt", what: "the animals last picked here" };
 
+/// What a description had before the one saved because the window closed
+/// (`magvault-logging-closed/1`, PLAN.md D67).
+pub const LOGGING_CLOSED: StateFile =
+    StateFile { name: "logging-closed.txt", what: "what Ctrl+Z takes back after a closed window" };
+
 /// What happened to the mags here, for the dashboard (`magvault-lately/1`, PLAN.md D65).
 pub const LATELY: StateFile = StateFile { name: "lately.txt", what: "what happened to the mags lately" };
 
 /// Every client state file.
-pub const FILES: [StateFile; 14] = [
+pub const FILES: [StateFile; 15] = [
     TEMPS,
     DUMPS,
     ISSUES,
@@ -82,6 +87,7 @@ pub const FILES: [StateFile; 14] = [
     CATALOGUE,
     OUTBOX,
     RECENT_ANIMALS,
+    LOGGING_CLOSED,
     LATELY,
 ];
 
@@ -131,6 +137,7 @@ mod tests {
                 "catalogue-1.sqlite",
                 "outbox",
                 "recent-animals.txt",
+                "logging-closed.txt",
                 "lately.txt"
             ]
         );

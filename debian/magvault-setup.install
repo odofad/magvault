@@ -1,0 +1,4 @@
+share/package/setup/install usr/lib/magvault-setup
+share/package/setup/magvault-setup usr/bin
+share/package/setup/magvault-setup.desktop usr/share/magvault-setup
+share/package/setup/painteddog-archive-keyring.gpg usr/share/magvault-setup

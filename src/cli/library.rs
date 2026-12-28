@@ -1,7 +1,7 @@
 //! `magvault mags …` and `magvault exports …` (PLAN.md "Library module"; parity gap G8): the
-//! Library screen from the command line. The server reads its database the way the gate
-//! answers a client (the same `library::gate` texts), so both print the same; a client may
-//! list and show mags through the gate, read-only. Exports are the server admin's (D35):
+//! Library screen from the command line. The server reads its database, a client its copy
+//! of the catalogue, brought up to date first, so both print the same. A client may list and
+//! show mags, also without a server. Exports are the server admin's (D35):
 //! their requests go to serve on the server only.
 //!
 //! `mags search` is the screen's `/` (D35), on the server. Phase 8a adds
@@ -9,9 +9,8 @@
 
 use super::args::Cli;
 use crate::error::{Error, Result};
-use crate::library::gate::LibProject;
-use crate::library::gate::{LibClip, LibMag};
-use crate::library::source::{Database, Source};
+use crate::library::rows::{LibClip, LibMag, LibProject};
+use crate::library::source::{Copy, Database, Source};
 use crate::library::store::{ColdPull, ExportMag, ExportState, PullStatus, Since};
 use crate::library::ExportName;
 use crate::projects::Request;
@@ -46,13 +45,11 @@ impl Lib for Server<'_> {
     }
 }
 
-struct Client {
-    t: client::Transport,
-}
+struct Client(Copy);
 
 impl Lib for Client {
     fn read(&self) -> &dyn Source {
-        &self.t
+        &self.0
     }
     fn send(&self, r: &Request) -> Result<String> {
         bail!("{}: exports and sorting are the server admin's; nothing was sent", r.action)
@@ -69,14 +66,23 @@ pub(super) fn server(cmd: &str, cfg: &config::Config, cli: &mut Cli) -> Result<(
     run(cmd, &lib, cli)
 }
 
-/// Client `magvault mags …` / `magvault exports …`, through the gate.
+/// Client `magvault mags …`, from its copy of the catalogue.
 pub(super) fn client(cmd: &str, cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
+    if cmd == "exports" {
+        bail!("exports are made on the server, by its administrator");
+    }
     let t = client::Transport::new(cc)
         .ok_or_else(|| Error::new("no server configured (server_host in path.conf)".into()))?;
-    if cmd == "exports" {
-        bail!("exports are the server admin's: run `magvault exports` on the server");
+    let fetched = client::logging::fetch(cc, &t);
+    if client::logging::none_yet(cc) {
+        fetched?;
+        return Ok(());
     }
-    run(cmd, &Client { t }, cli)
+    let copy = Copy::open(&client::state::CATALOGUE.at(cc))?;
+    if let Err(e) = fetched {
+        crate::say!("{}; this is the list of {}", e.msg(), crate::time::iso_utc(copy.built_at()?));
+    }
+    run(cmd, &Client(copy), cli)
 }
 
 fn run(cmd: &str, lib: &dyn Lib, cli: &mut Cli) -> Result<()> {

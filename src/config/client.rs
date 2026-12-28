@@ -19,7 +19,8 @@ pub const CLIENT_PATH_KEYS: &[&str] = &[
     "server_transport",
     "server_host",
     "server_user",
-    "server_key",
+    SERVER_KEY,
+    SERVER_KNOWN,
     "local_spool",
     "local_results",
     "local_label",
@@ -31,11 +32,21 @@ pub const CLIENT_PATH_KEYS: &[&str] = &[
 /// The proxy cache when `path.conf` names none: `client-proxies/` beside staging.
 pub const DEFAULT_PROXY_CACHE: &str = "client-proxies";
 
+/// What a connection to the server goes by.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SshKeys {
+    /// This computer's private key; `None`: ssh finds one by itself.
+    pub own: Option<PathBuf>,
+    /// The `known_hosts` that holds the server's own key, from when this computer was let in;
+    /// `None`: the person's own.
+    pub known: Option<PathBuf>,
+}
+
 /// How the client reaches the server.
 #[derive(Debug, Clone)]
 pub enum ServerLink {
     /// `ssh <user>@<host>`; the server forces `magvault gate` for this key.
-    Ssh { user: String, host: String, key: Option<PathBuf> },
+    Ssh { user: String, host: String, keys: SshKeys },
     /// Test transport: run `magvault gate` locally and rsync straight into the spool.
     /// Only for tests on one machine; documented in docs/phase1.md. `config`
     /// (`local_config`): the server's config folder, for the Library (the gate's
@@ -160,7 +171,10 @@ fn server_link(get: &dyn Fn(&str) -> Option<String>, dir: &Path, path_conf: &Pat
         None | Some("ssh") => get("server_host").map(|host| ServerLink::Ssh {
             user: get("server_user").unwrap_or_else(|| "magvaultclient".into()),
             host,
-            key: get("server_key").map(|k| resolve(dir, &k)),
+            keys: SshKeys {
+                own: get(SERVER_KEY).map(|k| resolve(dir, &k)),
+                known: get(SERVER_KNOWN).map(|k| resolve(dir, &k)),
+            },
         }),
         Some(other) => crate::bail!("{}: server_transport {other:?} must be ssh", path_conf.display()),
     })
@@ -171,6 +185,8 @@ fn server_link(get: &dyn Fn(&str) -> Option<String>, dir: &Path, path_conf: &Pat
 pub const PROXY_CACHE: &str = "proxy_cache";
 pub const SERVER_HOST: &str = "server_host";
 pub const SERVER_USER: &str = "server_user";
+pub const SERVER_KEY: &str = "server_key";
+pub const SERVER_KNOWN: &str = "server_known";
 
 /// A server host as the client's Settings take it: a name or an address only (letters,
 /// digits, `.`, `-`, `:`), not starting with `-` (it goes on ssh's command line). Empty: no
@@ -185,6 +201,17 @@ pub fn check_host(v: &str) -> super::roots::RootCheck {
         return RootCheck::Error("a host name or address only (letters, digits, . - :)".into());
     }
     RootCheck::Exists
+}
+
+/// [`check_host`] of a server somebody typed to join it.
+///
+/// # Errors
+/// What is wrong with it.
+pub fn typed_host(v: &str) -> Result<&str> {
+    match check_host(v) {
+        super::roots::RootCheck::Error(why) => crate::bail!("{why}"),
+        _ => Ok(v.trim()),
+    }
 }
 
 /// A server user: a Unix user name (`magvaultclient`).
@@ -320,7 +347,8 @@ mod tests {
         let cc = load_client(&dir).unwrap();
         assert_eq!(cc.staging, dir.join("staging"));
         match &cc.server {
-            Some(ServerLink::Ssh { user, host, key: None }) => {
+            Some(ServerLink::Ssh { user, host, keys }) => {
+                assert_eq!(*keys, SshKeys::default());
                 assert_eq!((user.as_str(), host.as_str()), ("magvaultclient", "archive"), "the gate account by default")
             }
             other => panic!("expected ssh to archive, got {other:?}"),
@@ -421,10 +449,10 @@ mod tests {
         assert_eq!(editable(&load_client(&dir).unwrap())[0].1, "px", "as path.conf has it");
         // How it plays is in the other file, which may not be there yet.
         let said = save_settings(&cc, &[("proxy_cache_gb".into(), "9".into())]).unwrap();
-        assert_eq!(said, ["proxy_cache_gb: 50 → 9"]);
+        assert_eq!(said, ["proxy_cache_gb: (none) → 9"]);
         assert_eq!(std::fs::read_to_string(dir.join("path.conf")).unwrap(), text, "untouched");
         let cc = load_client(&dir).unwrap();
-        assert_eq!((cc.playing.limit_gb, cc.unknown_keys.len()), (9, 0));
+        assert_eq!((cc.playing.limit_gb, cc.unknown_keys.len()), (Some(9), 0));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

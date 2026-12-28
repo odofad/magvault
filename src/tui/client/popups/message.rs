@@ -40,12 +40,12 @@ pub(super) fn message_panel(app: &App, m: &[String]) -> Panel {
 /// F1 text for the client's Settings.
 fn settings_help() -> Vec<String> {
     vec![
-        "  What this client may change in its own path.conf: the proxy cache, and".to_string(),
-        "  the server's SSH host and user (a name only). No server paths, no admin".to_string(),
-        "  settings: those are the server admin's.".to_string(),
-        "  ↑↓ setting · Enter edit (Enter keeps it, Esc puts it back) · Ctrl+S save".to_string(),
-        "  r read again · Esc dashboard (both ask if something is unsaved)".to_string(),
-        "  A save is in use at once, or as soon as a step that runs has ended.".to_string(),
+        "  What this computer keeps and how it plays. How the server works is set there,".to_string(),
+        "  by its administrator.".to_string(),
+        "  ←→ a clip in Logging plays by itself, or not; saved at once, and used as soon".to_string(),
+        "  as a step that runs has ended".to_string(),
+        "  c connect to a server, or to another one, with a code from its administrator".to_string(),
+        "  d details · r read again · Esc dashboard".to_string(),
     ]
 }
 
@@ -72,8 +72,8 @@ fn ingest_help() -> Vec<String> {
         "  While pulling: x aborts (nothing is committed). Waiting mags go to the".to_string(),
         "  server by themselves; a pull comes first. Staging is cleaned once two".to_string(),
         "  backups exist (server + field set), never when it is the only copy.".to_string(),
-        "  Before a shoot: docs/sop/field-shoot.md (the locations and people lists".to_string(),
-        "  synced today; the folder name is fixed for good).".to_string(),
+        "  Before a shoot: \"A field shoot\" in the manual (the places and people read".to_string(),
+        "  today; the folder name is fixed for good).".to_string(),
     ]
 }
 
@@ -91,7 +91,7 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
         Screen::Dashboard => (
             "Help · Dashboard",
             vec![
-                "  i Ingest   j Job card   g Logging   s Settings".to_string(),
+                "  i Ingest   j Job card   g Logging   s This computer".to_string(),
                 "  l what happened here   r read again   c empty the field drives (when it is offered)".to_string(),
                 "  Mags that wait are sent by themselves.".to_string(),
                 "  \"Ready for the field\": check it before leaving; every line must have its tick.".to_string(),
@@ -110,7 +110,7 @@ fn help_lines(screen: Screen) -> (String, Vec<String>) {
                 "  A local temp (T) is changed in Ingest (Project, e). r refreshes.".to_string(),
             ],
         ),
-        Screen::Settings => ("Help · Settings", settings_help()),
+        Screen::Settings => ("Help · This computer", settings_help()),
         Screen::Logging => {
             ("Help", vec!["  This module comes in a later phase. Esc returns to the dashboard.".to_string()])
         }
@@ -129,7 +129,7 @@ mod tests {
             (Screen::Dashboard, "j Job card"),
             (Screen::Ingest, "Targets"),
             (Screen::JobCard, "producer key"),
-            (Screen::Settings, "No server paths"),
+            (Screen::Settings, "What this computer keeps"),
         ] {
             let (title, lines) = help_lines(screen);
             assert!(title.starts_with("Help"), "{title}");

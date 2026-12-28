@@ -28,7 +28,7 @@ right
 wait ╔═ Details
 seek Location
 send \r
-wait the server's list only
+wait Type a name:
 send \r
 wait Location   E2E-Field
 wait folder 20
@@ -69,7 +69,7 @@ right
 right
 wait ║▶ → Local staging
 send o
-wait Mount the smaller drive first and prepare it as master.
+wait Mount the smaller drive first and prepare it as the first drive.
 send \e
 wait Targets
 send p
@@ -103,7 +103,7 @@ right
 wait ╔═ Details
 seek Location
 send \r
-wait the server's list only
+wait Type a name:
 send \r
 wait Location   E2E-Field
 send p
@@ -228,7 +228,7 @@ mkdir -p "$SP"; cp -a "$CLI/staging/$F4" "$SP/"
 python3 -I -c "import sys; p=sys.argv[1]; b=bytearray(open(p,'rb').read()); b[-1]^=1; open(p,'wb').write(b)" "$SP/$F4/DCIM/100MSDCF/DSC00001.JPG"
 [ "$(gate "commit $F4")" = queued ] || fail "commit not queued"
 for _ in $(seq 1 50); do st=$(gate "status $F4"); [[ "$st" == error* ]] && break; sleep 0.2; done
-[[ "$st" == "error: integrity error"* ]] || fail "server status: $st"
+[[ "$st" == "error: A file did not copy the same everywhere"* ]] || fail "server status: $st"
 [ ! -e "$SP/$F4" ] && [ -z "$(sql "select id from mags where folder='$F4'")" ] || fail "tampered upload committed or kept"
 pass "tampered upload → error result, spool cleaned, nothing committed"
 mc sync >/dev/null 2>&1 || fail "honest re-sync after refused upload"

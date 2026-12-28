@@ -2,9 +2,11 @@
 //! an earlier clip suggests; and the texts that are typed.
 
 use super::{Ask, ClipRow, Edit, Logbook, Typing};
+use crate::cliplog::closed::Closed;
 use crate::cliplog::{check_text, ClipLog, Field, Held, Kind, SlowMotion, Value, TEXT_MAX};
 use crate::projects::Request;
 use crate::tui::input::TextInput;
+use std::path::Path;
 
 /// Whether a change can be undone, or is the undoing.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -181,6 +183,43 @@ impl Logbook {
         self.edit.as_ref().is_some_and(|e| e.input.text().trim() != e.was)
     }
 
+    /// The window is closed (PLAN.md D67): the text still being typed is taken as Enter takes
+    /// it, and the clip is left as any key that leaves it does. With it what `Ctrl+Z` needs
+    /// the next time, when it was a description.
+    pub fn closing(&mut self) -> (Vec<Request>, Option<Closed>) {
+        let described = self.edit.as_ref().is_some_and(|e| e.what == Typing::Description);
+        let mut reqs = self.commit_edit();
+        let before = self.undo.last().filter(|_| described && !reqs.is_empty());
+        let text = |v: &[Value]| v.iter().flat_map(Value::words).collect::<Vec<_>>().concat();
+        let closed = before.map(|last| Closed {
+            mag: self.open_of.clone(),
+            was: last.iter().map(|(id, v)| (id.clone(), text(v))).collect(),
+        });
+        if let Some(e) = &self.edit {
+            crate::log::dbg("logging", &format!("the {} was not saved: {:?}", e.what.label(), self.note));
+        }
+        reqs.extend(self.leave_clip());
+        (reqs, closed)
+    }
+
+    /// The mag with a description that was saved as the window closed may be open again; `file`
+    /// is where that was written.
+    pub fn take_closed(&mut self, file: &Path) {
+        match Closed::take(file, &self.open_of) {
+            Ok(c) => c.into_iter().for_each(|c| self.was_closed(c)),
+            Err(e) => crate::log::dbg("logging", e.msg()),
+        }
+    }
+
+    fn was_closed(&mut self, c: Closed) {
+        let here = |id: &String| self.open.clips.iter().any(|c| c.id == *id);
+        let was: Vec<_> = c.was.into_iter().filter(|(id, _)| here(id)).collect();
+        if !was.is_empty() {
+            self.undo.push(was.into_iter().map(|(id, text)| (id, vec![Value::Description(text)])).collect());
+            self.note = Some("The text typed when the window closed is saved: Ctrl+Z takes it back".into());
+        }
+    }
+
     /// Take the typed text: the description of every target, or a new note.
     pub(super) fn commit_edit(&mut self) -> Vec<Request> {
         let Some(e) = self.edit.clone() else { return Vec::new() };
@@ -350,5 +389,42 @@ mod tests {
         assert!(a.log.edit.is_none() && a.log.shown().description == "Sun  set", "discarded");
         press(&mut a, &[ch('d'), key(KeyCode::Esc)]);
         assert!(a.log.edit.is_none() && a.log.ask == Ask::Nothing, "unchanged: Esc just closes");
+    }
+
+    #[test]
+    fn a_closed_window_saves_the_text_and_ctrl_z_takes_it_back_the_next_time() {
+        let mut a = logging();
+        a.log.marked = [2, 3].map(clip_id).into();
+        press(&mut a, &[ch('d')]);
+        press(&mut a, &typed("Sunset"));
+        let (reqs, closed) = a.log.closing();
+        assert_eq!(items(&[Action::LogSend(reqs, None)]).1, [Value::Description("Sunset".into())]);
+        let closed = closed.expect("a description can be taken back");
+        assert_eq!(closed.was, [2, 3].map(|n| (clip_id(n), String::new())));
+        // The next time: said once, and undone on both clips.
+        let dir = crate::testkit::scratch("logging-closing");
+        let file = dir.join("closed.txt");
+        closed.write(&file).unwrap();
+        let mut a = logging();
+        a.log.take_closed(&file);
+        assert!(both(&a)[0].contains("Ctrl+Z takes it back"), "{}", both(&a)[0]);
+        for c in &mut a.log.open.clips[1..3] {
+            c.saved.description = "Sunset".into();
+        }
+        assert_eq!(items(&press(&mut a, &[ctrl_z()])), (vec![2, 3], vec![Value::Description(String::new())]));
+        assert!(!file.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_closed_window_saves_a_note_and_leaves_a_text_that_did_not_change() {
+        let mut a = logging();
+        assert_eq!(a.log.closing(), (Vec::new(), None), "nothing was typed");
+        press(&mut a, &[ch('d')]);
+        assert_eq!(a.log.closing(), (Vec::new(), None), "nor changed");
+        a.log.open_edit(Typing::MagNote);
+        press(&mut a, &typed("Lens is dirty"));
+        let (reqs, closed) = a.log.closing();
+        assert_eq!((actions(&reqs), closed), (vec![RequestAction::NoteAdd], None), "a note is only added");
     }
 }

@@ -1,0 +1,56 @@
+#!/bin/bash
+# Installs Magvault through apt, from its package site: what magvault-setup.service runs.
+# The small package that is double-clicked cannot do it itself, as apt is busy with it. Tried
+# again by systemd until it worked: a computer without the internet waits for it.
+# What it is doing is in /run/magvault-setup/state, for /usr/bin/magvault-setup.
+set -euo pipefail
+
+here=/var/lib/magvault-setup
+state() {
+    printf '%s\n' "$1" > /run/magvault-setup/state.new
+    chmod 644 /run/magvault-setup/state.new
+    mv /run/magvault-setup/state.new /run/magvault-setup/state
+}
+
+# What apt says about its own progress, "dlstatus:1:12.5:…" while it fetches and "pmstatus:…"
+# while it installs, as one percentage: half each.
+progress() {
+    local what rest percent last=
+    while IFS=: read -r what rest; do
+        rest=${rest#*:}
+        percent=${rest%%[.:]*}
+        case "$what:$percent" in
+        *: | *:*[!0-9]*) continue ;;
+        dlstatus:*) percent=$((percent / 2)) ;;
+        pmstatus:*) percent=$((50 + percent / 2)) ;;
+        *) continue ;;
+        esac
+        [ "$percent" = "$last" ] || state "Installing Magvault: $percent%"
+        last=$percent
+    done
+}
+
+# Whole before it starts: the file may be replaced while it runs.
+main() {
+    kind=$(cat "$here/kind")
+    export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
+    apt() { apt-get -q -o DPkg::Lock::Timeout=-1 -o APT::Get::Always-Include-Phased-Updates=true "$@"; }
+
+    state "Looking for Magvault on the internet"
+    if ! curl -fsS -o /dev/null --max-time 30 https://ppa.painteddog.tv/painteddog.asc; then
+        state "Waiting for the internet"
+        exit 1
+    fi
+    apt update || { state "The packages could not be read; trying again"; exit 1; }
+
+    state "Installing Magvault"
+    # Nothing that is there is taken away: a server is never made into something else.
+    if ! { apt -y --no-remove -o APT::Status-Fd=3 install painteddog-archive-keyring "magvault-$kind" \
+        3>&1 >&4 | progress; } 4>&1; then
+        state "Magvault could not be installed; trying again. More: journalctl -u magvault-setup"
+        exit 1
+    fi
+    rm -f "$here/kind" /usr/share/applications/magvault-setup.desktop
+    state "done $kind"
+}
+main

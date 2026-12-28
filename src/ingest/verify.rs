@@ -4,6 +4,12 @@
 
 use super::*;
 
+/// Two copies are not the same: what a person does, then what differs, one line each.
+pub fn not_the_same(what: &str) -> Error {
+    let says = "A file did not copy the same everywhere; nothing was saved. Keep the card.";
+    Error::with(ErrorKind::Integrity, format!("{says}\n  {what}"))
+}
+
 /// First read of the card: SHA-256 (and C4) of every file (PLAN.md "Hashing").
 pub fn hash_source(probe: &Probe, ui: &dyn Ui) -> Result<Vec<Hashed>> {
     crate::log::dbg(
@@ -25,7 +31,7 @@ pub fn hash_source(probe: &Probe, ui: &dyn Ui) -> Result<Vec<Hashed>> {
         let h = h.ctx(format!("cannot read {}", esc(&f.rel)))?;
         if h.bytes != f.size {
             crate::bail!(
-                "integrity error: {} changed size while it was being read ({} → {} bytes); is the card still being written?",
+                "{} changed while it was being read ({} → {} bytes). Keep the card; nothing was saved. Is the camera still writing to it?",
                 esc(&f.rel),
                 f.size,
                 h.bytes
@@ -127,8 +133,7 @@ fn verify_tree_inner(dir: &Path, expected: &[(&str, u64, &str)], label: &str, ui
     }
     prog.finish();
     if !problems.is_empty() {
-        let what = "integrity error: the copy does not match the stored SHA-256; nothing committed";
-        return Err(Error::with(ErrorKind::Integrity, format!("{what}\n  {}", problems.join("\n  "))));
+        return Err(not_the_same(&problems.join("\n  ")));
     }
     Ok(())
 }

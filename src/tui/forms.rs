@@ -4,6 +4,11 @@
 use crate::cardinfo::{Gop, Requirements, Res, FPS_LIST};
 use crate::tui::input::{step_or_none, step_some};
 
+/// A value that ←→ change.
+pub fn pick(shown: &str) -> String {
+    format!("◀ {shown} ▶")
+}
+
 /// One requirement row: frame rate (required), resolution and GOP (each may stay unset).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReqField {
@@ -31,7 +36,7 @@ impl ReqField {
             ReqField::Res => req.res.map_or_else(|| unset.to_string(), |r| r.as_str().to_string()),
             ReqField::Gop => req.gop.map_or_else(|| unset.to_string(), |g| g.as_str().to_string()),
         };
-        format!("◀ {shown} ▶")
+        pick(&shown)
     }
 
     /// ← / →: the previous or next value (`by` -1 or +1).

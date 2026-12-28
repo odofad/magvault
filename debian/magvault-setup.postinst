@@ -1,0 +1,47 @@
+#!/bin/sh
+# Writes down what this computer becomes and where Magvault comes from, and starts the
+# service that installs it as soon as apt is done with this package.
+set -e
+. /usr/share/debconf/confmodule
+
+if [ "$1" = configure ]; then
+    db_get magvault-setup/kind || RET=
+    case "$RET" in
+    "It keeps the archive") kind=server ;;
+    "It copies cards and logs") kind=field ;;
+    *) kind= ;;
+    esac
+    if ls /usr/share/wayland-sessions/*.desktop /usr/share/xsessions/*.desktop >/dev/null 2>&1; then
+        kind=desktop
+    fi
+
+    # The package site's own package takes both files over; its text is the same.
+    key=/usr/share/keyrings/painteddog-archive-keyring.gpg
+    source=/etc/apt/sources.list.d/painteddog.sources
+    [ -e "$key" ] || install -m 644 /usr/share/magvault-setup/painteddog-archive-keyring.gpg "$key"
+    if [ ! -e "$source" ]; then
+        . /etc/os-release
+        printf 'Types: deb\nURIs: https://ppa.painteddog.tv\nSuites: %s\nComponents: main\nSigned-By: %s\n' \
+            "$VERSION_CODENAME" "$key" > "$source"
+    fi
+
+    there=$(dpkg-query -W -f '${db:Status-Status} ' magvault-server magvault-desktop magvault-field 2>/dev/null || true)
+    case "$there" in *installed*) kind= ;; esac
+    if [ -n "$kind" ]; then
+        mkdir -p /var/lib/magvault-setup
+        echo "$kind" > /var/lib/magvault-setup/kind
+        if [ "$kind" = desktop ]; then
+            install -m 644 /usr/share/magvault-setup/magvault-setup.desktop /usr/share/applications/
+        fi
+    fi
+fi
+
+#DEBHELPER#
+
+if [ "$1" = configure ] && [ -e /var/lib/magvault-setup/kind ] && [ -d /run/systemd/system ]; then
+    # Read anew: after a removal systemd still has the old file.
+    systemctl daemon-reload || true
+    # Not waited for: it needs apt, which waits for this.
+    systemctl start --no-block magvault-setup.service || true
+fi
+db_stop

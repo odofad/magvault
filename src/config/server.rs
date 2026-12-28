@@ -82,6 +82,21 @@ pub struct Config {
     pub unknown_keys: Vec<String>,
 }
 
+impl Config {
+    /// Take the settings as `magvault.conf` has them now, so that nobody has to start serve
+    /// again after a change. True: they changed. The data roots, the tools' paths and `debug`
+    /// are those of the start.
+    ///
+    /// # Errors
+    /// The file cannot be read, or a value is bad: the settings of before stay.
+    pub fn look_again(&mut self) -> Result<bool> {
+        let now = super::settings::read_settings(&self.dir)?;
+        let changed = now != self.settings;
+        self.settings = now;
+        Ok(changed)
+    }
+}
+
 pub fn load(dir: &Path) -> Result<Config> {
     let dir = if dir.is_absolute() { dir.to_path_buf() } else { std::env::current_dir()?.join(dir) };
     let path_conf = dir.join("path.conf");
@@ -286,5 +301,19 @@ mod tests {
         }
         assert!(check_incoming(&p).is_err(), "incoming under /tmp");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_changed_setting_is_taken_and_a_bad_one_leaves_what_was() {
+        let s = crate::testkit::server("config-look-again");
+        let mut cfg = s.cfg.clone();
+        assert!(!cfg.look_again().unwrap());
+        std::fs::write(cfg.dir.join("magvault.conf"), "format: magvault/1\nencoder: cpu\n").unwrap();
+        assert!(cfg.look_again().unwrap());
+        assert_eq!(cfg.settings.encoder, super::super::Encoder::Cpu);
+        std::fs::write(cfg.dir.join("magvault.conf"), "format: magvault/1\nencoder: fast\n").unwrap();
+        assert!(cfg.look_again().is_err());
+        assert_eq!(cfg.settings.encoder, super::super::Encoder::Cpu, "the one of before");
+        let _ = std::fs::remove_dir_all(&s.root);
     }
 }

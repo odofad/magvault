@@ -11,12 +11,15 @@ pub mod input;
 pub mod library;
 pub mod logging;
 pub mod look;
+pub mod manual;
 pub mod nav;
+pub mod password;
 pub mod picture;
 pub mod projects;
 pub mod question;
+pub mod restore;
 pub mod server;
-pub mod settings;
+pub mod setup;
 pub mod splash;
 #[cfg(test)]
 pub mod testing;
@@ -60,6 +63,11 @@ fn closed() -> bool {
         crate::interrupt::close();
     }
     crate::interrupt::closed()
+}
+
+/// The terminal could not be drawn on or read.
+fn terminal_error(e: std::io::Error) -> crate::error::Error {
+    crate::error::Error::new(format!("terminal: {e}"))
 }
 
 /// Give the terminal back as the screens end. When their window was closed there may be none

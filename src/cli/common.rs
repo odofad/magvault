@@ -11,7 +11,7 @@ use std::time::Duration;
 /// admin's. Returns the account's name, for the log.
 pub(super) fn require_admin(cfg: &Config, why: &str) -> Result<String> {
     match projects::own_uid() {
-        Some(uid) if projects::running_as_admin(cfg) => Ok(projects::user_name(uid)),
+        Some(_) if projects::running_as_admin(cfg) => Ok(projects::person()),
         _ => crate::bail!("{why}"),
     }
 }

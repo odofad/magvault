@@ -39,17 +39,20 @@ pub(super) fn not_admin(a: RequestAction) -> &'static str {
 pub const NOT_ADMIN_SETTINGS: &str =
     "Settings are the admin's (the account serve runs as); this account cannot change path.conf";
 
-/// A location added to or retired from the list (PLAN.md D37), a person added or renamed
+/// A location added to or retired from the list (PLAN.md D37), one from the field answered, a person added or renamed
 /// (D39); serve publishes the lists for clients on its next pass.
-fn list_apply(cx: &ApplyCtx, r: &Request) -> Result<String> {
+fn list_apply(cx: &ApplyCtx, r: &Request) -> Result<Applied> {
     let b = r.list()?;
-    match r.action {
+    let said = match r.action {
+        RequestAction::LocationMerge => return crate::lists::places::merge(cx, &b.name, &b.into),
+        RequestAction::LocationConfirm => crate::lists::places::confirm(cx.cfg, &b.name),
         RequestAction::LocationAdd => crate::lists::add_location(cx.cfg, &b.name, cx.by, cx.now),
         RequestAction::LocationRetire => crate::lists::retire_location(cx.cfg, &b.name),
         RequestAction::PersonAdd => crate::lists::people::add_person(cx.cfg, &b.name, cx.by, cx.now),
         RequestAction::PersonRename => crate::lists::people::rename_person(cx.cfg, &b.person, &b.name),
         a => crate::bail!("{a} is not a list request"),
-    }
+    };
+    said.map(Applied::said)
 }
 
 /// A key added to or revoked from the managed keys files, or what a reader key may read
@@ -59,11 +62,14 @@ fn key_apply(cfg: &Config, r: &Request) -> Result<String> {
     use crate::keys::{self, reader};
     let b = r.keys()?;
     let (dir, label) = (&cfg.dir, &b.label);
-    if matches!(r.action, RequestAction::KeyAdd | RequestAction::ReaderKeyAdd) {
+    if r.action.keys().contains(&super::action::Slot::PublicKey) {
         let inbox = cfg.paths.event_folder.as_ref().map(|e| e.join(crate::layout::INBOX).join(label));
         if inbox.is_some_and(|dir| super::askers::is_programs(&dir)) {
             crate::bail!("{label} is a program on this server that asks for mags; choose another label");
         }
+    }
+    if matches!(r.action, RequestAction::AccessKeep | RequestAction::AccessEnd | RequestAction::ComputerAdd) {
+        return access_apply(cfg, r);
     }
     let reads = || b.reads.as_ref().ok_or_else(|| crate::error::Error::new(format!("{} names no folders", r.action)));
     match r.action {
@@ -89,7 +95,30 @@ fn key_apply(cfg: &Config, r: &Request) -> Result<String> {
     }
 }
 
-/// Why a Key module change from another account is refused.
+/// Who has access (PLAN.md D72). The accounts themselves are the root helper's; this is the
+/// record of them, and the keys that log in as them.
+fn access_apply(cfg: &Config, r: &Request) -> Result<String> {
+    use crate::{access, keys};
+    let b = r.keys()?;
+    match (r.action, &b.user) {
+        (RequestAction::AccessKeep, Some(u)) => {
+            access::keep(cfg, u)?;
+            Ok(format!("{} has access as {}, and {}", u.name, u.account, access::may(u)))
+        }
+        (RequestAction::ComputerAdd, _) => {
+            let fp = keys::add_of(&cfg.dir, &b.account, &b.label, &b.public_key)?;
+            Ok(format!("computer {} of {} let in ({fp})", b.label, b.account))
+        }
+        _ => {
+            let u = access::end(cfg, &b.account)?;
+            let gone = keys::revoke_of(&cfg.dir, &b.account)?;
+            let computers = crate::util::count(gone, "computer");
+            Ok(format!("{} ({}) has no access any more; {computers} can no longer log in", u.name, u.account))
+        }
+    }
+}
+
+/// Why a change of the keys from another account is refused.
 pub const NOT_ADMIN_KEYS: &str =
     "the keys are the admin's (the account serve runs as); this account cannot grant or revoke access";
 
@@ -222,7 +251,7 @@ fn rewrite_cards(cfg: &Config, db: &Db, log: &Log, mags: &[(String, String)]) {
         if let Err(e) = r {
             log.warn(
                 "project",
-                &format!("magcard of {folder} not rewritten ({}); run `magvault reconcile {folder}`", e.msg()),
+                &format!("magcard of {folder} not written again ({}); the database has it right", e.msg()),
             );
         }
     }
@@ -328,7 +357,7 @@ fn module_apply(cx: &ApplyCtx, r: &Request) -> Option<Result<Applied>> {
         Group::Keys => key_apply(cx.cfg, r).map(Applied::said),
         Group::Zmag => crate::zmag::apply::apply_tx(cx, r),
         Group::Profiles => crate::profile_edit::apply_tx(cx, r),
-        Group::Lists => list_apply(cx, r).map(Applied::said),
+        Group::Lists => list_apply(cx, r),
         Group::Settings => r.settings().and_then(|b| crate::config::roots::save(&cx.cfg.dir, &b.roots)).map(|said| {
             Applied::said(format!("path.conf saved ({}); restart serve to use the new roots", said.join("; ")))
         }),

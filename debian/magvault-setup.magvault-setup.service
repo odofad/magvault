@@ -1,0 +1,17 @@
+[Unit]
+Description=Installing Magvault
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/var/lib/magvault-setup/kind
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/magvault-setup/install
+RuntimeDirectory=magvault-setup
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=infinity
+Restart=on-failure
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target

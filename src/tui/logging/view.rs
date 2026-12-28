@@ -209,11 +209,15 @@ fn mag_pane(f: &mut Frame, area: Rect, l: &Logbook) {
             ),
             w,
         )));
-        let operator = l.data.lists.person(&m.mag.camera_operator).unwrap_or("—");
-        let who = m.mag.held().kind().operator_word();
+        let named = l.data.lists.person(&m.mag.camera_operator);
+        let operator = named.unwrap_or("—");
+        // On a mag with both, the word of what the cursor is on.
+        let who = l.clip().map_or_else(|| m.mag.held().kind(), |c| c.kind()).operator_word();
         let hint = match l.pane {
             _ if m.mag.edited => " · Complete, edited after · c signs it off again",
+            Pane::Mag if named.is_none() => " · Enter names them",
             Pane::Mag => " · Enter corrects it",
+            _ if named.is_none() => " · Tab to name them",
             _ => " · Tab here to correct it",
         };
         // The pane of a photo has one line less: a note on the mag stands beside its photographer.
@@ -365,7 +369,15 @@ pub fn keys_line(l: &Logbook, width: u16) -> String {
         Pane::Clips | Pane::Form if l.kind() == Kind::Photo => photo::keys(l),
         Pane::Clips | Pane::Form => clip_keys(l),
     };
-    let all = [next.as_str(), "F1 all keys", "Esc"];
+    let leave = match l.pane {
+        // The list, the question or the text says what it does there.
+        _ if l.leaving || !l.at_rest() || l.ask != Ask::Nothing => "Esc",
+        _ if l.closer || !l.marked.is_empty() => "",
+        Pane::Mags => "Esc dashboard",
+        _ if l.clip().is_none() => "",
+        _ => "Esc mags",
+    };
+    let all = [next.as_str(), "F1 all keys", leave];
     let all: Vec<&str> = all.into_iter().filter(|t| !t.is_empty()).collect();
     cut(&format!(" {}", all.join(" · ")), width as usize)
 }
@@ -383,7 +395,7 @@ fn clip_keys(l: &Logbook) -> String {
     }
     if log.kind.is_none() {
         let types: Vec<String> = l.kind().types().iter().map(|t| format!("{} {}", t.key(), t.label())).collect();
-        return format!("Type: {}", types.join(" · "));
+        return types.join(" · ");
     }
     if log.size.is_none() {
         return "Size: 1 extreme wide to 5 extreme close · s movements".into();
@@ -456,17 +468,18 @@ mod tests {
     fn the_keys_line_says_what_the_clip_still_needs() {
         let mut a = logging();
         let line = |a: &App| [super::keys_line(&a.log, 120), super::keys_line(&a.log, 150)];
-        let has = |a: &App, want: &str| {
+        let ends = |a: &App, want: &str, end: &str| {
             for l in line(a) {
-                assert!(l.contains(want) && l.ends_with("F1 all keys · Esc"), "{want}: {l}");
+                assert!(l.contains(want) && l.ends_with(&format!("F1 all keys{end}")), "{want}: {l}");
             }
         };
+        let has = |a: &App, want: &str| ends(a, want, " · Esc mags");
         has(&a, "Enter next clip · r rating");
         press(&mut a, &[key(KeyCode::Down)]);
         has(&a, "Enter keeps the values in brackets");
         // Nothing to carry forward: from the type on.
         a.log.open.clips[0].saved = ClipLog::default();
-        has(&a, "Type: i Interview · p Presenter · w Wildlife");
+        has(&a, " i Interview · p Presenter · w Wildlife");
         press(&mut a, &[ch('i')]);
         has(&a, "Size: 1 extreme wide");
         press(&mut a, &[ch('3')]);
@@ -476,9 +489,10 @@ mod tests {
         press(&mut a, &[ch('b')]);
         has(&a, "Enter next clip");
         press(&mut a, &[ch('m')]);
-        has(&a, "Esc takes the marks away");
+        ends(&a, "Esc takes the marks away", "");
+        press(&mut a, &[key(KeyCode::Esc)]);
         a.log.pane = Pane::Mags;
-        has(&a, "Enter opens the mag");
+        ends(&a, "Enter opens the mag", " · Esc dashboard");
         press(&mut a, &[ch('x')]);
         assert_eq!(line(&a)[0], " F1 all keys · Esc", "the note's box says its keys");
     }

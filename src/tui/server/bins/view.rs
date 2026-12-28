@@ -213,7 +213,7 @@ pub(in crate::tui::server) fn help() -> Panel {
         "          waiting = nothing copied yet",
         "          changed = a copied mag is missing, or a file has another size or date",
         "          removed = its folder was deleted; the same name brings it back",
-        "  serve looks every 10 minutes at names, sizes and dates. v reads every file and",
+        "  The server looks every 10 minutes at names, sizes and dates. v reads every file and",
         "  checks its hash (asks first). d details · r read again",
         "",
     ];

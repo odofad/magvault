@@ -1,0 +1,200 @@
+//! Setting a new server up (PLAN.md D17, D68): what is on this computer (`Found`, read
+//! without root and changing nothing), which drives it would use (`plan`), and the steps that
+//! make it Magvault's (`steps`, each one verb of the root helper). It runs before there are
+//! settings, a database or a server, so it uses none of them. The setup screen
+//! (`tui/setup`) and `magvault install` (`cli/install.rs`) both drive it.
+
+pub mod moved;
+pub mod plan;
+pub mod record;
+pub mod steps;
+
+use crate::error::Result;
+use crate::shared::setup_rules::{config_dir, is_pool_name, HAND_UNIT, POINTER, ROLE_FILE, SERVER_VALUE};
+use crate::shared::zmag_rules::{valid_name, TYPE_PROP};
+use crate::zmag::drives::{self, RawDrive};
+
+/// What is on a server that has no settings yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Found {
+    /// Empty drives enough for a pool.
+    Drives(Vec<RawDrive>),
+    /// Not enough of them (the ones there are).
+    TooFew(Vec<RawDrive>),
+    /// Closed pools with a server's name: a Magvault that ran on another server, or on this
+    /// one before its system was made again. And the empty drives beside them.
+    Moved(Vec<String>, Vec<RawDrive>),
+    /// A Magvault that was set up by hand, or by an older version, before the packages.
+    Older,
+    /// A setup that was begun: its pool is there. No drive is chosen again.
+    Begun,
+    /// Something the setup has no way for: what it is, in a line. Nothing is changed.
+    Other(String),
+}
+
+/// How the setup's screens ended.
+#[derive(Debug)]
+pub enum End {
+    /// Left; nothing more to open.
+    Left,
+    /// The server is ready: open it, with the password that was given (none as root).
+    Ready(Option<crate::fieldset::Secret>),
+}
+
+/// Is this computer a server by its package, which waits for its setup? (A server set up by
+/// hand has no such file.)
+pub fn is_server() -> bool {
+    has_role("server")
+}
+
+/// Is it a client by its package?
+pub fn is_client() -> bool {
+    has_role("client")
+}
+
+fn has_role(role: &str) -> bool {
+    std::fs::read_to_string(ROLE_FILE).is_ok_and(|r| r.trim() == role)
+}
+
+/// Is there a Magvault from before the packages? Its own service still stands before the
+/// package's; the last step of the update takes it away.
+pub fn is_older() -> bool {
+    std::path::Path::new(HAND_UNIT).exists()
+}
+
+/// What is said of it.
+pub const CLOSED: &str = "This server's drives, which hold everything Magvault keeps, are closed or not connected.";
+
+/// This server was set up, and the drives its settings are on are closed or not connected.
+pub fn drives_are_closed() -> bool {
+    let named = std::fs::read_to_string(POINTER).is_ok_and(|p| p.trim() == config_dir());
+    // By the mounts: who opens Magvault may not look into the folder itself.
+    let mounted = |m: String| m.lines().any(|l| l.split(' ').nth(1) == Some(config_dir().as_str()));
+    named && std::fs::read_to_string("/proc/self/mounts").is_ok_and(|m| !mounted(m))
+}
+
+/// Look.
+///
+/// # Errors
+/// The drives cannot be listed.
+pub fn look() -> Result<Found> {
+    if is_older() {
+        return Ok(Found::Older);
+    }
+    // Never a new pool, or another server's, on a computer that has its own.
+    if drives_are_closed() {
+        return Ok(Found::Other(CLOSED.into()));
+    }
+    let pools = match crate::cmd::Cmd::new(crate::zmag::tool("zfs"))
+        .args(["list", "-H", "-d", "0", "-o", &format!("name,{TYPE_PROP}")])
+        .c_locale()
+        .timeout(crate::cmd::QUICK)
+        .output()
+    {
+        // No pool at all says so on stderr; it is no error here.
+        Ok(o) if o.status.success() => o.stdout_text(),
+        Ok(o) => {
+            let why = o.first_error_line().unwrap_or_default();
+            return Ok(Found::Other(format!("ZFS, which keeps the drives, does not work on this computer: {why}")));
+        }
+        Err(e) => return Ok(Found::Other(format!("ZFS, which keeps the drives, is not there: {}", e.msg()))),
+    };
+    Ok(judge(&pools, drives::list()?))
+}
+
+/// What the open pools here (`name<TAB>mark`) and the drives come to.
+fn judge(pools: &str, here: drives::Found) -> Found {
+    let raw = here.raw;
+    let marked = |l: &&str| l.split_once('\t').is_some_and(|(name, mark)| mark == SERVER_VALUE && !valid_name(name));
+    match pools.lines().filter(marked).count() {
+        1 => return Found::Begun,
+        0 => {}
+        n => return Found::Other(format!("{n} pools on this computer say that they are a Magvault server's")),
+    }
+    let open = |name: &String| pools.lines().any(|l| l.split('\t').next() == Some(name));
+    let closed: Vec<String> = here.pools.into_iter().filter(|p| is_pool_name(p) && !open(p)).collect();
+    if !closed.is_empty() {
+        return Found::Moved(closed, raw);
+    }
+    of_empty(raw)
+}
+
+/// What the empty drives alone come to.
+pub fn of_empty(raw: Vec<RawDrive>) -> Found {
+    match plan::Plan::of(raw.clone()).ready() {
+        true => Found::Drives(raw),
+        false => Found::TooFew(raw),
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod samples {
+    use super::*;
+
+    /// Six drives of 16 TB, a smaller one, in the order lsblk has them.
+    pub fn drives() -> Vec<RawDrive> {
+        let drive = |i: usize, size: u64, model: &str, serial: &str| RawDrive {
+            name: format!("sd{}", char::from(b'b' + i as u8)),
+            size,
+            model: model.into(),
+            serial: serial.into(),
+            paths: Vec::new(),
+            multipath: Default::default(),
+            failing: false,
+        };
+        let serials = ["ZL2A1B7K", "ZL2A1C03", "ZL2A1F9Q", "ZL2A22MD", "ZL2A2H41", "ZL2A2K8E"];
+        let mut all: Vec<RawDrive> =
+            serials.iter().enumerate().map(|(i, s)| drive(i, 16_000_900_661_248, "ST16000NM000J", s)).collect();
+        all.insert(2, drive(6, 4_000_787_030_016, "WDC WD40EFAX", "WX12D80"));
+        all
+    }
+
+    pub fn begun() -> Found {
+        judge("vault\tserver\n", drives::Found::default())
+    }
+
+    /// What the helper says of a moved pool.
+    pub const MOVED: &str =
+        "format: magvault-server/1\nhost: vault2\nseen: 1798128120\nversion: 0.9.2\nschema: SCHEMA\n\
+        mags: 1204\nprojects: 14\nclients: 9\nuser: magvault 996\npool: vault\nid: 1234567890\ndrives: 6\n\
+        health: ONLINE\nused: 17000000000000\nfree: 41000000000000\n";
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn judge(pools: &str, raw: Vec<RawDrive>) -> Found {
+        super::judge(pools, drives::Found { raw, ..Default::default() })
+    }
+
+    #[test]
+    fn a_closed_pool_with_a_servers_name_is_looked_at_before_a_drive_is_offered() {
+        let of = |open: &str, on: &[&str]| {
+            let pools = on.iter().map(|p| p.to_string()).collect();
+            super::judge(open, drives::Found { raw: samples::drives(), pools, ..Default::default() })
+        };
+        assert!(matches!(of("", &["tank", "vault", "zmag-01"]), Found::Moved(p, d) if p == ["vault"] && d.len() == 7));
+        assert!(matches!(of("vault\t-\n", &["vault"]), Found::Drives(_)), "it is open, and somebody else's");
+        assert_eq!(of("vault\tserver\n", &["vault", "vault2"]), Found::Begun);
+    }
+
+    #[test]
+    fn a_pool_with_the_mark_is_a_setup_to_go_on_with_and_no_drive_is_chosen_again() {
+        assert_eq!(samples::begun(), Found::Begun);
+        assert!(matches!(judge("", samples::drives()), Found::Drives(d) if d.len() == 7));
+        // Pools of others and zmags are no setup.
+        assert!(matches!(judge("tank\t-\nzmag-01\tzmag\n", samples::drives()), Found::Drives(_)));
+        assert!(
+            matches!(judge("a\tserver\nb\tserver\n", samples::drives()), Found::Other(w) if w.starts_with("2 pools"))
+        );
+    }
+
+    #[test]
+    fn one_drive_or_two_of_different_sizes_are_too_few() {
+        let d = samples::drives();
+        assert!(matches!(judge("", d[..1].to_vec()), Found::TooFew(d) if d.len() == 1));
+        assert!(matches!(judge("", d[1..3].to_vec()), Found::TooFew(d) if d.len() == 2));
+        assert!(matches!(judge("", Vec::new()), Found::TooFew(_)));
+    }
+}

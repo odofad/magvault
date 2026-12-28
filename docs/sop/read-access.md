@@ -13,11 +13,11 @@ Status: tested on hardware, 24 December 2026.
 
 ## Give a program access
 
-1. In the TUI: Settings, `a`, then `a` again. Type the account's name.
+1. In the TUI: Access (`k`), `n`, **A program on this server**. Type the account's name.
 2. Say whether it may read the names of people. Say no unless the program needs them (the Library does).
-3. Type the sudo password. The first time takes longest: every file of the archive gets its entry.
+3. Type your password. The first time takes longest: every file of the archive gets its entry.
 4. Restart the program. It sees the change at its next start.
-5. The program finds everything through `<event_folder>/readers/share.txt` (with the names: `library/share.txt`). The popup names the file of the selected program.
+5. The program finds everything through `<event_folder>/readers/share.txt` (with the names: `library/share.txt`). `e` on the program names its file.
 
 On the command line: `magvault readers add speciesnet`, with `--people` for the names.
 
@@ -31,7 +31,7 @@ A program on **another machine** gets a reader key instead: `docs/sop/reader-key
 
 ## Let it ask for cold mags
 
-A mag that is only on a zmag is `cold` in the catalogue. A program may ask for one, if you allow it: Settings, `a`, the account, `c`, the sudo password. Or `magvault readers pulls speciesnet yes`. It is off until then. `c` again takes it away.
+A mag that is only on a zmag is `cold` in the catalogue. A program may ask for one, if you allow it: Access, the program, `e`, `c`, your password. Or `magvault readers pulls speciesnet yes`. It is off until then. `c` again takes it away.
 
 The program then has two folders of its own in the event folder: `inbox/<account>/` for its requests and `answers/<account>/` for the answers. It writes one file for each mag:
 
@@ -49,7 +49,7 @@ sleep 3; cat "$ef/answers/$me/$id.result"
 - `status: ok` names the zmags that hold the mag (`zmag-02 or zmag-04`): any one of them brings it back. A mag that was evicted but is still on the server (`warm & cold`) is online again at once.
 - `status: refused` says why, for example: there is no such mag, it is online already, no zmag holds it whole, there is no room for it, 20 of the program's requests wait, or the program may not ask (any more). A program asks for cold mags and for nothing else. The answer has a `project:` line as every answer of serve; here it is empty.
 - A program that is refused more than 20 times in a minute is still answered, but the log has only the first 20, and then how many more there were.
-- **The program leaves its folder's mode as it is.** It owns `inbox/<account>/`, so it can close it, and then serve cannot read its requests. The health file says `inbox of <account> closed to serve`, and so does Settings, `a`. The log says it once when it closes, and once when serve can read it again. `s` there (or `magvault readers setup`) mends it. Requests sent meanwhile are refused: send them again.
+- **The program leaves its folder's mode as it is.** It owns `inbox/<account>/`, so it can close it, and then serve cannot read its requests. The health file says `inbox of <account> closed to serve`, and so does the Access screen. The log says it once when it closes, and once when serve can read it again. `s` there (or `magvault readers setup`) mends it. Requests sent meanwhile are refused: send them again.
 - The Zmag manager and the Dashboard show the request, who asked, and which zmags to dock one of. Dock one, and serve copies the mag back and checks it.
 - The program learns that the mag is back from the catalogue (`state` is `online`) or from the event file `mag-pulled`.
 - A request that waited 7 days ends. The program may ask again.
@@ -61,11 +61,11 @@ A mag whose card was changed keeps the old card in `.magvault/`, which is closed
 
 ## Take it away
 
-Settings, `a`, the account, `x`. Or `magvault readers remove speciesnet`. A program that is running keeps its access until it stops, so stop it. The groups and the entries stay for the other programs. Its right to ask for cold mags goes too; what it asked for already stays asked (Zmag manager, `u`).
+Access, the program, `x`. Or `magvault readers remove speciesnet`. A program that is running keeps its access until it stops, so stop it. The groups and the entries stay for the other programs. Its right to ask for cold mags goes too; what it asked for already stays asked (Zmag manager, `u`).
 
 ## When something is amber
 
-- `readers cannot read all of …`: a folder lost its entry, or a root was changed in Settings. Press `s` in the popup (`magvault readers setup`).
+- `readers cannot read all of …`: a folder lost its entry, or a root was changed in Settings. Press `s` on the Access screen (`magvault readers setup`).
 - `readers may still enter …`: the database, the logs or the config folder has no entry that keeps readers out. `s` sets it.
 - A WARN `mag … cannot be read by other programs` in the log names one mag. `s` mends that too.
 

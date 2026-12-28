@@ -58,7 +58,7 @@ terminal, or read as one line on stdin; logged under zmag)
   magvault zmags new <disk>... --role primary|backup [--layout <l>] [--yes]
                                       a new zmag-NN of 2 to 12 drives, erasing them; the
                                       layout must fit the count (default first): 2 mirror;
-                                      3 raidz1|mirror; 4-6 raidz2|raidz1; 7-12 raidz2|raidz3
+                                      3 raidz1|mirror; 4-6 raidz1|raidz2; 7-12 raidz2|raidz3
   magvault zmags status <zmag>        pool state, layout, errors, scan, drives (no root)
   magvault zmags scrub <zmag>         start a scrub
   magvault zmags replace <zmag> <old disk> <new disk> [--yes]

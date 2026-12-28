@@ -8,13 +8,13 @@ A reader key copies with rsync over SSH, from the folders you tick. It can do no
 
 ## Before the first key
 
-1. **Set up the account.** Settings, `a`, then `m`. Say whether reader keys may be given the names of people at all (each key needs its own yes too). Type the sudo password. Or `magvault readers add magvaultreader`, with `--people` for the names. The root helper makes the account `magvaultreader`: no password, no home, read access as a local program has it.
+1. **Set up the account.** Once a program on another machine has a key, the Access screen (`k`) says that such programs cannot log in yet: press `s` and type your password. Or `magvault readers add magvaultreader`, with `--people` when keys may be given the names of people (each key needs its own yes too). The root helper makes the account `magvaultreader`: no password, no home, read access as a local program has it.
 2. **Let sshd ask for the keys.** In a file of its own, `/etc/ssh/sshd_config.d/61-magvault-reader-keys.conf`:
 
    ```
    Match User magvaultreader
        AuthorizedKeysFile none
-       AuthorizedKeysCommand /usr/local/bin/magvault --config /home/magvault/config authorized-keys %u
+       AuthorizedKeysCommand /usr/bin/magvault authorized-keys %u
        AuthorizedKeysCommandUser magvault
    ```
 
@@ -31,7 +31,7 @@ A reader key copies with rsync over SSH, from the folders you tick. It can do no
 
 ## Give a program a key
 
-1. In the TUI: Key module, `m`. Type a name for the program. Tick what it may read (`Tab` to the folders, `Space`). Give a speed limit in KiB per second, or leave it empty.
+1. In the TUI: Access (`k`), `n`, then `m`. Type a name for the program. Tick what it may read (`Tab` to the folders, `Space`). Give a speed limit in KiB per second, or leave it empty.
 2. Paste the program's public key. Or leave it empty: a pair is made, and you write the private key out with `w` or `u`, as for a client.
 3. `Enter`. serve adds the key and logs it. It works at once.
 
@@ -67,7 +67,7 @@ rsync -a --exclude=.magvault magvaultreader@server:mags/<folder>/ ./<folder>/
 
 ## Ask for a cold mag
 
-A key that may (Key module, `e`: tick *may ask for cold mags*, below the folders; `magvault keys set cuda --pulls yes`) sees `pulls: yes` in the answer to `folders`. It asks with:
+A key that may (Access, `e`: tick *may ask for cold mags*, below the folders; `magvault keys set cuda --pulls yes`) sees `pulls: yes` in the answer to `folders`. It asks with:
 
 ```sh
 ssh magvaultreader@server pull <mag folder> species run
@@ -86,7 +86,7 @@ The words after the folder are the reason, one line, and may be left out. The an
 - `reader keys cannot log in: magvaultreader has no read access`: step 1 above.
 - `Permission denied (publickey)` on the program's machine (or `(publickey,password)`, where sshd takes passwords from other accounts; `magvaultreader` has none, so no password lets anybody in): sshd does not ask Magvault for this account (step 2), the key was revoked, or the account was shut (`readers remove`): `magvault keys` says which.
 - `Connection closed by …`, or every login from the program's machine fails, yours too: sshd has shut that machine out for a while, because a program there tried a wrong or revoked key again and again (`PerSourcePenalties`, on by default from OpenSSH 9.8). It is over by itself, after 15 seconds to 10 minutes. sshd's log says `activating … penalty … failed authentication`. Let the program wait longer between its tries (a minute), and stop one whose key was revoked: it also shuts out the client uploads from that machine.
-- `magvaultreader may not read the names of people yet`: the key has `catalogue-people`, the account has no yes for it. Settings, `a`, then `p` on it. Until then `folders` lists it as `closed:`.
+- `magvaultreader may not read the names of people yet`: the key has `catalogue-people`, the account has no yes for it. The Access screen says so: press `s`. Until then `folders` lists it as `closed:`.
 - `… is not on the server`, `… is closed to other programs`: the path is wrong, or it is one of Magvault's own folders.
 - rsync ends with status 23: some files could not be read. Is `--exclude=.magvault` there?
 - `command refused by the Magvault gate`: the answer says what the key may read. The server log has the command, under `reader`.

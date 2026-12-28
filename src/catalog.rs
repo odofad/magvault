@@ -299,14 +299,14 @@ pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
 }
 
 /// The mag card is the folder's: its folder, its UUID at the end and its shoot day at the
-/// front (D37: never a part found by position in the middle).
+/// front (D37: never a part found by position in the middle). Its location may be another one:
+/// a place from the field keeps its typed name there after it was merged.
 pub fn card_names_folder(rec: &MagRecord, folder: &str) -> bool {
     let Some(n) = crate::shared::rules::mag_folder(folder) else { return false };
     let fact = |named: Option<&str>, card: &str| named.is_none_or(|v| v == card);
     rec.folder == folder
         && n.uuid == rec.mag_uuid
         && n.date == rec.shoot_date.replace('-', "")
-        && fact(n.location, &rec.facts.location)
         && fact(n.kind, &rec.facts.kind)
 }
 

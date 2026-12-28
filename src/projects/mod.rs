@@ -46,6 +46,10 @@ pub mod askers;
 mod body;
 mod build;
 mod checks;
+#[cfg(test)]
+mod goldens {
+    mod tests;
+}
 mod held;
 pub mod jobcard;
 pub mod pullback;
@@ -161,6 +165,13 @@ pub fn user_name(uid: u32) -> String {
             })
         })
         .unwrap_or_else(|| format!("uid {uid}"))
+}
+
+/// Who sits here, for the log and the screens: this account, or the person who came in as it
+/// through sudo with their own password (`bridge`, PLAN.md D68).
+pub fn person() -> String {
+    let through_sudo = std::env::var("SUDO_USER").ok().filter(|u| !u.is_empty() && u != "root");
+    through_sudo.or_else(|| own_uid().map(user_name)).unwrap_or_else(|| "unknown account".into())
 }
 
 /// Mag → its projects, for clients (gate `assignments`; PLAN.md "Assignment pull-back", D3):

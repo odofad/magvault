@@ -14,8 +14,9 @@ Some things have one word on the screen and another in files, folders, settings 
 | A shooting place | Location; the client dashboard says place | `location` |
 | A mag on the server / only on a zmag | warm / cold | `online` / `cold` |
 | Where projects are managed (server) | Project manager | `magvault projects` |
-| Where client keys are managed (server) | Key module | `magvault keys` |
-| The master and slave USB drives | field set, field drives | field backup set, `magvault usb` |
+| Who has access (server) | Access | `magvault access`; the programs' keys: `magvault keys` |
+| Letting a new computer in | a code, three words | `magvault join <server>` on that computer |
+| The two USB drives of a field set | field set, field drives, first drive, second drive | field backup set, `magvault usb` |
 | Who filmed the card | Camera operator | `operator` |
 
 ## Core concepts
@@ -41,7 +42,7 @@ Any non-media file that was on the original card (XML, THM, etc.). Copied exactl
 The machine that owns the mags, the database, and every write to them. Runs as the `magvault` user (admin).
 
 **Client**  
-A field machine (DIT cart, laptop). Ingests cards, keeps a staging cache and field USB backup sets, and talks to the server only over SSH through the gate. Shares the username `magvaultclient`; identified by its unique SSH key.
+A field machine (DIT cart, laptop). Ingests cards, keeps a staging cache and field USB backup sets, and talks to the server only over SSH through the gate. It logs in as the account of its person, or of the computer itself when several people use it, with a key it made itself when it was let in with a code. A client set up before that shares the account `magvaultclient`.
 
 **Incoming / staging**  
 Temporary area used during ingest. Must be on the same filesystem as `mags/` so the final move is an atomic rename. Default: `<mags>/.incoming`.
@@ -67,10 +68,10 @@ A request to bring a cold mag back online so its clips can be exported.
 ## Field backups
 
 **Field backup set**  
-A matched master + slave pair of USB drives. Both drives must contain the exact same set of mags. Sized to the smaller drive. Formatted ext4. Identified by a label (e.g. `FIELD-A`) and a `magvault-backup.txt` on each drive.
+A matched pair of USB drives, the first and the second (`master` and `slave` in their file and in the command names). Both drives must contain the exact same set of mags. Sized to the smaller drive. Formatted ext4. Identified by a label (e.g. `FIELD-A`) and a `magvault-backup.txt` on each drive.
 
 **Prepare**  
-The action that formats and initialises a new field backup set (requires sudo). Master must be mounted first; a larger slave is limited to the master's size; a smaller slave is refused.
+The action that formats and initialises a new field backup set (requires sudo). The first drive is the smaller one; a larger second drive is limited to its size; a smaller second drive is refused.
 
 **Clean**  
 Wipes the mags from a synced field backup set while keeping the set identity, size and roles. The set stays valid and ready for new mags. No re-prepare required.
@@ -130,7 +131,7 @@ A mag on the server with a file that matches neither the server's record nor the
 A request for a mag that is only on a zmag to be brought back (`mag-pull`), by a person in the Library (`u`) or by a program. The program needs the right (off by default). It waits with the exports' cold pulls until the zmag is docked; a program's at most 7 days.
 
 **Reader / reader key**  
-A program that may read the archive: a local account in `magvault-readers` (a read-only ACL; `magvault readers`, Settings → Apps with read access) and, for the names of people, in `magvault-library`; or a program on another machine with a reader key (`magvault keys … --folders`, Key module `m`), which may only rsync the folders it is allowed.
+A program that may read the archive: a local account in `magvault-readers` (a read-only ACL; `magvault readers`, Access → `n`, A program on this server) and, for the names of people, in `magvault-library`; or a program on another machine with a reader key (`magvault keys … --folders`, Access → `n`, A program on another machine), which may only rsync the folders it is allowed.
 
 ## Access and security
 
@@ -140,8 +141,11 @@ The forced-command SSH endpoint that every client key is restricted to. Accepts 
 **Admin**  
 The `magvault` user on the server (the account `serve` runs as). Only the admin can change the Encoder queue, Settings, client keys and zmags; serve refuses those requests from any other account. The Profile Editor will be admin-only too (not built yet).
 
-**Producer key**  
-A special client SSH key that can use the Job card and Project manager features. Still cannot open server screens.
+**Producer**  
+A person who manages projects: they change a project's requirements on the Job card. They cannot open the server's screens. (On a server from before, a "producer key" gave the same right.)
+
+**Access**  
+The server screen that says who has access, lets computers in with a code, and takes access away (`docs/sop/accounts.md`).
 
 **Helper** (`magvault-helper`)  
 The single root-owned binary that performs privileged operations (USB format/clean; zmag create, scrub, drive replace, SMART read and self-test, snapshot hold/release/destroy). Run through `sudo -k`, so the password is required every time. No root login.
@@ -178,7 +182,7 @@ Per-clip metadata written to both the database and the magcard's `# logging` sec
 A logger's hold on a mag while logging it: a file in the claimbox, made only if none exists (the filesystem decides who was first), a lease of a few hours renewed while connected, cleared by hand by deleting the file.
 
 **Locations, people and species lists**  
-The lists Logging and ingest pick from, kept on the server and synced to clients, one spelling per entry; nobody types a new name in the field.
+The lists Logging and ingest pick from, kept on the server and synced to clients, one spelling per entry. A camera person may type a place that is on no list; it is "from the field" until a producer confirms it or merges it into the right one. People and species are only picked.
 
 **Library**  
 The browse interface: Project → Mag → Clips. A basic file manager: browse, a search over logged fields that finds mags, and whole-mag exports by the admin. Finding and watching footage, clip lists and editors belong to the Library sister project.

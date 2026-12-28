@@ -97,6 +97,8 @@ pub fn full() -> Vec<String> {
     let w = crates.iter().map(|c| c.name.len() + c.version.len() + 1).max().unwrap_or(0) + 2;
     l.extend(crates.iter().map(|c| format!("  {:<w$}{}", format!("{} {}", c.name, c.version), c.licence)));
     l.push(String::new());
+    l.push("The words of a join code: the English list of BIP 39, by its authors (MIT)".into());
+    l.push(String::new());
     l.extend(tools(1));
     l
 }
