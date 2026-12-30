@@ -2,9 +2,10 @@
 //! verb of the root helper, which looks first whether it is done already: trying again runs
 //! them all from the first that failed, and no drive is erased twice.
 
-use super::plan::{number, Plan};
+use super::plan::{number, Before, Plan};
 use crate::error::{Error, ErrorKind};
 use crate::fieldset::Secret;
+use crate::health::{Check, NOT_RUNNING};
 use crate::shared::zmag_rules::FAILING;
 use crate::util::human;
 use std::time::{Duration, Instant};
@@ -27,9 +28,11 @@ pub enum Step {
     Look,
     Database,
     Change,
+    Move,
     Keep,
     Replace,
     Check,
+    Ready,
     Proxies,
 }
 
@@ -43,7 +46,13 @@ pub enum Way {
     Moved,
     /// From a server that was set up by hand, or by an older version.
     Older,
+    /// A server that runs and has no administrator.
+    Unled,
 }
+
+/// Said before an older server is brought up to date, on the screen and on the command line:
+/// the root helper writes a file for sshd (`sshd.rs`).
+pub const REMOTE_LOGIN: &str = "So that people and computers can be let in, the settings for remote login get one more file, for the new accounts only, and the folders of the mags, the proxies and the messages can keep a list of who may read them from then on (acltype=posixacl). The logins and the files of now stay as they are.";
 
 impl Way {
     pub fn steps(self) -> &'static [Step] {
@@ -51,7 +60,8 @@ impl Way {
         match self {
             Way::New => &[Pool, Folders, Settings, Snapshots, Door, Admin, Start, Check],
             Way::Moved => &[Open, HandOver, Bring, Snapshots, Door, Admin, People, Start, Check],
-            Way::Older => &[Look, Admin, Database, Change, Keep, Replace, Check, Proxies],
+            Way::Older => &[Look, Admin, Database, Change, Move, Keep, Replace, Check, Ready, Proxies],
+            Way::Unled => &[Admin],
         }
     }
 }
@@ -71,13 +81,15 @@ impl Step {
             Step::Settings => "The settings, the profiles and the database are made",
             Step::Snapshots | Step::Keep => "Snapshots are taken by themselves",
             Step::Door => "Other computers can be let in later",
-            Step::Admin => "You are the first administrator",
+            Step::Admin => "This server has an administrator",
             Step::Start => "Magvault runs, now and whenever this computer starts",
             Step::Look => "This server can be brought up to date",
             Step::Database => "The database is copied, and its update tried",
             Step::Change => "The settings are brought up to date",
+            Step::Move => "The settings move to where a new server keeps them",
             Step::Replace => "The new Magvault runs in the old one's place",
             Step::Check => "A last check of everything",
+            Step::Ready => "Other computers can be let in",
             Step::Proxies => "The proxies are brought up to date",
         }
     }
@@ -92,10 +104,9 @@ impl Step {
             }
             Step::Folders => "mags, proxies, database, settings, exports, logs".into(),
             Step::Snapshots => "every night, seven are kept; the database every hour".into(),
-            Step::Look => "its folders stay where they are".into(),
-            Step::Open | Step::Admin | Step::People | Step::Database | Step::Change | Step::Keep | Step::Proxies => {
-                said.into()
-            }
+            Step::Look => "no mag moves".into(),
+            Step::Open | Step::Admin | Step::People | Step::Database | Step::Change => said.into(),
+            Step::Move | Step::Keep | Step::Check | Step::Proxies => said.into(),
             _ => String::new(),
         }
     }
@@ -104,6 +115,10 @@ impl Step {
     fn done(self, plan: &Plan, said: &str, door: Option<String>) -> State {
         match door {
             Some(why) if self == Step::Door => State::NotYet(why),
+            door if self == Step::Ready && (door.is_some() || !said.is_empty()) => {
+                let all = door.into_iter().chain((!said.is_empty()).then(|| said.to_string()));
+                State::NotYet(all.collect::<Vec<_>>().join("; "))
+            }
             _ => State::Done(self.detail(plan, said)),
         }
     }
@@ -123,14 +138,17 @@ impl Step {
             Step::Look => "upgrade-look",
             Step::Database => "upgrade-database",
             Step::Change => "upgrade-settings",
+            Step::Move => "upgrade-move",
             Step::Keep => "upgrade-snapshots",
             Step::Replace => "upgrade-start",
+            Step::Ready => "upgrade-letting-in",
             Step::Proxies => "upgrade-proxies",
             Step::Check => return None,
         };
         let args = match self {
             Step::Pool => plan.args(),
             Step::Open => plan.moved.iter().cloned().collect(),
+            Step::Admin => plan.admin.iter().cloned().collect(),
             _ => Vec::new(),
         };
         Some(std::iter::once(verb.to_string()).chain(args).collect())
@@ -163,6 +181,11 @@ impl Stopped {
         self.why.kind() == ErrorKind::Refused
     }
 
+    /// sudo lets this account do nothing here, whatever its password is.
+    pub fn may_not(&self) -> bool {
+        self.refused() && self.why.msg() == crate::fieldset::MAY_NOT
+    }
+
     /// The serial of the drive that the helper found failing: nothing was erased.
     pub fn failing_serial(&self) -> Option<&str> {
         let (before, _) = self.why.msg().split_once(FAILING)?;
@@ -192,7 +215,7 @@ pub fn run(
             // A setup that was begun has its pool; which drives it is made of is not asked.
             Some(_) if at == Step::Pool && !plan.ready() => Ok(String::new()),
             Some(args) => crate::zmag::helper::call_verb(&args, password.cloned()).0,
-            None => check(Instant::now() + HEALTHY_IN),
+            None => check(Instant::now() + HEALTHY_IN, &plan.before),
         };
         match done {
             Ok(said) => {
@@ -213,20 +236,40 @@ fn answer(said: &str) -> &str {
     crate::zmag::helper::split_steps(said).1.last().copied().unwrap_or_default()
 }
 
-/// Wait until the server that was just started says that all is well.
-fn check(until: Instant) -> crate::error::Result<String> {
-    use crate::health::{read, Check};
+/// Wait until the server that was just started says that all is well, or that nothing is wrong
+/// but what was before.
+fn check(until: Instant, before: &Before) -> crate::error::Result<String> {
     loop {
-        let why = match read(&crate::health::path(), crate::time::now_secs()) {
-            Check::Ok => return Ok(String::new()),
-            Check::Problems(p) => p.join("; "),
-            Check::Unreadable(why) => why,
+        let why = match judged(crate::health::read(&crate::health::path(), crate::time::now_secs()), before) {
+            Ok(said) => return Ok(said),
+            Err(why) => why,
         };
         if Instant::now() > until {
             crate::bail!("Magvault does not say that all is well: {why}");
         }
         std::thread::sleep(Duration::from_millis(500));
     }
+}
+
+/// What a health report comes to: what to say beside the step, or what is new and wrong. An
+/// old problem is on the dashboard, as before (issue 87).
+fn judged(now: Check, before: &Before) -> Result<String, String> {
+    let wrong = match now {
+        Check::Ok => return Ok(String::new()),
+        Check::Unreadable(why) => return Err(why),
+        Check::Problems(p) => p,
+    };
+    let new: Vec<&String> = match before {
+        _ if wrong == [NOT_RUNNING] => wrong.iter().collect(),
+        Before::New => wrong.iter().collect(),
+        Before::Had(old) => wrong.iter().filter(|w| !old.contains(w)).collect(),
+        Before::Unknown => Vec::new(),
+    };
+    if new.is_empty() {
+        let since = if *before == Before::Unknown { "it runs; to look at" } else { "as before" };
+        return Ok(format!("{since}: {}", wrong.join("; ")));
+    }
+    Err(new.into_iter().cloned().collect::<Vec<_>>().join("; "))
 }
 
 #[cfg(test)]
@@ -252,7 +295,38 @@ mod tests {
         assert_eq!(answer("· the group made\nanna\n"), "anna");
         let door = || Some("sshd says no".to_string());
         assert_eq!(Step::Door.done(&plan, "", door()), State::NotYet("sshd says no".into()));
+        assert_eq!(Step::Ready.done(&plan, "", door()), State::NotYet("sshd says no".into()));
+        assert_eq!(Step::Ready.done(&plan, "/data is closed", None), State::NotYet("/data is closed".into()));
+        let both = Step::Ready.done(&plan, "/data is closed", door());
+        assert_eq!(both, State::NotYet("sshd says no; /data is closed".into()));
+        assert_eq!(Step::Ready.done(&plan, "", None), State::Done(String::new()));
         assert_eq!(Step::Admin.done(&plan, "anna", door()), State::Done("anna".into()));
+    }
+
+    #[test]
+    fn only_a_problem_that_is_new_stops_an_update() {
+        let copies = "mags without two zmag copies".to_string();
+        let had = Before::Had(vec![copies.clone()]);
+        let wrong = |more: &[&str]| {
+            Check::Problems(std::iter::once(copies.clone()).chain(more.iter().map(|s| s.to_string())).collect())
+        };
+        assert_eq!(judged(Check::Ok, &had), Ok(String::new()));
+        assert_eq!(judged(wrong(&[]), &had), Ok(format!("as before: {copies}")));
+        assert_eq!(judged(wrong(&["database not read"]), &had), Err("database not read".into()));
+        assert_eq!(judged(wrong(&[]), &Before::New), Err(copies.clone()), "a new server has none");
+        assert_eq!(judged(wrong(&[]), &Before::Unknown), Ok(format!("it runs; to look at: {copies}")));
+        for before in [had, Before::Unknown] {
+            assert!(judged(Check::Problems(vec![NOT_RUNNING.into()]), &before).is_err());
+            assert!(judged(Check::Unreadable("no state".into()), &before).is_err());
+        }
+    }
+
+    #[test]
+    fn the_administrator_of_an_update_is_the_one_who_was_named() {
+        let mut plan = Plan::default();
+        assert_eq!(Step::Admin.call(&plan).unwrap(), ["setup-admin"]);
+        plan.admin = Some("anna".into());
+        assert_eq!(Step::Admin.call(&plan).unwrap(), ["setup-admin", "anna"]);
     }
 
     #[test]

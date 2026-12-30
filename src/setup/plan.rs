@@ -20,6 +20,34 @@ pub struct Plan {
     pub drives: Vec<Choice>,
     /// The pool of another server that is opened here, by its number: then no drive is erased.
     pub moved: Option<String>,
+    /// Who becomes the administrator, when it is not the person who sits here.
+    pub admin: Option<String>,
+    /// What was wrong with the server before.
+    pub before: Before,
+}
+
+/// What a server's health was before the steps, which the last check compares with.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Before {
+    /// It is a new one: nothing may be wrong.
+    #[default]
+    New,
+    /// These were wrong already.
+    Had(Vec<String>),
+    /// It did not run, or did not say.
+    Unknown,
+}
+
+impl Before {
+    /// The server as it is now.
+    pub fn now() -> Before {
+        use crate::health::{path, read, Check, NOT_RUNNING};
+        match read(&path(), crate::time::now_secs()) {
+            Check::Ok => Before::Had(Vec::new()),
+            Check::Problems(p) if p != [NOT_RUNNING] => Before::Had(p),
+            Check::Problems(_) | Check::Unreadable(_) => Before::Unknown,
+        }
+    }
 }
 
 /// Two drives sold as one size differ by less than a hundredth.
@@ -45,7 +73,7 @@ impl Plan {
             taken += usize::from(why.is_none());
             Choice { drive, taken: why.is_none(), why }
         };
-        Plan { drives: raw.clone().into_iter().map(choose).collect(), moved: None }
+        Plan { drives: raw.clone().into_iter().map(choose).collect(), ..Plan::default() }
     }
 
     /// Leave a drive out, or take it in. A failing one stays out.

@@ -77,7 +77,7 @@ pub(super) fn panel(changes: &[Refused]) -> (String, Vec<Line<'static>>, u16) {
     let mut l = vec![
         Line::raw(""),
         Line::raw(format!("  {}", first.what)),
-        needs_look(format!("  {}", first.why)),
+        needs_look(format!("  {}", crate::tui::words::on_screen(&first.why))),
         Line::raw(""),
         key_words("  Enter  Send it again"),
         Line::raw("  x    Drop it: the change is lost"),

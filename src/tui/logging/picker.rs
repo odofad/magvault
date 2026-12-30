@@ -23,7 +23,7 @@ impl Pick {
             Pick::Movements => "Movements",
             Pick::People => "People",
             Pick::Animals => "Animals",
-            Pick::Location => "Location",
+            Pick::Location => "Place",
             Pick::Operator => of.operator_word(),
         }
     }

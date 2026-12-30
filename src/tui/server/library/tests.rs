@@ -154,7 +154,7 @@ fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     a.lib.detail.as_mut().unwrap().projects.push(("Unassigned".into(), 4));
     let sc = screen(&a, 120, 36);
     assert!(
-        sc.contains("projects  Bamba (Mag 01)") && sc.contains("          Unassigned (Mag 04)"),
+        sc.contains("projects  Bamba (Mag 01)") && sc.contains("          Unsorted (Mag 04)"),
         "one row each\n{sc}"
     );
     a.lib.detail.as_mut().unwrap().projects.pop();

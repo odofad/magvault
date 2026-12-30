@@ -3,8 +3,8 @@
 //! runtime's answer does to the screen.
 
 use super::*;
-use crate::client::temps::{Known, Lock};
-use crate::tui::forms::ReqField;
+use crate::client::temps::{self, Known, Lock};
+use crate::tui::forms::{Rate, ReqField};
 use crate::tui::question::{answer, keys, Answer};
 use crate::tui::widgets::{dim, key_words, needs_look_rows};
 
@@ -21,7 +21,7 @@ impl App {
             KeyCode::Left | KeyCode::Right if !f.text_row() => {
                 let by = if k.code == KeyCode::Right { 1 } else { -1 };
                 // Rows 1-3 are the requirements, after the name.
-                ReqField::ALL[(f.row - 1).min(2)].step(&mut f.req, by);
+                ReqField::ALL[(f.row - 1).min(2)].step(&mut f.req, f.rate, by);
             }
             KeyCode::Backspace if f.text_row() => {
                 if f.row == 0 {
@@ -38,7 +38,9 @@ impl App {
                 }
             }
             KeyCode::Enter => {
-                match crate::client::temps::check(&self.snap.projects, &f.name, &f.req, &f.notes, f.edit.as_deref()) {
+                let rate = if f.rate == Rate::Needed { temps::need_rate(&f.req) } else { Ok(()) };
+                let name = temps::check(&self.snap.projects, &f.name, &f.notes, f.edit.as_deref());
+                match rate.and(name) {
                     Ok(name) => {
                         return Some(Action::SaveTemp {
                             id: f.edit,
@@ -87,6 +89,7 @@ impl App {
         self.popup = Some(Popup::ProjectForm(ProjectForm {
             edit: Some(k.id.clone()),
             name: k.name,
+            rate: Rate::of(&req),
             req,
             notes,
             row: 0,
@@ -122,12 +125,13 @@ impl App {
                     kind: crate::projects::Kind::Temp,
                     lock: Lock::Free,
                 };
+                self.reads.changed();
                 self.snap.projects.retain(|p| p.id != t.id);
                 self.snap.projects.push(k.clone());
                 self.snap.requirements.insert(t.id.clone(), t.req);
                 self.snap.temp_notes.insert(t.id.clone(), t.notes.clone());
                 let what = if edited { "edited" } else { "new temp" };
-                self.log(format!("{what:<15} {} · requires {}", k.label(), t.req.display()));
+                self.log(format!("{what:<15} {} · requires {}", k.label(), crate::tui::forms::asks(&t.req, k.kind)));
                 self.project = Some(k);
             }
         }
@@ -140,6 +144,7 @@ impl App {
                 self.popup = Some(Popup::Message(vec!["The temp project was not deleted:".into(), format!("  {e}")]))
             }
             Ok(t) => {
+                self.reads.changed();
                 self.snap.projects.retain(|p| p.id != t.id);
                 if self.project.as_ref().is_some_and(|p| p.id == t.id) {
                     self.project = None;
@@ -151,7 +156,7 @@ impl App {
 }
 
 pub(super) fn form_panel(fm: &ProjectForm) -> Panel {
-    let [fps, res, gop] = ReqField::ALL.map(|f| (f.label(), f.value(&fm.req, "none"), false));
+    let [fps, res, gop] = ReqField::ALL.map(|f| (f.label(), f.value(&fm.req, fm.rate, "none"), false));
     let rows = [
         ("Name", format!("{}{}", fm.name, if fm.row == 0 { "▏" } else { "" }), true),
         fps,
@@ -170,7 +175,12 @@ pub(super) fn form_panel(fm: &ProjectForm) -> Panel {
         l.extend(needs_look_rows(format!("  {e}"), 80));
         l.push(Line::raw(""));
     }
-    l.push(Line::styled("  Name and frame rate required · 24 25 30 50 60 · 4K HD SD · intra, long-GOP", dim()));
+    let needs = match fm.rate {
+        Rate::Needed => "Name and frame rate required · 24 25 30 50 60 · 4K HD SD · intra, long-GOP",
+        Rate::FromCard => "Only a name is needed · 4K HD SD · intra, long-GOP",
+        Rate::MayWait => "Only a name is needed: the first card with video sets the frame rate",
+    };
+    l.push(Line::styled(format!("  {needs}"), dim()));
     l.push(key_words("  ↑↓ row · type on Name / Notes · ←→ change a list · Enter save · Esc cancel"));
     (title.into(), l, 84)
 }
@@ -221,7 +231,7 @@ mod tests {
         press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]);
         press(&mut app, &[ch('e')]);
         assert!(
-            matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains("Project manager")),
+            matches!(&app.popup, Some(Popup::Message(m)) if m.join(" ").contains("in Projects")),
             "{:?}",
             app.popup
         );
@@ -285,6 +295,37 @@ mod tests {
     }
 
     #[test]
+    fn a_card_of_photos_only_asks_no_frame_rate_and_the_first_video_sets_it() {
+        let mut app = in_ingest_with_card();
+        let path = app.source.clone().unwrap();
+        let mut photos = preview(&path);
+        photos.summary = crate::cardinfo::Summary { photos: 9, ..crate::cardinfo::summarize_stored(&[]) };
+        app.set_preview(path.clone(), Ok(photos));
+        press(&mut app, &[ch('n')]);
+        for c in "Stills".chars() {
+            press(&mut app, &[ch(c)]);
+        }
+        let sc = screen(&app, 120, 36, "photo-project-form");
+        assert!(sc.contains("◀ not set yet ▶") && sc.contains("Only a name is needed"), "{sc}");
+        let acts = press(&mut app, &[key(KeyCode::Enter)]);
+        assert!(matches!(acts.as_slice(), [Action::SaveTemp { req, .. }] if req.is_empty()), "{acts:?}");
+        app.temp_saved(Ok(saved("Stills", Requirements::default(), "")), false);
+        let sc = screen(&app, 120, 36, "photo-project");
+        assert!(sc.contains("not set yet") && !sc.contains("Requires   none"), "{sc}");
+        // A card with video next: its rate becomes the project's.
+        app.set_preview(path.clone(), Ok(preview(&path)));
+        assert!(screen(&app, 120, 36, "photo-project-video").contains("Frame rate 25 fps, from this card"));
+        // Clips of several rates: the one question, with the commonest first.
+        let mut mixed = preview(&path);
+        let clip = |r: &str| (Some(r.to_string()), None, None);
+        mixed.summary = crate::cardinfo::summarize_stored(&[clip("25"), clip("50"), clip("50")]);
+        app.set_preview(path, Ok(mixed));
+        press(&mut app, &[ch('n')]);
+        let sc = screen(&app, 120, 36, "mixed-project-form");
+        assert!(sc.contains("Frame rate  ◀ 50 fps ▶") && sc.contains("Name and frame rate required"), "{sc}");
+    }
+
+    #[test]
     fn requirements_warning_is_shown_and_new_project_carries_them() {
         // Existing project requires HD; the card is 4K: warning, not a stop.
         let mut s = snapshot();
@@ -313,8 +354,8 @@ mod tests {
         );
         assert!(app.missing().is_empty(), "not a hard stop");
         assert!(screen(&app, 120, 36, "requirements-warning-small").contains("Camera footage does not meet"));
-        // A new temp project: requirements from the fixed lists (frame rate 24, 25 …; then
-        // resolution none, 4K … cycling back to SD).
+        // A new temp project: the frame rate is the card's (←→ leave it); the resolution
+        // from the fixed list, none, 4K … cycling back to SD.
         press(&mut app, &[ch('n')]);
         for c in "Night".chars() {
             press(&mut app, &[ch(c)]);
@@ -331,7 +372,7 @@ mod tests {
         for want in [
             "New temp project (T): until a producer merges or approves it",
             "Name        Night",
-            "Frame rate  ◀ 25 fps ▶",
+            "Frame rate  25 fps, from this card",
             "Resolution  ◀ SD ▶",
             "GOP         ◀ none ▶",
             "Notes       B unit",

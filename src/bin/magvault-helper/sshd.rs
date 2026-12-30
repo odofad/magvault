@@ -187,6 +187,48 @@ mod tests {
         assert!(TEXT.contains(&format!("AuthorizedKeysCommand {PROGRAM} ")));
     }
 
+    /// The update writes [`TEXT`] on a server that runs, with people and clients that log in.
+    #[test]
+    fn no_other_login_is_touched() {
+        let lines = TEXT.lines().filter(|l| !l.starts_with(['#', ' ']));
+        assert_eq!(lines.collect::<Vec<_>>(), ["Match User mg_*", "Match User magvault-join"], "nothing for everybody");
+        let sshd = "/usr/sbin/sshd";
+        if !std::path::Path::new(sshd).exists() {
+            return;
+        }
+        // The real sshd, on settings of its own, before and after.
+        let dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("target/tmp/sshd-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("d")).unwrap();
+        let at = |name: &str| dir.join(name).display().to_string();
+        let key = ["-q", "-t", "ed25519", "-N", "", "-f", &at("key")];
+        assert!(super::super::cmd::Cmd::new("ssh-keygen").args(key).output().unwrap().status.success());
+        let old = "Match User magvaultclient\n    AuthorizedKeysFile none\n    AuthorizedKeysCommand /bin/old %u\n    AuthorizedKeysCommandUser magvault\n";
+        std::fs::write(at("d/60-old.conf"), old).unwrap();
+        // What stands after the files of the folder is for everybody, as in Ubuntu's own.
+        let main = format!(
+            "HostKey {}\nInclude {}\nPasswordAuthentication yes\nX11Forwarding yes\n",
+            at("key"),
+            at("d/*.conf")
+        );
+        std::fs::write(at("main"), main).unwrap();
+        let of = |user: &str| {
+            let who = format!("user={user},host=localhost,addr=127.0.0.1");
+            let o = super::super::cmd::Cmd::new(sshd).args(["-T", "-f", &at("main"), "-C", &who]).output().unwrap();
+            assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+            String::from_utf8_lossy(&o.stdout).into_owned()
+        };
+        let others = ["magvaultclient", "root", "somebody"];
+        let before = others.map(of);
+        assert!(
+            before[0].contains("authorizedkeyscommand /bin/old %u") && before[2].contains("passwordauthentication yes")
+        );
+        std::fs::write(at("d/61-magvault-accounts.conf"), TEXT).unwrap();
+        assert_eq!(others.map(of), before);
+        assert_eq!(refusal(&GUESTS.map(|g| of(g.user))), Ok(()), "and the new accounts are let in");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn any_way_in_beside_the_key_is_seen() {
         let lines = TEXT.to_lowercase();

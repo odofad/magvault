@@ -6,7 +6,7 @@
 use super::{temps, Transport};
 use crate::cardinfo::Requirements;
 use crate::config::ClientConfig;
-use crate::error::{Error, ErrorKind, Result};
+use crate::error::{Error, Result};
 use crate::gate::Role;
 use crate::ingest::{self};
 use crate::lists::places::keep_own;
@@ -314,7 +314,7 @@ pub fn remember_project(cc: &ClientConfig, project: &ingest::ProjectChoice) -> R
 
 /// Client project choice (PLAN.md "Producer key"): `--project-id` must be a known open
 /// project; `--project` takes the open real project with that name, then a known temp
-/// project, then a new temp project (needs `--require-fps`). Names match in any letter case
+/// project, then a new temp project (its frame rate from `--require-fps` or the card). Names match in any letter case
 /// (D49). A local temp (not on the server yet) is sent as new: the server
 /// creates it from the magcard.
 pub fn choose_project(
@@ -322,6 +322,7 @@ pub fn choose_project(
     a: &ingest::Args,
     known: &[temps::Known],
     reqs: &BTreeMap<String, Requirements>,
+    card: &crate::cardinfo::Summary,
 ) -> Result<ingest::ProjectChoice> {
     let p = if let Some(id) = &a.project_id {
         let k = known.iter().find(|k| &k.id == id).ok_or_else(|| {
@@ -349,12 +350,8 @@ pub fn choose_project(
             ingest::ProjectChoice::New { id: t.id, name: t.name, req: t.req, notes: t.notes }
         }
         ingest::ProjectChoice::New { name, .. } => {
-            let req = a.requirements.unwrap_or_default();
-            // A missing frame rate is said with the CLI's flag.
-            let name = temps::check(known, &name, &req, "", None).map_err(|e| match e.kind() {
-                ErrorKind::Missing => Error::with(ErrorKind::Missing, ingest::fps_needed()),
-                _ => e,
-            })?;
+            let name = temps::check(known, &name, "", None)?;
+            let req = ingest::new_temp(a.requirements.unwrap_or_default(), card)?;
             return Ok(ingest::ProjectChoice::New { id: crate::util::uuid_v4()?, name, req, notes: String::new() });
         }
         p => p,
@@ -539,7 +536,8 @@ mod tests {
             requirements: fps.map(|f| Requirements::from_flags(Some(f), None, None).unwrap()),
             ..Default::default()
         };
-        let pick = |a: &ingest::Args| choose_project(&cc, a, &known, &reqs);
+        let card = crate::cardinfo::summarize_stored(&[(Some("25".into()), None, None)]);
+        let pick = |a: &ingest::Args| choose_project(&cc, a, &known, &reqs, &card);
         // Real first, then a known temp.
         assert!(matches!(
             pick(&args("Night", None)).unwrap(),
@@ -553,13 +551,13 @@ mod tests {
             }
             p => panic!("{p:?}"),
         }
-        // A new name: a new temp, FPS required. A name in another case is the same name (D49).
-        let e = pick(&args("Dusk", None)).unwrap_err();
-        assert_eq!(
-            (e.kind(), e.msg()),
-            (ErrorKind::Missing, ingest::fps_needed().as_str()),
-            "said with the CLI's flag"
+        // A new name: a new temp. A name in another case is the same name (D49).
+        assert!(
+            matches!(pick(&args("Dusk", None)).unwrap(), ingest::ProjectChoice::New { req, .. } if req.fps == Some(25)),
+            "the card's own"
         );
+        let photos = crate::cardinfo::Summary { photos: 2, clips: 0, ..card.clone() };
+        assert!(choose_project(&cc, &args("Dusk", None), &known, &reqs, &photos).is_ok(), "photos have no rate");
         assert!(
             matches!(pick(&args("Dusk", Some("50"))).unwrap(), ingest::ProjectChoice::New { req, .. } if req.fps == Some(50))
         );

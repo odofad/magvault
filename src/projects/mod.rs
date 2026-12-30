@@ -14,7 +14,7 @@
 //! Logging, Library, Keys, Zmags, Settings); the Project manager's own are these.
 //!
 //! Actions:
-//! - `create`       a real project: name, requirements (FPS required), notes
+//! - `create`       a real project: name, requirements (no frame rate: its first card with video sets it), notes
 //! - `merge`        a temp project's mags into an open real project; the temp is closed
 //! - `approve`      a temp project becomes real (optionally under a new name)
 //! - `rename`       an open project gets a new name
@@ -59,7 +59,9 @@ pub mod spool;
 pub mod store;
 
 pub use action::{Group, RequestAction, Slot};
-pub use apply::{apply, apply_spool, recheck as recheck_mags, NOT_ADMIN_KEYS, NOT_ADMIN_SETTINGS, UNASSIGNED_FIXED};
+pub use apply::{
+    apply, apply_spool, recheck as recheck_mags, take_rate, NOT_ADMIN_KEYS, NOT_ADMIN_SETTINGS, UNASSIGNED_FIXED,
+};
 pub use apply::{Applied, ApplyCtx, Who};
 pub use body::{
     Body, EncoderBody, KeyBody, LibraryBody, ListBody, LogBody, ProfileBody, ProjectBody, SettingsBody, ZmagBody,

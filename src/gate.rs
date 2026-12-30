@@ -399,7 +399,7 @@ fn log_lines(mine: &Path) -> Result<()> {
 /// `jobcard <project> fps=… …`: a producer key's Job card change, queued for serve, whose
 /// answer is the reply. A refusal never reaches serve and is queued for the server log.
 fn jobcard((spool, results): (&Path, &Path), mine: &Path, client: &str, project: &str, req: &[&str]) -> Result<()> {
-    // A refusal here (normal key, no frame rate, serve down) never reaches serve:
+    // A refusal here (normal key, serve down) never reaches serve:
     // queue it for the server log with the key label, as serve logs its own
     // refusals.
     let refuse = |why: String| -> Result<()> {
@@ -419,9 +419,6 @@ fn jobcard((spool, results): (&Path, &Path), mine: &Path, client: &str, project:
         return refuse(format!("the key {client} is not a producer key; the Job card is read-only for it"));
     }
     let req = crate::cardinfo::Requirements::parse(&req.join(" "));
-    if req.fps.is_none() {
-        return refuse(format!("a frame rate is required (fps={})", crate::cardinfo::fps_choices()));
-    }
     if let Err(st) = serve_state(results).alive() {
         return refuse(format!("{st}; nothing was sent"));
     }

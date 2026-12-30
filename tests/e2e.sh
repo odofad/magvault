@@ -98,7 +98,6 @@ expect_fail "no confirmation without a terminal" "re-run with --yes" mv_ ingest 
 expect_fail "gamma not in profile" "is not offered by camera profile" mv_ ingest --location E2E-Field "$CARD" --project ACME_Campaign_2025 --gamma HLG --yes
 expect_fail "bad shoot date" "must be a real date" mv_ ingest --location E2E-Field "$CARD" --project ACME_Campaign_2025 --shoot-date 2025-02-30 --yes
 expect_fail "source inside a Magvault root" "overlaps the Magvault root" mv_ ingest --location E2E-Field "$DATA/mags" --project ACME_Campaign_2025 --yes
-expect_fail "new temp project without a frame rate" "a new temp project needs a frame rate" mv_ ingest --location E2E-Field "$CARD" --project Dusk --camera sony-a7siii --yes
 [ -z "$(mags_entries "$DATA/mags")" ] && [ -z "$(inc_left "$INC")" ] || fail "something was written"
 pass "mags/ and incoming/ still empty"
 
@@ -197,22 +196,22 @@ pass "no new mags, no leftovers in incoming/"
 grep -q "ERROR  ingest" "$DATA"/logs/*.log && pass "failures logged as ERROR" || true
 
 echo "== temp projects: ingest never creates a real project; temp mags get their 320p job too (D5)"
-out=$(mv_ ingest --location E2E-Field "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-date 2025-05-22 --require-fps 25 --require-gop intra --yes 2>&1) || { echo "$out"; fail "new temp"; }
-grep -q "Night shoot (T)  NEW temp project (requires 25 fps · intra), until a producer merges or approves it" <<<"$out" || { echo "$out"; fail "temp summary line"; }
+out=$(mv_ ingest --location E2E-Field "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-date 2025-05-22 --require-gop intra --yes 2>&1) || { echo "$out"; fail "new temp"; }
+grep -q "Night shoot (T)  NEW temp project (requires 24 fps · intra), until a producer merges or approves it" <<<"$out" || { echo "$out"; fail "temp summary line"; }
 TF=$(awk '/^ingested /{print $2}' <<<"$out")
 python3 -I - "$DATA" "$TF" <<'EOF' || fail "temp project in the database"
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1] + "/db/magvault.sqlite")
 pid, kind, req, approved = db.execute("select p.id, p.kind, p.requirements, p.approved_at from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null join projects p on p.id=l.project_id where m.folder=?", (sys.argv[2],)).fetchone()
-assert (kind, req, approved) == ("temp", "fps=25 gop=intra", None), (kind, req, approved)
+assert (kind, req, approved) == ("temp", "fps=24 gop=intra", None), (kind, req, approved)
 assert db.execute("select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder=? and j.type='320p'", (sys.argv[2],)).fetchone()[0] == 1
 assert db.execute("select count(*) from clips c join mags m on m.id=c.mag_id where m.folder=? and c.proxy_status='none'", (sys.argv[2],)).fetchone()[0] == 0
 msg = db.execute("select level, message from project_log where project_id=?", (pid,)).fetchall()
 assert msg[0][0] == "INFO" and msg[0][1].startswith(f"Temp project created with mag {sys.argv[2]} (by "), msg
 assert [m[0] for m in msg[1:]] == ["WARN"], msg  # the card is 23.976 fps long-GOP: requirement warning
 EOF
-card_project "$DATA/mags/$TF/magcard.txt" | has -E ' [|] Night shoot [|] 1 [|] [0-9_]+_Night_shoot_[A-Za-z0-9]+_Mag01$' && grep -qx "project_requirements: fps=25 gop=intra" "$DATA/mags/$TF/magcard.txt" || fail "temp magcard keys"
-grep -q "Night shoot (T)  requires 25 fps · intra  · 1 warning in the project log$" <<<"$(mv_ projects)" || { mv_ projects; fail "projects lists the temp with (T), no warnings counted for INFO lines"; }
+card_project "$DATA/mags/$TF/magcard.txt" | has -E ' [|] Night shoot [|] 1 [|] [0-9_]+_Night_shoot_[A-Za-z0-9]+_Mag01$' && grep -qx "project_requirements: fps=24 gop=intra" "$DATA/mags/$TF/magcard.txt" || fail "temp magcard keys"
+grep -q "Night shoot (T)  requires 24 fps · intra  · 1 warning in the project log$" <<<"$(mv_ projects)" || { mv_ projects; fail "projects lists the temp with (T), no warnings counted for INFO lines"; }
 out=$(mv_ ingest --location E2E-Field "$CARD" --project "Night shoot" --camera sony-a7siii --shoot-date 2025-05-22 --yes 2>&1) || { echo "$out"; fail "second mag into the temp"; }
 grep -q "Night shoot (T) \[" <<<"$out" || { echo "$out"; fail "known temp reused"; }
 [ "$(python3 -I -c "import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute(\"select count(*) from projects where name='Night shoot'\").fetchone()[0])" "$DATA/db/magvault.sqlite")" = 1 ] || fail "temp duplicated"
@@ -230,7 +229,7 @@ jobs = {r[0] for r in db.execute("select m.folder from encoder_jobs j join mags 
 assert logged == jobs, (sorted(logged - jobs), sorted(jobs - logged))
 assert len(jobs) >= 2
 EOF
-pass "new temp needs --require-fps, is kind temp with no 320p job, (T) everywhere, reused by name, reconciles"
+pass "new temp takes the card's frame rate, is kind temp with no 320p job, (T) everywhere, reused by name, reconciles"
 
 # ---------------------------------------------------------------------------------------
 # Second environment: orphan folders, escaping, interrupts, concurrency.

@@ -59,7 +59,7 @@ fn target(db: &Db, id: &str) -> Result<Project> {
         crate::bail!("{} is closed: a closed project takes no mags", p.label());
     }
     if p.kind == Kind::Temp {
-        crate::bail!("{} is a temp project: approve or merge it in the Project manager first", p.label());
+        crate::bail!("{} is a temp project: approve or merge it in Projects first", p.label());
     }
     Ok(p)
 }

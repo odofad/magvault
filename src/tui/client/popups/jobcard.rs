@@ -4,7 +4,7 @@
 use super::*;
 use crate::cardinfo::Requirements;
 use crate::client::temps::Known;
-use crate::tui::forms::ReqField;
+use crate::tui::forms::{Rate, ReqField};
 use crate::tui::widgets::{dim, key_words, needs_look};
 
 impl App {
@@ -16,19 +16,17 @@ impl App {
         k: KeyEvent,
     ) -> Option<Action> {
         let mut error = None;
+        let cur = self.snap.requirements.get(&project.id).copied().unwrap_or_default();
         match k.code {
             KeyCode::Esc => return None,
             KeyCode::Up | KeyCode::BackTab => row = row.saturating_sub(1),
             KeyCode::Down | KeyCode::Tab => row = (row + 1).min(2),
             KeyCode::Left | KeyCode::Right => {
                 let by = if k.code == KeyCode::Right { 1 } else { -1 };
-                ReqField::ALL[row.min(2)].step(&mut req, by);
+                ReqField::ALL[row.min(2)].step(&mut req, Rate::of(&cur), by);
             }
             KeyCode::Enter => {
-                let cur = self.snap.requirements.get(&project.id).copied().unwrap_or_default();
-                if req.fps.is_none() {
-                    error = Some(format!("a frame rate is required ({})", crate::cardinfo::fps_choices()));
-                } else if req == cur {
+                if req == cur {
                     error = Some("nothing changed".to_string());
                 } else {
                     self.jc_sending = true;
@@ -59,7 +57,7 @@ impl App {
 }
 
 pub(super) fn panel(project: &Known, req: &Requirements, row: usize, error: Option<&str>) -> Panel {
-    let rows = ReqField::ALL.map(|f| (f.label(), f.value(req, "any")));
+    let rows = ReqField::ALL.map(|f| (f.label(), f.value(req, Rate::MayWait, "any")));
     let mut l =
         vec![Line::raw(""), Line::raw(format!("  Job card of {} (producer key)", project.label())), Line::raw("")];
     for (i, (label, val)) in rows.iter().enumerate() {
@@ -131,7 +129,7 @@ mod tests {
         app.snap.role = Some(crate::gate::Role::Producer);
         assert!(press(&mut app, &[key(KeyCode::Down), ch('e')]).is_empty());
         assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("local temp project")));
-        assert!(screen(&app, 120, 36, "jobcard-temp").contains("No requirements set"));
+        assert!(screen(&app, 120, 36, "jobcard-temp").contains("Frame rate   not set yet (photos only so far)"));
         press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Up)]);
         // A producer key: frame rate 25 → 30, nothing changed is refused, Enter sends.
         press(&mut app, &[ch('e')]);

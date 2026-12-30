@@ -233,7 +233,7 @@ impl App {
                 Some(Action::Refresh)
             }
             KeyCode::Char('n') => {
-                self.popup = Some(Popup::ProjectForm(ProjectForm::new()));
+                self.popup = Some(Popup::ProjectForm(ProjectForm::new(self.card())));
                 None
             }
             KeyCode::Char('e') if self.pane == Pane::Project => {
@@ -554,16 +554,16 @@ mod tests {
     fn inline_pull_locks_inputs_and_x_aborts() {
         use crate::out::Msg;
         let mut app = in_ingest_with_card();
-        app.start_pull("Pull A7SIII_128");
+        app.start_pull("Pull A7SIII_128", Via::Staging);
         app.job_msg(Msg::Progress { label: "copying".into(), done: 18_200_000, total: 42_700_000 });
         let s = screen(&app, 150, 42, "pull-inline");
         for want in [
             "Ingesting",
             "copying",
             "18.2 MB / 42.7 MB  (43 %)",
-            "✓ hash",
-            "● copy",
-            "○ verify",
+            "● copy from the card",
+            "○ check",
+            "○ send to the server",
             "Inputs locked until verified",
             "x abort ingest",
             "Card",

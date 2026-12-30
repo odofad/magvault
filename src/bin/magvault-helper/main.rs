@@ -89,6 +89,7 @@ mod zmag_rules;
 // The zmag verbs (Phase 4), the readers' and the snapshots' (D36), beside this file.
 mod access;
 mod docked;
+mod lists;
 mod moved;
 mod owners;
 mod pull_rights;
@@ -453,7 +454,7 @@ fn main() {
              | zmag-create|zmag-export|zmag-import|zmag-clear|zmag-scrub|zmag-replace|zmag-smart|zmag-selftest|zmag-hold|zmag-release|zmag-destroy … \
              | readers-add|readers-remove|readers-pulls|readers-setup … | access-setup|access-add|access-computer|access-flags|access-logins|access-gone … | snapshots-setup|snapshots-take|snapshots-take-db|snapshots-clear … \
              | setup-pool … | setup-folders|setup-settings|setup-snapshots|setup-door|setup-admin|setup-start | moved-look | moved-open <pool id> \
-             | upgrade-look|upgrade-database|upgrade-settings|upgrade-snapshots|upgrade-start|upgrade-proxies",
+             | upgrade-look|upgrade-database|upgrade-settings|upgrade-move|upgrade-snapshots|upgrade-start|upgrade-proxies",
         ),
     }
 }

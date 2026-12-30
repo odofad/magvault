@@ -154,14 +154,34 @@ fn check_name(name: &str) -> Result<String> {
     Ok(n.to_string())
 }
 
-fn need_fps(r: &Option<Requirements>) -> Result<Requirements> {
-    match r {
-        Some(r) if r.fps.is_some() => Ok(*r),
+/// The new requirements of a project: a frame rate once set can be changed, not dropped.
+fn new_requirements(r: &Option<Requirements>, now: &Requirements) -> Result<Requirements> {
+    match r.unwrap_or_default() {
+        r if r.fps.is_some() || now.fps.is_none() => Ok(r),
         _ => Err(Error::new(format!(
             "a frame rate is required ({}); resolution and GOP are optional",
             crate::cardinfo::fps_choices()
         ))),
     }
+}
+
+/// A project with no frame rate yet takes the one of `card`, which `mag` (id, folder) holds;
+/// the project's log says so. Photos give none, and Unassigned asks for none.
+pub fn take_rate(
+    db: &Db,
+    project: &str,
+    card: &cardinfo::Summary,
+    (mag, folder): (&str, &str),
+    now: &str,
+) -> Result<()> {
+    let Some(fps) = card.rate() else { return Ok(()) };
+    let Some(p) = store::by_id(db, project)? else { return Ok(()) };
+    if p.kind == Kind::Unassigned || p.requirements.fps.is_some() {
+        return Ok(());
+    }
+    store::set_requirements(db, project, &p.requirements.or_rate_of(card), now)?;
+    let line = format!("Frame rate set to {fps} fps by Mag {folder}, the first with video");
+    store::add_log(db, project, Some(mag), Level::Info, &line, now)
 }
 
 fn open_project(db: &Db, id: &str) -> Result<Project> {
@@ -219,17 +239,27 @@ fn queue_jobs(cfg: &Config, db: &Db, mags: &[(String, String)], by: &str, now: &
     Ok(n)
 }
 
+/// What the database knows of a mag's clips; its photos are nobody's requirement (D40).
+fn stored_summary(db: &Db, mag: &str) -> Result<cardinfo::Summary> {
+    let clips: Vec<(Option<String>, Option<i64>, Option<i64>)> = crate::mag::store::clips_of(db, mag)?
+        .into_iter()
+        .filter(|c| c.photo.is_none())
+        .map(|c| (c.fps, c.width, c.height))
+        .collect();
+    Ok(cardinfo::summarize_stored(&clips))
+}
+
 /// Re-check moved mags against the target's requirements (frame rate and resolution from
-/// the stored clips; GOP is not stored). Mismatches go to the target's project log.
+/// the stored clips; GOP is not stored); a target with no frame rate yet takes theirs.
+/// Mismatches go to the target's project log.
 pub fn recheck(db: &Db, log: &Log, target: &Project, mags: &[(String, String)], now: &str) -> Result<usize> {
-    if target.requirements.is_empty() {
-        return Ok(0);
+    for (id, folder) in mags {
+        take_rate(db, &target.id, &stored_summary(db, id)?, (id, folder), now)?;
     }
+    let target = store::get(db, &target.id)?;
     let mut warned = 0;
     for (id, folder) in mags {
-        let clips: Vec<(Option<String>, Option<i64>, Option<i64>)> =
-            crate::mag::store::clips_of(db, id)?.into_iter().map(|c| (c.fps, c.width, c.height)).collect();
-        let check = target.requirements.check(&cardinfo::summarize_stored(&clips));
+        let check = target.requirements.check(&stored_summary(db, id)?);
         if !check.ok() {
             let msg = format!("{} Mag {folder}: {}", cardinfo::WARNING, check.line());
             store::add_log(db, &target.id, Some(id), Level::Warn, &msg, now)?;
@@ -400,7 +430,7 @@ fn project_apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &
         }
         RequestAction::Requirements => {
             let p = open_project(db, &b.project)?;
-            let req = need_fps(&b.requirements)?;
+            let req = new_requirements(&b.requirements, &p.requirements)?;
             if req == p.requirements {
                 crate::bail!("{} already requires {}", p.label(), req.display());
             }
@@ -430,11 +460,12 @@ fn project_apply(cfg: &Config, db: &Db, log: &Log, r: &Request, by: &str, now: &
     }
 }
 
-/// A new real project (frame rate required, the name not used by another real project).
+/// A new real project (the name not used by another real project). With no frame rate it
+/// takes the one of its first card with video.
 fn create(db: &Db, r: &Request, by: &str, now: &str) -> Result<Done> {
     let b = r.project_body()?;
     let name = check_name(&b.name)?;
-    let req = need_fps(&b.requirements)?;
+    let req = b.requirements.unwrap_or_default();
     real_name_free(db, &name, "")?;
     let id = crate::util::uuid_v4()?;
     store::create(
@@ -507,9 +538,6 @@ fn approve(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<Do
     if t.kind != Kind::Temp {
         crate::bail!("{} is already a real project", t.label());
     }
-    if t.requirements.fps.is_none() {
-        crate::bail!("{} has no frame rate; set its requirements first (a real project needs a frame rate)", t.label());
-    }
     let name = if b.name.trim().is_empty() { t.name.clone() } else { check_name(&b.name)? };
     real_name_free(db, &name, &t.id)?;
     store::approve(db, &t.id, &name, now, by)?;
@@ -570,6 +598,39 @@ mod tests {
         let err =
             apply(&s.cfg, &s.db, &s.log, &Request::on_project(RequestAction::Reopen, t).unwrap(), "anna").unwrap_err();
         assert!(err.msg().contains("a merged temp is not reopened"), "{}", err.msg());
+    }
+
+    #[test]
+    fn a_project_without_a_frame_rate_takes_it_from_the_first_mag_with_video() {
+        let s = testkit::server("apply-rate");
+        let id = |n: u8| format!("cce28b9f-0000-4000-8000-0000000000e{n}");
+        let (temp, real) = (id(1), id(2));
+        testkit::project(&s.db, &temp, "Night", Kind::Temp, None);
+        let run = |r: Request| apply(&s.cfg, &s.db, &s.log, &r, "anna");
+        let rate = |p: &str| store::get(&s.db, p).unwrap().requirements.fps;
+        // Made and approved with none; Unassigned never gets one.
+        let none = Requirements::default();
+        run(Request::create("Stills", Some(none), "").unwrap()).unwrap();
+        testkit::project(&s.db, &real, "Field", Kind::Real, None);
+        testkit::mag(&s.db, &id(3), &temp, &[("DCIM/100/DSC1.JPG", b"photo")]);
+        let video = cardinfo::summarize_stored(&[(Some("50".into()), None, None)]);
+        take_rate(&s.db, store::UNASSIGNED_ID, &video, (&id(3), "F"), "t").unwrap();
+        assert_eq!(rate(store::UNASSIGNED_ID), None);
+        // Photos merged in give none, a mag with video does, and the log says which.
+        run(Request::merge(&temp, &real).unwrap()).unwrap();
+        assert_eq!(rate(&real), None);
+        testkit::mag(&s.db, &id(4), &real, &[("CLIP/C1.MP4", b"video")]);
+        let mags = mags_of(&s.db, &real).unwrap();
+        let target = store::get(&s.db, &real).unwrap();
+        assert_eq!(recheck(&s.db, &s.log, &target, &mags, "t").unwrap(), 0);
+        assert_eq!(rate(&real), Some(25));
+        let log = store::all_log_lines(&s.db, &real).unwrap();
+        assert!(format!("{log:?}").contains("Frame rate set to 25 fps by Mag "), "{log:?}");
+        // The next one at another rate changes nothing, and a set rate is not dropped.
+        take_rate(&s.db, &real, &video, (&id(4), "F"), "t").unwrap();
+        assert_eq!(rate(&real), Some(25));
+        let e = run(Request::requirements(&real, Requirements::parse("res=SD")).unwrap()).unwrap_err();
+        assert!(e.msg().starts_with("a frame rate is required"), "{}", e.msg());
     }
 
     #[test]

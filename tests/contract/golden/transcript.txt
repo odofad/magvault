@@ -39,7 +39,7 @@ BOTH
   manual      the operating manual, a page at a time (in the screens: F1, then F3)
   about       the version and commit, licence, and the third-party software with licences
   cards       list detected camera cards
-  projects    projects and requirements; Project manager requests (server)
+  projects    projects and requirements; Projects screen requests (server)
   mags        the Library's mags and clips, on the server or a client
   exports     export lists: new, start, status (cold mags are pulled back)
   locations   shoot locations for mag folder names; add, retire (server: admins, producers)
@@ -588,8 +588,8 @@ USAGE
 
 FLAGS
   --project <name>       the open real project with this name, else a known temp project
-                         (T), else a NEW temp project (needs --require-fps). Ingest never
-                         creates a real project (that is the Project manager's job)
+                         (T), else a NEW temp project. Ingest never
+                         creates a real project (that is done in Projects)
   --project-id <uuid>    an existing open project (real or temp)
   --location <name>      where the card was mainly shot: a name on the locations list
                          (`magvault locations`); asked for when not given, and --yes
@@ -607,7 +607,8 @@ FLAGS
   --notes <text>         mag-level notes
   --model <name>         camera model as you name it (default: the model the card's live
                          media names, shown as "model hint"; stored on the mag card)
-  --require-fps <n>      NEW temp project: frame rate 24, 25, 30, 50 or 60 (required)
+  --require-fps <n>      NEW temp project: frame rate 24, 25, 30, 50 or 60 (left out:
+                         the card's own; needed when its clips have several)
   --require-resolution <r>  NEW temp project: 4K, HD or SD (optional)
   --require-gop <g>      NEW temp project: intra or long-GOP (optional)
                          (a card that does not meet the project's requirements is
@@ -708,7 +709,7 @@ the administrator the three words that this screen then shows, and wait until th
 computer in. It makes a key of its own, which never leaves it.
 
 Magvault on a new computer opens with the same two questions; this is for a computer without
-a screen of its own. Joining again moves this computer to the other server or person.
+a screen of its own. It makes what this computer needs by itself. Joining again moves this computer to the other server or person.
 
 USAGE
   magvault join <server>            the code is asked, or read from stdin
@@ -963,14 +964,14 @@ EXAMPLE
 ### help projects
 $ magvault help projects
 --- stdout
-magvault projects — projects and requirements; the Project manager on the command line
+magvault projects — projects and requirements; the Projects screen on the command line
 
 SERVER (read-only database; every change is a request that serve applies and logs with
 the account that sent it; the answer is printed, or the reason it was refused):
   magvault projects [--all]                 open projects (--all: closed too), (T) = temp
   magvault projects show <project> [--all]  kind and state, requirements, notes, dates, its
                                             mags and its latest 8 log lines (--all: every one)
-  magvault projects create <name> --require-fps <n> [--require-resolution <r>]
+  magvault projects create <name> [--require-fps <n>] [--require-resolution <r>]
                         [--require-gop <g>] [--notes <text>]      a real project
   magvault projects merge <temp> --into <real>   the temp's mags move to the real project
                         (320p jobs queued, cards rewritten); the temp is closed
@@ -985,15 +986,15 @@ A project is named by UUID or name (any letter case). serve must be running.
 CLIENT: the server's open projects (cached when it cannot be reached) plus the temp
 projects this client created that the server does not have yet.
 
-Client temp projects (T). Name and frame rate are required; a name already used by
+Client temp projects (T). With no frame rate, the first card with video sets it. A name used by
 any project this client knows (any letter case) is refused. A temp can be edited or
 deleted only while it is local and has no mags; once a mag is assigned it is locked, and
-after it reaches the server the producer renames or merges it in the Project manager.
-Real projects are made only in the Project manager on the server.
+after it reaches the server the producer renames or merges it in Projects.
+Real projects are made only in Projects on the server.
 
 USAGE
   magvault projects
-  magvault projects new <name> --require-fps <n> [--require-resolution <r>]
+  magvault projects new <name> [--require-fps <n>] [--require-resolution <r>]
                         [--require-gop <g>] [--notes <text>]
   magvault projects edit <name|uuid> [--name <new name>] [--require-fps <n>]
                         [--require-resolution <r>] [--require-gop <g>] [--notes <text>]
@@ -1073,7 +1074,7 @@ magvault serve — commit mags uploaded by clients
 
 Watches the client spool (mags/.incoming/.clients), verifies each upload against the
 SHA-256 in its magcard, then commits it like a server ingest. Publishes the lists for
-clients. Applies Project manager and Encoder requests. Runs the encoder queue in its own
+clients. Applies Projects and Encoder requests. Runs the encoder queue in its own
 thread: one job at a time, 320p proxies into proxies/db/<mag>/ (GPU profile when the VAAPI
 device works, else CPU; GPU decoding first, CPU only as the fallback), ad-hoc jobs into
 custom_encode/. Without ffmpeg, jobs stay queued (WARN). Runs until Ctrl-C.
@@ -1225,10 +1226,10 @@ $ magvault help ui
 --- stdout
 magvault ui — the terminal UI
 
-Server (no `mode: client`): a read-only dashboard and the Project manager (m). The
+Server (no `mode: client`): a read-only dashboard and Projects (m). The
 producer logs in to the server as `magvault-producer` and runs `magvault ui`; the
 database is read-only for that account, and every change is a request that serve applies
-and logs with the account (the admin sees the same screens). Project manager keys:
+and logs with the account (the admin sees the same screens). Projects keys:
 n new real project, e edit name / requirements, a approve a temp (T) as real, m merge a
 temp into a real project, c close / reopen, r refresh, d details, Esc dashboard, F1 help.
 The admin also has the Encoder (t; not the producer): the queue with progress, waiting and
@@ -1251,7 +1252,7 @@ KEYS
   dashboard: i Ingest, j Job card, g Logging, s This computer, r refresh,
              a Archive server (for an administrator)
   job card: ↑↓ project, e change it (producer key only), r refresh
-  ingest: n new temp project (name + frame rate; resolution, GOP, notes optional),
+  ingest: n new temp project (its frame rate from the card; resolution, GOP optional),
           r rescan, p pull, o Prepare, c Clean, l log; in 3 Project (or its list):
           e edit, x delete a local temp that has no mags (delete asks first)
   both: y sync pending mags, d show / hide details (paths, UUIDs, device names)
@@ -1277,6 +1278,10 @@ USAGE
   magvault upgrade look       can this server be updated, and which folders have snapshots
   magvault upgrade database   copy the database, and try the update on another copy
   magvault upgrade settings   the settings this version needs otherwise
+  magvault upgrade events <dir>  a folder for messages, for a server without one
+  magvault upgrade lists <dir>…  can each of these folders say who may read it
+  magvault upgrade move <dir> the settings to the folder a new server keeps them in
+  magvault upgrade letting-in what still keeps a computer from being let in
   magvault upgrade proxies    have old proxies made again
 
 EXAMPLE
@@ -1474,7 +1479,7 @@ error: `sync` is a client command; this config directory is a server (no `mode: 
 $ ms projects create Early --require-fps 25 --wait 1
 --- stdout
 --- stderr
-error: serve down: not running; the Project manager needs serve running (nothing was sent)
+error: serve down: not running; Projects needs serve running (nothing was sent)
 --- exit 1
 
 ### status (server, serve not running)
@@ -1534,9 +1539,10 @@ real project Spare created (requires 50 fps)
 ### projects create: no frame rate
 $ ms projects create NoFps
 --- stdout
+real project NoFps created (requires none)
+  project <UUID>
 --- stderr
-error: refused by serve: a frame rate is required (24, 25, 30, 50 or 60); resolution and GOP are optional
---- exit 1
+--- exit 0
 
 ### projects create: name in use
 $ ms projects create field --require-fps 25
@@ -1577,6 +1583,7 @@ Spare2 reopened
 $ ms projects
 --- stdout
 <UUID>  Field  requires 25 fps · HD
+<UUID>  NoFps  requires none
 <UUID>  Spare2  requires 30 fps · long-GOP
 <UUID>  Unassigned  requires none
 --- stderr
@@ -1586,6 +1593,7 @@ $ ms projects
 $ ms projects --all
 --- stdout
 <UUID>  Field  requires 25 fps · HD
+<UUID>  NoFps  requires none
 <UUID>  Spare2  requires 30 fps · long-GOP
 <UUID>  Unassigned  requires none
 --- stderr
@@ -1623,14 +1631,6 @@ $ ms ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Field --came
 --- stderr
 probing <W>/cards/vol/A7SIII_128 …
 error: --shoot-date "2025-02-30" must be a real date in the form YYYY-MM-DD
---- exit 1
-
-### ingest: new temp needs a frame rate
-$ ms ingest --location E2E-Field <W>/cards/vol/A7SIII_128 --project Dusk --camera sony-a7siii --yes
---- stdout
---- stderr
-probing <W>/cards/vol/A7SIII_128 …
-error: a new temp project needs a frame rate: --require-fps 24, 25, 30, 50 or 60 (resolution and GOP are optional)
 --- exit 1
 
 ### server ingest
@@ -1742,7 +1742,7 @@ queue    PAUSED (p resumes)
 $ ms status
 --- stdout
 serve     serve alive
-projects  2 open real · 0 temp (T) · 0 closed
+projects  3 open real · 0 temp (T) · 0 closed
 encoder   1 job queued · PAUSED
 --- stderr
 --- exit 0
@@ -1760,6 +1760,7 @@ pending  none: every mag is on the server
 $ mc projects
 --- stdout
 <UUID>  Field  requires 25 fps · HD
+<UUID>  NoFps  requires none
 <UUID>  Spare2  requires 30 fps · long-GOP
 --- stderr
 --- exit 0
@@ -2060,6 +2061,7 @@ $ mc jobcard
 this key: operator (the Job card is read-only)
 Dusk (T)  frame rate  25 fps · resolution  any · GOP         any
 Field  frame rate  25 fps · resolution  HD · GOP         any
+NoFps  no requirements set (the producer has not set the Job card)
 Spare2  frame rate  30 fps · resolution  any · GOP         long-GOP
 --- stderr
 --- exit 0
@@ -2137,6 +2139,7 @@ $ ms projects
 --- stdout
 <UUID>  Dusk (T)  requires 25 fps
 <UUID>  Field  requires 25 fps · HD · long-GOP  · 3 warnings in the project log
+<UUID>  NoFps  requires none
 <UUID>  Spare2  requires 30 fps · long-GOP
 <UUID>  Unassigned  requires none
 --- stderr
@@ -2631,7 +2634,7 @@ location E2E-Field
 operator none
 logged   1 of 3 clips and photos
 claim    being logged by <USER>, until <TIME> at the latest
-  note              <TIME> root: wind all day
+  note              <TIME> <USER>: wind all day
 
 DCIM/100MSDCF/DSC00001.JPG  (JPEG · proxy pending)
   name              Photo_001
@@ -2644,7 +2647,7 @@ PRIVATE/M4ROOT/CLIP/C0001.MP4  (1920x1080 · 25 fps · 0:10 · proxy pending)
   animals           Lion; African_Wild_Dog
   description       dusk at the river
   slow_motion       yes
-  note              <TIME> root: who is this ranger?
+  note              <TIME> <USER>: who is this ranger?
 
 PRIVATE/M4ROOT/CLIP/C0002.MP4  (3840x2160 · 25 fps · 0:04 · proxy pending)
   name              Clip_003

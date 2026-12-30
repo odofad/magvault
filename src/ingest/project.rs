@@ -19,8 +19,9 @@ pub fn log_to_project(db: &Db, log: &Log, project: &ProjectChoice, mag_id: &str,
 
 /// Server: pick an open project from the database by `--project-id` or `--project`
 /// (PLAN.md "Producer key": open real project, then a known temp project, then a new temp
-/// project, which needs `--require-fps`; ingest never creates a real project).
-pub fn choose_project(db: &Db, a: &Args) -> Result<ProjectChoice> {
+/// project, whose frame rate is `--require-fps` or the card's; ingest never creates a real
+/// project).
+pub fn choose_project(db: &Db, a: &Args, card: &cardinfo::Summary) -> Result<ProjectChoice> {
     if let Some(id) = &a.project_id {
         let row =
             crate::projects::store::by_id(db, id)?.ok_or_else(|| Error::new(format!("project {id} not found")))?;
@@ -34,7 +35,7 @@ pub fn choose_project(db: &Db, a: &Args) -> Result<ProjectChoice> {
         }
         let p = ProjectChoice::from(row);
         let current = project_requirements(db, &p)?;
-        return with_requirements(p, a, &current);
+        return with_requirements(p, a, &current, card);
     }
     let name = project_name_arg(a)?;
     let rows: Vec<Known> = crate::projects::store::by_name(db, &name)?
@@ -43,11 +44,18 @@ pub fn choose_project(db: &Db, a: &Args) -> Result<ProjectChoice> {
         .collect();
     let p = pick_project(&name, &rows)?;
     let current = project_requirements(db, &p)?;
-    with_requirements(p, a, &current)
+    with_requirements(p, a, &current, card)
+}
+
+/// What the project asks of this card: its requirements, with the card's own frame rate
+/// where it has none yet. The clips of a mixed card at other rates are then warned about
+/// (issue 83).
+pub fn requirements_with(db: &Db, p: &ProjectChoice, card: &cardinfo::Summary) -> Result<Requirements> {
+    Ok(p.with_rate_of(project_requirements(db, p)?, card))
 }
 
 /// Requirements stored for a project (a new one: what it is created with).
-pub fn project_requirements(db: &Db, p: &ProjectChoice) -> Result<Requirements> {
+fn project_requirements(db: &Db, p: &ProjectChoice) -> Result<Requirements> {
     match p {
         ProjectChoice::New { req, .. } => Ok(*req),
         ProjectChoice::Existing { id, .. } => {
@@ -56,23 +64,37 @@ pub fn project_requirements(db: &Db, p: &ProjectChoice) -> Result<Requirements> 
     }
 }
 
-/// Said when a new temp project has no frame rate.
+/// Said when a new temp project has no frame rate, and its first card's clips do not agree on one.
 pub fn fps_needed() -> String {
     format!(
-        "a new temp project needs a frame rate: --require-fps {} (resolution and GOP are optional)",
+        "a new temp project needs a frame rate, and this card does not give one: --require-fps {} (resolution and GOP are optional)",
         crate::cardinfo::fps_choices()
     )
 }
 
-/// `--require-*` flags: they set a new temp project's requirements (FPS required). An
-/// existing project keeps its own; different flags are refused rather than ignored.
-pub fn with_requirements(p: ProjectChoice, a: &Args, current: &Requirements) -> Result<ProjectChoice> {
+/// The requirements of a new temp project made with this card: the frame rate given, else the
+/// one all its clips have. A card of photos has none to give, and the project waits for one.
+pub fn new_temp(given: Requirements, card: &cardinfo::Summary) -> Result<Requirements> {
+    let req = Requirements { fps: given.fps.or(card.only_rate()), ..given };
+    if req.fps.is_none() && !card.only_photos() {
+        return Err(Error::with(ErrorKind::Missing, fps_needed()));
+    }
+    Ok(req)
+}
+
+/// `--require-*` flags: they set a new temp project's requirements ([`new_temp`]). An existing project keeps its own; different flags are refused
+/// rather than ignored.
+pub fn with_requirements(
+    p: ProjectChoice,
+    a: &Args,
+    current: &Requirements,
+    card: &cardinfo::Summary,
+) -> Result<ProjectChoice> {
     match (p, &a.requirements) {
-        (ProjectChoice::New { id, name, notes, .. }, Some(r)) if r.fps.is_some() => {
-            Ok(ProjectChoice::New { id, name, req: *r, notes })
+        (ProjectChoice::New { id, name, req, notes }, given) => {
+            let req = new_temp(given.unwrap_or(req), card)?;
+            Ok(ProjectChoice::New { id, name, req, notes })
         }
-        (ProjectChoice::New { req, .. }, None) if req.fps.is_none() => Err(Error::with(ErrorKind::Missing, fps_needed())),
-        (ProjectChoice::New { .. }, Some(_)) => Err(Error::with(ErrorKind::Missing, fps_needed())),
         (p @ ProjectChoice::Existing { .. }, Some(r)) if r != current => Err(Error::new(format!(
             "project {} already exists with requirements {}; requirements are set when a project is created (given: {})",
             p.name(),
@@ -148,6 +170,28 @@ mod tests {
     use crate::projects::store::{self as projects, ProjectStatus};
     use crate::testkit;
 
+    fn video() -> cardinfo::Summary {
+        cardinfo::summarize_stored(&[(Some("50".into()), None, None)])
+    }
+
+    fn photos() -> cardinfo::Summary {
+        cardinfo::Summary { photos: 3, ..cardinfo::summarize_stored(&[]) }
+    }
+
+    #[test]
+    fn a_card_of_photos_only_makes_a_project_with_no_frame_rate_and_the_first_video_sets_it() {
+        let new = pick_project("Night", &[]).unwrap();
+        let none = Requirements::default();
+        let p = with_requirements(new, &with_flags(None), &none, &photos()).unwrap().taking_rate_of(&photos());
+        assert!(matches!(&p, ProjectChoice::New { req, .. } if req.fps.is_none()));
+        assert_eq!(none.on_card(), "none", "its mag card still says that it is a temp's");
+        assert_eq!(Requirements::parse("none"), none);
+        let p = p.taking_rate_of(&video());
+        assert!(matches!(&p, ProjectChoice::New { req, .. } if *req == fps(50)));
+        assert_eq!(p.with_rate_of(fps(25), &video()), fps(25), "a rate that is set stays");
+        assert_eq!(existing(REAL, Kind::Unassigned).with_rate_of(none, &video()), none, "Unassigned asks for none");
+    }
+
     #[test]
     fn an_open_real_project_is_chosen_before_an_open_temp_of_the_same_name() {
         let rows = [known("t", true, Kind::Temp), known("r", true, Kind::Real), known("old", false, Kind::Real)];
@@ -186,24 +230,41 @@ mod tests {
     }
 
     #[test]
-    fn a_new_temp_project_takes_its_requirements_from_the_flags_and_needs_a_frame_rate() {
+    fn a_new_temp_project_takes_its_frame_rate_from_the_flags_else_from_the_card() {
         let new = || pick_project("Night", &[]).unwrap();
         let none = Requirements::default();
-        let p = with_requirements(new(), &with_flags(Some(fps(25))), &none).unwrap();
+        let p = with_requirements(new(), &with_flags(Some(fps(25))), &none, &video()).unwrap();
         assert!(matches!(p, ProjectChoice::New { req, .. } if req == fps(25)));
-        for (flags, why) in [(None, "no flags"), (Some(none), "flags without a frame rate")] {
-            let e = with_requirements(new(), &with_flags(flags), &none).unwrap_err();
-            assert_eq!((e.kind(), e.msg()), (ErrorKind::Missing, fps_needed().as_str()), "{why}");
+        for flags in [None, Some(none)] {
+            let p = with_requirements(new(), &with_flags(flags), &none, &video()).unwrap();
+            assert!(matches!(p, ProjectChoice::New { req, .. } if req == fps(50)), "all its clips are 50");
         }
+        let clip = |r: &str| (Some(r.to_string()), None, None);
+        for rates in [vec![clip("25"), clip("50")], vec![]] {
+            let card = cardinfo::summarize_stored(&rates);
+            let e = with_requirements(new(), &with_flags(None), &none, &card).unwrap_err();
+            assert_eq!((e.kind(), e.msg()), (ErrorKind::Missing, fps_needed().as_str()), "{rates:?}");
+        }
+    }
+
+    #[test]
+    fn a_mixed_card_is_warned_about_also_when_it_sets_the_projects_rate() {
+        let s = testkit::server("ingest-mixed-first");
+        testkit::project(&s.db, REAL, "Night", Kind::Real, None);
+        let clip = |r: &str| (Some(r.to_string()), None, None);
+        let card = cardinfo::summarize_stored(&[clip("25"), clip("25"), clip("50")]);
+        let req = requirements_with(&s.db, &existing(REAL, Kind::Real), &card).unwrap();
+        assert_eq!(req, fps(25));
+        assert!(!req.check(&card).ok());
     }
 
     #[test]
     fn an_existing_project_keeps_its_requirements_and_refuses_different_flags() {
         let current = fps(25);
-        let p = with_requirements(existing(REAL, Kind::Real), &with_flags(None), &current).unwrap();
+        let p = with_requirements(existing(REAL, Kind::Real), &with_flags(None), &current, &video()).unwrap();
         assert_eq!(p.id(), REAL);
-        assert!(with_requirements(existing(REAL, Kind::Real), &with_flags(Some(fps(25))), &current).is_ok());
-        assert!(with_requirements(existing(REAL, Kind::Real), &with_flags(Some(fps(50))), &current).is_err());
+        assert!(with_requirements(existing(REAL, Kind::Real), &with_flags(Some(fps(25))), &current, &video()).is_ok());
+        assert!(with_requirements(existing(REAL, Kind::Real), &with_flags(Some(fps(50))), &current, &video()).is_err());
     }
 
     #[test]
@@ -226,19 +287,23 @@ mod tests {
             project: name.map(String::from),
             ..Default::default()
         };
-        let p = choose_project(&s.db, &by_id(REAL, None)).unwrap();
+        let p = choose_project(&s.db, &by_id(REAL, None), &video()).unwrap();
         assert_eq!((p.id(), p.kind()), (REAL, Kind::Real));
-        assert!(choose_project(&s.db, &by_id(REAL, Some("Night"))).is_ok());
-        assert!(choose_project(&s.db, &by_id(REAL, Some("night"))).is_ok(), "D49: any letter case");
-        assert!(choose_project(&s.db, &by_id(REAL, Some("Day"))).is_err(), "the name of another project");
-        assert!(choose_project(&s.db, &by_id(CLOSED, None)).is_err(), "closed");
-        assert!(choose_project(&s.db, &by_id("cce28b9f-0000-4000-8000-0000000000ff", None)).is_err(), "unknown");
-        let p = choose_project(&s.db, &Args { project: Some("Night".into()), ..Default::default() }).unwrap();
+        assert!(choose_project(&s.db, &by_id(REAL, Some("Night")), &video()).is_ok());
+        assert!(choose_project(&s.db, &by_id(REAL, Some("night")), &video()).is_ok(), "D49: any letter case");
+        assert!(choose_project(&s.db, &by_id(REAL, Some("Day")), &video()).is_err(), "the name of another project");
+        assert!(choose_project(&s.db, &by_id(CLOSED, None), &video()).is_err(), "closed");
+        assert!(
+            choose_project(&s.db, &by_id("cce28b9f-0000-4000-8000-0000000000ff", None), &video()).is_err(),
+            "unknown"
+        );
+        let p = choose_project(&s.db, &Args { project: Some("Night".into()), ..Default::default() }, &video()).unwrap();
         assert_eq!(p.id(), REAL, "by name");
-        let p = choose_project(&s.db, &Args { project: Some("NIGHT".into()), ..Default::default() }).unwrap();
+        let p = choose_project(&s.db, &Args { project: Some("NIGHT".into()), ..Default::default() }, &video()).unwrap();
         assert_eq!((p.id(), p.name()), (REAL, "Night"), "D49: no second temp beside Night; the stored name");
         assert_eq!(project_requirements(&s.db, &p).unwrap(), fps(25), "the stored requirements are checked");
-        let p = choose_project(&s.db, &Args { project: Some("unassigned".into()), ..Default::default() }).unwrap();
+        let p = choose_project(&s.db, &Args { project: Some("unassigned".into()), ..Default::default() }, &video())
+            .unwrap();
         assert_eq!((p.id(), p.kind()), (projects::UNASSIGNED_ID, Kind::Unassigned), "D4: the fixed project");
         let _ = std::fs::remove_dir_all(&s.root);
     }

@@ -1,5 +1,7 @@
 # Ingest screen mockup (ratatui)
 
+> **Words that changed since this was drawn (28 December 2026):** the screens say **first drive** and **second drive** where the drawings say master and slave, and Place (was Location) is a line to type in, with "a new place" for one that is on no list.
+
 > **Mockup only.** Design reference for the ingest screen. There is no code yet.
 > Drawn on character grids at the two sizes from the GUI technical spec. Colours and glyphs are placeholders until the shared theme is defined (after layouts are locked).
 

@@ -35,7 +35,7 @@ pub struct EncoderProfile {
     pub id: String,
     pub name: String,
     pub kind: String, // 320p | hq | custom
-    /// ffmpeg video encoder (`libx264`, `libx265`, `h264_vaapi`, …).
+    /// ffmpeg video encoder, one of `CODECS`.
     pub codec: String,
     /// Output height; None = "source" (no resize). Width keeps the aspect, rounded to even.
     pub height: Option<u32>,
@@ -77,6 +77,13 @@ impl EncoderProfile {
 pub struct Loaded<T> {
     pub profiles: Vec<T>,
     pub invalid: Vec<(PathBuf, String)>,
+}
+
+impl<T> Loaded<T> {
+    /// `: <reason>` when the profile's file is there and was refused, else nothing.
+    pub fn why_refused(&self, id: &str) -> String {
+        self.invalid.iter().find(|(f, _)| stem(f) == id).map(|(_, why)| format!(": {why}")).unwrap_or_default()
+    }
 }
 
 fn files_with_ext(dir: &Path, ext: &str) -> Vec<PathBuf> {
@@ -177,6 +184,23 @@ pub fn parse_camera(path: &Path, text: &str) -> Result<CameraProfile, String> {
     Ok(p)
 }
 
+/// The video encoders a profile may name: H.264 and H.265. With the 8-bit 4:2:0 that every
+/// encode converts to, a player has two kinds of picture to decode and no more (PLAN.md D80).
+/// Another encoder, such as ProRes, would turn the picture into 10-bit 4:2:2 by itself.
+const CODECS: [&str; 4] = ["libx264", "libx265", "h264_vaapi", "hevc_vaapi"];
+
+/// Refuses what would not come out as 8-bit 4:2:0 H.264 or H.265 (PLAN.md D80).
+fn check_picture(codec: &str, rate: &RateControl) -> Result<(), String> {
+    if !CODECS.contains(&codec) {
+        return Err(format!("codec {codec:?} must be {}: proxies are H.264 or H.265, 8-bit 4:2:0", CODECS.join(", ")));
+    }
+    // At crf 0 x264 leaves the usual H.264 profiles for one that few players decode.
+    match rate {
+        RateControl::Crf(n) if !(1..=51).contains(n) => Err(format!("crf {n} must be 1 to 51")),
+        _ => Ok(()),
+    }
+}
+
 pub fn parse_encoder(path: &Path, text: &str) -> Result<EncoderProfile, String> {
     let text = versioned(text, ENCODER_FORMAT)?;
     let kv: BTreeMap<String, String> = parse_config(text).into_iter().collect();
@@ -212,6 +236,7 @@ pub fn parse_encoder(path: &Path, text: &str) -> Result<EncoderProfile, String> 
         other => return Err(format!("rate_control {other:?} must be crf, bitrate or qp")),
     };
     let codec = get("codec");
+    check_picture(&codec, &rate)?;
     // PLAN.md "Encoder profiles": crf and preset are for libx264 (and libx265); a VAAPI
     // profile has its own rate control (qp or bitrate).
     if codec.ends_with("_vaapi") {
@@ -400,6 +425,34 @@ gamma: S-Log3, S-Log2, S-Cinetone, Rec.709\ndefault_gamma: S-Log3\ngamut: S-Gamu
                 .is_err(),
             "no ffmpeg options smuggled in"
         );
+    }
+
+    #[test]
+    fn a_profile_can_only_make_8_bit_h264_or_h265() {
+        let x264 = include_str!("../share/encoders/default-320p.enc");
+        let gpu = include_str!("../share/encoders/default-320p-gpu.enc");
+        for kind in ["320p", "hq", "custom"] {
+            let read = |file: &str, text: &str, from: &str, to: &str| {
+                let text = text.replace("type: 320p", &format!("type: {kind}")).replace(from, to);
+                parse_encoder(Path::new(file), &text)
+            };
+            let cpu = |codec: &str| read("default-320p.enc", x264, "codec: libx264", &format!("codec: {codec}"));
+            let card = |codec: &str| read("default-320p-gpu.enc", gpu, "codec: h264_vaapi", &format!("codec: {codec}"));
+            for codec in ["libx264", "libx265"] {
+                assert_eq!(cpu(codec).unwrap().codec, codec);
+            }
+            for codec in ["h264_vaapi", "hevc_vaapi"] {
+                assert_eq!(card(codec).unwrap().codec, codec);
+            }
+            for codec in ["prores_ks", "dnxhd", "libsvtav1", "libx264rgb", "LIBX264", "copy"] {
+                assert!(cpu(codec).unwrap_err().contains("8-bit 4:2:0"), "{kind} {codec}");
+            }
+            assert!(card("av1_vaapi").unwrap_err().contains("8-bit 4:2:0"));
+            for crf in ["0", "52"] {
+                let e = read("default-320p.enc", x264, "crf: 23", &format!("crf: {crf}")).unwrap_err();
+                assert!(e.contains("1 to 51"), "{e}");
+            }
+        }
     }
 
     #[test]

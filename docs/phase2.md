@@ -20,7 +20,7 @@ keeps the Phase 0 and Phase 1 end-to-end tests passing, and lists its decisions 
 - `projects.approved_at` and `projects.approved_by`: empty until the Project manager
   approves a temp (slice 2).
 - `projects.requirements`: unchanged format (`fps=25 res=HD gop=intra`).
-  - FPS is required for every project created from Phase 2 on.
+  - A project may start without a frame rate: its first card with video sets it (issue 81).
   - The check is in the code, not in SQL.
   - Projects from schema 2 keep what they have (they may have no FPS).
 - Migration 2 → 3 runs in one transaction on the first open by this build. Every existing
@@ -40,10 +40,10 @@ keeps the Phase 0 and Phase 1 end-to-end tests passing, and lists its decisions 
 
 | Where | How | Notes |
 |---|---|---|
-| Client TUI | `n` opens the temp project screen | Name and frame rate are required; resolution, GOP and notes are optional. The temp is created at once in the client's own file. |
-| Client CLI | `magvault projects new <name> --require-fps <n> [--require-resolution] [--require-gop] [--notes]` | Same rules as the TUI. |
-| Client CLI | `magvault ingest --project <new name> --require-fps <n>` | Kept once the operator confirms the pull. |
-| Server CLI | `magvault ingest --project <new name> --require-fps <n>` | A temp, never a real project. |
+| Client TUI | `n` opens the temp project screen | A name is required. The frame rate comes from the card, and is asked only when its clips have several (issue 81). Resolution, GOP and notes are optional. The temp is created at once in the client's own file. |
+| Client CLI | `magvault projects new <name> [--require-fps <n>] [--require-resolution] [--require-gop] [--notes]` | Same rules as the TUI. |
+| Client CLI | `magvault ingest --project <new name> [--require-fps <n>]` | Kept once the operator confirms the pull. |
+| Server CLI | `magvault ingest --project <new name> [--require-fps <n>]` | A temp, never a real project. |
 | Server `serve` | an upload whose magcard names a project UUID the server does not have | Created as a temp from the card keys `project_name`, `project_requirements` and `project_notes`. |
 
 When the server creates a temp, `project_log` gets an INFO line: "Temp project created with
@@ -59,7 +59,8 @@ This is PLAN.md "Producer key". The order is:
 1. the one open **real** project with exactly that name;
 2. else the one open **temp** project with that name. On the client this means a local temp
    or one the server lists;
-3. else a **new temp**. It needs `--require-fps`, and it is refused if the name is in use.
+3. else a **new temp**. Its frame rate is `--require-fps`, else the card's own (needed when the card's clips
+   have several). It is refused if the name is in use.
 
 Other rules:
 - Two open projects of the same kind with the name: refused; pick one with `--project-id`.
@@ -133,7 +134,7 @@ server (direct route). If a copy fails, no mag exists and nothing is locked.
 | Key | When | Meaning |
 |---|---|---|
 | `project_kind` | every new mag | `temp` or `real`. Written after `project_status`. Reconcile does not compare it, so cards from before Phase 2 do not raise conflicts. Any card rewrite brings it up to date. |
-| `project_requirements` | new temp only | The requirements the server creates the temp with. |
+| `project_requirements` | new temp only | The requirements the server creates the temp with; `none` when it has none (a card of photos only). |
 | `project_notes` | new temp with notes | The notes the server creates the temp with. |
 
 ### Encoding
@@ -350,11 +351,11 @@ admin. Nothing else writes projects.
 
 | Action | Rules | Effect |
 |---|---|---|
-| `create` | Name required; **FPS required**; resolution, GOP and notes optional. Refused if an **open real** project already has the name (any letter case). A temp may have the same name: the producer then merges it. | A real project: `approved_at` / `approved_by` set. Project log: "Real project created by …". |
+| `create` | Name required; frame rate, resolution, GOP and notes optional. With no frame rate, the first mag with video sets it (issue 81). Refused if an **open real** project already has the name (any letter case). A temp may have the same name: the producer then merges it. | A real project: `approved_at` / `approved_by` set. Project log: "Real project created by …". |
 | `merge` | The source must be an open **temp**; the target an open **real** project. | The temp's mags move to the target. Each mag with clips and no 320p job gets one (clips `pending`). The temp is closed and gets `approved_at` / `approved_by`. **Both project logs record the merge**; the temp's line is "Merged into <name> [<uuid>] by …". Each moved mag is re-checked against the target's requirements, and mismatches go to the target's log as WARN (see below). Server magcards are rewritten. |
-| `approve` | An open temp with a frame rate. The new name is optional; it must not be an open real project's name. This is PLAN's "assign a new name". | The temp becomes **real** (`kind`, `approved_at`, `approved_by`; the name is kept or changed). Its mags get 320p jobs. Server magcards are rewritten. |
+| `approve` | An open temp. The new name is optional; it must not be an open real project's name. This is PLAN's "assign a new name". | The temp becomes **real** (`kind`, `approved_at`, `approved_by`; the name is kept or changed). Its mags get 320p jobs. Server magcards are rewritten. |
 | `rename` | An open project (real or temp). The name must not be another open real project's. | Name changed; server magcards are rewritten. Project log line. |
-| `requirements` | An open project. **FPS required.** | New requirements, used for later ingests only. Old mags are not rewritten (PLAN.md). Project log line "Requirements changed from … to … by …". |
+| `requirements` | An open project. A frame rate that is set can be changed, not dropped. | New requirements, used for later ingests only. Old mags are not rewritten (PLAN.md). Project log line "Requirements changed from … to … by …". |
 | `close` | Open project. A temp **with mags** is refused ("merged or approved, not closed"). An empty temp may be closed. | Hidden from ingest and from clients; files never move. |
 | `reopen` | A closed project. A **merged** temp is refused. A real project is refused if an open real project took its name meanwhile. | Offered at ingest again. |
 
@@ -458,7 +459,7 @@ run it. `magvault project-log` is read-only too. The actions (each waits for ser
 answer; `--wait <s>`):
 
 ```
-magvault projects create <name> --require-fps <n> [--require-resolution <r>] [--require-gop <g>] [--notes <text>]
+magvault projects create <name> [--require-fps <n>] [--require-resolution <r>] [--require-gop <g>] [--notes <text>]
 magvault projects merge <temp> --into <real>
 magvault projects approve <temp> [--name <new name>]
 magvault projects rename <project> --name <new name>
@@ -698,7 +699,7 @@ PLAN.md "Job card (client) — Phase 2", "Producer key", "User model".
      it is a producer key.
    - It accepts only `requirements`.
    - It applies the change exactly like the Project manager's `requirements` action (open
-     project, FPS required, one transaction), as the account **"client key <label>"**.
+     project, a rate that is set is not dropped, one transaction), as the account **"client key <label>"**.
    - A request a client forges into its spool with rsync is therefore refused the same way.
 5. **Logged with the key label** (PLAN.md "Job card edits are logged with that label"):
    - server log `INFO project Job card by client key dit-a: Field now requires 25 fps · HD`;
@@ -881,6 +882,8 @@ vaapi_device: /dev/dri/renderD128
 
 - `rate_control: crf | bitrate | qp`, each with its matching value (`crf: 23`, `bitrate: 8M`,
   `qp: 26`).
+- `codec: libx264 | libx265 | h264_vaapi | hevc_vaapi`, and nothing else; `crf` is 1 to 51.
+  Every proxy is 8-bit 4:2:0 (PLAN.md D80).
 - `qp` is for VAAPI profiles only (`-rc_mode CQP -qp N`). A VAAPI profile (codec ending in
   `_vaapi`) that sets `crf` or `preset` is refused when profiles load (PLAN.md).
 - Values are limited to letters, digits and `_ . -`. `container: mp4 | mov | mkv`.

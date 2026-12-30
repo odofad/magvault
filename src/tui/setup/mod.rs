@@ -13,9 +13,9 @@ pub use run::run;
 
 use crate::fieldset::Secret;
 use crate::setup::moved::Moved;
-use crate::setup::plan::Plan;
+use crate::setup::plan::{Before, Plan};
 use crate::setup::steps::{State, Step, Stopped, Way};
-use crate::setup::Found;
+use crate::setup::{Found, Runs};
 use crate::tui::input::TextInput;
 use crate::tui::nav;
 use crate::tui::password::{Pw, PwKey};
@@ -34,6 +34,8 @@ enum Panel {
     Moved,
     /// A Magvault of an older version.
     Older,
+    /// A server without an administrator.
+    Unled,
     /// Nothing to set up here, and why.
     Other(String),
     /// The list that ticks.
@@ -81,6 +83,8 @@ struct App {
     known: Option<Secret>,
     steps: Vec<(Step, State)>,
     help: Help,
+    /// Who will run a server that is there already, when that has to be settled.
+    runs: Runs,
     /// Who sits here.
     user: String,
     by: By,
@@ -92,6 +96,9 @@ enum By {
     Root,
     Password,
 }
+
+/// For the archive's account, where nobody can be named or it may change nothing itself.
+const OWN_LOGIN: &str = "Open Magvault from your own login, so that you become its administrator.";
 
 /// The most characters the typed yes takes.
 const TYPED_MAX: usize = 40;
@@ -112,6 +119,7 @@ impl App {
             known: None,
             steps: waiting(Way::New),
             help: Help::Shut,
+            runs: Runs::You,
             user: user.to_string(),
             by,
         }
@@ -129,6 +137,7 @@ impl App {
                 (Panel::Moved, d)
             }
             Ok(Found::Older) => (Panel::Older, Vec::new()),
+            Ok(Found::Unled) => (Panel::Unled, Vec::new()),
             Ok(Found::Begun) => (Panel::Begun, Vec::new()),
             Ok(Found::Other(why)) => (Panel::Other(why), Vec::new()),
             Err(e) => (Panel::Other(e.into_msg()), Vec::new()),
@@ -136,12 +145,52 @@ impl App {
         self.moved = None;
         self.way = match panel {
             Panel::Older => Way::Older,
+            Panel::Unled => Way::Unled,
             Panel::Moved => Way::Moved,
             _ => Way::New,
         };
         self.steps = waiting(self.way);
         self.panel = panel;
         self.plan = Plan::of(drives);
+        self.plan.before = match self.way {
+            Way::Older => Before::now(),
+            Way::Moved => Before::Unknown,
+            Way::New | Way::Unled => Before::New,
+        };
+        if matches!(self.way, Way::Older | Way::Unled) {
+            match crate::setup::who_runs(&self.user) {
+                Ok(runs) => self.runs = runs,
+                Err(e) => self.panel = Panel::Other(e.into_msg()),
+            }
+        }
+    }
+
+    /// The people to choose the administrator from; none when nobody is asked.
+    fn people(&self) -> &[String] {
+        match &self.runs {
+            Runs::OneOf(all) if matches!(self.panel, Panel::Older | Panel::Unled) => all,
+            _ => &[],
+        }
+    }
+
+    /// Enter on a server that is there already: whoever is under the cursor will run it.
+    /// Without anybody nothing begins.
+    fn led_key(&mut self, k: KeyEvent) -> Option<Act> {
+        match k.code {
+            KeyCode::Enter if self.runs == Runs::OneOf(Vec::new()) => None,
+            KeyCode::Enter => {
+                self.plan.admin = match &self.runs {
+                    Runs::You => None,
+                    Runs::Somebody(who) => Some(who.clone()),
+                    Runs::OneOf(all) => all.get(self.sel).cloned(),
+                };
+                self.go()
+            }
+            c => {
+                self.sel = nav::step(c, self.sel, self.people().len());
+                None
+            }
+        }
     }
 
     /// The first step that is not done.
@@ -177,7 +226,8 @@ impl App {
         match self.panel {
             Panel::New => self.new_key(k),
             Panel::Moved => self.moved_key(k),
-            Panel::Begun | Panel::Older if k.code == KeyCode::Enter => self.go(),
+            Panel::Older | Panel::Unled => self.led_key(k),
+            Panel::Begun if k.code == KeyCode::Enter => self.go(),
             _ if k.code == KeyCode::Char('r') => Some(Act::Look),
             _ => None,
         }
@@ -319,7 +369,14 @@ impl App {
             match s.at {
                 Step::Pool if self.plan.ready() => self.panel = Panel::New,
                 Step::Open => self.panel = Panel::Moved,
+                Step::Look => self.panel = Panel::Older,
+                Step::Admin if self.way == Way::Unled => self.panel = Panel::Unled,
                 _ => {}
+            }
+            if s.may_not() {
+                let own = self.runs == Runs::You;
+                self.note = Some(if own { s.why.msg() } else { OWN_LOGIN }.to_string());
+                return;
             }
             self.asking = Some(Pw::empty());
             self.note = Some(s.why.msg().to_string());

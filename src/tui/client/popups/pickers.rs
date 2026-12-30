@@ -46,7 +46,7 @@ impl App {
                         self.project = Some(p);
                         self.project_sel = sel;
                     }
-                    None => self.popup = Some(Popup::ProjectForm(ProjectForm::new())),
+                    None => self.popup = Some(Popup::ProjectForm(ProjectForm::new(self.card()))),
                 }
             }
             KeyCode::Char('e') if field == Field::Project => {
@@ -195,7 +195,7 @@ mod tests {
     fn location_and_operator_are_picked_from_the_synced_lists_and_pull_passes_them() {
         let mut app = in_ingest_with_card();
         app.details.location = None;
-        assert!(app.missing().contains(&"location".to_string()));
+        assert!(app.missing().contains(&"place".to_string()));
         while app.pane != Pane::Details {
             press(&mut app, &[key(KeyCode::Tab)]);
         }
@@ -268,18 +268,14 @@ mod tests {
         }
         press(&mut app, &[key(KeyCode::Enter)]);
         assert_eq!(app.details.shoot_date, "2026-11-20");
-        // n: the temp project screen; name and frame rate required.
+        // n: the temp project screen; a name is enough, the card gives the frame rate.
         press(&mut app, &[ch('n')]);
         for c in "Night".chars() {
             press(&mut app, &[ch(c)]);
         }
-        assert!(press(&mut app, &[key(KeyCode::Enter)]).is_empty(), "no frame rate: not saved");
-        assert!(
-            matches!(&app.popup, Some(Popup::ProjectForm(f)) if f.error.as_deref().is_some_and(|e| e.contains("frame rate")))
-        );
         let acts = press(&mut app, &[key(KeyCode::Down), key(KeyCode::Right), key(KeyCode::Enter)]);
         let [Action::SaveTemp { id: None, name, req, notes }] = acts.as_slice() else { panic!("{acts:?}") };
-        assert_eq!((name.as_str(), req.render().as_str(), notes.as_str()), ("Night", "fps=24", ""));
+        assert_eq!((name.as_str(), req.render().as_str(), notes.as_str()), ("Night", "fps=25", ""));
         app.temp_saved(Ok(saved("Night", *req, "")), false);
         let acts = press(&mut app, &[ch('p')]);
         let [Action::Pull(a)] = acts.as_slice() else { panic!("{acts:?}") };

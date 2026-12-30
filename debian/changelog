@@ -1,3 +1,27 @@
+magvault (0.1.0~alpha2-1) resolute; urgency=medium
+
+  * Setup: "Getting ready" never waits for a package manager that has already
+    finished.
+  * The screens and the manual say Place, Unsorted and Projects.
+  * Ingest shows each stage of a mag, and the next card can go in once the copy
+    is checked.
+  * A project made in the field takes the frame rate of its card; one for photos
+    waits for the first card with video.
+  * Proxies are 8-bit H.264 or H.265 only; a profile with another codec is
+    refused.
+  * The update of an older server moves its settings to where a new one keeps
+    them, so that a person who is let in can log; stops only for something that
+    is new; and always ends with an administrator.
+  * The update gives a server from before the event folder one, and
+    sshd's file for the accounts that are let in; switches ACLs on for the
+    datasets that letting them in needs; and says that Magvault is ready only
+    when a computer can be let in.
+  * A project made while Ingest still reads its lists stays chosen.
+  * "magvault join" makes the settings of a new client by itself.
+  * The packages' maintainer has an address.
+
+ -- Painted Dog TV (Pty) Ltd <ppa@painteddog.tv>  Tue, 29 Dec 2026 11:47:07 +0200
+
 magvault (0.1.0~alpha1-1) resolute; urgency=medium
 
   * First packages: the program with its root helper, the server, and the two

@@ -72,7 +72,7 @@ Examples:
 From the accepted compliance plan (Q3):
 
 - **Fast suite** (~2 min): formatting, Clippy, unit tests, Phase 0 e2e, behaviour check. Runs before every commit.
-- **Full suite**: everything above plus Phase 1 as root. Runs before every push of code. For documents alone the fast suite is enough.
+- **Full suite**: everything above plus Phase 1 as root. Runs on a side branch before its code goes to `dev2`. For documents alone the fast suite is enough.
 
 The fast suite must still fail on any change to log wording, exit codes, or file formats.
 
@@ -81,7 +81,7 @@ The fast suite must still fail on any change to log wording, exit codes, or file
 - The fast suite takes about 20 minutes there and the full one about 36. The full one needs over 3 GB of free disk.
 - Its disk is slow to sync: mount a tmpfs on `target/tmp` first (`sudo mount -t tmpfs -o size=4G,mode=1777 tmpfs target/tmp`), or the unit tests seem to hang. The pre-push hook needs it too.
 - Run the suite as root with `HOME=/root` and `CARGO_HOME` of the user. Unmount after, and give `target` back to the user (`chown`).
-- Run it in the background. Change no source and compile nothing while it runs. Two contract recordings at once break each other.
+- Run it in the background. Change no source and compile nothing while it runs. Two contract recordings at once in one checkout break each other. The recording is the same under any account; the full suite needs root for its loop devices.
 - Never check the repository out under `/tmp`: Magvault refuses staging there, and one unit test fails for that reason alone.
 - A machine without rsync or ssh-keygen: put `tests/fake-bin` first in `PATH`. `tests/proxies.rs` needs ffmpeg, ffprobe and python3; without them it says SKIPPED and passes.
 - The request format's reference file is written again with `MAGVAULT_WRITE_REQUEST_GOLDEN=1 cargo test --lib request_files_stay`. The test fails that once; the next run passes.

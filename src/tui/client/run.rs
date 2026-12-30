@@ -17,7 +17,8 @@ use std::ops::ControlFlow;
 enum Bg {
     /// What the screens show; with the set label Prepare master just prepared, its slave
     /// step is chosen once the cards are read again.
-    Snapshot(Snapshot, Option<String>),
+    /// The reading's number (`reads`), what was read, and the set label Prepare master prepared.
+    Snapshot(u64, Snapshot, Option<String>),
     Preview(PathBuf, std::result::Result<Preview, String>),
     /// A step ended; for Prepare master, the set label it prepared.
     Done(std::result::Result<String, String>, Option<String>),
@@ -30,11 +31,11 @@ enum Bg {
 /// Read everything again on a worker thread: the gate calls (up to two minutes each) and
 /// the walk of every mounted card never stop the screen (maintainability audit 2026-12-19,
 /// B5). `then`: the set label Prepare master prepared.
-fn spawn_refresh(tx: &Sender<Bg>, cc: &ClientConfig, roots: &[PathBuf], then: Option<String>) {
+fn spawn_refresh(tx: &Sender<Bg>, cc: &ClientConfig, roots: &[PathBuf], n: u64, then: Option<String>) {
     let (tx, cc, roots) = (tx.clone(), cc.clone(), roots.to_vec());
     std::thread::spawn(move || {
         // The TUI has quit: nobody is waiting for this result.
-        let _ = tx.send(Bg::Snapshot(data::gather(&cc, &roots), then));
+        let _ = tx.send(Bg::Snapshot(n, data::gather(&cc, &roots), then));
     });
 }
 
@@ -70,7 +71,7 @@ impl Looks {
     /// Staging changed, or the dashboard is due its own read.
     fn due(&mut self, app: &App, cc: &ClientConfig) -> bool {
         let mut due = dashboard_due(app, self.read_at.elapsed());
-        if self.looked.elapsed() >= STAGING_LOOK && !app.refreshing && app.job.is_none() {
+        if self.looked.elapsed() >= STAGING_LOOK && !app.refreshing && app.job.as_ref().is_none_or(|j| j.quiet) {
             self.looked = std::time::Instant::now();
             let now = crate::client::staging::stamp(&cc.staging);
             due |= now != self.stamp;
@@ -94,7 +95,11 @@ fn dashboard_due(app: &App, since: Duration) -> bool {
         app::Screen::Ingest => app.pending_total() > 0,
         _ => false,
     };
-    since >= DASHBOARD_LOOK && shown && app.popup.is_none() && !app.refreshing && app.job.is_none()
+    since >= DASHBOARD_LOOK
+        && shown
+        && app.popup.is_none()
+        && !app.refreshing
+        && app.job.as_ref().is_none_or(|j| j.quiet)
 }
 
 fn spawn_probe(
@@ -278,7 +283,7 @@ fn screens(
     out::set_sink(Some(otx.clone()));
     let link = spawn_link(&tx, cc);
     let s = Session { cc, scan_roots: scan_roots.to_vec(), log, tx, otx, orx, link };
-    spawn_refresh(&s.tx, cc, &s.scan_roots, None);
+    s.refresh(&mut app);
     let res = s.turns(terminal, &rx, &mut app, splash);
     if res.is_err() || interrupt::closed() {
         super::logging::keep_typed(cc, &mut app, &s.log);
@@ -311,7 +316,7 @@ impl Session<'_> {
             if app.settings.joining {
                 return Ok(End::Join);
             }
-            if looks.due(app, self.cc) {
+            if looks.due(app, self.cc) || std::mem::take(&mut app.reread) {
                 self.refresh(app);
             }
             if app.sync_due() {
@@ -365,14 +370,23 @@ impl Session<'_> {
     }
 
     fn refresh(&self, app: &mut App) {
+        self.read(app, None);
+    }
+
+    fn read(&self, app: &mut App, then: Option<String>) {
         app.refreshing = true;
-        spawn_refresh(&self.tx, self.cc, &self.scan_roots, None);
+        spawn_refresh(&self.tx, self.cc, &self.scan_roots, app.reads.number(), then);
     }
 
     /// A background result arrived. `Break` ends the TUI.
     fn background(&self, app: &mut App, m: Bg) -> ControlFlow<()> {
         match m {
-            Bg::Snapshot(s, then) => {
+            Bg::Snapshot(n, _, then) if !app.reads.take(n) => {
+                if then.is_some() || app.reads.is_last(n) {
+                    self.read(app, then);
+                }
+            }
+            Bg::Snapshot(_, s, then) => {
                 app.set_snapshot(s);
                 if let Some(label) = then {
                     app.master_prepared(&label);
@@ -410,8 +424,7 @@ impl Session<'_> {
                 let cancelled = app.job.as_ref().is_some_and(|j| j.cancelling);
                 app.job_done(r);
                 if let Some(label) = prepared {
-                    app.refreshing = true;
-                    spawn_refresh(&self.tx, self.cc, &self.scan_roots, Some(label));
+                    self.read(app, Some(label));
                 } else {
                     if !cancelled {
                         app.source = app.source.take().filter(|_| app.popup.is_some());
@@ -553,7 +566,7 @@ impl Session<'_> {
     fn pull(&self, app: &mut App, args: Box<ClientArgs>) {
         let src = args.base.source.clone();
         let label = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        app.start_pull(&format!("Pull {label}"));
+        app.start_pull(&format!("Pull {label}"), args.via);
         let cc2 = self.cc.clone();
         let pane = crate::tui::ui::JobPane::new(self.otx.clone());
         spawn_job(&self.tx, None, move || {
@@ -675,6 +688,25 @@ mod tests {
         app.refreshing = false;
         app.screen = app::Screen::Ingest;
         assert!(!dashboard_due(&app, late), "another screen keeps its own reads");
+    }
+
+    /// The full test lost its project twice beside another run; a slow server does the same.
+    #[test]
+    fn a_reading_that_began_before_a_project_was_made_does_not_take_it_away() {
+        let cc = ClientConfig::for_tests(&testkit::scratch("tui-client-old-reading"));
+        let (tx, rx) = channel();
+        let s = Session { tx, ..session(&cc) };
+        let mut app = App::new(snapshot(), Vec::new());
+        let before = app.reads.number();
+        let req = Requirements { fps: Some(25), ..Default::default() };
+        let save = Action::SaveTemp { id: None, name: "Dusk".into(), req, notes: String::new() };
+        assert!(s.perform(&mut app, save).is_continue());
+        assert!(s.background(&mut app, Bg::Snapshot(before, snapshot(), None)).is_continue());
+        let chosen = |app: &App| app.project.as_ref().map(|p| p.name.clone());
+        assert_eq!((chosen(&app).as_deref(), app.refreshing), (Some("Dusk"), true), "read once more");
+        assert!(s.background(&mut app, rx.recv().unwrap()).is_continue());
+        assert_eq!((chosen(&app).as_deref(), app.refreshing), (Some("Dusk"), false));
+        let _ = std::fs::remove_dir_all(&cc.dir);
     }
 
     #[test]

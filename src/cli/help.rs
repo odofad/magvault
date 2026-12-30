@@ -41,7 +41,7 @@ BOTH
   manual      the operating manual, a page at a time (in the screens: F1, then F3)
   about       the version and commit, licence, and the third-party software with licences
   cards       list detected camera cards
-  projects    projects and requirements; Project manager requests (server)
+  projects    projects and requirements; Projects screen requests (server)
   mags        the Library's mags and clips, on the server or a client
   exports     export lists: new, start, status (cold mags are pulled back)
   locations   shoot locations for mag folder names; add, retire (server: admins, producers)
@@ -87,8 +87,8 @@ USAGE
 
 FLAGS
   --project <name>       the open real project with this name, else a known temp project
-                         (T), else a NEW temp project (needs --require-fps). Ingest never
-                         creates a real project (that is the Project manager's job)
+                         (T), else a NEW temp project. Ingest never
+                         creates a real project (that is done in Projects)
   --project-id <uuid>    an existing open project (real or temp)
   --location <name>      where the card was mainly shot: a name on the locations list
                          (`magvault locations`); asked for when not given, and --yes
@@ -106,7 +106,8 @@ FLAGS
   --notes <text>         mag-level notes
   --model <name>         camera model as you name it (default: the model the card's live
                          media names, shown as \"model hint\"; stored on the mag card)
-  --require-fps <n>      NEW temp project: frame rate 24, 25, 30, 50 or 60 (required)
+  --require-fps <n>      NEW temp project: frame rate 24, 25, 30, 50 or 60 (left out:
+                         the card's own; needed when its clips have several)
   --require-resolution <r>  NEW temp project: 4K, HD or SD (optional)
   --require-gop <g>      NEW temp project: intra or long-GOP (optional)
                          (a card that does not meet the project's requirements is
@@ -160,7 +161,7 @@ magvault serve — commit mags uploaded by clients
 
 Watches the client spool (mags/.incoming/.clients), verifies each upload against the
 SHA-256 in its magcard, then commits it like a server ingest. Publishes the lists for
-clients. Applies Project manager and Encoder requests. Runs the encoder queue in its own
+clients. Applies Projects and Encoder requests. Runs the encoder queue in its own
 thread: one job at a time, 320p proxies into proxies/db/<mag>/ (GPU profile when the VAAPI
 device works, else CPU; GPU decoding first, CPU only as the fallback), ad-hoc jobs into
 custom_encode/. Without ffmpeg, jobs stay queued (WARN). Runs until Ctrl-C.
@@ -330,10 +331,10 @@ EXAMPLE
 pub(super) const UI: &str = "\
 magvault ui — the terminal UI
 
-Server (no `mode: client`): a read-only dashboard and the Project manager (m). The
+Server (no `mode: client`): a read-only dashboard and Projects (m). The
 producer logs in to the server as `magvault-producer` and runs `magvault ui`; the
 database is read-only for that account, and every change is a request that serve applies
-and logs with the account (the admin sees the same screens). Project manager keys:
+and logs with the account (the admin sees the same screens). Projects keys:
 n new real project, e edit name / requirements, a approve a temp (T) as real, m merge a
 temp into a real project, c close / reopen, r refresh, d details, Esc dashboard, F1 help.
 The admin also has the Encoder (t; not the producer): the queue with progress, waiting and
@@ -356,7 +357,7 @@ KEYS
   dashboard: i Ingest, j Job card, g Logging, s This computer, r refresh,
              a Archive server (for an administrator)
   job card: ↑↓ project, e change it (producer key only), r refresh
-  ingest: n new temp project (name + frame rate; resolution, GOP, notes optional),
+  ingest: n new temp project (its frame rate from the card; resolution, GOP optional),
           r rescan, p pull, o Prepare, c Clean, l log; in 3 Project (or its list):
           e edit, x delete a local temp that has no mags (delete asks first)
   both: y sync pending mags, d show / hide details (paths, UUIDs, device names)
@@ -370,14 +371,14 @@ EXAMPLE
 ";
 
 pub(super) const PROJECTS: &str = "\
-magvault projects — projects and requirements; the Project manager on the command line
+magvault projects — projects and requirements; the Projects screen on the command line
 
 SERVER (read-only database; every change is a request that serve applies and logs with
 the account that sent it; the answer is printed, or the reason it was refused):
   magvault projects [--all]                 open projects (--all: closed too), (T) = temp
   magvault projects show <project> [--all]  kind and state, requirements, notes, dates, its
                                             mags and its latest 8 log lines (--all: every one)
-  magvault projects create <name> --require-fps <n> [--require-resolution <r>]
+  magvault projects create <name> [--require-fps <n>] [--require-resolution <r>]
                         [--require-gop <g>] [--notes <text>]      a real project
   magvault projects merge <temp> --into <real>   the temp's mags move to the real project
                         (320p jobs queued, cards rewritten); the temp is closed
@@ -392,15 +393,15 @@ A project is named by UUID or name (any letter case). serve must be running.
 CLIENT: the server's open projects (cached when it cannot be reached) plus the temp
 projects this client created that the server does not have yet.
 
-Client temp projects (T). Name and frame rate are required; a name already used by
+Client temp projects (T). With no frame rate, the first card with video sets it. A name used by
 any project this client knows (any letter case) is refused. A temp can be edited or
 deleted only while it is local and has no mags; once a mag is assigned it is locked, and
-after it reaches the server the producer renames or merges it in the Project manager.
-Real projects are made only in the Project manager on the server.
+after it reaches the server the producer renames or merges it in Projects.
+Real projects are made only in Projects on the server.
 
 USAGE
   magvault projects
-  magvault projects new <name> --require-fps <n> [--require-resolution <r>]
+  magvault projects new <name> [--require-fps <n>] [--require-resolution <r>]
                         [--require-gop <g>] [--notes <text>]
   magvault projects edit <name|uuid> [--name <new name>] [--require-fps <n>]
                         [--require-resolution <r>] [--require-gop <g>] [--notes <text>]

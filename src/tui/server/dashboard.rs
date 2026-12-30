@@ -112,12 +112,12 @@ fn status_lines(app: &App, width: usize) -> Vec<Line<'static>> {
     if c.temps > 0 {
         let waits = format!("{} in projects from the field, for a producer to", count(c.temp_mags as usize, "mag"));
         l.push(labelled("Waiting", &waits));
-        l.push(Line::styled(format!("{:17}merge or approve them (m Project manager)", ""), dim()));
+        l.push(Line::styled(format!("{:17}merge or approve them (m Projects)", ""), dim()));
     }
     let places = app.data.locations.iter().filter(|l| l.state == crate::lists::State::FromField).count();
     if places > 0 {
         l.push(labelled("Waiting", &format!("{} made in the field, for a producer to", count(places, "place"))));
-        l.push(Line::styled(format!("{:17}confirm or merge (m Project manager, then l lists)", ""), dim()));
+        l.push(Line::styled(format!("{:17}confirm or merge (m Projects, then l lists)", ""), dim()));
     }
     let running = app.data.jobs.iter().filter(|j| j.status == JobStatus::Running);
     let running: Vec<String> = running.map(|j| format!("{} {}%", j.name, j.progress)).collect();
@@ -184,6 +184,7 @@ fn todo_lines(app: &App, width: usize) -> Vec<Line<'static>> {
     }
     let row = |t: &Todo| match t {
         Todo::Door(_) => ("Let computers log in to this server", ' '),
+        Todo::Admin => ("Say who runs this server: leave, and open Magvault again", ' '),
         Todo::Clients => ("Let the computers in that will send mags", 'k'),
         Todo::Zmags(0) => ("Make the first two zmags: every mag gets two cold copies", 'z'),
         Todo::Zmags(_) => ("Make the second zmag: every mag gets two cold copies", 'z'),
@@ -341,7 +342,7 @@ mod tests {
         press(&mut a, &[key(KeyCode::F(1))]);
         let s = screen(&a, 150, 42);
         assert!(s.contains("Help · Dashboard") && s.contains("z   Zmag manager"), "{s}");
-        assert!(!s.contains("Real projects are made here only"), "not the Project manager's help\n{s}");
+        assert!(!s.contains("Real projects are made here only"), "not the Projects screen's help\n{s}");
         let s = screen(&super::super::tests::admin(), 150, 42);
         assert!(s.contains("F1 all keys   q quit"), "the keys line keeps F1 and q\n{s}");
     }
@@ -371,7 +372,7 @@ mod tests {
             "MAGVAULT   Dashboard",
             "producer   ● running",
             "Server       ● running",
-            "m  Project manager",
+            "m  Projects",
             "1 open · 1 from the field · 1 closed",
             "! 2 mags in projects from the field",
             "3 jobs queued",
@@ -397,8 +398,8 @@ mod tests {
         let mut a = super::super::tests::admin();
         for (w, h) in [(150, 42), (120, 36)] {
             let s = screen(&a, w, h);
-            assert!(s.contains("▶ m  Project manager"), "{w}x{h}\n{s}");
-            assert!(s.contains("Enter Project manager   ↑↓ move"), "{w}x{h}\n{s}");
+            assert!(s.contains("▶ m  Projects"), "{w}x{h}\n{s}");
+            assert!(s.contains("Enter Projects   ↑↓ move"), "{w}x{h}\n{s}");
         }
         assert!(press(&mut a, &[key(KeyCode::Down), key(KeyCode::Down)]).is_empty());
         assert!(screen(&a, 120, 36).contains("▶ l  Library"));

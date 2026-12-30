@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS projects (
   created_at      TEXT NOT NULL,
   updated_at      TEXT NOT NULL,
   seq             INTEGER NOT NULL DEFAULT 0,
-  -- `fps=25 res=HD gop=intra`; FPS required for projects created from Phase 2 on.
+  -- `fps=25 res=HD gop=intra`; no fps: the first mag with video sets it.
   requirements    TEXT,
   -- temp: created by ingest `n` (or an unknown project on upload); not encoded.
   -- real: created in the Project manager. Projects from schema 2 migrate as real.

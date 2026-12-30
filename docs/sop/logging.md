@@ -32,7 +32,7 @@ Everything is saved as you set it. There is nothing to save by hand.
 
 | Key | Sets |
 |---|---|
-| `g` | another location |
+| `g` | another place |
 | `d` | a description |
 | `x` | a note |
 | `z` | slow motion |

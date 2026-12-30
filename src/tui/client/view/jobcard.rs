@@ -7,12 +7,10 @@ use crate::tui::widgets::{bold, dim, good, next_keys, sel};
 
 /// The Job card lines of a project's requirements (big, plain).
 fn card_lines(r: &crate::cardinfo::Requirements) -> Vec<Line<'static>> {
-    if r.is_empty() {
-        return vec![Line::styled("  No requirements set: the producer has not filled in this Job card.", dim())];
-    }
+    let rate = r.fps.map_or_else(|| crate::tui::forms::RATE_NOT_SET.to_string(), |f| format!("{f} fps"));
     let v = |o: Option<String>| o.unwrap_or_else(|| "any".into());
     vec![
-        Line::raw(format!("  Frame rate   {}", v(r.fps.map(|f| format!("{f} fps"))))),
+        Line::raw(format!("  Frame rate   {rate}")),
         Line::raw(format!("  Resolution   {}", v(r.res.map(|x| x.as_str().to_string())))),
         Line::raw(format!("  GOP          {}", v(r.gop.map(|g| g.as_str().to_string())))),
     ]

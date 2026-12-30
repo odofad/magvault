@@ -20,16 +20,26 @@ For a server that was set up by hand, before the packages.
 
 1. Install the packages `magvault` and `magvault-server`. The old Magvault keeps running.
 2. Type `/usr/bin/magvault`, this once by its full path: `magvault` alone is still the old one.
-3. Enter, and your password. The list ticks:
+3. It says who will be this server's administrator. From your own login that is you. From the account `magvault` it is the person who administers this computer; when there are several, it asks. Use your own login if it finds nobody.
+4. Enter, and your password. The list ticks:
    - The database is copied, and the update is tried on that copy first.
    - A client key labelled `admin` or `producer` gets `-client` behind its name. The 320p profiles get the sound of 48k a channel, unless somebody gave them another number than the old 128k.
+   - The settings move to `/srv/magvault/config`, where a new server keeps them. They were in the home folder of `magvault`, which nobody who is let in may enter, so nobody could log. The old place leads to the new one, and a note there says so.
+   - A server from before 23 December 2026 gets its event folder, `/srv/magvault/event_folder`, which letting a computer in needs. The old folders for requests, answers and events move there; a link stays where the events were. An ACL that somebody set by hand on the old events folder does not come along.
+   - The datasets of the mags, the proxies and the event folder get `acltype=posixacl` where it is off, as it is on a server set up by hand: letting a person in needs ACLs there. The datasets of the database, the logs and the exports, and the pool itself, stay as they are. Programs on other computers that read the archive need ACLs on those too: [Read access](read-access.md).
    - The nightly snapshots, and the hourly ones of the database where it is a dataset of its own.
    - The old service, program and sudo rule are moved to `/var/backups/magvault`, and the package's take their place.
    - Proxies from before 24 December 2026 are made again in the background.
 
-No mag is changed, and every folder stays where it is. sshd's files are not touched: the lines for the clients name `/usr/local/bin/magvault`, which points at the new program from then on.
+No mag is changed or moved, nor are the proxies and the database. sshd gets one new file, `/etc/ssh/sshd_config.d/61-magvault-accounts.conf`, as a new server has it: it is for the accounts of the people and computers that are let in, and for no other. Your own login and the clients of before stay as they are. Magvault changes no other file of sshd's; when one of them keeps the new accounts out, the last step says which line to change. The clients' own lines keep working too: they name `/usr/local/bin/magvault`, which points at the new program from then on.
 
-It refuses, and changes nothing, when the mags, the proxies or the database are not on ZFS, when Magvault runs there as another account than `magvault`, and when the database is of a newer version.
+It refuses, and changes nothing, when the mags, the proxies or the database are not on ZFS, when Magvault runs there as another account than `magvault`, when the database is of a newer version, and when the mags, the proxies or the event folder are where no ACL can be kept: on the pool itself with `acltype` off, on a dataset with `xattr=off`, or on a file system without ACLs. It names the folder and the reason.
+
+It says "Magvault is ready" only when another computer can be let in. When it says "not yet", the reason stands under "Other computers can be let in"; the server itself runs. For that step Magvault tries out an ACL in each of these folders.
+
+The last check stops the update only for something new. What was wrong before, such as mags without two zmag copies, stands beside it and on the dashboard.
+
+A server that was updated before the settings moved too says so when Magvault is opened, and takes the same steps once more. One without an administrator asks who runs it. One that was updated without getting an event folder gets it by hand: [The event folder](event-folder.md).
 
 ## The drives moved to another server
 

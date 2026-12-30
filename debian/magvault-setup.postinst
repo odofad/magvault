@@ -25,8 +25,11 @@ if [ "$1" = configure ]; then
             "$VERSION_CODENAME" "$key" > "$source"
     fi
 
-    there=$(dpkg-query -W -f '${db:Status-Status} ' magvault-server magvault-desktop magvault-field 2>/dev/null || true)
-    case "$there" in *installed*) kind= ;; esac
+    # Whole lines: dpkg says "not-installed" of a package that it only heard of.
+    if dpkg-query -W -f '${db:Status-Status}\n' magvault-server magvault-desktop magvault-field 2>/dev/null |
+        grep -qx installed; then
+        kind=
+    fi
     if [ -n "$kind" ]; then
         mkdir -p /var/lib/magvault-setup
         echo "$kind" > /var/lib/magvault-setup/kind

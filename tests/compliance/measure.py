@@ -273,6 +273,24 @@ def tui_files(prefix="src/tui/"):
     return [f for f in rust_files() if f.startswith(prefix)]
 
 
+# Words that a file, a command or the code keeps, and no screen shows (Forgejo issue 81).
+STORED_WORDS = re.compile(r"\b([Ll]ocations?|Unassigned|Project manager)\b")
+
+
+def stored_words_on_screens():
+    """A string of a screen that says a stored word; `{location}` in one is a value."""
+    hits = []
+    for p in tui_files():
+        if p == "src/tui/words.rs":
+            continue
+        code, raw = production(p)
+        for i, line in enumerate(code):
+            for text in re.findall(r'"((?:[^"\\]|\\.)*)"', line):
+                if STORED_WORDS.search(re.sub(r"\{[^}]*\}", "", text)):
+                    hits.append(f"{p}:{i + 1}: {raw[i].strip()}")
+    return hits
+
+
 # Our own words (a status line, a refusal, a title) compared to decide something.
 TEXT_DECISION = (r"\b(why|said|title|message|status|note|msg|summary|label|answer)\b[\w.()&]*?"
                  r"(\.(starts_with|ends_with|contains|strip_prefix|strip_suffix)\(|\s*[!=]=\s*\")")
@@ -296,6 +314,8 @@ MEASURES = {
                            lambda: grep(r"[⚠✗✘✔◉☑☒★☆◐]|(?<!\} )▶", files=[p for p in rust_files() if p.startswith("src/tui/") and p not in ("src/tui/look.rs", "src/tui/widgets.rs")], in_strings=True)),
     "inner_words_on_screens": ("§14", "a word of Magvault's inside in a screen's text (Forgejo issue 77)",
                                lambda: [h for h in grep(r'''"[^"]*\b(sudo|serve|SSH|path\.conf|magvault\.conf|datasets?|SHA-256|committer|spool)\b[^"]*"''', files=tui_files(), in_strings=True) if not h.startswith("src/tui/server/plain.rs")]),
+    "stored_words_on_screens": ("§14", "a screen says location, Unassigned or Project manager, which only files and commands keep",
+                                stored_words_on_screens),
     "action_literals": ("§14", "request actions as string literals",
                         # A column read by name (`text("requirements")`) is not an action, nor is a
                         # word of the player's own protocol (`close`).

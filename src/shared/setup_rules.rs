@@ -7,6 +7,9 @@
 //!
 //! Standard library only, no `crate::` paths: it compiles inside both binaries.
 
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+
 /// Which side this computer is (D52): the packages install it, root owns it.
 pub const ROLE_FILE: &str = "/etc/magvault/role";
 
@@ -56,6 +59,63 @@ pub fn user_of(unit: &str) -> Option<&str> {
 pub fn config_dir() -> String {
     format!("{HOME}/config")
 }
+
+/// Who can administer this computer, in Ubuntu's own way: the people in its groups for that.
+/// An ordinary login, never the archive's account nor one that Magvault made.
+pub fn computer_admins(groups: &str, accounts: &str) -> Vec<String> {
+    let person = |who: &&str| {
+        let f: Vec<&str> = accounts.lines().map(|l| l.split(':').collect()).find(|f: &Vec<&str>| f[0] == *who)?;
+        let [_, _, uid, _, _, _, shell] = f.as_slice() else { return None };
+        let ordinary = uid.parse().is_ok_and(|n: u32| (1000..60_000).contains(&n)) && *who != ACCOUNT;
+        let logs_in = !(shell.ends_with("/nologin") || shell.ends_with("/false") || *shell == PROGRAM);
+        (ordinary && logs_in).then(|| who.to_string())
+    };
+    let mut all: Vec<String> =
+        ["sudo", "admin"].iter().flat_map(|g| members(groups, g)).filter_map(|w| person(&w)).collect();
+    all.sort();
+    all.dedup();
+    all
+}
+
+/// The accounts in a group, from the text of `/etc/group`.
+fn members<'a>(groups: &'a str, name: &str) -> Vec<&'a str> {
+    let line = groups.lines().find(|l| l.split(':').next() == Some(name));
+    line.and_then(|l| l.split(':').nth(3)).map(|m| m.split(',').filter(|w| !w.is_empty()).collect()).unwrap_or_default()
+}
+
+/// Magvault's administrators on this computer: those in its group whose account is there.
+pub fn administrators(groups: &str, accounts: &str) -> Vec<String> {
+    let there = |who: &&str| accounts.lines().any(|l| l.split(':').next() == Some(*who));
+    members(groups, ADMINS).into_iter().filter(there).map(str::to_string).collect()
+}
+
+/// The first folder above `path` that other accounts may not pass through.
+pub fn shut_above(path: &Path) -> Option<PathBuf> {
+    let above: Vec<&Path> = path.ancestors().skip(1).collect();
+    above.into_iter().rev().find(|p| std::fs::metadata(p).is_ok_and(|m| m.mode() & 0o001 == 0)).map(Path::to_path_buf)
+}
+
+/// Can the settings of an older server move out of `config`? Only a folder in one of the
+/// archive account's own (`owner`), which can put a link in its place, and no drive of its own
+/// (`mounted`). Elsewhere they stay.
+pub fn can_move(config: &Path, mounted: impl Fn(&Path) -> bool, owner: impl Fn(u32) -> bool) -> bool {
+    let Some(above) = config.parent() else { return false };
+    match std::fs::metadata(above) {
+        Ok(m) => !mounted(config) && owner(m.uid()),
+        // One that cannot be looked at is left alone.
+        Err(_) => false,
+    }
+}
+
+/// How the account's look says to the root helper that the server has no event folder yet: this
+/// name, with no path after it.
+pub const NO_EVENTS: &str = "event_folder";
+
+/// And a folder that letting people in needs an ACL on, one a line.
+pub const NEEDS_LIST: &str = "list";
+
+/// In the folder the settings move to, while they are being copied there.
+pub const MOVING: &str = ".magvault-moving";
 
 /// A dataset of a new server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

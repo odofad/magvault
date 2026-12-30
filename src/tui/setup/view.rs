@@ -1,11 +1,12 @@
 //! The setup's panels: boxes of one width in the middle of the screen, at any size.
 
-use super::{App, Help, Panel};
+use super::{App, Help, Panel, OWN_LOGIN};
 use crate::setup::plan::{number, Choice};
-use crate::setup::steps::{State, Way};
+use crate::setup::steps::{State, Way, REMOTE_LOGIN};
+use crate::setup::Runs;
 use crate::tui::widgets::{
     self, accent, bad, bold, centered, dim, good, header, help_popup, look_mark, needs_look, needs_look_rows,
-    next_keys, pane, popup_frame, show_keys, wrap,
+    next_keys, pane, popup_frame, sel, show_keys, wrap,
 };
 use crate::tui::{look, password};
 use crate::util::{cut, human};
@@ -28,17 +29,23 @@ pub(super) fn draw(f: &mut Frame, app: &App) {
         Panel::New => widgets::State { mark: "", style: dim(), says: "step 1 of 2" },
         _ => widgets::State { mark: "", style: dim(), says: "" },
     };
-    let what = if app.way == Way::Older { "Update this server" } else { "Set up this server" };
+    let what = match app.way {
+        Way::Older => "Update this server",
+        Way::Unled => "This server",
+        Way::New | Way::Moved => "Set up this server",
+    };
     header(f, top, what, &app.user, &at);
     let (title, lines) = match &app.panel {
         Panel::New => ("A new Magvault", new(app)),
         Panel::TooFew => ("Magvault needs drives", too_few(app)),
         Panel::Begun => ("A setup that was begun", begun()),
         Panel::Moved => ("A Magvault was found on the drives", moved(app)),
-        Panel::Older => ("An older Magvault", older()),
+        Panel::Older => ("An older Magvault", older(app)),
+        Panel::Unled => ("This server has no administrator", unled(app)),
         Panel::Other(why) => ("Magvault cannot be set up here", other(why)),
         Panel::Steps if app.way == Way::Older => ("Bringing Magvault up to date", steps(app)),
         Panel::Steps if app.way == Way::Moved => ("Making this server its new home", steps(app)),
+        Panel::Steps if app.way == Way::Unled => ("The administrator of this server", steps(app)),
         Panel::Steps => ("Setting up", steps(app)),
     };
     let mut lines = lines;
@@ -220,10 +227,39 @@ fn moved(app: &App) -> Vec<Line<'static>> {
     l
 }
 
-fn older() -> Vec<Line<'static>> {
+fn older(app: &App) -> Vec<Line<'static>> {
     let mut l = text("This server's Magvault was made by an older version. Magvault will copy the database, bring it up to date, and change the few settings that the new version needs.");
     l.push(Line::raw(""));
-    l.extend(text("No mag is changed, and every folder stays where it is. Clients wait a minute meanwhile, and go on by themselves."));
+    l.extend(text("The settings move to the place a new server keeps them. No mag moves. Clients wait a minute meanwhile, and go on by themselves."));
+    l.push(Line::raw(""));
+    l.extend(text(REMOTE_LOGIN));
+    l.push(Line::raw(""));
+    l.extend(who(app));
+    l
+}
+
+fn unled(app: &App) -> Vec<Line<'static>> {
+    let mut l = text("This server has no administrator yet, so nobody can let people in.");
+    l.push(Line::raw(""));
+    l.extend(who(app));
+    l
+}
+
+/// Who will run the server, or the question.
+fn who(app: &App) -> Vec<Line<'static>> {
+    let mut l = match &app.runs {
+        Runs::You => text(&format!("You will be this server's administrator: {}.", app.user)),
+        Runs::Somebody(who) => text(&format!("The administrator is {who}.")),
+        Runs::OneOf(all) => match all.as_slice() {
+            [] => return needs_look_rows(format!("  {OWN_LOGIN}"), TEXT),
+            [one] => text(&format!("The administrator will be {one}, who administers this computer.")),
+            _ => {
+                let mut l = text("Who runs this server?");
+                l.extend(all.iter().enumerate().map(|(i, w)| Line::raw(format!("  {}{w}", sel(i == app.sel)))));
+                l
+            }
+        },
+    };
     l.push(Line::raw(""));
     l.extend(text("Enter goes on."));
     l
@@ -250,7 +286,7 @@ fn steps(app: &App) -> Vec<Line<'static>> {
     l.extend(app.steps.iter().flat_map(|(step, state)| step_rows(step.says(), state)));
     l.push(Line::raw(""));
     l.extend(match (done, failed) {
-        (true, _) => ready(app.way),
+        (true, _) => ready(app),
         (_, true) => text("Enter tries again from the step that did not work, and leaves alone what is done. Esc leaves, and the next start of Magvault goes on here."),
         _ => text("Esc leaves when the step that runs is done, and the next start of Magvault goes on here."),
     });
@@ -285,10 +321,19 @@ pub(in crate::tui) fn step_rows(says: &str, state: &State) -> Vec<Line<'static>>
     l
 }
 
-fn ready(way: Way) -> Vec<Line<'static>> {
-    let mut l =
-        vec![Line::from(vec![Span::styled("  Magvault is ready.", good()), Span::raw("  Enter opens the dashboard.")])];
-    if way != Way::New {
+/// Ready only when another computer can be let in; what is in the way stands under its step.
+fn ready(app: &App) -> Vec<Line<'static>> {
+    let shut = app.steps.iter().any(|(_, s)| matches!(s, State::NotYet(_)));
+    let opens = "Enter opens the dashboard.";
+    let mut l = match shut {
+        true => {
+            let mut l = needs_look_rows("  Magvault runs. No other computer can be let in yet: see above.", TEXT);
+            l.extend(text(opens));
+            l
+        }
+        false => vec![Line::from(vec![Span::styled("  Magvault is ready.", good()), Span::raw(format!("  {opens}"))])],
+    };
+    if app.way != Way::New {
         return l;
     }
     l.push(Line::raw(""));
@@ -318,7 +363,9 @@ fn keys(app: &App) -> String {
             (vec!["Enter use this Magvault here", "n a new one instead"], "Esc leave, nothing changed")
         }
         Panel::Moved => (vec!["Enter look inside", "n a new one instead"], "Esc leave, nothing changed"),
-        Panel::Begun | Panel::Older => (vec!["Enter go on"], "Esc leave"),
+        Panel::Older | Panel::Unled if app.runs == Runs::OneOf(Vec::new()) => (Vec::new(), "Esc leave"),
+        Panel::Older | Panel::Unled if app.people().len() > 1 => (vec!["↑↓ move", "Enter take this one"], "Esc leave"),
+        Panel::Begun | Panel::Older | Panel::Unled => (vec!["Enter go on"], "Esc leave"),
         Panel::Steps => steps(),
     };
     next_keys(&now, leave)
@@ -328,10 +375,16 @@ fn ask(f: &mut Frame, area: Rect, app: &App) {
     let Some(pw) = &app.asking else { return };
     let what = match app.way {
         Way::Older => "The update changes this computer",
+        Way::Unled => "Naming an administrator changes this computer",
         Way::Moved => "Opening the drives is for an administrator",
         Way::New => "Setting up changes this computer",
     };
-    let why = format!("{what}, so it needs the password of {}.", app.user);
+    // Not the password of whoever will run the server.
+    let whose = match app.runs {
+        Runs::You => app.user.clone(),
+        _ => format!("the account you are logged in as: {}", app.user),
+    };
+    let why = format!("{what}, so it needs the password of {whose}.");
     let lines = password::question(&why, app.note.as_deref(), pw);
     popup_frame(f, area, "Your password", lines, password::QUESTION);
 }
@@ -467,7 +520,14 @@ mod tests {
         let mut a = new();
         a.found(Ok(Found::Older));
         let s = shown(&a);
-        assert!(s.contains("made by an older version") && s.contains("No mag is changed"), "{s}");
+        for want in [
+            "made by an older version",
+            "No mag moves",
+            "settings for remote login get one more file",
+            "You will be this server's administrator: anna.",
+        ] {
+            assert!(s.contains(want), "{want}\n{s}");
+        }
         a.on_key(key(KeyCode::Enter));
         assert_eq!(typed(&mut a, "pw"), Some(Act::Run(Step::Look, Some(Pw("pw".into())))));
         a.told(Step::Look, State::Failed("the mags folder, /data/mags, is not on ZFS; nothing was changed".into()));
@@ -475,5 +535,45 @@ mod tests {
         Way::Older.steps().iter().for_each(|s| a.told(*s, State::Done(String::new())));
         let s = shown(&a);
         assert!(s.contains("Magvault is ready.") && !s.contains("first two zmags"), "{s}");
+        a.told(Step::Ready, State::NotYet("/data is closed, so who is let in cannot reach /data/proxies".into()));
+        let s = shown(&a);
+        assert!(!s.contains("is ready") && s.contains("No other computer can be let in yet"), "{s}");
+        assert!(s.contains("not yet") && s.contains("/data is closed"), "{s}");
+    }
+
+    #[test]
+    fn the_archives_account_names_a_person_who_will_run_the_server() {
+        let people = |who: &[&str]| Runs::OneOf(who.iter().map(|w| w.to_string()).collect());
+        let of = |runs: Runs| {
+            let mut a = App::new("magvault", By::Password);
+            a.found(Ok(Found::Unled));
+            a.runs = runs;
+            a
+        };
+        let mut a = of(people(&["anna", "ben"]));
+        let s = shown(&a);
+        assert!(s.contains("Who runs this server?") && row_has(&s, "▶ anna"), "{s}");
+        a.on_key(key(KeyCode::Down));
+        a.on_key(key(KeyCode::Enter));
+        assert_eq!(typed(&mut a, "pw"), Some(Act::Run(Step::Admin, Some(Pw("pw".into())))));
+        assert_eq!(a.plan.admin.as_deref(), Some("ben"));
+
+        let mut a = of(people(&["anna"]));
+        assert!(shown(&a).contains("The administrator will be anna, who administers this computer."));
+        a.on_key(key(KeyCode::Enter));
+        assert!(a.asking.is_some() && a.plan.admin.as_deref() == Some("anna"));
+        // The popup breaks its lines.
+        let popup = shown(&a).replace(['│', '\n'], " ").split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(popup.contains("logged in as") && popup.contains("magvault."), "{popup}");
+        typed(&mut a, "pw");
+        let why = Error::with(ErrorKind::Refused, crate::fieldset::MAY_NOT);
+        a.stopped(&crate::setup::steps::Stopped { at: Step::Admin, why });
+        assert!(a.asking.is_none() && shown(&a).contains("Open Magvault from your own login"), "it is not asked again");
+
+        let mut a = of(people(&[]));
+        assert!(shown(&a).contains("Open Magvault from your own login"));
+        assert_eq!(a.on_key(key(KeyCode::Enter)), None);
+        assert!(a.asking.is_none(), "nothing begins");
+        assert_eq!(a.on_key(key(KeyCode::Esc)), Some(Act::Leave));
     }
 }

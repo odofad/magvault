@@ -63,7 +63,7 @@ impl Request {
     pub fn project_body(&self) -> Result<&ProjectBody> {
         match &self.body {
             Body::Project(b) => Ok(b),
-            _ => Err(not_of(self, "Project manager")),
+            _ => Err(not_of(self, "Projects")),
         }
     }
 
@@ -343,7 +343,7 @@ fn last_seq(text: &str) -> Option<u64> {
 /// start would surprise the producer).
 pub fn submit(cfg: &Config, req: &Request) -> Result<()> {
     if let Err(st) = serve_alive(cfg) {
-        crate::bail!("{st}; the Project manager needs serve running (nothing was sent)");
+        crate::bail!("{st}; Projects needs serve running (nothing was sent)");
     }
     let dir = super::my_spool(cfg);
     if !dir.is_dir() {

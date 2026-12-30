@@ -142,6 +142,9 @@ const SUDO_REFUSALS: &[&str] = &[
     "Authentication required but not attempted",
 ];
 
+/// What is said when sudo lets this account do nothing at all.
+pub const MAY_NOT: &str = "this account may not administer this computer; nothing was run";
+
 /// sudo's words for an account it lets do nothing: classic sudo, then sudo-rs.
 const NOT_AN_ADMIN: &[&str] =
     &["is not in the sudoers file", "is not allowed to execute", "may not run sudo", "afraid I can't do that"];
@@ -150,10 +153,7 @@ const NOT_AN_ADMIN: &[&str] =
 /// request. Matched by wording because sudo's exit code is the same for both (rulebook §4
 /// exception, kept on purpose).
 fn sudo_refused(stderr: &str) -> Option<&'static str> {
-    let reasons = [
-        (NOT_AN_ADMIN, "this account may not administer this computer; nothing was run"),
-        (SUDO_REFUSALS, "that password was not right; nothing was done"),
-    ];
+    let reasons = [(NOT_AN_ADMIN, MAY_NOT), (SUDO_REFUSALS, "that password was not right; nothing was done")];
     reasons.into_iter().find(|(words, _)| words.iter().any(|m| stderr.contains(m))).map(|(_, why)| why)
 }
 

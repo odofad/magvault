@@ -262,6 +262,21 @@ impl Summary {
         self.clips == 0 && self.photos > 0
     }
 
+    /// The listed frame rate most of the card's clips have: what it gives a project that has
+    /// none yet. None: photos only, or no clip at a listed rate.
+    pub fn rate(&self) -> Option<u32> {
+        match &self.fps {
+            Measure::Unknown => None,
+            Measure::One(f) | Measure::Mixed { dominant: f, .. } => f.class,
+        }
+    }
+
+    /// The listed rate that every clip has: a new project takes it without a question. None:
+    /// several rates, none that is listed, or no video.
+    pub fn only_rate(&self) -> Option<u32> {
+        self.rate().filter(|r| self.fps.values().iter().all(|f| f.class == Some(*r)))
+    }
+
     pub fn fps_label(&self) -> String {
         self.fps.label(|f| f.label.clone())
     }
@@ -295,6 +310,12 @@ pub struct Requirements {
 impl Requirements {
     pub fn is_empty(&self) -> bool {
         self.fps.is_none() && self.res.is_none() && self.gop.is_none()
+    }
+
+    /// With the card's frame rate where none is set yet (Forgejo issue 81: the first card
+    /// with video sets it).
+    pub fn or_rate_of(self, s: &Summary) -> Requirements {
+        Requirements { fps: self.fps.or(s.rate()), ..self }
     }
 
     /// From the ingest flags `--require-fps`, `--require-resolution`, `--require-gop`.
@@ -346,6 +367,16 @@ impl Requirements {
             }
         }
         r
+    }
+
+    /// As a mag card carries them for a new temp project, which has the key also when nothing
+    /// is set: it is what tells a temp's card from a real project's.
+    pub fn on_card(&self) -> String {
+        if self.is_empty() {
+            "none".into()
+        } else {
+            self.render()
+        }
     }
 
     /// For the operator: `25 fps · HD · intra`, or `none`.

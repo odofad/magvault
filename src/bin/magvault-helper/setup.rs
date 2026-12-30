@@ -12,7 +12,9 @@
 //!                       and database need, as for an older server (`upgrade.rs`)
 //!   setup-snapshots     the nightly and the hourly snapshots
 //!   setup-door          what the clients' account may read, and sshd asking Magvault for keys
-//!   setup-admin         the person who called sudo into the group of the admins
+//!   setup-admin [<person>]
+//!                       the person who called sudo into the group of the admins; for a call by
+//!                       the archive's account, one who administers this computer
 //!   setup-people        after a move: the accounts of those with access, with what they may do
 //!   setup-start         the file that names the config, and the service, now and at every
 //!                       start of the computer
@@ -22,10 +24,12 @@
 
 use super::readers::{ask, change};
 use super::setup_rules::{
-    config_dir, pool_name, Dataset, ACCOUNT, ADMINS, DATASETS, HAND_UNIT, HOME, POINTER, PROGRAM, SERVER_VALUE,
+    administrators, computer_admins, config_dir, pool_name, Dataset, ACCOUNT, ADMINS, DATASETS, HAND_UNIT, HOME,
+    POINTER, PROGRAM, SERVER_VALUE,
 };
 use super::snapshots::{keep, write};
 use super::sshd::open_door;
+use super::upgrade::text;
 use super::zmag::{capture, checked_drives, importable, sizes_differ};
 use super::zmag_rules::{ZLayout, SAFE_PROPS, STEP, TYPE_PROP};
 use super::{die, empty_or_absent, mounts, run, sys};
@@ -199,11 +203,28 @@ fn names_clients(text: &str) -> bool {
     text.lines().map(str::trim).any(|l| !l.starts_with('#') && l.contains(CLIENTS))
 }
 
-fn admin() {
-    let who = std::env::var("SUDO_USER").unwrap_or_default();
-    if who.is_empty() || who == "root" || who == ACCOUNT {
-        println!("nobody was added to {ADMINS}: this was not run by a person's own account");
-        return;
+/// The first administrator: the person who called, or `chosen`, for a call by the archive's
+/// account or by root. Nobody gets more than they have: a chosen one administers this computer
+/// already, and only where Magvault has no administrator.
+fn admin(chosen: Option<&str>) {
+    let caller = std::env::var("SUDO_USER").unwrap_or_default();
+    let who = match chosen {
+        Some(name) => name.to_string(),
+        None if caller.is_empty() || caller == "root" || caller == ACCOUNT => {
+            println!("nobody was added to {ADMINS}: this was not run by a person's own account");
+            return;
+        }
+        None => caller,
+    };
+    let (groups, accounts) = (text("/etc/group").unwrap_or_default(), text("/etc/passwd").unwrap_or_default());
+    if chosen.is_some() {
+        if let [there, ..] = administrators(&groups, &accounts).as_slice() {
+            println!("{there}");
+            return;
+        }
+        if !computer_admins(&groups, &accounts).contains(&who) {
+            die(&format!("{who:?} does not administer this computer; nothing was changed"));
+        }
     }
     if ask("getent", &["passwd", &who]).is_none() {
         die(&format!("there is no account {who:?} here"));
@@ -243,7 +264,7 @@ pub fn dispatch(verb: &str, args: &[String]) -> bool {
         "setup-settings" => settings,
         "setup-snapshots" => snapshots,
         "setup-door" => door,
-        "setup-admin" => admin,
+        "setup-admin" => || (),
         "setup-people" => super::access::again,
         "setup-start" => start,
         _ => return false,
@@ -258,6 +279,9 @@ pub fn dispatch(verb: &str, args: &[String]) -> bool {
     }
     match (verb, args) {
         ("setup-pool", drives) => create_pool(drives),
+        ("setup-admin", []) => admin(None),
+        ("setup-admin", [who]) => admin(Some(who)),
+        ("setup-admin", _) => die("usage: setup-admin [<person>]"),
         (_, []) => step(),
         _ => die(&format!("{verb} takes no arguments")),
     }

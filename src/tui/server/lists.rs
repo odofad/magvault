@@ -126,7 +126,7 @@ impl App {
         match r {
             Ok(r) => Some(Action::Submit(vec![r])),
             Err(e) => {
-                l.error = Some(e.into_msg());
+                l.error = Some(crate::tui::words::on_screen(e.msg()));
                 self.popup = Some(Popup::Lists(l));
                 None
             }
@@ -202,7 +202,7 @@ fn rows(l: &Lists, d: &Data) -> usize {
 
 /// The request a typed line sends. The screen checks what it can; serve checks again.
 fn typed_request(what: &Typing, text: &str, d: &Data) -> std::result::Result<Request, String> {
-    let made = |r: crate::error::Result<Request>| r.map_err(|e| e.into_msg());
+    let made = |r: crate::error::Result<Request>| r.map_err(|e| crate::tui::words::on_screen(e.msg()));
     match what {
         Typing::AddLocation => {
             let name = crate::lists::location_name(text)?;
@@ -227,7 +227,7 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
     let tab = |t: Tab, name: &str| if l.tab == t { format!("[{name}]") } else { format!(" {name} ") };
     let mut lines = vec![
         Line::raw(""),
-        Line::raw(format!("  {}  {}", tab(Tab::Locations, "Locations"), tab(Tab::People, "People"))),
+        Line::raw(format!("  {}  {}", tab(Tab::Locations, "Places"), tab(Tab::People, "People"))),
         Line::raw(""),
     ];
     match l.tab {
@@ -243,7 +243,7 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
         lines.push(keys("retire it", "keep it"));
     } else if let Some((what, text)) = &l.typing {
         let label = match what {
-            Typing::AddLocation => "New location (spaces become -)",
+            Typing::AddLocation => "New place (spaces become -)",
             Typing::AddPerson => "New person",
             Typing::Correct(_) => "Corrected name",
         };
@@ -257,7 +257,7 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
         lines.push(Line::styled(
             match l.tab {
                 Tab::Locations => "  ↑↓ · a add · x retire (asks) · Tab people · Esc close",
-                Tab::People => "  ↑↓ · a add · c correct the name · Tab locations · Esc close",
+                Tab::People => "  ↑↓ · a add · c correct the name · Tab places · Esc close",
             },
             dim(),
         ));
@@ -265,7 +265,7 @@ pub(in crate::tui::server) fn panel(l: &Lists, d: &Data) -> super::view::Panel {
     if let Some(e) = &l.error {
         lines.push(needs_look(format!("  {e}")));
     }
-    ("Locations and people".into(), lines, 84)
+    ("Places and people".into(), lines, 84)
 }
 
 /// The question which place it is, a part of the list around the chosen one.
@@ -286,7 +286,7 @@ fn merge_lines(targets: &[String], name: &str, at: usize) -> Vec<Line<'static>> 
 
 fn location_lines(list: &[Location], at: usize) -> Vec<Line<'static>> {
     if list.is_empty() {
-        return vec![Line::styled("  no locations yet: a adds one", dim())];
+        return vec![Line::styled("  no places yet: a adds one", dim())];
     }
     let mut out: Vec<Line<'static>> = list
         .iter()
@@ -346,7 +346,7 @@ mod tests {
         let mut a = with_lists(app());
         press(&mut a, &[ch('m'), ch('l')]);
         let s = screen(&a, 120, 36);
-        assert!(s.contains("[Locations]") && s.contains("Maasai-Mara") && s.contains("1 in use"), "{s}");
+        assert!(s.contains("[Places]") && s.contains("Maasai-Mara") && s.contains("1 in use"), "{s}");
         // Retire: the retired one says so; the one in use asks first.
         press(&mut a, &[ch('x')]);
         assert!(screen(&a, 120, 36).contains("Arusha is retired already"));

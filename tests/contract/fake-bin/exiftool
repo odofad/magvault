@@ -1,0 +1,6 @@
+#!/bin/sh
+# TEST DOUBLE — NOT exiftool. Used only by tests/contract/run.sh: it is there, and it can read
+# nothing of the recording's photos, which hold no picture.
+[ "$*" = -ver ] && echo 0.00 && exit 0
+echo "contract test double: not a photo" >&2
+exit 1

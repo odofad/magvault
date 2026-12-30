@@ -1,27 +1,76 @@
 #!/bin/sh
 # Shows how far Magvault's installation is, and opens Magvault when it is there: the icon of
-# the first minutes on a desktop, and a command on a computer without one.
-state=/run/magvault-setup/state
-said() { cat "$state" 2>/dev/null || echo "Getting ready"; }
-over() { case "$(said)" in done*) return 0 ;; *) return 1 ;; esac; }
+# the first minutes on a desktop, and a command on a computer without one. It never waits for
+# something that is not under way: an installation that was not started is started here.
+state=${MAGVAULT_SETUP_STATE:-/run/magvault-setup/state}
+kind=${MAGVAULT_SETUP_KIND:-/var/lib/magvault-setup/kind}
 
-if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && command -v zenity >/dev/null; then
+window() { [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && command -v zenity >/dev/null; }
+service() { systemctl show -P "$1" magvault-setup.service 2>/dev/null; }
+# At work, about to try again, or queued until the network is there.
+under_way() {
+    case "$(service ActiveState)" in active | activating | deactivating | reloading) return 0 ;; esac
+    [ "$(service Job)" -gt 0 ] 2>/dev/null
+}
+installed() {
+    dpkg-query -W -f '${db:Status-Status}\n' magvault-server magvault-desktop magvault-field 2>/dev/null |
+        grep -qx installed
+}
+
+# One line for as long as the service works. What does not change for a minute says for how
+# long, and that nobody has to stay for it.
+follow() {
+    last='' shown='' since=$(date +%s)
+    while under_way; do
+        now=$(cat "$state" 2>/dev/null) || now="Waiting for this computer's network"
+        [ "$now" = "$last" ] || since=$(date +%s)
+        last=$now
+        minutes=$((($(date +%s) - since) / 60))
+        [ "$minutes" = 0 ] || now="$now ($minutes min; you can close this)"
+        # shellcheck disable=SC2059 # the format is one of the two below
+        [ "$now" = "$shown" ] || printf "$1" "$now"
+        shown=$now
+        sleep 1
+    done
+}
+
+# Starts what was not started. The question what this computer is for is asked again where no
+# answer is kept.
+begin() {
+    if [ -s "$kind" ]; then
+        "$1" systemctl start --no-block magvault-setup.service
+    else
+        "$1" dpkg-reconfigure magvault-setup
+    fi
+}
+
+if window; then
+    if installed && ! under_way; then
+        zenity --question --title=Magvault --width=420 --text="Magvault is already installed here." \
+            --ok-label="Open it" --cancel-label="Close" && exec magvault window
+        exit 0
+    fi
+    under_way || begin pkexec
     # Closing the window stops nothing: the service goes on.
-    while ! over; do printf '# %s …\n' "$(said)"; sleep 1; done |
-        zenity --progress --pulsate --auto-close --no-cancel --width=420 --title=Magvault || exit 0
-    over && exec magvault window
-    exit 0
+    follow '# %s …\n' | zenity --progress --pulsate --auto-close --no-cancel --width=420 --title=Magvault || exit 0
+    installed && exec magvault window
+    zenity --error --title=Magvault --width=420 --text="Magvault is not installed: the installation was not started, or it was stopped. Open this again to start it."
+    exit 1
 fi
 
-last=
-while ! over; do
-    now=$(said)
-    [ "$now" = "$last" ] || printf '\r\033[K%s' "$now"
-    last=$now
-    sleep 1
-done
+if installed && ! under_way && [ "$(cat "$state" 2>/dev/null)" != "done field" ]; then
+    printf 'Magvault is already installed here. Enter opens it. '
+    read -r _ && exec magvault
+    exit 0
+fi
+under_way || installed || begin sudo
+follow '\r\033[K%s'
 printf '\r\033[K'
-case "$(said)" in
+if ! installed; then
+    echo "Magvault is not installed: the installation was not started, or it was stopped. The same command starts it."
+    exit 1
+fi
+case "$(cat "$state" 2>/dev/null)" in
 "done field")
     printf 'Magvault is installed. Enter restarts this computer; it starts as Magvault. '
     read -r _ && exec sudo systemctl reboot

@@ -3,12 +3,16 @@
 //! `magvault upgrade <step>`; its own part (the program, the service) is in the helper's
 //! `upgrade.rs`. Each step looks first whether it is done, and none touches a mag.
 
+pub mod home;
+pub mod lists;
+
 use crate::cmd::{self, Cmd};
-use crate::config::Config;
+use crate::config::{roots, Config, EVENT_FOLDER};
 use crate::db::{backups, Db, SCHEMA_VERSION};
 use crate::error::{Context, Error, ErrorKind, Result};
 use crate::profile_edit::{Draft, ProfileKind};
 use crate::projects::{self, Request, RequestAction};
+use crate::shared::setup_rules::{NEEDS_LIST, NO_EVENTS};
 use std::path::Path;
 use std::time::Duration;
 
@@ -33,7 +37,9 @@ impl Did {
 }
 
 /// Can this server be brought up to date? The folders whose snapshots are taken, one a line:
-/// `mags<TAB><path>`; only those that are a dataset of their own.
+/// `mags<TAB><path>`; only those that are a dataset of their own. And a line for the event
+/// folder when there is none ([`NO_EVENTS`]), and one for each folder that needs an ACL
+/// ([`NEEDS_LIST`]).
 ///
 /// # Errors
 /// A folder that is not on ZFS (D17), no database, or one that a newer Magvault wrote.
@@ -54,7 +60,44 @@ pub fn look(cfg: &Config) -> Result<Did> {
     let own = |(name, at): (&str, &std::path::PathBuf)| {
         crate::zmag::zfs::dataset_at(at).ok().map(|_| format!("{name}\t{}", at.display()))
     };
-    Ok(Did::nothing(&kept.into_iter().filter_map(own).collect::<Vec<_>>().join("\n")))
+    let lacks = p.event_folder.is_none().then(|| format!("{NO_EVENTS}\t"));
+    let needs = lists::places(cfg).into_iter().map(|at| format!("{NEEDS_LIST}\t{}", at.display()));
+    Ok(Did::nothing(&kept.into_iter().filter_map(own).chain(lacks).chain(needs).collect::<Vec<_>>().join("\n")))
+}
+
+/// A server from before the event folder (D42) gets one: the root helper made `at`, and
+/// `path.conf` names it from here on. serve makes what belongs in it, and moves the old
+/// folders for requests, answers and events there, as soon as it starts.
+///
+/// # Errors
+/// This account cannot write there, or in `path.conf`.
+pub fn events(cfg: &Config, at: &str) -> Result<Did> {
+    if cfg.paths.event_folder.is_some() {
+        return Ok(Did::nothing("the event folder is there already"));
+    }
+    let steps = roots::save(&cfg.dir, &[(EVENT_FOLDER.to_string(), at.to_string())])?;
+    Ok(Did { steps, said: "the event folder is made".into() })
+}
+
+/// What still keeps a computer from being let in, once the new version runs: nothing said when
+/// there is nothing.
+///
+/// # Errors
+/// There is no event folder, or serve did not make what belongs in it.
+pub fn letting_in(cfg: &Config) -> Result<Did> {
+    let Some(root) = &cfg.paths.event_folder else {
+        crate::bail!("this server has no event folder, which letting a computer in needs");
+    };
+    for dir in [root.join(crate::layout::INBOX), crate::layout::CLIENT_ANSWERS.at(cfg)] {
+        if !dir.is_dir() {
+            crate::bail!("{} is not there, which letting a computer in needs", dir.display());
+        }
+    }
+    // Tried out, not taken from the dataset's word: this step's tick means that it works.
+    let places = lists::places(cfg).into_iter().chain([cfg.dir.clone()]);
+    let unable = places.filter_map(|at| lists::tried(&at).err()).map(Error::into_msg);
+    let why: Vec<String> = home::closed(cfg).into_iter().chain(unable).collect();
+    Ok(Did::nothing(&why.join("; ")))
 }
 
 /// Copy the database, and try the upgrade on a second copy.
@@ -234,5 +277,60 @@ mod tests {
         assert!(of_before(&[copy(9, 1000)], 2000));
         assert!(!of_before(&[copy(9, 1000)], 1000 + DAY) && !of_before(&[copy(13, 1000)], 2000));
         assert!(!of_before(&[], 2000));
+    }
+
+    /// The `path.conf` that `magvault init` wrote on 20 December 2026, before the event folder.
+    const OF_BEFORE: &str = "format: magvault-path/1\n\
+        # All roots used by Magvault. Relative paths resolve against this config directory.\n\
+        mags: DATA/mags\n\
+        incoming: DATA/mags/.incoming\n\
+        proxies: DATA/proxies\n\
+        custom_encode: DATA/custom_encode\n\
+        bins: DATA/bins\n\
+        db: DATA/db\n\
+        logs: DATA/logs\n\
+        cameras: cameras\n\
+        encoders: encoders\n\
+        # Event files for scripts outside Magvault (PLAN.md D29); remove the line for none.\n\
+        events: DATA/events\n";
+
+    #[test]
+    fn a_server_from_before_the_event_folder_gets_it_and_can_let_a_computer_in() {
+        let mut s = crate::testkit::server("upgrade-events");
+        let data = s.root.join("data").display().to_string();
+        let file = s.cfg.dir.join("path.conf");
+        std::fs::write(&file, OF_BEFORE.replace("DATA", &data)).unwrap();
+        std::fs::create_dir_all(s.root.join("data/events")).unwrap();
+        std::fs::write(s.root.join("data/events/one.event"), "x").unwrap();
+        s.cfg = crate::config::load(&s.cfg.dir).unwrap();
+        assert!(letting_in(&s.cfg).unwrap_err().msg().contains("has no event folder"));
+        // The root helper makes the folder, the account's own.
+        let at = s.root.join("data/messages");
+        std::fs::create_dir_all(&at).unwrap();
+        let did = events(&s.cfg, &at.display().to_string()).unwrap();
+        assert_eq!((did.steps.len(), did.said.as_str()), (1, "the event folder is made"));
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.starts_with(&OF_BEFORE.replace("DATA", &data)), "all that was there stays: {text}");
+        s.cfg = crate::config::load(&s.cfg.dir).unwrap();
+        assert!(letting_in(&s.cfg).is_err(), "serve has not made what belongs in it");
+        crate::event_folder::prepare(&s.cfg, &s.db, &s.log).unwrap();
+        letting_in(&s.cfg).unwrap();
+        assert!(crate::access::root::Folders::of(&s.cfg).is_ok());
+        assert_eq!(std::fs::read_to_string(at.join("events/one.event")).unwrap(), "x", "the old events moved in");
+        assert!(events(&s.cfg, "/elsewhere").unwrap().steps.is_empty(), "once");
+        assert_eq!(s.cfg.paths.event_folder, Some(at));
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
+    fn the_event_folder_is_all_that_a_path_conf_of_before_lacks() {
+        let keys =
+            |text: &str| -> Vec<String> { crate::textfile::parse_config(text).into_iter().map(|(k, _)| k).collect() };
+        let (dir, had) = (crate::testkit::scratch("upgrade-keys"), keys(OF_BEFORE));
+        crate::init::run(&dir.join("config"), Some(&dir), crate::init::Folders::BelowRoot, false).unwrap();
+        let now = keys(&std::fs::read_to_string(dir.join("config/path.conf")).unwrap());
+        let lacks: Vec<&String> = now.iter().filter(|k| !had.contains(k)).collect();
+        assert_eq!(lacks, [EVENT_FOLDER], "the update has to add any other one too");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

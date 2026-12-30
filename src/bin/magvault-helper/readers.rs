@@ -24,7 +24,7 @@ use super::reader_access::{
     is_client_account, names, open_below, refusal, valid_account, Walk, Walked, LIBRARY_GROUP, READERS_GROUP,
     READER_USER,
 };
-use super::setup_rules::{ACCOUNT, ADMINS};
+use super::setup_rules::{shut_above, ACCOUNT, ADMINS};
 use super::zmag_rules::{valid_mag_folder, STEP};
 use super::{cmd, die, sys, tool, Cmd, TOOL_PATH};
 use std::fs::File;
@@ -116,6 +116,17 @@ struct Roots {
 
 /// One of the caller's own folders, named without a link anywhere in its path.
 pub(super) fn own_folder(arg: &str) -> (File, PathBuf) {
+    folder_of(caller(), "the caller", arg)
+}
+
+/// One of the archive's, whoever calls: only for a path that the account itself said, never
+/// for one that came with the call. Who updates an older server is no administrator yet.
+pub(super) fn archives_folder(arg: &str) -> (File, PathBuf) {
+    let account = uid_of(ACCOUNT).unwrap_or_else(|| die(&format!("there is no account {ACCOUNT} here")));
+    folder_of(account, ACCOUNT, arg)
+}
+
+fn folder_of(owner: u32, whose: &str, arg: &str) -> (File, PathBuf) {
     let path = PathBuf::from(arg);
     let real = std::fs::canonicalize(&path);
     match real {
@@ -125,8 +136,8 @@ pub(super) fn own_folder(arg: &str) -> (File, PathBuf) {
     }
     let f = sys::open_no_link(&path).unwrap_or_else(|e| die(&format!("cannot open {arg}: {e}")));
     match f.metadata() {
-        Ok(m) if m.is_dir() && m.uid() == caller() => (f, path),
-        _ => die(&format!("{arg} is not the caller's own folder; nothing was changed")),
+        Ok(m) if m.is_dir() && m.uid() == owner => (f, path),
+        _ => die(&format!("{arg} is not {whose}'s own folder; nothing was changed")),
     }
 }
 
@@ -252,12 +263,6 @@ fn give_group(dir: &File, name: &str, gid: u32) -> std::io::Result<()> {
         }
     }
     Ok(())
-}
-
-/// The first folder above `path` that other accounts may not pass through.
-fn shut_above(path: &Path) -> Option<PathBuf> {
-    let above: Vec<&Path> = path.ancestors().skip(1).collect();
-    above.into_iter().rev().find(|p| std::fs::metadata(p).is_ok_and(|m| m.mode() & 0o001 == 0)).map(Path::to_path_buf)
 }
 
 pub(super) fn is_member(account: &str, group: &str) -> bool {

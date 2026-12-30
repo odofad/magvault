@@ -59,7 +59,7 @@ pub fn server(name: &str) -> Server {
     Server { root, cfg, db, log }
 }
 
-/// An open project. `fps` is its required frame rate (none: no requirements).
+/// An open project. `fps` is the frame rate it asks for (none: no requirements).
 pub fn project(db: &Db, id: &str, name: &str, kind: Kind, fps: Option<u32>) {
     let req = Requirements { fps, ..Default::default() };
     let p = crate::projects::store::NewProject {

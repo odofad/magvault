@@ -62,8 +62,13 @@ pub struct Job {
     pub total: u64,
     pub lines: Vec<String>,
     pub cancelling: bool,
-    /// A sync nobody asked for: no key waits for it (`autosync`).
+    /// No key waits for it: a sync nobody asked for (`autosync`), or a pull that sends its
+    /// checked copy (`stages`).
     pub quiet: bool,
+    /// A pull: its mag goes on to the server now.
+    pub to_server: bool,
+    /// A pull straight from the card to the server: the card stays in to the end.
+    pub direct: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -230,6 +235,8 @@ pub struct ProjectForm {
     pub edit: Option<String>,
     pub name: String,
     pub req: Requirements,
+    /// Whether the frame rate is asked, or comes from a card.
+    pub rate: crate::tui::forms::Rate,
     pub notes: String,
     pub row: usize,
     /// Why Enter did not save (shown in the form).
@@ -239,11 +246,14 @@ pub struct ProjectForm {
 pub const FORM_ROWS: usize = 5;
 
 impl ProjectForm {
-    pub fn new() -> ProjectForm {
+    /// For the card that is chosen, if one is.
+    pub fn new(card: Option<&crate::cardinfo::Summary>) -> ProjectForm {
+        let (rate, fps) = crate::tui::forms::Rate::from_card(card);
         ProjectForm {
+            rate,
             edit: None,
             name: String::new(),
-            req: Requirements::default(),
+            req: Requirements { fps, ..Default::default() },
             notes: String::new(),
             row: 0,
             error: None,
@@ -257,7 +267,7 @@ impl ProjectForm {
 
 impl Default for ProjectForm {
     fn default() -> Self {
-        Self::new()
+        Self::new(None)
     }
 }
 
@@ -340,6 +350,9 @@ pub struct App {
     pub screen: Screen,
     pub popup: Option<Popup>,
     pub refreshing: bool,
+    pub reads: super::reads::Reads,
+    /// What the screens show is to be read again.
+    pub reread: bool,
     pub dash_sel: usize,
     /// The server's own screens are to be opened on this terminal.
     pub over: bool,
@@ -400,6 +413,8 @@ impl App {
             screen: Screen::Dashboard,
             popup: None,
             refreshing: false,
+            reads: Default::default(),
+            reread: false,
             dash_sel: 0,
             over: false,
             jc_sel: 0,
@@ -443,8 +458,11 @@ impl App {
     }
 
     /// A pull: progress in the Ingest bar, the details pane locked.
-    pub fn start_pull(&mut self, title: &str) {
-        self.job = Some(Job { title: title.to_string(), stage: "starting".into(), inline: true, ..Default::default() });
+    pub fn start_pull(&mut self, title: &str, via: crate::client::client_ingest::Via) {
+        let direct = via == crate::client::client_ingest::Via::Direct;
+        let to_server = direct || self.snap.ready();
+        let stage = "starting".to_string();
+        self.job = Some(Job { title: title.to_string(), stage, inline: true, to_server, direct, ..Job::default() });
         self.log(format!("pull started    {title}"));
         self.log("locked          details and project cannot change until the copy ends".into());
     }
@@ -469,6 +487,7 @@ impl App {
                     j.done = done;
                     j.total = total;
                 }
+                self.copy_is_done();
             }
         }
     }
@@ -489,7 +508,7 @@ impl App {
 
     pub fn set_snapshot(&mut self, snap: Snapshot) {
         let was = self.chosen_card(&self.snap);
-        if was.is_some() && !self.job.as_ref().is_some_and(|j| j.inline) && was != self.chosen_card(&snap) {
+        if was.is_some() && !self.locked() && was != self.chosen_card(&snap) {
             // Pulled out, or another card in its place: what was read is not of this card.
             (self.source, self.preview, self.probing) = (None, None, false);
         }
@@ -629,6 +648,11 @@ impl App {
         }
     }
 
+    /// What the chosen card holds, once it is read.
+    pub fn card(&self) -> Option<&crate::cardinfo::Summary> {
+        self.preview.as_ref().and_then(|p| p.as_ref().ok()).map(|p| &p.summary)
+    }
+
     /// The card against the project's requirements (None: no card summary or none set).
     pub fn req_check(&self) -> Option<Check> {
         let req = self.requirements();
@@ -657,7 +681,7 @@ impl App {
             m.push("shoot day".into());
         }
         if self.details.location.is_none() {
-            m.push("location".into());
+            m.push("place".into());
         }
         m.extend(self.route().err());
         m

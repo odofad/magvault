@@ -159,11 +159,11 @@ fn choices(l: &Logbook, c: &Clip, w: usize) -> Vec<Line<'static>> {
 
 fn location(l: &Logbook, c: &Clip, hint: &str) -> Cell {
     if !c.log.location.is_empty() {
-        return Cell::of(l, c, Field::Location, "Location", "g another".into());
+        return Cell::of(l, c, Field::Location, "Place", "g another".into());
     }
     let place = l.mag().map(|m| m.mag.location.clone()).filter(|p| !p.is_empty()).unwrap_or_else(|| "—".into());
     let value = (place, Style::default());
-    Cell { field: Field::Location, label: "Location", value, hint: hint.into() }
+    Cell { field: Field::Location, label: "Place", value, hint: hint.into() }
 }
 
 /// The description, or the text being typed.

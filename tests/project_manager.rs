@@ -42,15 +42,18 @@ fn create_makes_an_open_real_project_with_its_requirements_and_a_log_line() {
 }
 
 #[test]
-fn create_is_refused_without_a_frame_rate_or_a_name_or_with_an_open_real_projects_name() {
+fn create_is_refused_without_a_name_or_with_an_open_real_projects_name() {
     let s = server("pm-create-refused");
     project(&s, &uuid(1), "Night", Kind::Real, Some(25));
-    for fill in [named("Day", None), named("  ", Some(25)), named("night", Some(25))] {
+    for fill in [named("  ", Some(25)), named("night", Some(25))] {
         let o = apply(&s, &request(A::Create, fill));
         assert!(!o.ok(), "{o:?}");
     }
     assert_eq!(projects_made(&s), 1, "nothing created");
-    assert_eq!(log_lines(&s, "WARN", "project").len(), 3, "each refusal is logged");
+    assert_eq!(log_lines(&s, "WARN", "project").len(), 2, "each refusal is logged");
+    // Without a frame rate it is made: its first card with video sets it (issue 81).
+    let o = apply(&s, &request(A::Create, named("Day", None)));
+    assert!(o.ok() && store::get(&s.db, &o.project).unwrap().requirements.fps.is_none(), "{o:?}");
 }
 
 #[test]
@@ -136,13 +139,13 @@ fn approving_a_temp_makes_it_real_under_an_optional_new_name_and_queues_its_jobs
 }
 
 #[test]
-fn approve_needs_a_temp_with_a_frame_rate_and_a_free_name() {
+fn approve_needs_a_temp_and_a_free_name_and_no_frame_rate() {
     let s = server("pm-approve-refused");
     let (real, no_fps, temp) = (uuid(1), uuid(2), uuid(3));
     project(&s, &real, "Night", Kind::Real, Some(25));
     project(&s, &no_fps, "B cam", Kind::Temp, None);
     project(&s, &temp, "C cam", Kind::Temp, Some(25));
-    for (id, name) in [(&real, ""), (&no_fps, ""), (&temp, "NIGHT")] {
+    for (id, name) in [(&real, ""), (&temp, "NIGHT")] {
         let o = apply(
             &s,
             &request(A::Approve, |r| (r.project_mut().project, r.project_mut().name) = (id.clone(), name.into())),
@@ -150,6 +153,7 @@ fn approve_needs_a_temp_with_a_frame_rate_and_a_free_name() {
         assert!(!o.ok(), "{id} as {name:?}: {o:?}");
     }
     assert_eq!(store::get(&s.db, &temp).unwrap().kind, Kind::Temp);
+    assert!(apply(&s, &request(A::Approve, |r| r.project_mut().project = no_fps.clone())).ok(), "photos only so far");
 }
 
 #[test]

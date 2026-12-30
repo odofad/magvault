@@ -129,6 +129,11 @@ pub struct Form {
 }
 
 impl Form {
+    /// A new project may leave its frame rate to the first card with video.
+    pub(super) fn rate(&self) -> crate::tui::forms::Rate {
+        crate::tui::forms::Rate::of(&self.project.as_ref().map(|p| p.requirements).unwrap_or_default())
+    }
+
     pub(super) fn rows(&self) -> usize {
         match self.mode {
             FormMode::Create => 5,
@@ -303,13 +308,7 @@ pub struct ModuleRow {
 /// letters do). It was written four times, and the admin rule six (maintainability audit
 /// 2026-12-19, A5).
 pub const MODULES: [ModuleRow; 10] = [
-    ModuleRow {
-        module: Module::Projects,
-        key: 'm',
-        name: "Project manager",
-        short: "Project manager",
-        admin_only: &[],
-    },
+    ModuleRow { module: Module::Projects, key: 'm', name: "Projects", short: "Projects", admin_only: &[] },
     ModuleRow { module: Module::Logging, key: 'g', name: "Logging", short: "Logging", admin_only: &[] },
     ModuleRow { module: Module::Library, key: 'l', name: "Library", short: "Library", admin_only: &[] },
     ModuleRow { module: Module::Bins, key: 'e', name: "Export bins", short: "Export bins", admin_only: &[] },
@@ -319,7 +318,7 @@ pub const MODULES: [ModuleRow; 10] = [
         key: 't',
         name: "Encoder",
         short: "Encoder",
-        admin_only: &["The Encoder is for the admin (magvault); this account has the Project manager only."],
+        admin_only: &["The Encoder is for the admin (magvault); this account has Projects only."],
     },
     ModuleRow {
         module: Module::Settings,
@@ -547,7 +546,7 @@ mod tests {
         };
         let two = summary(&[long(1), long(2)]).1;
         assert!(two.starts_with("2 taken by the server; the last: copy of 20261127_18915ef1"), "{two}");
-        a.not_sent("serve down: not running; the Project manager needs serve running (nothing was sent)".into());
+        a.not_sent("serve down: not running; Projects needs serve running (nothing was sent)".into());
         assert!(screen(&a, 120, 36).contains("nothing was sent"));
     }
 

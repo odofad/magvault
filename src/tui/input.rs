@@ -151,7 +151,7 @@ pub fn cycle_in<T: Copy + PartialEq>(list: &[T], at: T, by: i32) -> T {
     list[(i + by).rem_euclid(list.len() as i32) as usize]
 }
 
-/// A choice that must be made (a required frame rate): the next or previous of `list`
+/// A choice that must be made (a frame rate that is set or asked for): the next or previous of `list`
 /// (`by` +1 or -1); from none, the first or the last.
 pub fn step_some<T: Copy + PartialEq>(list: &[T], cur: Option<T>, by: i32) -> Option<T> {
     match cur.and_then(|c| list.iter().position(|x| *x == c)) {

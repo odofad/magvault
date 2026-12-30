@@ -102,7 +102,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             l.extend(m.iter().map(|s| Line::raw(format!("  {s}"))));
             l.push(Line::raw(""));
             l.push(crate::tui::widgets::closes());
-            (if app.screen == Screen::Encoder { "Encoder" } else { "Project manager" }.into(), l, 96)
+            (if app.screen == Screen::Encoder { "Encoder" } else { "Projects" }.into(), l, 96)
         }
         Popup::Notice(title, m) | Popup::Failed(title, m) => {
             // Wrapped inside the popup's margin; an action that did not run has its reason

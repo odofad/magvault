@@ -9,6 +9,7 @@ kind_literals 0
 colours_outside_look 0
 marks_outside_look 0
 inner_words_on_screens 0
+stored_words_on_screens 0
 action_literals 0
 meta_key_literals 0
 positional_row_reads 0

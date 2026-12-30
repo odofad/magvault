@@ -232,7 +232,7 @@ fn shot(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, shape: Shape) {
     lines.push(Line::styled(hint_for(l, sizes.join(" · ")), dim()));
 }
 
-/// People, animals and the location.
+/// People, animals and the place.
 fn subjects(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, shape: Shape) {
     let chips = |f: Field| {
         let (v, style) = c.value(f);
@@ -254,7 +254,7 @@ fn subjects(lines: &mut Vec<Line<'static>>, l: &Logbook, c: &Clip, shape: Shape)
     } else {
         ((c.log.location.clone(), bold()), "g picks another")
     };
-    lines.push(row(l, Field::Location, "Location", value, hint.to_string()));
+    lines.push(row(l, Field::Location, "Place", value, hint.to_string()));
 }
 
 /// The description's box: what is typed, or what the clip has.

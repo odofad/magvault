@@ -159,6 +159,17 @@ mod tests {
     }
 
     #[test]
+    fn the_manual_says_the_words_of_the_screens() {
+        for p in PAGES {
+            // What stands in backticks is typed, or is a file's name.
+            let said: String = p.text.split('`').step_by(2).collect();
+            for word in ["location", "Location", "Unassigned", "Project manager"] {
+                assert!(!said.contains(word), "{}: {word}", p.name);
+            }
+        }
+    }
+
+    #[test]
     fn a_page_is_read_without_its_markup() {
         let p = Page {
             name: "x",

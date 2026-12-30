@@ -98,7 +98,7 @@ Use the standard library. Do not add `thiserror` or `anyhow` (§11).
 - Poll instead of fixed sleeps.
 - Test doubles are labelled as such.
 - Test helpers should not hide important setup (paths, config, temporary directories).
-- The fast suite (`tests/run.sh fast`) runs before each commit, the full suite (`tests/run.sh full`, as root) before each push of code.
+- The fast suite (`tests/run.sh fast`) runs before each commit, the full suite (`tests/run.sh full`, as root) on a side branch before its code goes to `dev2`.
 - A hardware retest after touching ingest, serve, the encoder or the root helper.
 
 ## 8. Change & Extensibility
@@ -197,7 +197,7 @@ Use the standard library. Do not add `thiserror` or `anyhow` (§11).
 
 ## 21. Checklist Before Merging
 
-- [ ] `tests/run.sh fast` passed for every commit; `tests/run.sh full` before the push of code
+- [ ] `tests/run.sh fast` passed for every commit; `tests/run.sh full` before the code goes to `dev2`
 - [ ] `cargo fmt` and `cargo clippy` clean
 - [ ] No new string literals for states, kinds or actions
 - [ ] Log or format wording changes are reflected in the docs and tests

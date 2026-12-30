@@ -90,7 +90,6 @@ pub(in crate::tui::client) fn draw(f: &mut Frame, area: Rect, app: &App, p: &Pop
     popup_frame(f, area, &title, lines, w);
 }
 
-/// Next / previous value of a fixed list with no "none" (FPS is required).
 #[cfg(test)]
 mod tests {
     use super::*;

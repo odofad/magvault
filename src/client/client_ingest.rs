@@ -179,9 +179,10 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
     ingest::choose_facts(&a.base, &lists, &mut d, ui)?;
     let known = client::projects(cc, t_online);
     let reqs = client::requirements(cc, t_online);
-    let project = client::choose_project(cc, &a.base, &known, &reqs)?;
-    let req = client::project_requirements(&project, &reqs);
-    let (summary, check) = ingest::check_requirements(&req, &probe);
+    let summary = crate::cardinfo::summarize(&probe);
+    let project = client::choose_project(cc, &a.base, &known, &reqs, &summary)?.taking_rate_of(&summary);
+    let req = project.with_rate_of(client::project_requirements(&project, &reqs), &summary);
+    let check = req.check(&summary);
     let cam_note = server_cam_note(cc, t_online, &d)?;
 
     let route = route_line(cc, &a);
@@ -431,6 +432,7 @@ impl Ingest<'_> {
                 ui.say("another Magvault on this computer is sending mags now: this one waits and goes with the next");
                 return Ok(false);
             }
+            ingest::sending_begins(ui, self.probe.total_bytes);
             let sent = match local {
                 // Sent by the other one between the copy and our turn.
                 Some(_) if crate::client::staging::synced(&cc.staging).contains(folder) => Ok(()),

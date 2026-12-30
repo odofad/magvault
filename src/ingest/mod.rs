@@ -43,18 +43,18 @@ pub mod seal;
 mod verify;
 pub use cards::{build_record, write_cards, CardExtras};
 pub use check::{
-    check_requirements, check_source, check_space, choose_details, confirm_clips, confirm_mixed, load_cameras_logged,
-    print_summary, probe_source, require_tool, requirement_lines,
+    check_source, check_space, choose_details, confirm_clips, confirm_mixed, load_cameras_logged, print_summary,
+    probe_source, require_tool, requirement_lines,
 };
 use commit::resolve_320p_profile;
 pub use commit::{commit_db, insert_known, proxy_profile_id};
-pub use copy::{parse_progress2, rsync_copy, rsync_to};
+pub use copy::{parse_progress2, rsync_copy, rsync_to, sending_begins, Way};
 pub use facts::{card_facts, choose_facts, fact_lines, PickLists, NOT_ON_LIST};
 pub use guard::{warn_stale_incoming, Staged};
 pub use naming::{is_mag_folder, new_folder_name, new_named_folder, MagKind};
 pub use project::{
-    choose_project, fps_needed, log_to_project, pick_project, project_name_arg, project_requirements,
-    with_requirements, Known,
+    choose_project, log_to_project, new_temp, pick_project, project_name_arg, requirements_with, with_requirements,
+    Known,
 };
 pub use verify::{expected_of, file_entries, hash_source, not_the_same, verify_tree};
 
@@ -129,7 +129,7 @@ pub enum ProjectChoice {
     New {
         id: String,
         name: String,
-        /// Requirements chosen at creation (FPS required).
+        /// Requirements chosen at creation (a frame rate, but for a card of photos only).
         req: Requirements,
         notes: String,
     },
@@ -143,6 +143,23 @@ impl From<crate::projects::store::Project> for ProjectChoice {
 }
 
 impl ProjectChoice {
+    /// The project's requirements with this card in it: one with no frame rate yet has the
+    /// card's from now on. Unassigned never has any.
+    pub fn with_rate_of(&self, req: Requirements, card: &cardinfo::Summary) -> Requirements {
+        if self.kind() == Kind::Unassigned {
+            return req;
+        }
+        req.or_rate_of(card)
+    }
+
+    /// A new temp project takes the card's frame rate when it has none yet.
+    pub fn taking_rate_of(mut self, card: &cardinfo::Summary) -> ProjectChoice {
+        if let ProjectChoice::New { req, .. } = &mut self {
+            *req = req.or_rate_of(card);
+        }
+        self
+    }
+
     pub fn id(&self) -> &str {
         match self {
             ProjectChoice::Existing { id, .. } | ProjectChoice::New { id, .. } => id,
@@ -292,9 +309,10 @@ fn prepare(cfg: &Config, db: &Db, log: &Log, a: &Args, ui: &dyn Ui) -> Result<Pl
     let mut d = choose_details(a, &probe, &cams, &src)?;
     let lists = PickLists::server(cfg)?;
     choose_facts(a, &lists, &mut d, ui)?;
-    let project = choose_project(db, a)?;
-    let req = project_requirements(db, &project)?;
-    let (summary, check) = check_requirements(&req, &probe);
+    let summary = cardinfo::summarize(&probe);
+    let project = choose_project(db, a, &summary)?;
+    let req = requirements_with(db, &project, &summary)?;
+    let check = req.check(&summary);
     let mut extra = requirement_lines(&req, &summary, &check);
     // Every mag with clips, in any project (PLAN.md D5).
     if !probe.clips.is_empty() {

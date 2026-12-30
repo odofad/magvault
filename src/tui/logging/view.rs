@@ -428,7 +428,7 @@ pub fn help(place: Place) -> (String, Vec<Line<'static>>, u16) {
         "  or an animal (Wildlife). Then it has its name.",
         "",
         "  i p w b e o t  type · 1-5 size, extreme wide to extreme close",
-        "  s movements · a animals · h people · g location · d description",
+        "  s movements · a animals · h people · g place · d description",
         "  y  take the animals an outside tool saw in the clip (named beside Animals)",
         "  r then 1-5 rating (0 clears) · z slow motion on, off or automatic",
         "  x a note, on the clip or in the Mags pane",

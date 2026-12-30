@@ -230,7 +230,7 @@ fn one_module_table_gives_the_menu_the_letters_the_keys_line_and_the_admin_rule(
     let mut p = app();
     assert_eq!(p.menu().len(), 5, "the producer's own five");
     use super::dashboard::keys as dashboard_keys;
-    assert_eq!(dashboard_keys(&p), " Enter Project manager · ↑↓ move · F1 all keys · q quit");
+    assert_eq!(dashboard_keys(&p), " Enter Projects · ↑↓ move · F1 all keys · q quit");
     let mut a = admin();
     assert!(dashboard_keys(&a).contains(" · f snapshots · "), "{}", dashboard_keys(&a));
     for m in MODULES.iter() {

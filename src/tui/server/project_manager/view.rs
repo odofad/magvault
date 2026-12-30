@@ -27,7 +27,7 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
         d.push(Line::raw(""));
         d.push(Line::styled(format!("  {}", crate::tui::projects::on_screen(&p.id, &p.name)), bold()));
         d.push(Line::raw(format!("  State      {kind}")));
-        d.push(Line::raw(format!("  Requires   {}", p.requirements.display())));
+        d.push(Line::raw(format!("  Requires   {}", crate::tui::forms::asks(&p.requirements, p.kind))));
         d.push(Line::raw(format!("  Mags       {}", p.mags)));
         if !p.notes.is_empty() {
             d.push(Line::raw(format!("  Notes      {}", p.notes)));
@@ -151,7 +151,7 @@ fn listed(p: &Project) -> crate::tui::projects::Row {
 pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
     let mut rows = vec![("Name", format!("{}{}", fm.name, if fm.row == 0 { "▏" } else { "" }))];
     if fm.mode != FormMode::Approve {
-        rows.extend(ReqField::ALL.map(|f| (f.label(), f.value(&fm.req, "none"))));
+        rows.extend(ReqField::ALL.map(|f| (f.label(), f.value(&fm.req, fm.rate(), "none"))));
     }
     if fm.mode == FormMode::Create {
         rows.push(("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" })));
@@ -176,7 +176,10 @@ pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
         l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == fm.row))));
     }
     if fm.mode == FormMode::Approve {
-        l.push(Line::raw(format!("    Requires    {}", fm.req.display())));
+        l.push(Line::raw(format!("    Requires    {}", crate::tui::forms::asks(&fm.req, crate::projects::Kind::Temp))));
+    }
+    if fm.mode != FormMode::Approve && fm.req.fps.is_none() {
+        l.push(Line::styled("    No frame rate: the first card with video sets it.", dim()));
     }
     l.push(Line::raw(""));
     if let Some(e) = &fm.error {
@@ -198,9 +201,9 @@ pub(in crate::tui::server) fn discard_panel(fm: &Form) -> Panel {
     ("Discard changes?".into(), lines, 70)
 }
 
-/// The Project manager with its header, keys line and footer.
+/// The Projects screen with its header, keys line and footer.
 pub(in crate::tui::server) fn screen(f: &mut Frame, [head, body, keys, foot]: [Rect; 4], app: &App) {
-    header(f, head, "Project manager", app);
+    header(f, head, "Projects", app);
     project_screen(f, body, app);
     show_keys(f, keys, &keys_line(app));
     footer(f, foot, app);
@@ -227,8 +230,8 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  The server checks every change and makes it; what it says",
         "  shows at the bottom, and the log has it with your name.",
         "",
-        "  n   new real project: name and frame rate required; resolution,",
-        "      GOP and notes optional",
+        "  n   new real project: its name; a frame rate left empty is set by the",
+        "      first card with video; resolution, GOP and notes optional",
         "  e   edit an open project's name or requirements (later ingests",
         "      only; old mags are not rewritten)",
         "  a   approve a temp: it becomes a real project (the name can change);",
@@ -238,13 +241,13 @@ pub(in crate::tui::server) fn help() -> Panel {
         "      their cards are rewritten; the temp is closed",
         "  c   close (hidden from ingest) or reopen; a temp with mags is merged",
         "      or approved, not closed",
-        "  l   the locations and people lists ingest picks from: add a name,",
-        "      retire a location (never taken again), correct a person's name",
+        "  l   the places and people lists ingest picks from: add a name,",
+        "      retire a place (never taken again), correct a person's name",
         "  Enter  all of the project's log",
         "  d   details (UUIDs) · r refresh · Esc dashboard",
         "",
     ];
-    ("Help · Project manager".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
+    ("Help · Projects".into(), lines.iter().map(|s| Line::raw(s.to_string())).collect(), 80)
 }
 
 #[cfg(test)]

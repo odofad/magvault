@@ -6,9 +6,7 @@ use super::*;
 use crate::client::client_ingest::Via;
 use crate::tui::client::data::Preview;
 use crate::tui::look;
-use crate::tui::widgets::{
-    accent, bad, bold, dim, good, key_words, look_mark, needs_look, needs_look_rows, next_keys, sel,
-};
+use crate::tui::widgets::{bad, bold, dim, good, key_words, look_mark, needs_look, needs_look_rows, next_keys, sel};
 
 /// The one thing to do next, for Ingest.
 fn ingest_next(app: &App) -> String {
@@ -44,10 +42,13 @@ fn chosen_dump(app: &App) -> Option<&DumpStatus> {
 pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let tech = app.show_tech;
     let targets = app.targets();
-    let locked = app.job.as_ref().is_some_and(|j| j.inline);
+    let locked = app.locked();
     // The top row needs 20 lines (Project 7 + Details 13); Targets get what is left (they
     // scroll). The Log is the progress of a pull: shown while one runs, when there is room.
-    let avail = area.height.saturating_sub(6) as usize;
+    // A pull has two lines in the bar, and the next card's own under them once it may go in.
+    let put_off = app.put_off();
+    let bar_h: u16 = if locked { 4 + u16::from(put_off.is_some()) } else { 3 + 2 * u16::from(app.sending().is_some()) };
+    let avail = area.height.saturating_sub(3 + bar_h.max(3)) as usize;
     let log_h: u16 = if locked && avail >= 20 + 3 + 4 + 6 { 6 } else { 0 };
     let target_rows = targets.len().min(8).min(avail.saturating_sub(20 + 3 + log_h as usize)).max(2);
     let target_h = target_rows as u16 + 3;
@@ -55,7 +56,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Fill(1),
-        Constraint::Length(if locked { 4 } else { 3 }),
+        Constraint::Length(bar_h),
         Constraint::Length(target_h),
         Constraint::Length(log_h),
         Constraint::Length(1),
@@ -72,10 +73,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     detected_pane(f, det, app, det_w);
     card_pane(f, cardp, app, card_in);
 
-    let what =
-        if locked { format!("{}; the card stays in until it is done.", locked_by(app)) } else { ingest_next(app) };
-    let bold = bold();
-    f.render_widget(Paragraph::new(format!(" Next: {what}")).style(bold), next);
+    f.render_widget(Paragraph::new(format!(" Next: {}", what_next(app))).style(bold()), next);
     project_pane(f, proj, app, right_in);
     details_pane(f, details_area, app);
     pull_bar(f, bar, app);
@@ -88,12 +86,25 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
         f.render_widget(Paragraph::new(lines).block(pane("Log", false)), logp);
     }
     let keys = if locked {
-        " x abort ingest · F1 all keys · the rest waits until the copy is checked".to_string()
+        let until =
+            if app.job.as_ref().is_some_and(|j| j.direct) { "the mag is on the server" } else { "the copy is checked" };
+        format!(" x abort ingest · F1 all keys · the rest waits until {until}")
     } else {
         let pull = if app.source.is_some() { "p pull" } else { "" };
         next_keys(&[pull, "Enter pick", "←→ pane", "n new project"], "Esc dashboard")
     };
     show_keys(f, foot, &keys);
+}
+
+/// What the person can do now, or why nothing else can be done.
+fn what_next(app: &App) -> String {
+    match &app.job {
+        Some(j) if app.locked() => j.why_locked(),
+        _ if app.sending().is_some() && app.source.is_none() => {
+            "You can take in the next card. This mag is sent after it.".into()
+        }
+        _ => ingest_next(app),
+    }
 }
 
 /// Detected: each card with its dump status (red / yellow / green).
@@ -282,7 +293,12 @@ fn project_pane(f: &mut Frame, proj: Rect, app: &App, right_in: usize) {
     };
     let mut l = vec![Line::raw(format!("{}Project    {chosen}  ▾", sel(app.pane == Pane::Project)))];
     if let Some(k) = &app.project {
-        l.push(Line::raw(format!("  Requires   {}", req.display())));
+        let card = app.card().and_then(|c| c.rate());
+        let asks = match card.filter(|_| req.fps.is_none() && k.kind != crate::projects::Kind::Unassigned) {
+            Some(fps) => format!("Frame rate {}", crate::tui::forms::from_card(fps)),
+            None => format!("Requires   {}", crate::tui::forms::asks(&req, k.kind)),
+        };
+        l.extend(wrap_indent(&asks, right_in, "  ").into_iter().map(Line::raw));
         if k.kind == crate::projects::Kind::Temp {
             let state = match k.lock {
                 crate::client::temps::Lock::Free => "  Temp · local · e edit · x delete",
@@ -303,7 +319,7 @@ fn project_pane(f: &mut Frame, proj: Rect, app: &App, right_in: usize) {
             l.push(Line::styled(format!("  not checked: {}", c.unchecked.join(", ")), dim()))
         }
         Some(_) => l.push(Line::styled("  ✓ card meets the requirements", good())),
-        None if app.project.is_none() && app.job.as_ref().is_none_or(|j| !j.inline) => {
+        None if app.project.is_none() && !app.locked() => {
             for w in wrap_indent("its frame rate and size are checked against the card", right_in, "  ") {
                 l.push(Line::styled(w, dim()));
             }
@@ -348,7 +364,7 @@ fn detail_rows(app: &App, width: usize) -> Vec<Line<'static>> {
             F::ShootDate => ("Shoot day", &shoot),
             F::Notes => ("Notes", &notes),
             F::Model => ("Model", &model),
-            F::Location => ("Location", &location),
+            F::Location => ("Place", &location),
             F::Operator => (if d.photos { "Photographer" } else { "Operator" }, &operator),
         };
         // A picker opens on these; the others are typed.
@@ -371,13 +387,13 @@ fn detail_rows(app: &App, width: usize) -> Vec<Line<'static>> {
 
 /// Details: its rows, and a tick for each thing a pull needs.
 fn details_pane(f: &mut Frame, details: Rect, app: &App) {
-    let locked = app.job.as_ref().is_some_and(|j| j.inline);
+    let locked = app.locked();
     let mut l = detail_rows(app, usize::from(details.width.saturating_sub(2)));
     let missing = app.missing();
     let has = |what: &str| !missing.iter().any(|m| m.contains(what));
     let tick = |ok: bool| if ok { "✓" } else { "✖" };
     let target_ok = app.route().is_ok();
-    let line1 = format!(" {} camera  {} location", tick(has("camera")), tick(has("location")));
+    let line1 = format!(" {} camera  {} place", tick(has("camera")), tick(has("place")));
     let line2 =
         format!(" {} project  {} shoot day  {} target", tick(has("project")), tick(has("shoot day")), tick(target_ok));
     let style = if missing.is_empty() { good() } else { Style::default() };
@@ -406,37 +422,30 @@ fn folder_preview(app: &App) -> String {
     format!("{}_{location}_{camera}_{kind}_…", if date.is_empty() { "?" } else { &date })
 }
 
-/// Ingest bar: pull and the route, or the running pull (progress, stages).
+/// Ingest bar: `p` and the route; the running pull (progress, stages); or both, once the
+/// pull only sends.
 fn pull_bar(f: &mut Frame, bar: Rect, app: &App) {
-    match app.job.as_ref().filter(|j| j.inline) {
-        Some(j) => {
-            let block = pane("Ingesting", true);
-            let inner = block.inner(bar);
-            f.render_widget(block, bar);
-            let [top, stages] = Layout::vertical([Constraint::Length(1), Constraint::Length(1)]).areas(inner);
-            let [abort, gauge] = Layout::horizontal([Constraint::Length(11), Constraint::Fill(1)]).areas(top);
-            f.render_widget(
-                Paragraph::new(if j.cancelling { " stopping…" } else { doing(&j.stage) }).style(dim()),
-                abort,
-            );
-            if j.total > 0 {
-                f.render_widget(super::job::progress_of(j, gauge), gauge);
-            } else {
-                f.render_widget(Paragraph::new(format!(" {} …", j.stage)).style(dim()), gauge);
-            }
-            f.render_widget(Paragraph::new(pull_stages(&j.stage)), stages);
-        }
-        None => {
-            f.render_widget(
-                Paragraph::new(with_key(
-                    " p pull",
-                    format!("   {}  · every file checked · folder {}", app.route_text(), folder_preview(app)),
-                ))
-                .block(pane("Ingest", false)),
-                bar,
-            );
-        }
+    let pull =
+        with_key(" p pull", format!("   {}  · every file checked · folder {}", app.route_text(), folder_preview(app)));
+    let Some(j) = app.job.as_ref().filter(|j| j.inline) else {
+        f.render_widget(Paragraph::new(pull).block(pane("Ingest", false)), bar);
+        return;
+    };
+    let block = pane(if j.quiet { "Ingest" } else { "Ingesting" }, !j.quiet);
+    let inner = block.inner(bar);
+    f.render_widget(block, bar);
+    let [top, stages, next] =
+        Layout::vertical([Constraint::Length(1), Constraint::Length(1), Constraint::Fill(1)]).areas(inner);
+    let doing = j.doing();
+    let [says, gauge] =
+        Layout::horizontal([Constraint::Length(doing.chars().count() as u16 + 3), Constraint::Fill(1)]).areas(top);
+    f.render_widget(Paragraph::new(format!(" {doing}")).style(dim()), says);
+    if j.total > 0 {
+        f.render_widget(super::job::progress_of(j, gauge), gauge);
     }
+    f.render_widget(Paragraph::new(j.row()), stages);
+    let below = app.put_off().map_or(pull, |p| Line::styled(format!(" {p}"), dim()));
+    f.render_widget(Paragraph::new(below), next);
 }
 
 /// Targets
@@ -569,46 +578,6 @@ fn with_key(key: &str, text: String) -> Line<'static> {
     l
 }
 
-/// The stages of a pull, the word in the progress label that says each, and what is done then.
-const STAGES: [(&str, &str, &str); 5] = [
-    ("hash", "hashing", " reading"),
-    ("copy", "copying", " copying"),
-    ("verify", "verifying", " checking"),
-    ("send", "uploading", " sending"),
-    ("server check", "server", " server"),
-];
-
-/// Which of them the label says; the server's also has "verifying" in it.
-fn stage_of(label: &str) -> Option<usize> {
-    let s = label.to_lowercase();
-    STAGES.iter().rposition(|(_, k, _)| s.contains(k))
-}
-
-fn doing(label: &str) -> &'static str {
-    stage_of(label).map_or(" starting", |i| STAGES[i].2)
-}
-
-/// What the pull that locks the screen does now.
-fn locked_by(app: &App) -> &'static str {
-    app.job.as_ref().map_or("copying", |j| doing(&j.stage).trim_start())
-}
-
-/// `✓ hash  ● copy  ○ verify  ○ send  ○ server check` from the current progress label.
-fn pull_stages(stage: &str) -> Line<'static> {
-    let cur = stage_of(stage);
-    let mut spans = vec![Span::raw(" ")];
-    for (i, (name, ..)) in STAGES.iter().enumerate() {
-        let (dot, style) = match cur {
-            Some(c) if i < c => ("✓ ", good()),
-            Some(c) if i == c => ("● ", accent()),
-            _ => ("○ ", dim()),
-        };
-        spans.push(Span::styled(format!("{dot}{name}"), style));
-        spans.push(Span::raw("   "));
-    }
-    Line::from(spans)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -661,7 +630,7 @@ mod tests {
         let sc = screen(&app, 150, 42, "autoclean-note");
         assert!(sc.contains("Staging is cleaned once two backups exist") && !sc.contains("! No"), "{sc}");
         assert!(sc.contains("→ USB set         X") && !sc.contains("╭─ Log"), "{sc}");
-        app.start_pull("Pull X");
+        app.start_pull("Pull X", Via::Staging);
         assert!(screen(&app, 150, 42, "log-visible").contains("╭─ Log"), "the progress of a pull");
     }
 
@@ -675,20 +644,5 @@ mod tests {
         let s = screen(&app, 150, 42, "no-ffprobe");
         assert!(s.contains("! ffprobe not found") && s.contains("sudo apt install ffmpeg"), "{s}");
         assert!(app.log.iter().any(|l| l.contains("ffprobe not found")));
-    }
-
-    #[test]
-    fn the_bar_says_what_is_done_now() {
-        assert_eq!(doing(""), " starting", "before the first of them");
-        for (label, word, stage) in [
-            ("hashing", " reading", "● hash"),
-            ("copying", " copying", "● copy"),
-            ("verifying", " checking", "● verify"),
-            ("uploading", " sending", "● send"),
-            ("server verifying", " server", "● server check"),
-        ] {
-            assert_eq!(doing(label), word);
-            assert!(pull_stages(label).to_string().contains(stage), "{}", pull_stages(label));
-        }
     }
 }

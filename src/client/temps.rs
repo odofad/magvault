@@ -3,13 +3,13 @@
 //! "Temp project names", "Producer key").
 //!
 //! Rules (Phase 2):
-//! - Ingest `n` creates a temp project only: name and FPS required, resolution, GOP and
+//! - Ingest `n` creates a temp project only: name required; frame rate, resolution, GOP and
 //!   notes optional. There is no real-project create on the client.
 //! - A name already in use by any project this client knows (real or temp; compared
 //!   without case) is refused for a new temp. No auto-merge by name, ever.
 //! - Edit and delete only while the temp is local and no mag is assigned to it. Once a mag
 //!   is assigned the temp is locked: it goes to the server with that mag, and from then on
-//!   it is server-owned (the producer renames or merges it in the Project manager; owner
+//!   it is server-owned (the producer renames or merges it in Projects; owner
 //!   decision 2026-12-02, docs/phase2.md).
 //! - A local temp disappears from this file once the server lists its UUID.
 //!
@@ -61,8 +61,8 @@ impl Lock {
                 "locked: {mags} assigned here; the temp goes to the server with them and the producer edits it there",
                 mags = crate::util::count(*n, "mag")
             )),
-            Lock::OnServer => Some("on the server: the producer renames or merges it in the Project manager".into()),
-            Lock::Real => Some("real project: changed only in the Project manager on the server".into()),
+            Lock::OnServer => Some("on the server: the producer renames or merges it in Projects".into()),
+            Lock::Real => Some("real project: changed only in Projects on the server".into()),
         }
     }
 }
@@ -248,20 +248,24 @@ pub fn merge(cc: &ClientConfig, server: Vec<ProjectRow>, from: ListFrom) -> Vec<
     all
 }
 
-/// Name and requirements of a new or edited temp. `except`: the temp being edited.
-pub fn check(known: &[Known], name: &str, req: &Requirements, notes: &str, except: Option<&str>) -> Result<String> {
+/// The frame rate a form asks for when the card's clips have several. Otherwise the card
+/// gives it, or the first card with video sets it.
+pub fn need_rate(req: &Requirements) -> Result<()> {
+    if req.fps.is_some() {
+        return Ok(());
+    }
+    let why = format!("a temp project needs a frame rate ({})", crate::cardinfo::fps_choices());
+    Err(Error::with(ErrorKind::Missing, why))
+}
+
+/// Name and notes of a new or edited temp. `except`: the temp being edited.
+pub fn check(known: &[Known], name: &str, notes: &str, except: Option<&str>) -> Result<String> {
     let name = name.trim();
     if name.is_empty() {
         crate::bail!("a temp project needs a name");
     }
     check_card_field("project name", name)?;
     check_card_field("project notes", notes)?;
-    if req.fps.is_none() {
-        return Err(Error::with(
-            ErrorKind::Missing,
-            format!("a temp project needs a frame rate ({})", crate::cardinfo::fps_choices()),
-        ));
-    }
     if let Some(k) = known.iter().find(|k| Some(k.id.as_str()) != except && crate::projects::same_name(&k.name, name)) {
         crate::bail!(
             "the name {:?} is already used by {} on this client; pick another name (no merge by name: the producer merges projects on the server)",
@@ -274,7 +278,7 @@ pub fn check(known: &[Known], name: &str, req: &Requirements, notes: &str, excep
 
 /// `n`: a new local temp (nothing on the server until a mag is uploaded).
 pub fn create(cc: &ClientConfig, known: &[Known], name: &str, req: Requirements, notes: &str) -> Result<Temp> {
-    let name = check(known, name, &req, notes, None)?;
+    let name = check(known, name, notes, None)?;
     let t = Temp {
         id: crate::util::uuid_v4()?,
         name,
@@ -308,7 +312,7 @@ fn editable(known: &[Known], all: &[Temp], id: &str) -> Result<usize> {
 pub fn edit(cc: &ClientConfig, known: &[Known], id: &str, name: &str, req: Requirements, notes: &str) -> Result<Temp> {
     let out = change(cc, |all| {
         let i = editable(known, all, id)?;
-        let name = check(known, name, &req, notes, Some(id))?;
+        let name = check(known, name, notes, Some(id))?;
         let t = &mut all[i];
         (t.name, t.req, t.notes) = (name, req, notes.trim().to_string());
         Ok(Some(t.clone()))
@@ -329,11 +333,14 @@ pub fn get(cc: &ClientConfig, id: &str) -> Option<Temp> {
     load(cc).into_iter().find(|t| t.id == id)
 }
 
-/// A new temp chosen by `ingest --project <new name>`: keep it (no mags yet).
+/// The temp a card goes to: a new one (`ingest --project <new name>`) is kept, with no mags
+/// yet; one kept here already has the requirements it has now, with this card's frame rate.
 pub fn remember(cc: &ClientConfig, id: &str, name: &str, req: Requirements, notes: &str) -> Result<()> {
     change(cc, |all| {
-        if all.iter().any(|t| t.id == id) {
-            return Ok(None);
+        if let Some(t) = all.iter_mut().find(|t| t.id == id) {
+            let changed = t.req != req;
+            t.req = req;
+            return Ok(changed.then_some(()));
         }
         all.push(Temp {
             id: id.to_string(),
@@ -390,7 +397,7 @@ mod tests {
             create(&cc, &known, "acme ", fps(25), "").unwrap_err().msg().contains("already used by ACME"),
             "names compare without case"
         );
-        let e = create(&cc, &known, "Night", Requirements::default(), "").unwrap_err();
+        let e = need_rate(&Requirements::default()).unwrap_err();
         assert_eq!(
             (e.kind(), e.msg()),
             (ErrorKind::Missing, "a temp project needs a frame rate (24, 25, 30, 50 or 60)")
@@ -407,11 +414,16 @@ mod tests {
         let k = known.iter().find(|k| k.id == t.id).unwrap();
         assert_eq!((k.label(), &k.lock), ("Night (T)".to_string(), &Lock::Free));
         assert!(create(&cc, &known, "NIGHT", fps(50), "").is_err(), "a local temp's name is in use too");
-        // Edit: own name is fine; FPS still required; another project's name is not.
+        // Edit: own name is fine; another project's name is not.
         let e = edit(&cc, &known, &t.id, "Night", fps(50), "").unwrap();
         assert_eq!(e.req.fps, Some(50));
         assert!(edit(&cc, &known, &t.id, "ACME", fps(50), "").is_err());
-        assert!(edit(&cc, &known, &server[0].id, "X", fps(25), "").unwrap_err().msg().contains("Project manager"));
+        assert!(edit(&cc, &known, &server[0].id, "X", fps(25), "").unwrap_err().msg().contains("in Projects"));
+        // Its first card with video gives a temp its frame rate; the same again writes nothing.
+        let none = create(&cc, &known, "Stills", Requirements::default(), "").unwrap();
+        remember(&cc, &none.id, "Stills", fps(30), "").unwrap();
+        assert_eq!(get(&cc, &none.id).unwrap().req, fps(30));
+        delete(&cc, &merge(&cc, server.clone(), ListFrom::Server), &none.id).unwrap();
         // A mag locks it.
         mark_mag(&cc, &t.id, "20261202_aaaa").unwrap();
         let known = merge(&cc, server.clone(), ListFrom::Server);

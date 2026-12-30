@@ -200,7 +200,7 @@ fn reload(cfg: &Config, app: &mut App) {
 /// serve's answer to a request, if it is there, with the mags in it as a screen names them.
 fn result(cfg: &Config, id: &str) -> Option<projects::Outcome> {
     let mut o = projects::result(cfg, id)?;
-    o.message = crate::mag::names::in_answer(cfg, &o.message, crate::mag::shown::on_screen);
+    o.message = crate::tui::words::answer(cfg, &o.message);
     Some(o)
 }
 

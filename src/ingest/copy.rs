@@ -6,19 +6,23 @@ use super::*;
 /// Copy `rels` from `src_root` into `dest` with rsync (PLAN.md "Copy method"). Stops on
 /// Ctrl+C / SIGTERM (a SIGTERM to Magvault alone is passed on to rsync).
 pub fn rsync_copy(src_root: &Path, rels: &[&str], dest: &Path, list_file: &Path, ui: &dyn Ui) -> Result<()> {
-    rsync_to(src_root, rels, &dest.as_os_str().to_string_lossy(), list_file, &[], ui)
+    rsync_to(src_root, rels, &dest.as_os_str().to_string_lossy(), list_file, Way::Copy, ui)
 }
 
-/// rsync into a local directory or a remote `host:path` destination (`extra` = e.g.
-/// `-e ssh …`). The file list is written to `list_file` and NUL-separated.
-pub fn rsync_to(
-    src_root: &Path,
-    rels: &[&str],
-    dest: &str,
-    list_file: &Path,
-    extra: &[String],
-    ui: &dyn Ui,
-) -> Result<()> {
+/// What an upload's progress is called.
+const SENDING: &str = "uploading";
+
+/// Which way rsync goes.
+#[derive(Debug, Clone, Copy)]
+pub enum Way<'a> {
+    /// To a disk of this computer.
+    Copy,
+    /// To the server, with rsync's `-e …` (none: a test's server on this computer).
+    Send(&'a [String]),
+}
+
+/// rsync into a local directory or a remote `host:path` destination. The file list is written to `list_file` and NUL-separated.
+pub fn rsync_to(src_root: &Path, rels: &[&str], dest: &str, list_file: &Path, way: Way, ui: &dyn Ui) -> Result<()> {
     #[cfg(test)]
     if rels.iter().any(|r| crate::testkit::read_fault(&src_root.join(r)).is_err()) {
         return Err(rsync_failed("exit 23", ""));
@@ -33,11 +37,14 @@ pub fn rsync_to(
     src_arg.push("/");
     let dst_arg = if dest.ends_with('/') { dest.to_string() } else { format!("{dest}/") };
     ui.say(&format!("copying with rsync → {}", esc(&dst_arg)));
-    let label = if extra.is_empty() { "copying" } else { "uploading" };
+    let (label, extra) = match way {
+        Way::Copy => ("copying", &[][..]),
+        Way::Send(e) => (SENDING, e),
+    };
     let started = std::time::Instant::now();
     crate::log::dbg(
         "rsync",
-        &format!("start {label} {files} → {}", esc(&dst_arg), files = crate::util::count(rels.len(), "file")),
+        &format!("start copying {files} → {}", esc(&dst_arg), files = crate::util::count(rels.len(), "file")),
     );
     let mut child = rsync_cmd(list_file, extra, &src_arg, &dst_arg)
         .spawn()
@@ -95,12 +102,12 @@ pub fn rsync_to(
     }
     crate::log::dbg(
         "rsync",
-        &format!("end {label} → {} ({status}, {:.1} s)", esc(&dst_arg), started.elapsed().as_secs_f64()),
+        &format!("end copying → {} ({status}, {:.1} s)", esc(&dst_arg), started.elapsed().as_secs_f64()),
     );
     interrupt::check()?;
     if !status.success() {
         let how = status.code().map_or("killed".into(), |c| format!("exit {c}"));
-        let why = if full { full_words(extra) } else { "" };
+        let why = if full { full_words(way) } else { "" };
         return Err(rsync_failed(&how, why));
     }
     Ok(())
@@ -111,12 +118,11 @@ fn rsync_failed(how: &str, why: &str) -> Error {
     Error::with(ErrorKind::ToolFailed, format!("{why}rsync failed ({how}); nothing committed"))
 }
 
-/// A full disk, and whose it is (`extra` names the ssh command of an upload).
-fn full_words(extra: &[String]) -> &'static str {
-    if extra.is_empty() {
-        "the disk copied to is full (or its quota): "
-    } else {
-        "the server is full (its disk or its quota): "
+/// A full disk, and whose it is.
+fn full_words(way: Way) -> &'static str {
+    match way {
+        Way::Copy => "the disk copied to is full (or its quota): ",
+        Way::Send(_) => "the server is full (its disk or its quota): ",
     }
 }
 
@@ -219,6 +225,14 @@ pub fn parse_progress2(line: &str) -> Option<(u64, u64)> {
     Some((bytes, total.max(bytes)))
 }
 
+/// The sending to the server begins, said at once: rsync's first word on a slow line can
+/// take a while.
+pub fn sending_begins(ui: &dyn Ui, total: u64) {
+    if ui.progress_every().is_some() {
+        ui.progress(SENDING, 0, total);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -256,8 +270,8 @@ mod tests {
     fn a_full_disk_is_said_with_whose_it_is() {
         let line = r#"rsync: [receiver] write failed on "x": Disk quota exceeded (122)"#;
         assert!(Piece::Line(line.into()).says_full() && !Piece::Line("connection reset".into()).says_full());
-        assert!(full_words(&["-e".to_string()]).starts_with("the server is full"));
-        assert!(full_words(&[]).starts_with("the disk copied to is full"));
+        assert!(full_words(Way::Send(&[])).starts_with("the server is full"));
+        assert!(full_words(Way::Copy).starts_with("the disk copied to is full"));
     }
 
     #[test]

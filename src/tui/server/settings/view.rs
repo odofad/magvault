@@ -29,7 +29,7 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Settings) {
     let w = usize::from(right.width.saturating_sub(4));
     let mut l = vec![Line::raw("")];
     l.push(key_words(" Ctrl+L  the lists"));
-    let says = "The locations and the people that ingest and Logging offer.";
+    let says = "The places and the people that ingest and Logging offer.";
     l.extend(wrap(says, w).into_iter().map(|t| Line::styled(format!(" {t}"), dim())));
     f.render_widget(Paragraph::new(l).block(pane("Opened from here", false)), right);
 }
@@ -76,8 +76,8 @@ pub(in crate::tui::server) fn help() -> Panel {
         "  ✓ here · ✖ missing, or why Magvault cannot write in it · not used: an older",
         "  server without an event folder. r looks again · Esc dashboard",
         "",
-        "  Ctrl+L the locations and people lists ingest picks from (also l in the",
-        "  Project manager)",
+        "  Ctrl+L the places and people lists ingest picks from (also l in the",
+        "  Projects)",
         "  Who may read the archive, people and programs, is on the Access screen (k).",
         "",
     ];

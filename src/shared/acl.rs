@@ -134,6 +134,32 @@ pub fn renumber(f: &File, which: Which, user: Renumber, group: Renumber) -> Resu
     Ok(true)
 }
 
+impl Acl {
+    /// For a folder that only its owner and its group read: whoever this names may at most
+    /// pass through it, and is kept out where this keeps them out. `None`: it names nobody.
+    fn passing(&self) -> Option<Acl> {
+        let mask = self.perm(MASK, NO_ID).unwrap_or(7);
+        let named = self.0.iter().filter(|e| matches!(e.tag, USER | GROUP));
+        let named: Vec<Entry> = named.map(|e| Entry { perm: e.perm & mask & 1, ..*e }).collect();
+        let mut acl = Acl::of_mode(0o750);
+        acl.0.push(Entry { tag: MASK, id: NO_ID, perm: 5 });
+        acl.0.extend(&named);
+        acl.0.sort();
+        (!named.is_empty()).then_some(acl)
+    }
+}
+
+/// Folder `to` takes the place of `from`: the accounts and groups that `from` names may pass
+/// through it, no more, and others nothing. False when `from` names nobody.
+///
+/// # Errors
+/// An ACL cannot be read or set.
+pub fn let_pass(from: &File, to: &File, which: Which) -> Result<bool> {
+    let Some(acl) = read(from, which)?.and_then(|a| a.passing()) else { return Ok(false) };
+    sys::set_attribute(to, which.attribute(), &acl.render())?;
+    Ok(true)
+}
+
 fn read(f: &File, which: Which) -> Result<Option<Acl>> {
     let Some(raw) = sys::get_attribute(f, which.attribute())? else { return Ok(None) };
     if raw.is_empty() {
@@ -224,6 +250,22 @@ mod tests {
         want.extend([e(USER, 20, 5), e(USER, 30, 4), e(GROUP, 21, 5)]);
         want.sort();
         assert_eq!(after.0, want);
+    }
+
+    #[test]
+    fn who_is_named_may_pass_through_at_most_and_who_is_kept_out_stays_out() {
+        let of = |named: &[Entry], mask, others| {
+            let mut all =
+                vec![e(USER_OBJ, NO_ID, 7), e(GROUP_OBJ, NO_ID, 5), e(MASK, NO_ID, mask), e(OTHER, NO_ID, others)];
+            all.extend(named);
+            all.sort();
+            Acl(all)
+        };
+        let old = of(&[e(USER, 20, 1), e(USER, 30, 7), e(GROUP, 40, 0), e(GROUP, 50, 5)], 7, 5);
+        let new = of(&[e(USER, 20, 1), e(USER, 30, 1), e(GROUP, 40, 0), e(GROUP, 50, 1)], 5, 0);
+        assert_eq!(old.passing(), Some(new));
+        assert_eq!(of(&[e(USER, 30, 7)], 4, 5).passing(), Some(of(&[e(USER, 30, 0)], 5, 0)), "the mask counts");
+        assert_eq!(Acl::of_mode(0o775).passing(), None);
     }
 
     #[test]

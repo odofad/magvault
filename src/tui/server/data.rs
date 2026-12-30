@@ -75,7 +75,7 @@ pub fn gather(cfg: &Config) -> Data {
     // The mags in the health lines by their names, as everywhere on a screen; a damaged one
     // is found by its folder and has its own line.
     if let Some(crate::health::Check::Problems(lines)) = &mut d.health {
-        let named = |l: &String| crate::mag::names::in_answer(cfg, l, crate::mag::shown::on_screen);
+        let named = |l: &String| crate::tui::words::answer(cfg, l);
         for l in lines.iter_mut().filter(|l| !l.starts_with(crate::health::IN_MAG)) {
             *l = named(l);
         }

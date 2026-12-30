@@ -31,7 +31,11 @@ fn parts(name: &str) -> Option<Parts<'_>> {
     crate::time::parse_date(&iso)?;
     Some(Parts {
         day: crate::time::day_text(&iso),
-        project: project.replace('_', " "),
+        project: match project {
+            // Forgejo issue 81: the stored word and a screen's.
+            crate::projects::store::UNASSIGNED_NAME => "Unsorted".into(),
+            named => named.replace('_', " "),
+        },
         camera,
         number: mag.strip_prefix("Mag")?.to_lowercase(),
     })

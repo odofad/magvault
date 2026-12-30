@@ -5,6 +5,7 @@ use super::*;
 use crate::tui::forms::ReqField;
 use crate::tui::nav;
 use crate::tui::question::Question;
+use crate::tui::words::on_screen;
 
 pub mod log;
 pub mod view;
@@ -44,7 +45,7 @@ impl App {
                     return None;
                 }
                 if p.kind == Kind::Unassigned {
-                    self.popup = Some(Popup::Message(vec![crate::projects::UNASSIGNED_FIXED.into()]));
+                    self.popup = Some(Popup::Message(vec![on_screen(crate::projects::UNASSIGNED_FIXED)]));
                     return None;
                 }
                 self.popup = Some(match (c, p.open, p.kind) {
@@ -137,7 +138,10 @@ impl App {
                         mags = crate::util::count(temp.mags, "mag")
                     ),
                 ];
-                if !target.requirements.is_empty() && target.requirements != temp.requirements {
+                if !target.requirements.is_empty()
+                    && !temp.requirements.is_empty()
+                    && target.requirements != temp.requirements
+                {
                     text.push(format!(
                         "Requirements differ ({} vs {}): mags that do not meet them are logged to {}.",
                         temp.requirements.display(),
@@ -170,7 +174,8 @@ impl App {
             KeyCode::Left | KeyCode::Right if !f.text_row() => {
                 let by = if k.code == KeyCode::Right { 1 } else { -1 };
                 // Rows 1-3 are the requirements, after the name.
-                ReqField::ALL[(f.row - 1).min(2)].step(&mut f.req, by);
+                let rate = f.rate();
+                ReqField::ALL[(f.row - 1).min(2)].step(&mut f.req, rate, by);
             }
             KeyCode::Backspace if f.text_row() => {
                 if f.row == 0 {
@@ -207,21 +212,13 @@ pub fn form_requests(f: &Form) -> std::result::Result<Vec<Request>, String> {
     crate::textfile::check_card_field("project notes", &f.notes).map_err(|e| e.into_msg())?;
     let made = |r: crate::error::Result<Request>| r.map_err(|e| e.into_msg());
     match (f.mode, &f.project) {
-        (FormMode::Create, _) => {
-            if f.req.fps.is_none() {
-                return Err(format!("a frame rate is required ({})", crate::cardinfo::fps_choices()));
-            }
-            Ok(vec![made(Request::create(&name, Some(f.req), f.notes.trim()))?])
-        }
+        (FormMode::Create, _) => Ok(vec![made(Request::create(&name, Some(f.req), f.notes.trim()))?]),
         (FormMode::Approve, Some(p)) => {
             // The temp's own name is kept: none is sent.
             let new_name = if name != p.name { name.as_str() } else { "" };
             Ok(vec![made(Request::named(RequestAction::Approve, &p.id, new_name))?])
         }
         (FormMode::Edit, Some(p)) => {
-            if f.req.fps.is_none() {
-                return Err(format!("a frame rate is required ({})", crate::cardinfo::fps_choices()));
-            }
             let mut v = Vec::new();
             if name != p.name {
                 v.push(made(Request::named(RequestAction::Rename, &p.id, &name))?);
@@ -244,7 +241,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn create_needs_name_and_fps() {
+    fn create_needs_a_name_and_may_leave_the_frame_rate() {
         let mut a = app();
         press(&mut a, &[ch('m'), ch('n')]);
         assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty());
@@ -252,10 +249,10 @@ mod tests {
         for c in "Summer".chars() {
             press(&mut a, &[ch(c)]);
         }
-        assert!(press(&mut a, &[key(KeyCode::Enter)]).is_empty());
-        assert!(
-            matches!(&a.popup, Some(Popup::Form(f)) if f.error.as_deref().is_some_and(|e| e.contains("frame rate")))
-        );
+        let s = screen(&a, 120, 36);
+        assert!(s.contains("◀ not set yet ▶") && s.contains("the first card with video sets it"), "{s}");
+        let Some(Popup::Form(f)) = &a.popup else { panic!("no form") };
+        assert!(form_requests(f).is_ok());
         press(
             &mut a,
             &[key(KeyCode::Down), key(KeyCode::Right), key(KeyCode::Down), key(KeyCode::Right), key(KeyCode::Right)],

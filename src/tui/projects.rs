@@ -48,6 +48,11 @@ pub fn on_screen(id: &str, name: &str) -> String {
     }
 }
 
+/// The same with its `(T)`, for a question.
+pub fn titled(p: &crate::library::rows::LibProject) -> String {
+    format!("{}{}", on_screen(&p.id, &p.name), p.kind.suffix())
+}
+
 /// A project as the list shows it.
 #[derive(Debug, Clone)]
 pub struct Row {

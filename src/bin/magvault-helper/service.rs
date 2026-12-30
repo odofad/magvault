@@ -38,7 +38,9 @@ fn last_words() -> String {
 
 fn start() {
     if is_from_setup() {
-        if server_pools().is_empty() {
+        // One that was updated has its settings there on a pool without the mark.
+        let open = mounts().iter().any(|(_, at)| *at == config_dir());
+        if !open && server_pools().is_empty() {
             moved::open_own();
         }
         let mounted = server_pools().iter().map(|p| mount(p)).sum::<usize>();

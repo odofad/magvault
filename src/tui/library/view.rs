@@ -283,7 +283,7 @@ fn search_pane(f: &mut Frame, area: Rect, l: &Library, s: &super::Search) {
             lines.push(Line::styled("  no match for every word", dim()));
         }
     }
-    let legend = ["words ANDed: logging, mag names,", "camera, location, project", "Enter open · / words · Esc close"];
+    let legend = ["words ANDed: logging, mag names,", "camera, place, project", "Enter open · / words · Esc close"];
     let lines = with_legend(lines, &legend, area);
     f.render_widget(Paragraph::new(lines).block(pane("Search", true)), area);
 }
@@ -372,10 +372,10 @@ fn record_lines(lines: &mut Vec<Line<'static>>, l: &Library, d: &MagDetail, w: u
         } else {
             "project"
         };
-        lines.push(field(label, &format!("{p} (Mag {n:02})"), w));
+        lines.push(field(label, &format!("{} (Mag {n:02})", crate::tui::words::on_screen(p)), w));
     }
     lines.push(field("shoot day", &crate::time::day_text(&d.mag.shoot_date), w));
-    for (label, v) in [("location", &d.mag.facts.location), ("kind", &d.mag.facts.kind)] {
+    for (label, v) in [("place", &d.mag.facts.location), ("kind", &d.mag.facts.kind)] {
         if !v.is_empty() {
             lines.push(field(label, v, w));
         }

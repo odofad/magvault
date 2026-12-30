@@ -1,7 +1,7 @@
 Source: magvault
 Section: video
 Priority: optional
-Maintainer: Painted Dog TV (Pty) Ltd <magvault-maintainer@example.invalid>
+Maintainer: Painted Dog TV (Pty) Ltd <ppa@painteddog.tv>
 Build-Depends:
  debhelper-compat (= 13),
  acl <!nocheck>,

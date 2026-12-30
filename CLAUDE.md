@@ -5,7 +5,7 @@
 - Start with `PLAN.md` (requirements, design, decisions) and `docs/architecture.md`.
 - Before writing code, read the **Owners table** in `docs/architecture.md` ("Owners: where each thing lives"). Go through each thing's owner; never around it. A change that adds or moves an owned thing updates its row in the same commit (coding rulebook §2).
 - House style: `docs/coding-rulebook.md`, `docs/commit-rulebook.md`, `docs/testing-guidelines.md`. Plain, short sentences. One logical change per commit.
-- Before every commit: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `tests/run.sh fast` (unit tests, e2e, `tests/compliance.sh`). Before every push of code: `tests/run.sh full` as root; for documents alone the fast one is enough. How to run them on the test client: testing guidelines §8.
+- Before every commit: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `tests/run.sh fast` (unit tests, e2e, `tests/compliance.sh`). `dev2` takes code only after `tests/run.sh full` as root passed on that very commit; for documents alone the fast one is enough. How to run them on the test client: testing guidelines §8.
 - Install the pre-push hook once per clone: `git config core.hooksPath tests/hooks`.
 - No compliance count may rise. When one goes down, lower the baseline in the same commit (`tests/compliance.sh --update`). A new measure is added to `tests/compliance-baseline.txt` by hand, with its row in the Owners table. A measure widened to count what it missed is recounted: set its baseline by hand to the new count in the same commit, naming the old and new counts (PLAN.md D47).
 - Contract golden files change only with `tests/contract/run.sh --update`, and the commit names the behaviour change.
@@ -19,12 +19,14 @@
 - Each failed test step becomes one Forgejo issue labelled `test-failure`, with the plan step id, commit and host, and a link to the evidence.
 - Full test reports, screenshots and logs go to odofad/test-evidence, never into the code repo or the issue.
 - Fixes reference the issue (`fixes #N`).
-- Work happens on dev2, never directly on dev or main.
+- Work goes to dev2, never directly to dev or main.
 
 ## Git
 
-- Each tested batch goes to `dev2` on Forgejo with a normal push, without asking again. Fetch first: other sessions push here too. Never to GitHub, never forced, and no branch is deleted unless the owner asks.
-- `dev` takes stable code only: one squashed commit without the test evidence, keeping `dev`'s `.gitignore`, through a pull request. The builder may merge it once the tests pass (PLAN.md D62). Never during an open hardware test.
+- A batch is one side branch cut from `dev2`: `build/<topic>` for the builder, `small/<topic>` for the assistant builder. It is pushed to Forgejo after the fast suite (PLAN.md D78).
+- The assistant runs the full suite on that commit, the reviewer reads it, and the assistant pushes it to `dev2` as a plain fast-forward. When `dev2` moved, the branch is brought up to date and tested again. A side branch is deleted once it landed.
+- Never to GitHub, never forced to `dev2`, and no other branch is deleted unless the owner asks.
+- `dev` takes stable code only: one squashed commit without the test evidence, keeping `dev`'s `.gitignore`, through a pull request. The assistant builder merges it once the tests pass (PLAN.md D62, D78). Never during an open hardware test.
 - `fixes #N` on `dev2` does not close an issue; close it on Forgejo. Forgejo has no runner: do the steps of `.github/workflows/junk-check.yml` by hand.
 - No media files in the repository. Fixtures are made by script.
 - `odofad/MagPlay` and `odofad/Vitalstatistix` are read only from here. MagPlay asks in its `docs/magvault-questions.md`; the answers go into `docs/magplay-answers.md`. MagStudio's `docs/server-layout.md` and `docs/event-folder.md` are locked: only the owner changes them.

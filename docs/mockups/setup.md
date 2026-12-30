@@ -52,7 +52,7 @@ The panels are 116 wide and stand in the middle at any size.
   │  ✓  The settings, the profiles and the database are made                                                         │
   │  ✓  Snapshots are taken by themselves                     every night, seven are kept; the database every hour   │
   │  ✓  Other computers can be let in later                                                                          │
-  │  ✓  You are the first administrator                       anna                                                   │
+  │  ✓  This server has an administrator                      anna                                                   │
   │  ✓  Magvault runs, now and whenever this computer starts                                                         │
   │  ✓  A last check of everything                                                                                   │
   │                                                                                                                  │
@@ -79,8 +79,10 @@ Opened by itself where Magvault was set up by hand (`docs/sop/set-up-a-server.md
   │  This server's Magvault was made by an older version. Magvault will copy the database, bring it up to date, and  │
   │  change the few settings that the new version needs.                                                             │
   │                                                                                                                  │
-  │  No mag is changed, and every folder stays where it is. Clients wait a minute meanwhile, and go on by            │
-  │  themselves.                                                                                                     │
+  │  The settings move to the place a new server keeps them. No mag moves. Clients wait a minute meanwhile, and go   │
+  │  on by themselves.                                                                                               │
+  │                                                                                                                  │
+  │  You will be this server's administrator: anna.                                                                  │
   │                                                                                                                  │
   │  Enter goes on.                                                                                                  │
   │                                                                                                                  │
@@ -90,10 +92,11 @@ Opened by itself where Magvault was set up by hand (`docs/sop/set-up-a-server.md
 Then the password, and the list:
 
 ```text
-  │  ✓  This server can be brought up to date                 its folders stay where they are                        │
-  │  ✓  You are the first administrator                       anna                                                   │
+  │  ✓  This server can be brought up to date                 no mag moves                                           │
+  │  ✓  This server has an administrator                      anna                                                   │
   │  ✓  The database is copied, and its update tried          it works                                               │
   │  ✓  The settings are brought up to date                   3 changed                                              │
+  │  ✓  The settings move to where a new server keeps them    a note stays at the old place                       │
   │  ✓  Snapshots are taken by themselves                     every night, seven are kept; the database every hour   │
   │  ✓  The new Magvault runs in the old one's place                                                                 │
   │  ✓  A last check of everything                                                                                   │

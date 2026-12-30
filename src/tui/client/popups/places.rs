@@ -40,14 +40,14 @@ fn offer(list: &[Location], typed: &str) -> Offer {
                 rows.retain(|r| *r != Row::Listed(name.clone()));
                 rows.insert(0, Row::Listed(name));
             }
-            Err(e) => wrong = Some(e),
+            Err(e) => wrong = Some(crate::tui::words::on_screen(&e)),
         }
     }
     Offer { rows, near, wrong }
 }
 
 impl App {
-    /// Enter on Location: the places, the one that is set chosen.
+    /// Enter on Place: the places, the one that is set chosen.
     pub(in crate::tui::client) fn open_places(&mut self) {
         let rows = offer(&self.snap.lists.locations, "").rows;
         let now = self.details.location.clone().map(Row::Listed);
@@ -115,7 +115,7 @@ pub(super) fn panel(list: &[Location], typed: &str, at: usize, why_short: &str) 
         l.extend(wrap_line(&Line::styled(format!("  {why_short}"), dim()), 66));
     }
     l.push(key_words("  ↑↓ · Enter pick · Esc cancel"));
-    ("Location".into(), l, 74)
+    ("Place".into(), l, 74)
 }
 
 #[cfg(test)]

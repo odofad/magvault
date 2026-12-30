@@ -570,8 +570,8 @@ fn check_and_commit(cfg: &Config, db: &Db, log: &Log, dir: &Path, commit: &Commi
     let mut rec = rec;
     take_servers_values(cfg, &project, card, &mut rec, dir)?;
     // The server's own requirements check (authoritative; the client showed the warning).
-    let req = ingest::project_requirements(db, &project)?;
-    let check = req.check(&crate::cardinfo::summarize(&probe));
+    let summary = crate::cardinfo::summarize(&probe);
+    let check = ingest::requirements_with(db, &project, &summary)?.check(&summary);
     ingest::commit_db(db, &rec, &entries, &probe.clips, &proxy, &project, dir, &final_dir)?;
     if !check.ok() {
         ingest::log_to_project(db, log, &project, &rec.mag_uuid, folder, &check.line());
@@ -580,7 +580,7 @@ fn check_and_commit(cfg: &Config, db: &Db, log: &Log, dir: &Path, commit: &Commi
         "{} · {}, {} · project {}",
         human(probe.total_bytes),
         crate::util::count(entries.len(), "file"),
-        crate::cardinfo::summarize(&probe).media(),
+        summary.media(),
         project.name()
     ))
 }

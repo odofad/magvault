@@ -82,6 +82,8 @@ Every decision (D1–D73, in "Decisions 2026-12-12" below) and where it stands o
 | D71 | A client's one window and its two packages | 27 December. Built (Phase 9) |
 | D72 | One account per person: how D32 and D64 are built, and in what order | 28 December. Being built (Phase 10) |
 | D73 | What the client decides about itself: "This computer" shows facts and one pick | 28 December. Built |
+| D80 | Proxies are 8-bit 4:2:0, H.264 or H.265, and nothing else | decided and built 29 December |
+| D81 | The update of an older server leaves it whole | 29 December. Built |
 
 ## Goal
 
@@ -207,7 +209,7 @@ Single file `db/magvault.sqlite`. Files on disk remain the source of truth for m
 Projects, mags and clips are identified by UUID. Names are labels. The database can be rebuilt from the files on disk if it is lost (D23 says what is lost with it).
 
 **Projects**
-- `projects`: id, name, season_or_year, notes, status (open / closed), kind (temp / real, schema 3), requirements (`fps=25 res=HD gop=intra`; FPS required), approved_at / approved_by, merged_into (schema 6: the real project a merged temp went into), next_mag_number (schema 7: the next mag's number, never lowered), created_at, updated_at, seq (the project's place in the order). `kind` is temp, real or unassigned (schema 7: the one fixed Unassigned project, D4). Closed projects are hidden from ingest and only shown in the Library.
+- `projects`: id, name, season_or_year, notes, status (open / closed), kind (temp / real, schema 3), requirements (`fps=25 res=HD gop=intra`; FPS from the card with video, empty for photos only, D79), approved_at / approved_by, merged_into (schema 6: the real project a merged temp went into), next_mag_number (schema 7: the next mag's number, never lowered), created_at, updated_at, seq (the project's place in the order). `kind` is temp, real or unassigned (schema 7: the one fixed Unassigned project, D4). Closed projects are hidden from ingest and only shown in the Library.
 - `project_log`: the project's log (requirement warnings, merges): project_id, mag_id, at, level (INFO / WARN / ERROR), message.
 - `mag_projects` (schema 7, D3): mag_id, project_id (key together), mag_number (unique per project), added_at, added_by, removed_at (null while linked), removed_by. A link is never deleted. A mag's first project is the one it joined earliest (D1).
 
@@ -306,7 +308,7 @@ At ingest, after the card is probed and the project is selected:
 Project creation must offer these lists. Editing later is allowed, but the values stay from the same lists.
 
 Phase 1 implementation:
-- Stored as `projects.requirements` (`fps=25 res=HD gop=intra`). Set when the project is created in the Project manager. Ingest `n` creates a temp project only (FPS required). An existing real project keeps its values; ingest cannot change them.
+- Stored as `projects.requirements` (`fps=25 res=HD gop=intra`). Set when the project is created in the Project manager. Ingest `n` creates a temp project only (its frame rate from the card, D79). An existing real project keeps its values; ingest cannot change them.
 - The card is compared with one value per card (the clips' frame rate, resolution class 4K / HD / SD, intra or long-GOP from the codec). 23.976 counts as 24, 29.97 as 30, 59.94 as 60. A mixed card fails when any clip differs. A value the card does not report is not a mismatch ("not checked").
 - The project log is the `project_log` table; `magvault project-log <project>` shows it. The mag card gets `requirements_warning: …`. The server re-checks every client upload against its own requirements and logs the mismatch.
 
@@ -447,13 +449,14 @@ container: mp4
 ```
 
 **Rules enforced at encode time (not editable)**
+- 8-bit 4:2:0, H.264 or H.265 (D80).
 - Aspect ratio preserved.
 - Frame rate = source exactly, constant; a keyframe every second.
 - Every audio channel kept, each as a mono stream of its own (no downmix).
 
 **Required minimum**
 - `name`, `id`, `type`
-- `codec`, `height`
+- `codec` (`libx264`, `libx265`, `h264_vaapi` or `hevc_vaapi`; D80), `height`
 - `rate_control` (`crf`, `bitrate` or `qp`) + its matching value. `crf` and `preset` are for libx264 only; a VAAPI profile that sets them is refused when profiles load.
 - `audio_codec`
 
@@ -641,7 +644,7 @@ Applies to all fields: camera, format, gamma, gamut, project assignment, manifes
 3. Present guesses and file list to operator.
 4. Operator:
    - Confirms or corrects camera model, file format, gamma, gamut, and shoot day (selected only from existing profiles).
-   - Assigns to an existing open real project, or creates a temp project (FPS required). Never creates a real project. From Phase 7: **Unassigned** is listed first, for mags sorted later in the Library (D4).
+   - Assigns to an existing open real project, or creates a temp project (frame rate from the card, D79). Never creates a real project. From Phase 7: **Unassigned** is listed first, for mags sorted later in the Library (D4).
    - Adds any mag-level notes.
 5. System performs verified copy into `mags/<shootday>_<new-mag-uuid>/`:
    - Exact card contents, original filenames and sidecars preserved.
@@ -873,7 +876,7 @@ Module-specific actions use single letters. They must not collide with the share
 ### Ingest
 | Key | Action |
 |-----|--------|
-| `n` | New temp project (name + FPS required) |
+| `n` | New temp project (name; frame rate from the card, D79) |
 | `r` | Rescan for cards |
 | `p` | Pull (start verified copy) |
 | `o` | Prepare selected not-valid USB (sudo) |
@@ -1390,7 +1393,7 @@ Never refuse a dump because the server is down.
 
 Server-only. The producer reaches it by a normal SSH login to the server (separate from the client gate key), then runs `magvault ui`. The client does not show the Project manager.
 
-- Create a real project (name, requirements from the fixed lists, FPS required).
+- Create a real project (name, requirements from the fixed lists, FPS required; optional since D79).
 - List open, closed, and temp projects.
 - Merge a temp into an existing real project, or assign a new name.
 - Edit requirements. A change only affects the incompatibility warning on later ingests. Old mags are not rewritten.
@@ -1415,7 +1418,7 @@ Server-only. The producer reaches it by a normal SSH login to the server (separa
 - `projects.kind`: `temp` or `real`. Default `temp` for ingest `n`.
 - `projects.approved_at`, `projects.approved_by` for the producer merge.
 - Merges are recorded in `project_log`. Existing projects migrate as `real`.
-- `projects.requirements`: FPS required; other fields optional. GOP not format.
+- `projects.requirements`: FPS required (optional since D79); other fields optional. GOP not format.
 
 ### Phase 2 decisions
 
@@ -2788,7 +2791,7 @@ From the workflow planner's proposals (Forgejo issues 33 to 36). Each is built w
 
 **Projects (issue 35)**
 - A project keeps one frame rate. A card at a double of it meets the project without a warning (25: 50 and 100; 30: 60 and 120). Any other rate is still ingested, with the warning.
-- A project made in the field takes its frame rate from the first card.
+- A project made in the field takes its frame rate from the first card with video (D79).
 - The Job card on a client is read only once a producer can open Projects there.
 - A project may name the places of its shoot. The list is optional and never limits the picker: those places are offered first.
 
@@ -2868,7 +2871,7 @@ The planner's workflow (Forgejo issue 34), the designer's conditions, and the bu
 - **`magvault` opens the setup by itself** on a computer with the server's package and no settings. It lists empty drives only, proposes every one of the most common size, and offers no layout. `erase 6 drives` is typed back; the password is asked once, and also opens the dashboard at the end. `magvault install` is the same from the command line.
 - **Each step is one verb of the root helper**, and each looks first whether it is done. A setup that stopped, at any step, goes on there the next time; no drive is erased twice. The file that names the settings comes with the last step but one, so a half-made server is never opened as a whole one.
 - **A drive's own health** (SMART) needs root, so it is checked after the password and before anything is erased. A failing drive is taken out of the proposal, and the words are typed again.
-- **An older server is brought up to date where it is** (states C and D of issue 34). It is one whose service still stands in `/etc/systemd/system`: that is what "set up by hand" is read from, and the last step but two takes it away, so an update that stopped is found again. The archive's own account does what is the archive's (`magvault upgrade <step>`): the database is copied and the update tried on a second copy, a client key with a role's name is renamed, and the old shipped sound of the 320p profiles is changed. Root does the rest, and moves what the package replaces to `/var/backups/magvault`. sshd's files are left alone. Tried from a version of 20 December (schema 5) with a mag in it.
+- **An older server is brought up to date where it is** (states C and D of issue 34). It is one whose service still stands in `/etc/systemd/system`: that is what "set up by hand" is read from, and the last step but two takes it away, so an update that stopped is found again. The archive's own account does what is the archive's (`magvault upgrade <step>`): the database is copied and the update tried on a second copy, a client key with a role's name is renamed, and the old shipped sound of the 320p profiles is changed. Root does the rest, and moves what the package replaces to `/var/backups/magvault`. sshd gets the one file a new server has, for the accounts that are let in, and the others are left alone (D81). Tried from a version of 20 December (schema 5) with a mag in it.
 - **An administrator acts for the archive.** The root helper takes a member of `magvault-admins` for the account `magvault` where it asks whose folder something is.
 - **The settings are the only owner of paths.** `/srv/magvault` is where a new server is made, and is named in one file (`src/shared/setup_rules.rs`; measure `server_folder_by_name`). An older server keeps its folders where they are, and nothing offers to move them.
 - **The database is a dataset of its own**, snapshotted every hour and kept for 48 hours, then one a day for 30 days (D18). Mags and proxies keep their nightly snapshots, seven of each.
@@ -2954,7 +2957,7 @@ Issue 75. Nobody types a package source or a key.
 
 - **`magvault-setup` holds the package site's address and its key,** and nothing else. It is opened with a double-click, or installed with `apt install ./magvault-setup.deb`. Magvault itself comes through apt (the owner's rule).
 - **What the computer becomes.** With a desktop it is a person's own computer. Without one, one question is asked: it keeps the archive, or it copies cards and logs. Where a Magvault package is installed already, nothing is changed.
-- **A service does the work** once apt is free, waits for the internet, and tries again every 20 seconds until it worked. `magvault-setup` shows how far it is, as an icon on a desktop and as a command elsewhere, and opens Magvault at the end.
+- **A service does the work** once apt is free, waits for the internet, and tries again every 20 seconds until it worked. `magvault-setup` shows how far it is, as an icon on a desktop and as a command elsewhere, and opens Magvault at the end. It never waits for something that is not under way (issue 80): where Magvault is there already it says so and opens it, an installation that was not started is started, and a line that stays the same says for how long.
 - **`--no-remove`:** the installation never takes a package away.
 - **The server's own screen opens Magvault** for a member of `magvault-admins` or `sudo` who logs in there. Leaving Magvault logs out; `c` opens a command line. Nothing changes over SSH.
 - **A changed signing key** is the one case that needs care: the setup package that carries the new key has to come out while the old one still signs.
@@ -2983,3 +2986,44 @@ Issue 72, point 11. The command of D62 stays for a script; nobody has to type it
 ### D77. The manual is inside Magvault (2026-12-28)
 
 The pages of `docs/sop/` are built into the program, so they are there without the internet and are always those of the version in use. F1 on a screen gives its keys, F3 from there the manual at that screen's page, and Tab the contents. `magvault manual [<page>]` prints them. A new page in `docs/sop/` needs its name in `src/manual.rs`; a test compares the two.
+
+### D78. Who does what (2026-12-29)
+
+The owner's order: everybody does their own work, and the builder only codes.
+
+- **The builder** writes the code on a side branch `build/<topic>`, runs the fast suite and pushes that branch.
+- **The assistant builder** runs the full suite, the package builds and the hardware tests, does small and repetitive code on `small/<topic>`, pushes a passed batch to `dev2`, and merges stable code into `dev`. It changes nothing in a batch it tests: a failure goes back with the test's name and output.
+- **The reviewer** reads every batch, **the designer** decides how things look and work before they are built, and **the admin** keeps the documents. A change of a document that belongs to a change of code goes in the same commit, by whoever writes the code.
+- One batch at a time. A side branch is deleted once it landed on `dev2`.
+
+### D79. Before the first-use runs: screen words, the stages of a pull, frame rates (2026-12-29)
+
+The designer's design of issue 81, built in f042675 and c7b5d74. It needed no decision of the owner's beyond those it follows.
+
+- **Screen words.** A screen says **Place** (was Location), **Unsorted** (was Unassigned) and **Projects** (was Project manager). Stored words, files, requests and the command line's output do not change. A compliance measure keeps the old words off the screens.
+- **A pull shows its stages** in one row: copy from the card, check, send to the server, the server checks. The last two show only on the way to a server. Once the copy is checked, the next card can go in. A server that stops answering leaves the mag waiting; it goes on by itself. The direct route keeps the card to the end.
+- **A mag put off by the next pull** is sent by itself after that pull. Sending one mag while the next is copied is for after alpha.
+- **Frame rate.** A project takes its rate from the first card with video. The new-project form states it and asks only when the card's clips have more than one rate. A card of photos only asks none, and the project has none until a card with video; a producer may leave it empty. A rate that is set can be changed, not dropped. This replaces "FPS required".
+
+### D80. Proxies are 8-bit 4:2:0, and nothing else (2026-12-29)
+
+The owner's decision, so that a player can settle on one decoder. The cards keep the camera's own picture; only the proxies are meant.
+
+- **Every proxy, 320p, HQ and custom, is H.264 or H.265 in 8-bit 4:2:0.** All were already; now nothing can change it. Main 10, which MagPlay's proxy sheet allowed for HQ, is out.
+- **A profile names one of four encoders:** `libx264`, `libx265`, `h264_vaapi` or `hevc_vaapi`. Any other is refused when the file is read or saved: ProRes, for one, would have turned the picture into 10-bit 4:2:2 by itself.
+- **`crf` is 1 to 51.** At 0, x264 writes a lossless kind of H.264 (High 4:4:4 Predictive) that few decoders take, also in 8-bit 4:2:0.
+- **`tests/proxy-check.py` checks it** on the finished file: the codec, its profile and the pixels.
+
+### D81. The update of an older server leaves it whole (2026-12-29)
+
+From the test of the packages on the test server (Forgejo issues 86, 87, 88 and 90; the designer's decisions).
+
+- **The settings move** to the place a new server keeps them, a dataset of their own beside the mags. They were in the archive account's home, which stays closed: a person who was let in could send cards and not log. They are copied, compared and read once more before the old place becomes a link, which the keys of the clients of before name. The old folder is kept beside it, with a note. No mag, no proxy and no database moves. The new folder has the rights of a new server's, whatever the old one's were: nothing closed stands above it any more, so others get nothing, in it either (but the two files a client's gate reads), and an account that the old folder named, such as the clients', may pass through it and no more (issue 92). Settings on a drive of their own, or in a folder that is somebody else's, stay, and the step says so.
+- **A server from before the event folder gets one,** a dataset of its own where a new server has it, and `path.conf` names it (issue 93). Letting a computer in needs it. The service then moves the old folders for requests, answers and events there. It is the only line of `path.conf` that the oldest layout lacks; a test compares the two.
+- **"Magvault is ready" is said only when a computer can be let in.** Else the last screen says that Magvault runs and that nobody can be let in yet, and the reason stands under the step "Other computers can be let in". For that the update writes sshd's file for the accounts that are let in, as a new server's setup does, and asks sshd; the first screen says so before anything begins. The file holds nothing for any other login, and is taken out again when sshd does not take it.
+- **The folders take ACLs.** Letting a person in needs them on the uploads, the event folder and the proxies, and the datasets of a server set up by hand have `acltype` off. The update sets `acltype=posixacl` on the datasets of these folders and on no other; the first screen says so. A pool itself and a zmag are never changed. The first step refuses a folder that cannot take one, before anything is changed; after the change, and before the service stops, the account tries an ACL in each, and the last step does it again.
+- **What else is closed is said.** When the uploads, the event folder or the proxies are under a folder that others may not pass, the last step names it.
+- **Only something new stops the update.** The last check compares with the health report from before the first step. A moved server, or one that did not run, has none: it has to run and report, and what it reports stands beside the step.
+- **There is always an administrator.** From a person's own login it is that person. From the archive's account it is one who administers the computer (its group `sudo`), by the one question when there are several; without any, nothing begins. The root helper checks it again, and only while there is no administrator.
+- **A server that was updated before this** takes the steps again when Magvault is opened, and one without an administrator asks once.
+- **`magvault join` makes the settings of a client by itself.**

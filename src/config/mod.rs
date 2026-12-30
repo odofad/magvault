@@ -60,7 +60,20 @@ pub fn read_conf(dir: &Path) -> Result<String> {
     }
 }
 
+/// The config folder in use.
+///
+/// # Errors
+/// None is named, or a pointer file holds no full path.
 pub fn resolve_dir(arg: Option<&str>) -> Result<PathBuf> {
+    let dir = named_dir(arg)?;
+    if dir.is_symlink() {
+        // An older server's old place, which leads to the new one (`upgrade/home.rs`).
+        return std::fs::canonicalize(&dir).ctx(format!("cannot open {}", dir.display()));
+    }
+    Ok(dir)
+}
+
+fn named_dir(arg: Option<&str>) -> Result<PathBuf> {
     if let Some(a) = arg {
         return Ok(PathBuf::from(a));
     }

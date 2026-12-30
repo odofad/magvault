@@ -684,6 +684,7 @@ format: magvault-people/1
 format: magvault-projects/1
 <UUID> | Dusk | temp
 <UUID> | Field | real
+<UUID> | NoFps | real
 <UUID> | Spare2 | real
 
 === <W>/client/requirements.cache  (1 file(s))
@@ -1097,7 +1098,7 @@ seen: <EPOCH>
 version: 0.1.0
 schema: 19
 mags: 4
-projects: 3
+projects: 4
 clients: 0
 
 === <W>/srv/bins/Cuts/20250520_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
@@ -1205,8 +1206,8 @@ PRIVATE/M4ROOT/CLIP/C0001.MP4 | Wildlife_Lion+African-Wild-Dog+1_Wide_002 | wild
 
 # notes
 # at | by | relative_path | text
-<TIME> | root | PRIVATE/M4ROOT/CLIP/C0001.MP4 | who is this ranger?
-<TIME> | root |  | wind all day
+<TIME> | <USER> | PRIVATE/M4ROOT/CLIP/C0001.MP4 | who is this ranger?
+<TIME> | <USER> |  | wind all day
 
 === <W>/srv/bins/Cuts/exportcard.txt  (1 file(s))
 format: magvault-exportcard/2
@@ -1214,7 +1215,7 @@ name: Cuts
 project_uuid: <UUID>
 project_name: Field
 created: <TIME>
-created_by: root
+created_by: <USER>
 updated: <TIME>
 notes: 
 
@@ -1228,7 +1229,7 @@ name: Cuts
 project_uuid: <UUID>
 project_name: Field
 created: <TIME>
-created_by: root
+created_by: <USER>
 updated: <TIME>
 notes: 
 
@@ -1412,6 +1413,11 @@ message: real project Field created (requires 25 fps · HD)
 format: magvault-outcome/1
 status: ok
 project: <UUID>
+message: real project NoFps created (requires none)
+--- next copy
+format: magvault-outcome/1
+status: ok
+project: <UUID>
 message: real project Spare created (requires 50 fps)
 --- next copy
 format: magvault-outcome/1
@@ -1428,11 +1434,6 @@ format: magvault-outcome/1
 status: refused
 project: 
 message: Cuts is not in the bins: nothing to check
---- next copy
-format: magvault-outcome/1
-status: refused
-project: 
-message: a frame rate is required (24, 25, 30, 50 or 60); resolution and GOP are optional
 --- next copy
 format: magvault-outcome/1
 status: refused
@@ -1521,6 +1522,7 @@ dit-a
 === <W>/srv/event_folder/answers/projects.txt  (1 file(s))
 format: magvault-projects/1
 <UUID> | Field | real
+<UUID> | NoFps | real
 <UUID> | Spare2 | real
 
 === <W>/srv/event_folder/answers/requirements.txt  (1 file(s))
@@ -1536,8 +1538,8 @@ stopped <EPOCH>
 === <W>/srv/event_folder/claims/20250520_E2E-Field_A7SIII_mixed_<UUID>.claim  (1 file(s))
 format: magvault-claim/1
 mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
-holder: uid:0
-name: root
+holder: uid:<UID>
+name: <USER>
 since: <TIME>
 until: <TIME>
 
@@ -1629,8 +1631,8 @@ seq: 6
 event: mag-claimed
 at: <TIME>
 mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
-holder: uid:0
-by: root
+holder: uid:<UID>
+by: <USER>
 
 === <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000007-export-started.txt  (1 file(s))
 format: magvault-event/1
@@ -1643,7 +1645,7 @@ export_path: <W>/srv/bins/Cuts
 mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
 clips: 3
 cold_pulls: 0
-by: root
+by: <USER>
 
 === <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000008-export-done.txt  (1 file(s))
 format: magvault-event/1
@@ -1666,7 +1668,7 @@ export_path: <W>/srv/bins/Cuts
 mag: 20250523_E2E-Field_A7SIII_mixed_<UUID>
 clips: 3
 cold_pulls: 0
-by: root
+by: <USER>
 
 === <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000010-export-started.txt  (1 file(s))
 format: magvault-event/1
@@ -1679,7 +1681,7 @@ export_path: <W>/srv/bins/Cuts
 mag: 20250522_E2E-Field_A7SIII_mixed_<UUID>
 clips: 3
 cold_pulls: 0
-by: root
+by: <USER>
 
 === <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000011-export-started.txt  (1 file(s))
 format: magvault-event/1
@@ -1692,7 +1694,7 @@ export_path: <W>/srv/bins/Cuts
 mag: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 clips: 3
 cold_pulls: 0
-by: root
+by: <USER>
 
 === <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000012-export-done.txt  (1 file(s))
 format: magvault-event/1
@@ -1735,7 +1737,7 @@ export_path: <W>/srv/bins/Cuts
 mag: 20250520_E2E-Field_A7SIII_mixed_<UUID>
 clips: 3
 cold_pulls: 0
-by: root
+by: <USER>
 
 === <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000016-export-done.txt  (1 file(s))
 format: magvault-event/1
@@ -1818,8 +1820,8 @@ PRIVATE/M4ROOT/CLIP/C0001.MP4 | Wildlife_Lion+African-Wild-Dog+1_Wide_002 | wild
 
 # notes
 # at | by | relative_path | text
-<TIME> | root | PRIVATE/M4ROOT/CLIP/C0001.MP4 | who is this ranger?
-<TIME> | root |  | wind all day
+<TIME> | <USER> | PRIVATE/M4ROOT/CLIP/C0001.MP4 | who is this ranger?
+<TIME> | <USER> |  | wind all day
 
 === <W>/srv/mags/20250520_E2E-Field_A7SIII_mixed_<UUID>/.magvault/magcard.lock  (1 file(s))
 
@@ -1928,8 +1930,8 @@ PRIVATE/M4ROOT/CLIP/C0001.MP4 | Wildlife_Lion+African-Wild-Dog+1_Wide_002 | wild
 
 # notes
 # at | by | relative_path | text
-<TIME> | root | PRIVATE/M4ROOT/CLIP/C0001.MP4 | who is this ranger?
-<TIME> | root |  | wind all day
+<TIME> | <USER> | PRIVATE/M4ROOT/CLIP/C0001.MP4 | who is this ranger?
+<TIME> | <USER> |  | wind all day
 
 === <W>/srv/mags/20250521_E2E-Field_A7SIII_mixed_<UUID>/INFO.TXT  (1 file(s))
 card info

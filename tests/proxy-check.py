@@ -78,13 +78,16 @@ def check(path, kind):
 
     # V1 codec and pixels
     codec, pix = v.get("codec_name"), v.get("pix_fmt")
+    profile = v.get("profile")
+    # 8-bit 4:2:0 only (PLAN.md D80), in the profiles that every decoder has.
+    usual = {"h264": ("Constrained Baseline", "Main", "High"), "hevc": ("Main",)}
+    good = pix == "yuv420p" and profile in usual.get(codec, ())
     if kind == "320p":
-        yield "V1", codec == "h264" and pix == "yuv420p", f"{codec} {pix}"
+        yield "V1", codec == "h264" and good, f"{codec} {profile} {pix}"
         yield "V2", v.get("height") == 320, f"{v.get('width')}x{v.get('height')}"
     else:
         # HEVC or H.264, as was chosen for the project (PLAN.md D64).
-        good = (("h264", "yuv420p"), ("hevc", "yuv420p"), ("hevc", "yuv420p10le"))
-        yield "V1", (codec, pix) in good, f"{codec} {pix}"
+        yield "V1", good, f"{codec} {profile} {pix}"
         yield "V2", True, f"{v.get('width')}x{v.get('height')} (hq: the source's)"
     w, h = v.get("width", 1), v.get("height", 1)
     sar = v.get("sample_aspect_ratio", "1:1")

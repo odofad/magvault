@@ -22,7 +22,7 @@ use crate::cmd::Cmd;
 use crate::config::{ClientConfig, ServerLink, SshKeys};
 use crate::error::{Context, Error, ErrorKind, Result};
 use crate::gate::Role;
-use crate::ingest::{self};
+use crate::ingest::{self, Way};
 use crate::interrupt;
 use crate::log::Level;
 use crate::published::{parse_cameras, parse_projects, parse_requirements, ProjectRow, ServerCamera};
@@ -359,12 +359,19 @@ impl Transport {
         match &self.link {
             ServerLink::Ssh { user, host, keys } => {
                 let e = rsync_shell(keys, &self.control)?;
-                ingest::rsync_to(src_root, rels, &format!("{user}@{host}:{folder}/"), list_file, &["-e".into(), e], ui)
+                ingest::rsync_to(
+                    src_root,
+                    rels,
+                    &format!("{user}@{host}:{folder}/"),
+                    list_file,
+                    Way::Send(&["-e".into(), e]),
+                    ui,
+                )
             }
             ServerLink::Local { spool, label, .. } => {
                 let dest = spool.join(label).join(folder);
                 std::fs::create_dir_all(&dest).ctx(format!("cannot create {}", dest.display()))?;
-                ingest::rsync_copy(src_root, rels, &dest, list_file, ui)
+                ingest::rsync_to(src_root, rels, &dest.to_string_lossy(), list_file, Way::Send(&[]), ui)
             }
         }
     }

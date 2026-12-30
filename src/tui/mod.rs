@@ -25,6 +25,7 @@ pub mod splash;
 pub mod testing;
 pub mod ui;
 pub mod widgets;
+pub mod words;
 
 use crate::error::Result;
 use ratatui::crossterm::event;

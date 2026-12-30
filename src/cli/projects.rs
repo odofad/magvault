@@ -81,7 +81,7 @@ pub(super) fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Resul
             log::Log::new(&cc.logs).info("project", &format!("temp project {} deleted", tp.name));
             println!("deleted {} (T)", util::esc(&tp.name));
         }
-        _ => bail!("usage: magvault projects [new <name> --require-fps <n> | edit <name|uuid> | delete <name|uuid>] (see `magvault projects --help`)"),
+        _ => bail!("usage: magvault projects [new <name> | edit <name|uuid> | delete <name|uuid>] (see `magvault projects --help`)"),
     }
     Ok(())
 }
@@ -314,9 +314,6 @@ pub(super) fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result
                 res: given.res.or(cur.res),
                 gop: given.gop.or(cur.gop),
             };
-            if new.fps.is_none() {
-                bail!("a frame rate is required (--require-fps {})", crate::cardinfo::fps_choices());
-            }
             let t = t.ok_or_else(|| Error::new("no server configured (server_host in path.conf)".into()))?;
             let log = log::Log::new(&cc.logs);
             let msg = match t.jobcard(&k.id, &new) {

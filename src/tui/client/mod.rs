@@ -12,7 +12,7 @@
 //! Files: `app` (state), `keys` (screen keys), `settings` (the Settings screen's keys and save), `popups/` (one file per popup: keys and drawing), `view/` (one file per screen),
 //! `data` (the snapshot), `run` (the screen loop and the worker threads), `logging` (the shared
 //! Logging screen on this client), `loglink` (its thread to the server), `playlink` (the player beside it),
-//! `details` (Ingest's Details pane), `ready` (the checks before a shoot, and what waits here), `lately` (what happened to the mags), `refused` (the changes serve refused), `fetchlink` (the thread that fetches the proxies it plays), `tests`
+//! `details` (Ingest's Details pane), `reads` (which reading of the lists is shown), `ready` (the checks before a shoot, and what waits here), `lately` (what happened to the mags), `refused` (the changes serve refused), `stages` (a pull's stages, and when the screen is free again), `fetchlink` (the thread that fetches the proxies it plays), `tests`
 //! (fixtures; each file holds its own tests).
 
 pub mod app;
@@ -26,10 +26,12 @@ mod logging;
 mod loglink;
 mod playlink;
 mod popups;
+mod reads;
 mod ready;
 mod refused;
 mod run;
 pub mod settings;
+mod stages;
 mod targets;
 #[cfg(test)]
 mod tests;

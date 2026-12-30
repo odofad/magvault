@@ -1,6 +1,6 @@
 # Where Magvault stands
 
-One page, kept up to date with each batch of work. Updated 28 December 2026.
+One page, kept up to date with each batch of work. Updated 29 December 2026.
 Why things are as they are is in `PLAN.md` (D62 has the order of work). How to work here is in `CLAUDE.md`. Open problems are issues on Forgejo.
 
 ## The road to alpha
@@ -15,7 +15,7 @@ Why things are as they are is in `PLAN.md` (D62 has the order of work). How to w
 | 5 | Photos (Phase 8b) | built: read, paired and grouped into bursts at ingest, previewed with the proxies, found in the Library, and logged with the picture in the terminal. Tested on the test server on 27 December, with pictures through SSH. The one failure is fixed since: photos taken in without exiftool now get their time, burst and camera settings once it is there |
 | 6 | Installer, Ubuntu packages, ZFS screens (Phase 9) | being built (D68). Done: the packages `magvault` and `magvault-server`, and a new server set up on a screen, from empty drives to the dashboard, tried on a virtual machine with virtual drives; closing the one window ends everything safely and saves a text still being typed (D67). An older server is brought up to date on a screen too, tried from a version of 20 December. Drives moved to another server are found and taken over (D69), tried on the virtual machine with other account numbers. The Dashboard says what is wrong in plain words with what to do, starts the server again with a key, and shows the storage; a docked zmag is taken in by itself; Settings shows facts (D70; issues 52 and 30). A client has its two packages and its one window, with the player beside the screens (D71), tried on two virtual machines: an ordinary Ubuntu desktop, and one without a desktop that starts straight into Magvault. Left: the short test on the test server |
 | 7 | One account per person (Phase 10) | being built, in the order of D72. The design's security review (`docs/audits/phase10-design-review.md`) was read by the reviewer and the designer. Done, and tried between two virtual machines: a person or a shared computer is let in with a code that works once ("Access" on the server, "Welcome" on the computer), works under an account of their own, and loses it with one key. A computer's old key works until it joins with a code, and goes then. An administrator types a password of their own, opens the server's screens from their own computer, and a moved server brings everybody's access along. The built code's security review is done and its two findings are fixed (issue 71). Left: the procedures, and the short test on the test server |
-| 8 | Usability review of the whole app | built and tested on claude_vm, full suite passed (issues 72 to 78). Done: plain words, the project's log, everything that reads in one place (Access), one lost computer taken out, "This computer" without typed settings (D73), one small package to double-click (D74), a place made in the field (D75), first and second drive, a lost database brought back on a screen (D76), the manual inside Magvault (D77). After the alpha: Samba and programs' accounts on the Access screen (issue 78), Welcome finds the server by itself (issue 73, point 1) |
+| 8 | Usability review of the whole app | built and tested on claude_vm, full suite passed (issues 72 to 78). Done: plain words, the project's log, everything that reads in one place (Access), one lost computer taken out, "This computer" without typed settings (D73), one small package to double-click (D74), a place made in the field (D75), first and second drive, a lost database brought back on a screen (D76), the manual inside Magvault (D77). Before the first-use runs (issue 81), built and waiting for the full suite: the screens say Place, Unsorted and Projects; Ingest shows the stages and takes the next card while it sends; a project for photos alone asks no frame rate. After the alpha: Samba and programs' accounts on the Access screen (issue 78), Welcome finds the server by itself (issue 73, point 1). Since 29 December every proxy is 8-bit 4:2:0 H.264 or H.265, and no profile can say otherwise (D80). The update of an older server moves its settings, keeps going past an old warning and ends with an administrator (issues 86, 87, 88, 90; D81): built, not yet tried on a computer with ZFS |
 | 9 | Test everything as one on the test server | not started |
 | 10 | **Alpha**: the alpha server, real cards, beside the old system | |
 | 11 | **Beta**: live on the production server | |
@@ -28,7 +28,7 @@ Steps 4 to 7 each end with a short test on the test server. Phases 0 to 5, 7 and
 | | |
 |---|---|
 | `dev2` | everything; schema 19 |
-| `dev` | `55930e1`, 27 December: `dev2` at `d41e5b9` |
+| `dev` | `6a313ca`, 28 December: `dev2` at `240cd52`, the version 0.1.0~alpha1 for the package site |
 | `main` | the old public tree; the owner's |
 | `soft-lock-after-alpha` | the soft lock, begun; its schema 18 is taken by `dev2` since, so it needs a new number; no suite has run on it |
 | The test server and its test client | `d391da0`, schema 19 |

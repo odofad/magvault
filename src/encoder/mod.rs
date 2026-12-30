@@ -47,7 +47,7 @@ pub use worker::{start, Worker};
 /// admin's only; `encoder-open` is sent by the server TUI when the producer presses `t`, so
 /// that serve refuses and logs it like any other encoder action from the producer.
 pub const NOT_ADMIN: &str =
-    "Encoder actions are for the admin (the account serve runs as); the producer has the Project manager only";
+    "Encoder actions are for the admin (the account serve runs as); the producer has Projects only";
 /// The gate's and the client's answer: client keys never reach the Encoder.
 pub const NOT_CLIENT: &str = "the Encoder is on the server, for the admin; client keys (producer or not) cannot use it";
 
@@ -178,11 +178,10 @@ fn job_new(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &
         let name = project.map(|p| p.name).unwrap_or_default();
         crate::bail!("mag {folder} is in the temp project {name}; ad-hoc jobs are for mags of real projects (merge or approve the temp first)");
     }
-    let profiles = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
-    let p = profiles
-        .iter()
-        .find(|e| e.id == b.profile)
-        .ok_or_else(|| Error::new(format!("no valid encoder profile {:?}", b.profile)))?;
+    let profiles = crate::profiles::load_encoders(&cfg.paths.encoders);
+    let p = profiles.profiles.iter().find(|e| e.id == b.profile).ok_or_else(|| {
+        Error::new(format!("no valid encoder profile {:?}{}", b.profile, profiles.why_refused(&b.profile)))
+    })?;
     let chosen = chosen_clips(db, &mag_id, &folder, &b.files)?;
     if chosen.is_empty() {
         crate::bail!("mag {folder} has no clips to encode");

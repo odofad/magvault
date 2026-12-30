@@ -26,7 +26,7 @@ impl CardExtras {
         CardExtras {
             model_hint: d.model_hint.clone(),
             project_requirements: match project {
-                ProjectChoice::New { req, .. } if !req.is_empty() => Some(req.render()),
+                ProjectChoice::New { req, .. } => Some(req.on_card()),
                 _ => None,
             },
             project_notes: match project {
@@ -124,7 +124,13 @@ mod tests {
     fn the_mag_record_carries_the_project_the_details_and_the_manifest_and_reads_back_from_its_card() {
         let s = testkit::server("ingest-record");
         let d = details(&s);
-        let p = with_requirements(pick_project("Night", &[]).unwrap(), &with_flags(Some(fps(25))), &fps(25)).unwrap();
+        let p = with_requirements(
+            pick_project("Night", &[]).unwrap(),
+            &with_flags(Some(fps(25))),
+            &fps(25),
+            &cardinfo::summarize_stored(&[]),
+        )
+        .unwrap();
         let (folder, uuid) = new_folder_name(&d.shoot_date).unwrap();
         let entries = vec![FileEntry {
             rel: "PRIVATE/XDROOT/Clip/Clip0001.MXF".into(),

@@ -211,14 +211,6 @@ pub fn confirm_mixed(a: &Args, d: &Details, ui: &dyn Ui) -> Result<()> {
     Ok(())
 }
 
-/// The project's requirements and how the card compares (PLAN.md "Project requirements
-/// warning"). Not a hard stop.
-pub fn check_requirements(req: &Requirements, probe: &Probe) -> (Summary, Check) {
-    let s = cardinfo::summarize(probe);
-    let c = req.check(&s);
-    (s, c)
-}
-
 /// The summary's line for a card with neither clips nor photos: its files are kept, nothing more.
 pub const NO_CLIPS: &str =
     "WARNING     no clips and no photos on this card: only its files are kept (no 320p proxies, nothing to log)";
@@ -483,7 +475,8 @@ mod tests {
         let dir = testkit::scratch("ingest-req-lines");
         let probe = probe::probe(&card(&dir), false).unwrap();
         let none = Requirements::default();
-        let (summary, check) = check_requirements(&none, &probe);
+        let summary = cardinfo::summarize(&probe);
+        let check = none.check(&summary);
         assert!(check.ok());
         assert_eq!(requirement_lines(&none, &summary, &check).len(), 1, "the card line only");
         let missing = Check { mismatches: vec!["frame rate".into()], unchecked: vec!["GOP".into()] };

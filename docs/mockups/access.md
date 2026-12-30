@@ -1,5 +1,7 @@
 # Access and Welcome
 
+> **Words that changed since this was drawn (28 December 2026):** the screens say **joined the old way** where the drawings say key of before; `Tab` goes to a person's computers, where `x` takes away one; programs that read are on this screen too.
+
 Drawn from the screens as built (28 December 2026), after the workflow planner's pages, which the designer approved (Forgejo issue 34). Rules and reasons: PLAN.md D72 and `docs/audits/phase10-design-review.md`. Empty rows are left out here; the screens fill 120x36 and 150x42.
 
 Access is the administrator's (`k` on the server's dashboard). It replaced the Key module. Welcome opens on a client that has no server yet, and with `c` in This computer.

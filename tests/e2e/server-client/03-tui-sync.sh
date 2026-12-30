@@ -14,9 +14,7 @@ wait Shoot date   20 Nov 2026
 wait Frame rate   25 fps
 send nTuiTest
 wait New temp project (T)
-down
-right
-wait Frame rate  ◀ 24 fps ▶
+wait 25 fps, from this card
 send \r
 wait Project    TuiTest (T)
 wait Temp · local · e edit · x delete
@@ -26,11 +24,11 @@ right
 right
 right
 wait ╔═ Details
-seek Location
+seek Place
 send \r
 wait Type a name:
 send \r
-wait Location   E2E-Field
+wait Place      E2E-Field
 wait folder 20
 send p
 # The card was dumped here before: the TUI asks; Enter pulls again as a new mag.
@@ -53,9 +51,9 @@ TF=$(sql "select m.folder from mags m join mag_projects l on l.mag_id=m.id and l
 [ -n "$TF" ] && [ -d "$SRV/mags/$TF" ] && [ -d "$CLI/staging/$TF" ] || fail "TUI pull did not commit through the client ingest path"
 grep -q "Mag $TF committed on the server" "$CLI"/logs/*.log || fail "TUI pull not in the client log"
 grep -q "re-ingest of an already dumped card (earlier mag .*): forced (--force, or confirmed in the TUI)" "$CLI"/logs/*.log || fail "TUI re-pull not logged"
-[ "$(sql "select kind, requirements from projects where name='TuiTest'")" = "temp|fps=24" ] || fail "TUI temp project on the server"
+[ "$(sql "select kind, requirements from projects where name='TuiTest'")" = "temp|fps=25" ] || fail "TUI temp project on the server"
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$TF'")" = 1 ] || fail "TUI temp mag without its 320p job (D5)"
-pass "TUI: card picked with Enter, card summary (no file list), n new temp project (name + FPS), already dumped asked, p pulls inside the TUI with a progress bar (committed as temp with its 320p job, staging kept), Esc, q"
+pass "TUI: card picked with Enter, card summary (no file list), n new temp project (its frame rate from the card), already dumped asked, p pulls inside the TUI with a progress bar (committed as temp with its 320p job, staging kept), Esc, q"
 cat > "$W/tui2.script" <<'TUI'
 wait Modules
 send i
@@ -101,11 +99,11 @@ send \r
 wait Project    TuiTest (T)
 right
 wait ╔═ Details
-seek Location
+seek Place
 send \r
 wait Type a name:
 send \r
-wait Location   E2E-Field
+wait Place      E2E-Field
 send p
 wait Already dumped: ingested here
 send \r

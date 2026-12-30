@@ -16,7 +16,7 @@
 #                                    change; name the change in the commit message)
 #
 # Deterministic on any machine: fixed file contents and dates, TZ=UTC, LC_ALL=C, the rsync
-# ffprobe and ffmpeg test doubles always (tests/contract/fake-bin), `encoder: cpu` and a
+# ffprobe, exiftool and ffmpeg test doubles always (tests/contract/fake-bin), `encoder: cpu` and a
 # paused encoder queue (nothing is encoded).
 # Needs: cargo, python3. No root.
 set -euo pipefail
@@ -25,7 +25,8 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 HERE="$REPO/tests/contract"
 # pass/fail/expect_fail are not used here (run records every outcome); wait_for and gate are.
 source "$REPO/tests/lib.sh"
-W="$REPO/target/contract-work"
+# In target/tmp, so that a tmpfs there keeps a busy disk out of the recording.
+W="$REPO/target/tmp/contract-work"
 GOLD="$HERE/golden"
 UPDATE=0
 [ "${1:-}" = "--update" ] && UPDATE=1
@@ -39,7 +40,7 @@ if command -v cargo >/dev/null; then
   build_release
 fi
 [ -x "$MV" ] || { echo "contract: no $MV: build it first (cargo build --release)" >&2; exit 2; }
-# Test doubles for rsync, ffprobe and ffmpeg: the same output on every machine.
+# Test doubles for rsync, ffprobe, exiftool and ffmpeg: the same output on every machine.
 export PATH="$HERE/fake-bin:$REPO/tests/fake-bin:$PATH" TZ=UTC LC_ALL=C
 unset MAGVAULT_CONFIG
 ME=$(id -un)
@@ -148,7 +149,6 @@ find "$CARD" -exec touch -h -d '2025-05-20 14:00:00' {} +
 
 run "ingest: no confirmation without a terminal" ms ingest --location E2E-Field "$CARD" --project Field --camera sony-a7siii
 run "ingest: bad shoot date" ms ingest --location E2E-Field "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-02-30 --yes
-run "ingest: new temp needs a frame rate" ms ingest --location E2E-Field "$CARD" --project Dusk --camera sony-a7siii --yes
 tick
 run "server ingest" ms ingest --location E2E-Field "$CARD" --project Field --camera sony-a7siii --shoot-date 2025-05-20 --notes "Stage left" --yes
 F1=$(awk '/^ingested /{print $2}' "$W/o")

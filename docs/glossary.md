@@ -9,11 +9,11 @@ Some things have one word on the screen and another in files, folders, settings 
 | Thing | On the screen | Stored or typed |
 |---|---|---|
 | A mag's name | `2026_11_27_Lions_At_Home_FX6_Mag03` | the folder keeps `<YYYYMMDD>_<Location>_<Camera>_<Kind>_<uuid>` |
-| The project for mags not sorted yet | Unassigned | `unassigned` (a project's kind) |
+| The project for mags not sorted yet | Unsorted | `unassigned` (a project's kind) |
 | A project made in the field | the name with `(T)` | `temp` (a project's kind) |
-| A shooting place | Location; the client dashboard says place | `location` |
+| A shooting place | Place | `location` |
 | A mag on the server / only on a zmag | warm / cold | `online` / `cold` |
-| Where projects are managed (server) | Project manager | `magvault projects` |
+| Where projects are managed (server) | Projects | `magvault projects` |
 | Who has access (server) | Access | `magvault access`; the programs' keys: `magvault keys` |
 | Letting a new computer in | a code, three words | `magvault join <server>` on that computer |
 | The two USB drives of a field set | field set, field drives, first drive, second drive | field backup set, `magvault usb` |
@@ -79,7 +79,7 @@ Wipes the mags from a synced field backup set while keeping the set identity, si
 ## Projects and workflow
 
 **Project**  
-A named collection of mags. Has open/closed status. Open projects appear in ingest; closed projects only appear in the Library. Requirements (frame rate, resolution, GOP) are optional fixed values checked at ingest (warning only).
+A named collection of mags. Has open/closed status. Open projects appear in ingest; closed projects only appear in the Library. Requirements (frame rate, resolution, GOP) are optional fixed values checked at ingest (warning only). A project with no frame rate yet takes the one of the first card with video that goes into it.
 
 **Soft lock**  
 A workflow warning that a mag has already been used on a production. Does not make files immutable. Shows a warning and requires an explicit override to reuse. The override is logged.
@@ -176,12 +176,12 @@ ZFS snapshots of `mags` and `proxies`, taken every night by a systemd timer, the
 Command that compares a magcard with the database. Database wins for metadata (old card is backed up). Integrity errors (file/manifest mismatch) are reported and never rewritten.
 
 **Logging**  
-Per-clip metadata written to both the database and the magcard's `# logging` section, "the absolutes": a Type, one Shot field (a size plus movements), People and Animals where the Type needs them, Location, description, rating, slow motion and Notes, all picked from lists except the free text. A clip that has what its Type needs is *logged* and gets a readable name (`Wildlife_Lion_Wide_014`).
+Per-clip metadata written to both the database and the magcard's `# logging` section, "the absolutes": a Type, one Shot field (a size plus movements), People and Animals where the Type needs them, Place, description, rating, slow motion and Notes, all picked from lists except the free text. A clip that has what its Type needs is *logged* and gets a readable name (`Wildlife_Lion_Wide_014`).
 
 **Claim**  
 A logger's hold on a mag while logging it: a file in the claimbox, made only if none exists (the filesystem decides who was first), a lease of a few hours renewed while connected, cleared by hand by deleting the file.
 
-**Locations, people and species lists**  
+**Places, people and species lists**  
 The lists Logging and ingest pick from, kept on the server and synced to clients, one spelling per entry. A camera person may type a place that is on no list; it is "from the field" until a producer confirms it or merges it into the right one. People and species are only picked.
 
 **Library**  

@@ -14,8 +14,8 @@ Making and changing projects is done on the server's own screen: log in on the s
 
 **Steps**
 
-1. On the server, press `m` (Project manager), then `n`.
-2. Give the name and frame rate. Resolution, GOP and notes are optional.
+1. On the server, press `m` (Projects), then `n`.
+2. Give the name and the frame rate. If you leave the frame rate empty, the first card with video sets it. Resolution, GOP and notes are optional.
 
 **It worked when:** the project is in the list, and clients offer it after they next reach the server.
 
@@ -31,7 +31,7 @@ From your own computer you can change the requirements of an open project: press
 
 **When:** somebody in the field made one. It is listed under **Waiting for you** as **from the field** (on the computer that made it, with `(T)`).
 
-**Steps** (Project manager)
+**Steps** (Projects)
 
 - `a` approves it: it becomes a real project. You may change its name.
 - `m` moves its mags into an existing open project and closes it.
@@ -44,7 +44,7 @@ From your own computer you can change the requirements of an open project: press
 
 **Steps**
 
-1. In the Project manager, press `l`. The place says `from the field`.
+1. In Projects, press `l`. The place says `from the field`.
 2. If it is a place of its own, press `Enter` to confirm it.
 3. If it is another spelling of a place you have, press `m` and pick that place.
 
@@ -52,11 +52,11 @@ From your own computer you can change the requirements of an open project: press
 
 ## Places and people
 
-In the Project manager, press `l`. Add a name, retire a place, or correct a person's name. A place goes into folder names for good, so check the spelling. A retired place is never taken again.
+In Projects, press `l`. Add a name, retire a place, or correct a person's name. A place goes into folder names for good, so check the spelling. A retired place is never taken again.
 
 ## Close a project
 
-In the Project manager, `c` closes it. It is then not offered for new cards, and keeps its mags. `c` again opens it. A temporary project with mags is approved or moved first.
+In Projects, `c` closes it. It is then not offered for new cards, and keeps its mags. `c` again opens it. A temporary project with mags is approved or moved first.
 
 ## Find footage
 

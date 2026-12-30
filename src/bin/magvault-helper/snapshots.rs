@@ -83,18 +83,22 @@ fn listed(conf: &str) -> Vec<String> {
 
 const DATABASE: &str = "magvault.sqlite";
 
-/// The dataset mounted at the caller's folder itself, which holds no database.
-pub(super) fn media_of(folder: &str) -> String {
-    let (_, path) = own_folder(folder);
+/// `own_folder` or `archives_folder` (readers.rs).
+type Own = fn(&str) -> (std::fs::File, std::path::PathBuf);
+
+/// The dataset mounted at the folder itself, which holds no database. `own` is the check of
+/// whose it is.
+pub(super) fn media_of(folder: &str, own: Own) -> String {
+    let (_, path) = own(folder);
     if path.join(DATABASE).exists() {
         die(&format!("{folder} holds a database; its snapshots are the restore points and not these"));
     }
     dataset_of(folder, &path)
 }
 
-/// The dataset of the caller's database folder.
-pub(super) fn database_of(folder: &str) -> String {
-    let (_, path) = own_folder(folder);
+/// The dataset of the database folder.
+pub(super) fn database_of(folder: &str, own: Own) -> String {
+    let (_, path) = own(folder);
     if !path.join(DATABASE).exists() {
         die(&format!("{folder} holds no database; nothing was changed"));
     }
@@ -122,10 +126,10 @@ fn setup(args: &[String]) {
     let [mags, proxies, db @ ..] = args else {
         die("usage: snapshots-setup <mags folder> <proxies folder> [<database folder>]")
     };
-    let media = [media_of(mags), media_of(proxies)];
+    let media = [media_of(mags, own_folder), media_of(proxies, own_folder)];
     match db {
         [] => keep(&media, None),
-        [db] => keep(&media, Some(&database_of(db))),
+        [db] => keep(&media, Some(&database_of(db, own_folder))),
         _ => die("usage: snapshots-setup <mags folder> <proxies folder> [<database folder>]"),
     }
 }

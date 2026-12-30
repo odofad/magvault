@@ -130,8 +130,9 @@ impl Zmags {
         self.project.checked_sub(1).and_then(|i| self.data.projects.get(i)).map(|(id, _)| id.as_str())
     }
 
-    pub fn project_name(&self) -> &str {
-        self.project.checked_sub(1).and_then(|i| self.data.projects.get(i)).map_or("all projects", |(_, n)| n.as_str())
+    pub fn project_name(&self) -> String {
+        let chosen = self.project.checked_sub(1).and_then(|i| self.data.projects.get(i));
+        chosen.map_or_else(|| "all projects".into(), |(id, n)| crate::tui::projects::on_screen(id, n))
     }
 
     pub fn mag(&self) -> Option<&crate::mag::store::MagSize> {

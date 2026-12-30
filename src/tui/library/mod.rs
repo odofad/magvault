@@ -13,6 +13,7 @@ use crate::mag::store::{MagState, MagStatus, ProjectMag};
 use crate::projects::Request;
 use crate::tui::input::TextInput;
 use crate::tui::nav;
+use crate::tui::projects::titled;
 use crate::tui::question::Question;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::collections::{BTreeMap, BTreeSet};
@@ -335,7 +336,7 @@ impl Library {
             .iter()
             .filter(|t| t.status == crate::projects::store::ProjectStatus::Open)
             .filter(|t| t.kind != crate::projects::Kind::Temp && t.id != p.from)
-            .filter(|t| t.name.to_lowercase().contains(&f))
+            .filter(|t| titled(t).to_lowercase().contains(&f.replace('_', " ")))
             .collect()
     }
 
@@ -349,8 +350,8 @@ impl Library {
             c if nav::moves_beside_text(c) => p.sel = nav::step(c, p.sel, n),
             KeyCode::Enter => {
                 let p = p.clone();
-                let to = self.targets().get(p.sel).map(|t| (t.id.clone(), t.label()))?;
-                let from = self.projects.iter().find(|x| x.id == p.from).map(|x| x.label()).unwrap_or_default();
+                let to = self.targets().get(p.sel).map(|t| (t.id.clone(), titled(t)))?;
+                let from = self.projects.iter().find(|x| x.id == p.from).map(titled).unwrap_or_default();
                 self.picker = None;
                 let (mag, also) = p.mags.split_first()?;
                 let stays = if also.is_empty() { "It stays in" } else { "They stay in" };
@@ -400,9 +401,9 @@ impl Library {
             None => "Copies on this project's exports stay.".into(),
         };
         let text = vec![
-            format!("Remove {name} from {}?", p.label()),
+            format!("Remove {name} from {}?", titled(p)),
             copies,
-            "A mag whose last project goes returns to Unassigned.".into(),
+            "A mag whose last project goes is in Unsorted.".into(),
         ];
         let yes = if also.is_empty() { "remove it" } else { "remove them" };
         Some(Question { text, yes, reqs: vec![Request::mag_remove(mag, &p.id).ok()?.with_mags(also)] })
@@ -716,7 +717,7 @@ mod tests {
         }
         assert_eq!(l.targets().len(), 1, "filtered, any case");
         let Question { text, reqs, .. } = l.picker_key(k(KeyCode::Enter)).unwrap();
-        assert_eq!(text, ["Move 17 May 2025 · Bamba Cutaways · FX6 · Mag 01 from Bamba_Cutaways to Lions_At_Home?"]);
+        assert_eq!(text, ["Move 17 May 2025 · Bamba Cutaways · FX6 · Mag 01 from Bamba Cutaways to Lions At Home?"]);
         let b = reqs[0].library().unwrap();
         assert_eq!(
             (reqs[0].action, b.mag.as_str(), b.project.as_str(), b.target.as_str()),
@@ -726,7 +727,7 @@ mod tests {
         l.pick(Sort::Copy);
         let Question { text, reqs, .. } = l.picker_key(k(KeyCode::Enter)).unwrap();
         assert!(
-            text[0].starts_with("Copy ") && text[0].ends_with(" to Unassigned?") && text[1].contains("stays in Bamba")
+            text[0].starts_with("Copy ") && text[0].ends_with(" to Unsorted?") && text[1].contains("stays in Bamba")
         );
         assert_eq!(reqs[0].action, RequestAction::MagCopy);
         l.pick(Sort::Copy);
@@ -738,8 +739,8 @@ mod tests {
     fn u_asks_with_the_projects_exports_the_mag_is_on() {
         let mut l = library();
         let Question { text, reqs, .. } = l.remove_ask().unwrap();
-        assert_eq!(text[0], "Remove 20250517_0cd8e1 from Bamba_Cutaways?");
-        assert!(text[1].contains("exports stay") && text[2].contains("Unassigned"));
+        assert_eq!(text[0], "Remove 20250517_0cd8e1 from Bamba Cutaways?");
+        assert!(text[1].contains("exports stay") && text[2].contains("Unsorted"));
         let b = reqs[0].library().unwrap();
         assert_eq!((reqs[0].action, b.mag.as_str(), b.project.as_str()), (RequestAction::MagRemove, WARM, P));
         l.mags.clear();
@@ -758,7 +759,7 @@ mod tests {
         assert!(l.mark_on(1), "the next mag is selected");
         assert_eq!(l.marks(), [WARM, COLD]);
         let Question { text, reqs, .. } = l.remove_ask().unwrap();
-        assert_eq!(text[0], "Remove 2 mags from Bamba_Cutaways?");
+        assert_eq!(text[0], "Remove 2 mags from Bamba Cutaways?");
         assert_eq!(reqs.len(), 1, "one request (D7)");
         assert_eq!(reqs[0].library().unwrap().mags().collect::<Vec<_>>(), [WARM, COLD]);
         l.export_mag();
@@ -767,7 +768,7 @@ mod tests {
         l.projects[1].status = ProjectStatus::Open;
         l.pick(Sort::Move);
         let Question { text, reqs, .. } = l.picker_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE)).unwrap();
-        assert_eq!(text, ["Move 2 mags from Bamba_Cutaways to Karoo?"]);
+        assert_eq!(text, ["Move 2 mags from Bamba Cutaways to Karoo?"]);
         assert_eq!((reqs.len(), reqs[0].library().unwrap().also.len()), (1, 1));
         // One marked: named, whichever is selected.
         l.marked = [WARM.to_string()].into();

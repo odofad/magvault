@@ -35,7 +35,7 @@ fn with(action: RequestAction, body: Body) -> Result<Request> {
 impl Request {
     // ---- Project manager ---------------------------------------------------------------
 
-    /// `create`: a new real project (serve refuses it without a frame rate).
+    /// `create`: a new real project (with no frame rate, its first card with video sets it).
     pub fn create(name: &str, requirements: Option<Requirements>, notes: &str) -> Result<Request> {
         let b = ProjectBody { name: name.into(), requirements, notes: notes.into(), ..ProjectBody::default() };
         with(RequestAction::Create, Body::Project(b))

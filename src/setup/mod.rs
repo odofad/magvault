@@ -9,10 +9,14 @@ pub mod plan;
 pub mod record;
 pub mod steps;
 
-use crate::error::Result;
-use crate::shared::setup_rules::{config_dir, is_pool_name, HAND_UNIT, POINTER, ROLE_FILE, SERVER_VALUE};
+use crate::error::{Context, Result};
+use crate::shared::setup_rules::{
+    administrators, can_move, computer_admins, config_dir, is_pool_name, ACCOUNT, HAND_UNIT, POINTER, ROLE_FILE,
+    SERVER_VALUE,
+};
 use crate::shared::zmag_rules::{valid_name, TYPE_PROP};
 use crate::zmag::drives::{self, RawDrive};
+use std::path::Path;
 
 /// What is on a server that has no settings yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +30,8 @@ pub enum Found {
     Moved(Vec<String>, Vec<RawDrive>),
     /// A Magvault that was set up by hand, or by an older version, before the packages.
     Older,
+    /// A server that runs and has no administrator, so nobody can let anybody in.
+    Unled,
     /// A setup that was begun: its pool is there. No drive is chosen again.
     Begun,
     /// Something the setup has no way for: what it is, in a line. Nothing is changed.
@@ -57,9 +63,69 @@ fn has_role(role: &str) -> bool {
 }
 
 /// Is there a Magvault from before the packages? Its own service still stands before the
-/// package's; the last step of the update takes it away.
+/// package's; the update takes it away. Or it was updated before the settings moved too.
 pub fn is_older() -> bool {
-    std::path::Path::new(HAND_UNIT).exists()
+    Path::new(HAND_UNIT).exists() || settings_are_old()
+}
+
+/// This server's settings are where only an older one has them, and can move from there. Not
+/// asked of the folder itself: who opens Magvault may not look into it.
+fn settings_are_old() -> bool {
+    let Ok(named) = std::fs::read_to_string(POINTER) else { return false };
+    let named = named.trim();
+    let ours = |uid: u32| crate::projects::user_name(uid) == ACCOUNT;
+    is_server() && !named.is_empty() && named != config_dir() && can_move(Path::new(named), is_mounted, ours)
+}
+
+fn is_mounted(dir: &Path) -> bool {
+    let at = |m: String| m.lines().any(|l| l.split(' ').nth(1).map(Path::new) == Some(dir));
+    std::fs::read_to_string("/proc/self/mounts").is_ok_and(at)
+}
+
+/// Who will run a server that has no administrator yet (issue 90).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Runs {
+    /// The person who sits here.
+    You,
+    /// Somebody runs it already.
+    Somebody(String),
+    /// Opened as the archive's account or as root: these people administer the computer.
+    OneOf(Vec<String>),
+}
+
+/// # Errors
+/// The accounts of this computer cannot be read.
+pub fn who_runs(user: &str) -> Result<Runs> {
+    let (groups, accounts) = accounts()?;
+    Ok(judge_runs(user, &groups, &accounts))
+}
+
+fn judge_runs(user: &str, groups: &str, accounts: &str) -> Runs {
+    if ![ACCOUNT, "root"].contains(&user) {
+        return Runs::You;
+    }
+    match administrators(groups, accounts).into_iter().next() {
+        Some(who) => Runs::Somebody(who),
+        None => Runs::OneOf(computer_admins(groups, accounts)),
+    }
+}
+
+fn accounts() -> Result<(String, String)> {
+    let read = |p: &str| std::fs::read_to_string(p).ctx(format!("cannot read {p}"));
+    Ok((read("/etc/group")?, read("/etc/passwd")?))
+}
+
+/// May this person name the administrator: somebody who administers the computer, or the
+/// archive's account, which asks who does?
+pub fn may_name_one(user: &str) -> bool {
+    accounts()
+        .is_ok_and(|(g, a)| judge_runs(user, &g, &a) != Runs::You || computer_admins(&g, &a).iter().any(|w| w == user))
+}
+
+/// A server by its package that has no administrator. Accounts that cannot be read are not
+/// "nobody".
+pub fn is_unled() -> bool {
+    is_server() && Path::new(POINTER).exists() && accounts().is_ok_and(|(g, a)| administrators(&g, &a).is_empty())
 }
 
 /// What is said of it.
@@ -69,8 +135,7 @@ pub const CLOSED: &str = "This server's drives, which hold everything Magvault k
 pub fn drives_are_closed() -> bool {
     let named = std::fs::read_to_string(POINTER).is_ok_and(|p| p.trim() == config_dir());
     // By the mounts: who opens Magvault may not look into the folder itself.
-    let mounted = |m: String| m.lines().any(|l| l.split(' ').nth(1) == Some(config_dir().as_str()));
-    named && std::fs::read_to_string("/proc/self/mounts").is_ok_and(|m| !mounted(m))
+    named && Path::new("/proc/self/mounts").exists() && !is_mounted(Path::new(&config_dir()))
 }
 
 /// Look.
@@ -84,6 +149,9 @@ pub fn look() -> Result<Found> {
     // Never a new pool, or another server's, on a computer that has its own.
     if drives_are_closed() {
         return Ok(Found::Other(CLOSED.into()));
+    }
+    if is_unled() {
+        return Ok(Found::Unled);
     }
     let pools = match crate::cmd::Cmd::new(crate::zmag::tool("zfs"))
         .args(["list", "-H", "-d", "0", "-o", &format!("name,{TYPE_PROP}")])
@@ -188,6 +256,21 @@ mod tests {
         assert!(
             matches!(judge("a\tserver\nb\tserver\n", samples::drives()), Found::Other(w) if w.starts_with("2 pools"))
         );
+    }
+
+    #[test]
+    fn who_runs_a_server_is_asked_only_of_the_people_who_administer_the_computer() {
+        let accounts = "root:x:0:0::/root:/bin/bash\nmagvault:x:997:997::/home/magvault:/bin/bash\n\
+            anna:x:1000:1000::/home/anna:/bin/bash\nben:x:1001:1001::/home/ben:/bin/bash\n\
+            mg_sipho:x:40001:40001::/:/usr/bin/magvault\nrobot:x:1002:1002::/:/usr/sbin/nologin\n";
+        let of = |user: &str, groups: &str| judge_runs(user, groups, accounts);
+        let some = |who: &[&str]| Runs::OneOf(who.iter().map(|w| w.to_string()).collect());
+        assert_eq!(of("anna", ""), Runs::You);
+        let sudo = "sudo:x:27:ben,anna,magvault,mg_sipho,robot,gone\n";
+        assert_eq!(of("magvault", sudo), some(&["anna", "ben"]));
+        assert_eq!(of("root", "sudo:x:27:anna\n"), some(&["anna"]));
+        assert_eq!(of("magvault", "sudo:x:27:\n"), some(&[]));
+        assert_eq!(of("magvault", "magvault-admins:x:990:gone,ben\n"), Runs::Somebody("ben".into()));
     }
 
     #[test]

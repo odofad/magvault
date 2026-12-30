@@ -63,6 +63,8 @@ pub struct View {
     pub clients: usize,
     /// Why no computer can be let in, when sshd would turn them away.
     pub door_shut: Option<String>,
+    /// Nobody is this server's administrator.
+    pub unled: bool,
     /// What could not be read.
     pub error: Option<String>,
 }
@@ -118,6 +120,7 @@ pub fn read(cfg: &Config) -> View {
         Ok(why) => v.door_shut = why,
         Err(e) => errors.push(e.into_msg()),
     }
+    v.unled = crate::setup::is_unled();
     if let Err(e) = from_db(cfg, &pools, &mut v) {
         errors.push(e.into_msg());
     }
@@ -146,6 +149,9 @@ impl View {
         if let Some(why) = &self.door_shut {
             l.push(Todo::Door(why.clone()));
         }
+        if self.unled {
+            l.push(Todo::Admin);
+        }
         if self.clients == 0 {
             l.push(Todo::Clients);
         }
@@ -160,6 +166,8 @@ impl View {
 pub enum Todo {
     /// The server's sshd turns new computers away: why.
     Door(String),
+    /// Nobody is its administrator: Magvault asks when it is opened again.
+    Admin,
     /// No computer may send mags yet.
     Clients,
     /// Fewer than the two zmags every mag needs (how many there are).
@@ -196,6 +204,9 @@ mod tests {
         v.door_shut = Some("why".into());
         assert_eq!(v.to_do(), [Todo::Door("why".into())]);
         v.door_shut = None;
+        v.unled = true;
+        assert_eq!(v.to_do(), [Todo::Admin]);
+        v.unled = false;
         assert_eq!((v.zmags.len(), v.to_do()), (2, Vec::new()));
         let _ = std::fs::remove_dir_all(&s.root);
     }

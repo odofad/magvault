@@ -28,7 +28,7 @@ Sharing the folder with editors: [Exports over Samba](samba-exports.md).
 
 ## Move or copy mags between projects
 
-In the Library: `m` moves, `c` copies (it stays where it was too), `x` removes it from this project. Removed from its last project, a mag goes to **Unassigned**.
+In the Library: `m` moves, `c` copies (it stays where it was too), `x` removes it from this project. Removed from its last project, a mag goes to **Unsorted**.
 
 ## Bring a cold mag back
 

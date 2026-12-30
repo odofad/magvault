@@ -29,6 +29,7 @@ pub fn commit_db(
         }
         crate::mag::store::insert(db, &mag_row(rec, entries))?;
         number_card(db, rec, staging)?;
+        take_rate(db, rec, clips)?;
         let queue_proxy = !clips.is_empty();
         let clip_ids = insert_clips_and_files(db, rec, entries, clips, staging, queue_proxy)?;
         if queue_proxy {
@@ -120,6 +121,14 @@ fn number_card(db: &Db, rec: &MagRecord, staging: &Path) -> Result<()> {
         }
     }
     crate::textfile::atomic_write(&path, card.render()?.as_bytes())
+}
+
+/// A project with no frame rate yet takes the one of this mag, the first with video in it
+/// (Forgejo issue 81); its log says so.
+fn take_rate(db: &Db, rec: &MagRecord, clips: &[Clip]) -> Result<()> {
+    let rates: Vec<_> = clips.iter().filter(|c| c.photo.is_none()).map(|c| (c.info.fps.clone(), None, None)).collect();
+    let card = cardinfo::summarize_stored(&rates);
+    crate::projects::take_rate(db, &rec.project_uuid, &card, (&rec.mag_uuid, &rec.folder), &rec.ingested_at)
 }
 
 /// A new temp project, created with its first mag (and the line in its log).

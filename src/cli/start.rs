@@ -8,6 +8,7 @@ use crate::config::{self, Mode};
 use crate::error::{Error, ErrorKind, Result};
 use crate::fieldset::Secret;
 use crate::setup::End;
+use crate::shared::setup_rules::ACCOUNT;
 use crate::tui;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -40,6 +41,15 @@ pub(super) fn no_command(cli: Cli) -> Result<ExitCode> {
     let mut dir = config::resolve_dir(cli.config.as_deref());
     if dir.is_err() && crate::setup::is_client() {
         dir = crate::init::new_client();
+    }
+    let me = crate::projects::person();
+    if dir.is_ok() && cli.config.is_none() && crate::setup::is_unled() && crate::setup::may_name_one(&me) {
+        // Left without an answer, the archive's own account goes on; it is asked again next time.
+        match tui::setup::run(&me)? {
+            End::Left if me != ACCOUNT => return Ok(ExitCode::SUCCESS),
+            End::Ready(password) => held = password,
+            End::Left => {}
+        }
     }
     if dir.is_ok() && bridge::needed() {
         return through_the_bridge(held);

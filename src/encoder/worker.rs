@@ -282,20 +282,21 @@ fn job_profile(
     j: &queue::JobToRun,
 ) -> Option<(EncoderProfile, bool)> {
     let (kind, profile_id, folder) = (j.kind, &j.profile_id, &j.folder);
-    let encs = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
+    let encs = crate::profiles::load_encoders(&cfg.paths.encoders);
     if kind == JobType::P320 {
         return Some(match &be.gpu {
             Some(g) => (g.clone(), true),
             None => (be.cpu.clone(), false),
         });
     }
-    match encs.iter().find(|e| &e.id == profile_id) {
+    match encs.profiles.iter().find(|e| &e.id == profile_id) {
         Some(p) => Some((p.clone(), false)),
         None => {
-            fail_job(db, log, job, &format!("bad profile: {profile_id} is not a valid encoder profile"));
+            let why = encs.why_refused(profile_id);
+            fail_job(db, log, job, &format!("bad profile: {profile_id} is not a valid encoder profile{why}"));
             log.error(
                 "encoder",
-                &format!("job {} ({kind} {folder}) failed: bad profile {profile_id}", short(job)),
+                &format!("job {} ({kind} {folder}) failed: bad profile {profile_id}{why}", short(job)),
                 &[],
             );
             None

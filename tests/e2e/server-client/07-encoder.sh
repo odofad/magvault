@@ -95,34 +95,39 @@ grep -qF "INFO   events    event $s2 proxies-done written: $(basename "$pd")" "$
 pass "event files: mag-committed and proxies-done in the events folder (magvault-event/1, seq in order, 2750 / 0640)"
 [ "$GPU" = 0 ] && [ "$(cat "$SRV"/logs/*.log | grep -c "GPU not used, 320p jobs run on the CPU")" = 1 ] || [ "$GPU" = 1 ] || fail "the GPU WARN is logged more than once"
 
-# Ad-hoc job with a bad profile: fails with ffmpeg's reason; fixed profile + retry → done.
+# A profile with another codec is refused (PLAN.md D80). One ffmpeg cannot run fails with
+# ffmpeg's reason; fixed profile + retry → done.
 cat > "$ENC/broken.enc" <<'EOF'
 format: magvault-encoder/1
 id: broken
 name: Broken test profile
 type: custom
-codec: libnope
+codec: prores_ks
 height: 240
 rate_control: crf
 crf: 20
+preset: nope
 audio_codec: aac
 container: mov
 EOF
+out=$(ms encoder new "$EF" --profile broken 2>&1) && fail "a ProRes profile was taken"
+grep -q "8-bit 4:2:0" <<<"$out" || { echo "$out"; fail "why a ProRes profile is refused"; }
+sed -i 's/^codec: prores_ks/codec: libx264/' "$ENC/broken.enc"
 out=$(ms encoder new "$EF" --profile broken --file PRIVATE/M4ROOT/CLIP/C0002.MP4) || { echo "$out"; fail "new job"; }
 grep -q "^custom job [0-9a-f]\{8\} for $EN queued: 1 clip to custom_encode/$EF/broken/ (not a proxy)$" <<<"$out" || { echo "$out"; fail "new job message"; }
 JB=$(job_of "$EF" custom); wait_job "$JB" failed
-grep -q "1 of 1 clip failed; first: PRIVATE/M4ROOT/CLIP/C0002.MP4: ffmpeg exit [0-9]*: .*libnope" <<<"$(sql "select error from encoder_jobs where id='$JB'")" || { sql "select error from encoder_jobs where id='$JB'"; fail "failure reason"; }
+grep -q "1 of 1 clip failed; first: PRIVATE/M4ROOT/CLIP/C0002.MP4: ffmpeg exit [0-9]*: .*nope" <<<"$(sql "select error from encoder_jobs where id='$JB'")" || { sql "select error from encoder_jobs where id='$JB'"; fail "failure reason"; }
 grep -q "FAILED   1 of 1 clip failed" <<<"$(ms encoder status)" || fail "status shows the failure"
 [ "$(ms encoder status --all | wc -l)" -ge "$(ms encoder status | grep -vc '^… ')" ] || fail "status --all lists every job"
 grep -q "WARN   encoder   custom job ${JB:0:8} for $EF failed on the CPU: " "$SRV"/logs/*.log || fail "failure not logged"
-sed -i 's/^codec: libnope/codec: libx264/' "$ENC/broken.enc"
+sed -i 's/^preset: nope/preset: veryfast/' "$ENC/broken.enc"
 grep -q "custom job ${JB:0:8} for $EN queued again" <<<"$(ms encoder retry "${JB:0:8}")" || fail "retry"
 wait_job "$JB" done
 CE="$SRV/custom_encode/$EF/broken/PRIVATE/M4ROOT/CLIP/C0002.MP4.mov"
 [ -f "$CE" ] && [ "$(fp "$CE" v:0 stream=codec_name)" = h264 ] || fail "custom output in custom_encode/<mag>/<profile>/"
 [ "$(sql "select group_concat(distinct c.proxy_status) from clips c join mags m on m.id=c.mag_id where m.folder='$EF'")" = ready ] || fail "a custom job touched proxy_status"
 [ "$(sql "select requested_by from encoder_jobs where id='$JB'")" = "$ME" ] || fail "requested_by"
-pass "ad-hoc job: bad profile fails with ffmpeg's reason (status, log); fixed profile + retry → custom_encode/<mag>/<profile>/, proxies untouched"
+pass "ad-hoc job: another codec is refused; a bad preset fails with ffmpeg's reason (status, log); fixed profile + retry → custom_encode/<mag>/<profile>/, proxies untouched"
 
 # Queue actions on waiting jobs (queue paused): priority, cancel, re-queue; errors are clear.
 ms encoder pause >/dev/null
@@ -234,7 +239,7 @@ if [ "$(id -u)" = 0 ]; then
     grep -q "Encoder actions are for the admin" "$SRV/event_folder/answers/producer/$q.result" || { cat "$SRV/event_folder/answers/producer/$q.result"; fail "producer encoder request not refused"; }
   done
   for a in encoder-pause encoder-open; do
-    grep -q "WARN   encoder   $a by $NOBODY refused: Encoder actions are for the admin (the account serve runs as); the producer has the Project manager only$" "$SRV"/logs/*.log || fail "$a refusal not logged with its whole reason"
+    grep -q "WARN   encoder   $a by $NOBODY refused: Encoder actions are for the admin (the account serve runs as); the producer has Projects only$" "$SRV"/logs/*.log || fail "$a refusal not logged with its whole reason"
   done
   [ "$(sql "select value from meta where key='encoder_paused'")" = no ] || fail "producer paused the queue"
   pass "an Encoder request from another account (the producer, also its TUI's t) is refused by serve and logged with the whole reason"
@@ -399,7 +404,7 @@ wait default-320p.enc
 wait ✓ required fields present
 send \\e
 wait p  Profile editor
-wait m  Project manager
+wait m  Projects
 send q
 exit 0
 TUI
