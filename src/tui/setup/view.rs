@@ -4,6 +4,7 @@ use super::{App, Help, Panel, OWN_LOGIN};
 use crate::setup::plan::{number, Choice};
 use crate::setup::steps::{State, Way, REMOTE_LOGIN};
 use crate::setup::Runs;
+use crate::shared::in_the_way::KEPT;
 use crate::tui::widgets::{
     self, accent, bad, bold, centered, dim, good, header, help_popup, look_mark, needs_look, needs_look_rows,
     next_keys, pane, popup_frame, sel, show_keys, wrap,
@@ -42,6 +43,8 @@ pub(super) fn draw(f: &mut Frame, app: &App) {
         Panel::Moved => ("A Magvault was found on the drives", moved(app)),
         Panel::Older => ("An older Magvault", older(app)),
         Panel::Unled => ("This server has no administrator", unled(app)),
+        Panel::InTheWay(lines) => ("Magvault cannot be set up here yet", in_the_way(app, lines)),
+        Panel::Archive(lines) => ("A Magvault was found here", archive(lines)),
         Panel::Other(why) => ("Magvault cannot be set up here", other(why)),
         Panel::Steps if app.way == Way::Older => ("Bringing Magvault up to date", steps(app)),
         Panel::Steps if app.way == Way::Moved => ("Making this server its new home", steps(app)),
@@ -163,6 +166,47 @@ fn too_few(app: &App) -> Vec<Line<'static>> {
     l.push(Line::styled("  Not shown: the drive Ubuntu is on, and drives that already hold something.", dim()));
     l.push(Line::raw(""));
     l.extend(text("Plug the drives in and press r. A drive that holds something is never offered, so it can never be erased from here: empty it elsewhere first."));
+    l
+}
+
+/// Each line under the last, with a mark; what lies there is somebody's.
+fn listed(lines: &[String]) -> Vec<Line<'static>> {
+    lines.iter().flat_map(|w| needs_look_rows(format!("  {w}"), TEXT)).chain([Line::raw("")]).collect()
+}
+
+fn in_the_way(app: &App, lines: &[String]) -> Vec<Line<'static>> {
+    let mut l = listed(lines);
+    if !lines.iter().any(|w| w.starts_with(KEPT)) {
+        l.extend(text("When that is put right, press r."));
+        return l;
+    }
+    l.extend(text("Magvault does not write over it, move it or delete it."));
+    l.push(Line::raw(""));
+    // What nobody looked into is never called something to take away.
+    if !app.is_unseen() {
+        l.extend(text("If it is not needed here, take it away from that place, then press r."));
+        return l;
+    }
+    l.extend(text("Find out what it is before anything else."));
+    l.push(Line::raw(""));
+    l.extend(text(match app.looking {
+        true => "Looking what is in it…",
+        false => "Enter and your password look inside. Nothing is changed by looking.",
+    }));
+    l
+}
+
+fn archive(lines: &[String]) -> Vec<Line<'static>> {
+    let mut l = text("Footage that Magvault took in is on this computer, where a new Magvault keeps its archive:");
+    l.push(Line::raw(""));
+    l.extend(listed(lines));
+    l.extend(text(
+        "Magvault cannot take it over by itself, because its settings are missing. Nothing on it has been changed.",
+    ));
+    l.push(Line::raw(""));
+    l.extend(text("Keep it: it may be the only copy."));
+    l.push(Line::raw(""));
+    l.extend(text("For a new Magvault beside it, have it mounted at another place, then press r."));
     l
 }
 
@@ -354,6 +398,11 @@ fn keys(app: &App) -> String {
         Panel::New => {
             (vec!["↑↓ move", "Space leave a drive out, or take it in", "Enter go on"], "Esc leave, nothing changed")
         }
+        Panel::InTheWay(_) if app.looking => (vec!["● working"], "Esc leave"),
+        Panel::InTheWay(_) if app.is_unseen() => {
+            (vec!["Enter look inside", "r look again"], "Esc leave, nothing changed")
+        }
+        Panel::InTheWay(_) | Panel::Archive(_) => (vec!["r look again"], "Esc leave, nothing changed"),
         Panel::TooFew | Panel::Other(_) => (vec!["r look again"], "Esc leave"),
         Panel::Moved if app.looking => (vec!["● working"], "Esc leave"),
         Panel::Moved if app.moved.as_ref().is_some_and(|m| m.refusal().is_some()) => {
@@ -374,6 +423,7 @@ fn keys(app: &App) -> String {
 fn ask(f: &mut Frame, area: Rect, app: &App) {
     let Some(pw) = &app.asking else { return };
     let what = match app.way {
+        _ if matches!(app.panel, Panel::InTheWay(_)) => "Looking inside is for an administrator",
         Way::Older => "The update changes this computer",
         Way::Unled => "Naming an administrator changes this computer",
         Way::Moved => "Opening the drives is for an administrator",
@@ -412,6 +462,7 @@ mod tests {
     use crate::error::{Error, ErrorKind};
     use crate::fieldset::Secret;
     use crate::setup::{moved, samples};
+    use crate::shared::in_the_way::{KEPT, MAYBE_FOOTAGE};
     use crate::tui::testing::{ch, key, row_has};
 
     #[test]
@@ -483,12 +534,87 @@ mod tests {
     }
 
     #[test]
+    fn what_is_in_the_way_is_said_in_place_of_the_drives_and_an_archive_is_no_obstacle() {
+        let mut a = new();
+        let line = format!("{KEPT}/srv/magvault: a drive is mounted there, and it holds files (1.2 TB).");
+        a.found(Ok(Found::InTheWay(vec![line.clone()])));
+        let s = shown(&a);
+        for want in ["cannot be set up here yet", &line, "does not write over it", "take it away from that place"] {
+            assert!(s.contains(want), "{want}\n{s}");
+        }
+        assert!(!s.contains("erase") && !s.contains("TB  ZL2A"), "no drives and no words: {s}");
+        assert_eq!(a.on_key(key(KeyCode::Enter)), None);
+        assert_eq!((a.on_key(ch('r')), a.asking.is_none()), (Some(Act::Look), true));
+        let unseen = format!("{KEPT}/srv/exports: a folder that Magvault cannot look into: {MAYBE_FOOTAGE}.");
+        a.found(Ok(Found::InTheWay(vec![line.clone(), unseen])));
+        let s = shown(&a);
+        assert!(s.contains("Find out what it is before anything else.") && !s.contains("take it away"), "{s}");
+        a.found(Ok(Found::Archive(vec![line])));
+        let s = shown(&a);
+        assert!(s.contains("A Magvault was found here") && s.contains("Keep it") && !s.contains("take it away"), "{s}");
+        assert!(s.contains("its settings are missing") && s.contains("Nothing on it has"), "{s}");
+        assert_eq!(a.on_key(key(KeyCode::Esc)), Some(Act::Leave));
+    }
+
+    #[test]
+    fn what_only_root_can_look_into_is_looked_into_with_the_password() {
+        let mut a = new();
+        let unseen = format!("{KEPT}/srv/exports: a folder that Magvault cannot look into: {MAYBE_FOOTAGE}.");
+        a.found(Ok(Found::InTheWay(vec![unseen])));
+        assert!(shown(&a).contains("Enter and your password look inside. Nothing is changed by looking."));
+        assert_eq!(a.on_key(key(KeyCode::Enter)), None);
+        let head = shown(&a);
+        let head = head.lines().find(|l| l.contains("MAGVAULT")).unwrap();
+        assert!(head.contains("Set up this server") && !head.contains("Looking inside"), "{head}");
+        assert!(shown(&a).contains("Looking inside is for an administrator"));
+        assert_eq!(typed(&mut a, "no"), Some(Act::Looks(At::Places, Some(Pw("no".into())))));
+        assert_eq!(a.on_key(key(KeyCode::Enter)), None, "one look at a time");
+        a.within(Err(Error::with(ErrorKind::Refused, "wrong password")));
+        assert!(a.asking.is_some() && a.known.is_none());
+        assert_eq!(typed(&mut a, "pw"), Some(Act::Looks(At::Places, Some(Pw("pw".into())))));
+        a.within(Err(Error::with(ErrorKind::Refused, crate::fieldset::MAY_NOT)));
+        assert!(a.asking.is_none() && shown(&a).contains("may not administer this computer"), "another try is no use");
+        assert_eq!(a.on_key(key(KeyCode::Enter)), None);
+        assert_eq!(typed(&mut a, "pw"), Some(Act::Looks(At::Places, Some(Pw("pw".into())))));
+        a.within(Ok(Found::InTheWay(vec![format!("{KEPT}/srv/exports: a folder that is not empty (3 GB).")])));
+        let s = shown(&a);
+        assert!(s.contains("take it away") && !s.contains("look inside"), "{s}");
+        assert_eq!(a.on_key(key(KeyCode::Enter)), None);
+    }
+
+    #[test]
+    fn what_came_in_the_way_after_the_first_screen_brings_the_same_panel() {
+        use crate::shared::in_the_way::Early;
+        let begin = || {
+            let mut a = new();
+            typed(&mut a, "erase 6 drives");
+            typed(&mut a, "pw");
+            a
+        };
+        let mut a = begin();
+        let why = Early::InTheWay(vec!["The settings for logging in have a fault.".into()]);
+        a.overtaken(why.clone(), Ok(Found::Drives(samples::drives())));
+        let said = shown(&a);
+        assert!(
+            said.contains("cannot be set up here yet") && said.contains("settings for logging in"),
+            "only root saw it: {said}"
+        );
+        assert!(!said.contains("take it away") && a.typed.text().is_empty());
+        a.overtaken(why, Ok(Found::Archive(vec!["x".into()])));
+        assert!(matches!(a.panel, Panel::Archive(_)), "what the screen can see itself says more");
+        let mut a = begin();
+        a.overtaken(Early::OtherDrives, Ok(Found::Drives(samples::drives())));
+        let said = shown(&a);
+        assert!(a.panel == Panel::New && said.contains("nothing was erased") && a.typed.text().is_empty(), "{said}");
+    }
+
+    #[test]
     fn a_moved_pool_is_looked_into_first_and_opened_with_one_more_enter() {
         let mut a = new();
         a.found(Ok(Found::Moved(vec!["vault".into()], samples::drives())));
         assert!(shown(&a).contains("the pool vault"));
         a.on_key(key(KeyCode::Enter));
-        assert_eq!(typed(&mut a, "pw"), Some(Act::Inside(Some(Pw("pw".into())))));
+        assert_eq!(typed(&mut a, "pw"), Some(Act::Looks(At::Pool, Some(Pw("pw".into())))));
         assert!(a.on_key(key(KeyCode::Enter)).is_none() && shown(&a).contains("Looking what is in it"));
         a.seen(Err(Error::with(ErrorKind::Refused, "sudo did not take the password")));
         assert!(a.asking.is_some() && a.known.is_none());
@@ -510,7 +636,8 @@ mod tests {
         a.seen(moved::Moved::parse(&samples::MOVED.replace("SCHEMA", "999")));
         assert!(shown(&a).contains("made by a newer Magvault"));
         assert_eq!(a.on_key(key(KeyCode::Enter)), None);
-        a.on_key(ch('n'));
+        assert_eq!(a.on_key(ch('n')), Some(Act::Beside));
+        a.found(Ok(crate::setup::of_empty(samples::drives())));
         assert_eq!((&a.panel, a.way), (&Panel::New, Way::New));
         assert_eq!(a.plan.moved, None);
     }

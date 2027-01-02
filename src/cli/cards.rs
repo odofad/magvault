@@ -6,7 +6,7 @@
 use super::args::{scan_roots, Cli};
 use crate::client::staging;
 use crate::error::Result;
-use crate::{camera_meta, cardinfo, config, discover, fieldset, probe, profiles, util};
+use crate::{camera_meta, cardinfo, config, discover, probe, profiles, util};
 
 /// `magvault cards [--details] [--scan-root <dir>]`.
 pub(super) fn run(cli: &mut Cli) -> Result<()> {
@@ -33,7 +33,7 @@ pub(super) fn run(cli: &mut Cli) -> Result<()> {
     // Client: the dump status of each card (PLAN.md "Card dump status").
     let dump = client_cfg.as_ref().map(|cc| {
         let ledger = staging::dumps(cc);
-        let sets = fieldset::sets(&fieldset::drives(&roots));
+        let sets = crate::client::field_sets(cc, &roots);
         cards
             .iter()
             .map(|c| staging::card_status(&ledger, c.fingerprint.as_deref(), c.identity.as_deref(), &sets))

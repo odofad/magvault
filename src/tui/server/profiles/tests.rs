@@ -48,7 +48,7 @@ fn typed(text: &str) -> Vec<KeyEvent> {
 
 /// Select the edit row of `field`.
 fn to_row(a: &mut App, field: &'static str) {
-    let at = a.profiles.kind.rows().iter().position(|r| *r == Row::Key(field)).unwrap();
+    let at = a.profiles.rows().iter().position(|r| *r == Row::Key(field)).unwrap();
     a.profiles.pane = Pane::Edit;
     a.profiles.row = at;
 }
@@ -90,7 +90,7 @@ fn a_camera_with_a_default_gamma_off_its_list_is_not_saved() {
 #[test]
 fn new_duplicate_save_and_delete_go_to_the_files_and_the_log() {
     let (s, mut a) = editor("tui-prof-enc", ProfileKind::Encoder);
-    let mut keys = vec![ch('n')];
+    let mut keys = vec![ch('n'), key(KeyCode::Enter)];
     keys.extend(typed("review-540"));
     keys.push(key(KeyCode::Enter));
     run(&s, &mut a, &keys);
@@ -118,7 +118,7 @@ fn new_duplicate_save_and_delete_go_to_the_files_and_the_log() {
         "{log}"
     );
     // The locked rows show, and are not edited.
-    let at = ProfileKind::Encoder.rows().iter().position(|r| *r == Row::Locked("frame rate")).unwrap();
+    let at = a.profiles.rows().iter().position(|r| *r == Row::Locked("frame rate")).unwrap();
     a.profiles.row = at;
     run(&s, &mut a, &[key(KeyCode::Enter)]);
     assert!(a.profiles.editing.is_none());
@@ -128,6 +128,57 @@ fn new_duplicate_save_and_delete_go_to_the_files_and_the_log() {
         assert!(shot.contains("frame rate is always the") && !shot.contains("enforced at e…"), "whole: {shot}");
         assert!(shot.contains("encode time"), "its last words too: {shot}");
     }
+    let _ = std::fs::remove_dir_all(&s.root);
+}
+
+#[test]
+fn a_proxy_shows_its_format_as_facts_and_a_file_for_people_is_free() {
+    let (s, mut a) = editor("tui-prof-lock", ProfileKind::Encoder);
+    let is = |a: &App, words: &str| {
+        for (w, h) in [(150, 42), (120, 36)] {
+            let shot = screen(a, w, h);
+            assert!(shot.contains(words), "no {words:?} in {shot}");
+        }
+    };
+    for words in ["Proxies", "Proxy · played in Magvault · H.264, 8-bit", "colour sampling", "4:2:0"] {
+        is(&a, words);
+    }
+    let at = a.profiles.rows().iter().position(|r| matches!(r, Row::Fact("container", _))).unwrap();
+    a.profiles.pane = Pane::Edit;
+    a.profiles.row = at;
+    run(&s, &mut a, &[key(KeyCode::Enter)]);
+    assert!(a.profiles.editing.is_none());
+    assert_eq!(a.profiles.note.as_ref().unwrap().text, PROXY_LOCK);
+    // A proxy in another codec: refused, with where to go.
+    a.profiles.draft.as_mut().unwrap().set("codec", "prores_ks").unwrap();
+    run(&s, &mut a, &[ctrl_s()]);
+    assert!(a.profiles.note.as_ref().unwrap().text.ends_with(PROXY_LOCK));
+    a.profiles.draft = None;
+    perform(&s.cfg, &mut a, ProfAct::Load);
+    // `n` asks which; a file for people first.
+    run(&s, &mut a, &[ch('n')]);
+    assert_eq!(a.profiles.ask, Some(Ask::Which(Group::People)));
+    is(&a, "File for people");
+    let mut keys = vec![key(KeyCode::Enter)];
+    keys.extend(typed("edit"));
+    keys.push(key(KeyCode::Enter));
+    run(&s, &mut a, &keys);
+    let d = a.profiles.draft.as_mut().unwrap();
+    for (k, v) in [("codec", "prores_ks"), ("rate_control", ""), ("crf", ""), ("preset", ""), ("container", "mov")] {
+        d.set(k, v).unwrap();
+    }
+    run(&s, &mut a, &[ctrl_s()]);
+    assert!(s.cfg.paths.encoders.join("edit.enc").is_file(), "{:?}", a.profiles.note);
+    is(&a, "File for people · not played in Magvault");
+    is(&a, "Files for people");
+    let mut keys = vec![ch('n'), key(KeyCode::Down), key(KeyCode::Enter)];
+    keys.extend(typed("small"));
+    keys.push(key(KeyCode::Enter));
+    run(&s, &mut a, &keys);
+    assert_eq!(a.profiles.draft.as_ref().unwrap().group(), Some(Group::Proxies));
+    run(&s, &mut a, &[ctrl_s()]);
+    let made = crate::profiles::load_encoders(&s.cfg.paths.encoders).profiles;
+    assert!(made.iter().any(|p| p.id == "small" && p.library()));
     let _ = std::fs::remove_dir_all(&s.root);
 }
 

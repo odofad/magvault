@@ -11,7 +11,7 @@ Colour matters (PNG too): **[c]**.
 | Screen | Short name | States |
 |---|---|---|
 | Dashboard | `dash` | idle; another module selected with `↓` (the `▶` marker moves, D25); the Health row ok, and with problems (D34); with a request waiting for serve; with a refusal in the footer **[c]**; F1 help; as a producer (admin-only entries hidden or refused) |
-| Projects | `projects` | list; new project form; edit form with an invalid field **[c]**; merge a temp project popup; discard changes? popup; confirm popup |
+| Projects | `projects` | list; new project form; edit form with an invalid field **[c]**; merge a project from the field popup; discard changes? popup; confirm popup |
 | Encoder | `encoder` | queue with a job running and one waiting; new job popup (each step); a failed job **[c]** |
 | Logging | `logging` | mags list; a mag's clips; a clip's log fields being edited; a refusal **[c]** |
 | Library | `library` | Unsorted, open and closed projects; a project's mags (frame rates, logged count) with the Details pane; a warm & cold mag **[c]**; `e` name popup offering the mag's name, with the project's exports listed; `E` offering the project's name; a name refused (another project's export) **[c]**; a producer's `e` refused **[c]**; `/` words being typed; search results (mags with project and matching clips); a search that finds nothing; `m` project popup (filtered); its question; `u` question; a move refused (closed project) **[c]**; the Details pane after an export (the mag's exports with their copy state) |
@@ -37,7 +37,7 @@ Colour matters (PNG too): **[c]**.
 | Screen | Short name | States |
 |---|---|---|
 | Dashboard | `cdash` | connected; server unreachable **[c]**; F1 help |
-| Ingest | `ingest` | no card; a card found with its field set; copying with progress; verified; a refusal (staging, space) **[c]**; project picker; new temp project input |
+| Ingest | `ingest` | no card; a card found with its field set; copying with progress; verified; a refusal (staging, space) **[c]**; project picker; new project input |
 | Prepare (USB) | `prepare` | drive list; confirm; password popup; done |
 | Clean | `clean` | confirm with the mags count; done |
 | Job card | `jobcard` | an open project's requirements; editing as a producer key; refused for a non-producer key **[c]** |

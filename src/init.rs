@@ -14,7 +14,7 @@ const STARTER_CAMERAS: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/sta
 const STARTER_ENCODERS: &[(&str, &str)] = &[
     ("default-320p.enc", include_str!("../share/encoders/default-320p.enc")),
     ("default-320p-gpu.enc", include_str!("../share/encoders/default-320p-gpu.enc")),
-    ("hevc-hq.enc", include_str!("../share/encoders/hevc-hq.enc")),
+    ("default-hq.enc", include_str!("../share/encoders/default-hq.enc")),
 ];
 
 pub struct Done {
@@ -74,6 +74,11 @@ fn differing_keys(local: &str, shipped: &str) -> String {
         1..=4 => differ.join(", "),
         _ => format!("{}, …", differ[..4].join(", ")),
     }
+}
+
+/// The shipped encoder profile of file name `file`.
+pub fn starter_encoder(file: &str) -> Option<&'static str> {
+    STARTER_ENCODERS.iter().find(|(name, _)| *name == file).map(|(_, text)| *text)
 }
 
 /// The folders of a new server as its setup makes them (MagStudio's server layout): the

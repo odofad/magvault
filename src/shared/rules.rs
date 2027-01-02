@@ -4,7 +4,7 @@
 //!
 //! Standard library only, no `crate::` paths: it compiles inside both binaries.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// What a card holds, the last word of a folder name before its UUID (PLAN.md D40).
 pub const MAG_KINDS: [&str; 3] = ["video", "photo", "mixed"];
@@ -166,6 +166,36 @@ pub fn unescape_octal(s: &str) -> String {
         }
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// (source, mount point) of the text of `/proc/self/mounts`.
+pub fn mounts(text: &str) -> Vec<(String, String)> {
+    let both = |l: &str| {
+        let mut f = l.split(' ');
+        Some((unescape_octal(f.next()?), unescape_octal(f.next()?)))
+    };
+    text.lines().filter_map(both).collect()
+}
+
+/// The numbers, as `st_dev` has them, of the file systems that the pool `pool` has mounted, from
+/// the text of `/proc/self/mountinfo`. Its snapshots are not among them.
+pub fn devices_of(pool: &str, mountinfo: &str) -> BTreeSet<u64> {
+    let ours = |source: &str| {
+        let below = source.strip_prefix(pool);
+        !source.contains('@') && below.is_some_and(|r| r.is_empty() || r.starts_with('/'))
+    };
+    let one = |l: &str| {
+        let (mount, of) = l.split_once(" - ")?;
+        let source = unescape_octal(of.split(' ').nth(1)?);
+        let (major, minor) = mount.split(' ').nth(2)?.split_once(':')?;
+        ours(&source).then_some(device(major.parse().ok()?, minor.parse().ok()?))
+    };
+    mountinfo.lines().filter_map(one).collect()
+}
+
+/// Linux' number of a device in user space.
+fn device(major: u64, minor: u64) -> u64 {
+    (minor & 0xff) | ((major & 0xfff) << 8) | ((minor & !0xff) << 12) | ((major & !0xfff) << 32)
 }
 
 /// The lines of a field backup file (`magvault-backup.txt`), before the header values are
@@ -338,6 +368,20 @@ mod tests {
         assert_eq!(unescape_octal("/media/op/A7SIII\\040128"), "/media/op/A7SIII 128");
         assert_eq!(unescape_octal("tab\\011and\\134slash"), "tab\tand\\slash");
         assert_eq!(unescape_octal("not\\08"), "not\\08");
+    }
+
+    #[test]
+    fn only_what_the_pool_itself_has_mounted_is_its_own() {
+        let info = "1 0 0:300 / /srv/magvault/mags rw - zfs vault/magvault/mags rw\n\
+                    2 0 0:41 / /srv/magvault/x rw - zfs vault2/x rw\n\
+                    3 0 0:42 / /srv/old/.zfs/snapshot/a rw - zfs vault/old@a ro\n\
+                    4 0 8:17 / /srv/magvault/y rw,relatime shared:1 - ext4 /dev/sdb1 rw\n";
+        assert_eq!(devices_of("vault", info), BTreeSet::from([device(0, 300)]));
+        assert_eq!((device(0, 300), device(8, 17)), (0x10002c, 0x811));
+        // As the kernel says them of a mount of this computer.
+        use std::os::unix::fs::MetadataExt;
+        let real = std::fs::read_to_string("/proc/self/mountinfo").unwrap();
+        assert!(devices_of("proc", &real).contains(&std::fs::metadata("/proc").unwrap().dev()));
     }
 
     #[test]

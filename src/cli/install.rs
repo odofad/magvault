@@ -44,6 +44,10 @@ pub(super) fn run(cli: &mut Cli) -> Result<()> {
     super::need_terminal()?;
     let (way, plan) = match look()? {
         Found::Other(why) => bail!("{why}; nothing was changed"),
+        Found::InTheWay(lines) => bail!("{}\nMagvault does not write over anything, move it or delete it; nothing was changed", lines.join("\n")),
+        Found::Archive(lines) => {
+            bail!("{}\nIt is an archive of Magvault, and stays as it is; nothing was changed", lines.join("\n"))
+        }
         Found::TooFew(d) => bail!(
             "Magvault needs at least two empty drives of one size, and found {}; a drive that holds something is never used",
             number(d.len())

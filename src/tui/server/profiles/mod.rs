@@ -1,6 +1,7 @@
 //! The server's Profile editor (PLAN.md "Profile Editor module"; docs/mockups/profile-editor.md),
 //! admin only: 1 the profile types, 2 that type's files, 3 the selected profile's fields
-//! (one row per schema field; the encoder's encode-time rules as "source (locked)"), 4 the
+//! (one row per schema field; the encoder's encode-time rules as "source (locked)", and what
+//! every proxy is as facts: PLAN.md D82), 4 the
 //! file as it would be written and its checks. `n` new, `c` duplicate, `x` delete (asks),
 //! `r` reload, Ctrl+S save (blocked while a check fails), Esc back (asks when unsaved).
 //! A save or delete is a request serve applies (PLAN.md D51), as `magvault profiles` sends;
@@ -10,7 +11,8 @@
 
 use super::{Action, App, Screen};
 use crate::config::Config;
-use crate::profile_edit::{self as pe, Check, Draft, Entry, ProfileKind, Row};
+use crate::profile_edit::{self as pe, Check, Draft, Entry, Group, ProfileKind, Row};
+use crate::profiles::PROXY_LOCK;
 use crate::tui::input::cycle_in;
 use crate::tui::input::TextInput;
 use crate::tui::nav;
@@ -31,6 +33,15 @@ pub enum Pane {
 
 const PANES: [Pane; 4] = [Pane::Type, Pane::Files, Pane::Edit, Pane::Disk];
 
+/// What a new profile starts from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+    Camera,
+    Encoder(Group),
+    /// The open profile.
+    Copy,
+}
+
 /// What "Discard changes?" leads to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Then {
@@ -41,12 +52,17 @@ pub enum Then {
     Kind(ProfileKind),
 }
 
+/// The answers to [`Ask::Which`], the first one selected.
+pub const WHICH: [Group; 2] = [Group::People, Group::Proxies];
+
 /// A question over the panes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ask {
+    /// What a new encoder profile (`n`) is for; the selected answer.
+    Which(Group),
     /// The new profile's id (`n`), or the copy's (`c`).
     NewId {
-        copy: bool,
+        from: Start,
         text: TextInput,
     },
     Delete,
@@ -60,7 +76,7 @@ pub enum ProfAct {
     Load,
     Create {
         id: String,
-        copy: bool,
+        from: Start,
     },
     /// serve answered the save or delete sent for [`Profiles::pending`].
     Answered {
@@ -95,7 +111,16 @@ impl Profiles {
 
     /// The edit pane's selected row.
     pub fn row(&self) -> Option<Row> {
-        self.kind.rows().get(self.row).copied()
+        self.rows().get(self.row).copied()
+    }
+
+    /// The edit pane's rows: the open profile's.
+    pub fn rows(&self) -> &'static [Row] {
+        self.draft.as_ref().map_or(self.kind.rows(), Draft::rows)
+    }
+
+    fn ask_id(&mut self, from: Start) {
+        self.ask = Some(Ask::NewId { from, text: TextInput::new("", 64) });
     }
 
     /// Ask first when the change would drop unsaved edits.
@@ -144,10 +169,13 @@ pub fn perform(cfg: &Config, app: &mut App, act: ProfAct) {
     let p = &mut app.profiles;
     match act {
         ProfAct::Load => load(cfg, p),
-        ProfAct::Create { id, copy } => {
-            let from = if copy { p.draft.as_ref() } else { None };
-            match Draft::create(p.kind, &p.kind.dir(cfg), &id, from) {
-                Ok(d) => {
+        ProfAct::Create { id, from } => {
+            let source = p.draft.as_ref().filter(|_| from == Start::Copy);
+            match Draft::create(p.kind, &p.kind.dir(cfg), &id, source) {
+                Ok(mut d) => {
+                    if from == Start::Encoder(Group::Proxies) {
+                        d.make_proxy();
+                    }
                     p.note = Some(Note::good(format!("{id} is new: fill it in, then Ctrl+S saves it")));
                     p.draft = Some(d);
                     p.in_use.clear();
@@ -208,10 +236,9 @@ impl App {
                 let t = p.then(Then::Reload)?;
                 return self.profiles_then(t);
             }
-            KeyCode::Char('n') => p.ask = Some(Ask::NewId { copy: false, text: TextInput::new("", 64) }),
-            KeyCode::Char('c') if p.draft.is_some() => {
-                p.ask = Some(Ask::NewId { copy: true, text: TextInput::new("", 64) })
-            }
+            KeyCode::Char('n') if p.kind == ProfileKind::Encoder => p.ask = Some(Ask::Which(Group::People)),
+            KeyCode::Char('n') => p.ask_id(Start::Camera),
+            KeyCode::Char('c') if p.draft.is_some() => p.ask_id(Start::Copy),
             KeyCode::Char('x') if p.draft.as_ref().is_some_and(|d| !d.new) => p.ask = Some(Ask::Delete),
             _ => {}
         }
@@ -239,7 +266,7 @@ impl App {
                     return self.profiles_then(t);
                 }
             }
-            Pane::Edit | Pane::Disk => p.row = step(p.row, p.kind.rows().len()),
+            Pane::Edit | Pane::Disk => p.row = step(p.row, p.rows().len()),
         }
         None
     }
@@ -272,6 +299,7 @@ impl App {
             Some(Row::Locked(what)) => {
                 p.note = Some(Note::warn(format!("{what} is always the source's, enforced at encode time")))
             }
+            Some(Row::Fact(..)) => p.note = Some(Note::warn(PROXY_LOCK.into())),
             None => {}
         }
     }
@@ -318,19 +346,28 @@ impl App {
     fn profiles_ask(&mut self, a: Ask, k: KeyEvent) -> Option<Action> {
         let p = &mut self.profiles;
         match a {
-            Ask::NewId { copy, mut text } => match k.code {
+            Ask::Which(at) => {
+                match k.code {
+                    KeyCode::Esc => {}
+                    KeyCode::Enter => p.ask_id(Start::Encoder(at)),
+                    c if nav::moves(c) => p.ask = Some(Ask::Which(cycle_in(&WHICH, at, 1))),
+                    _ => p.ask = Some(Ask::Which(at)),
+                }
+                None
+            }
+            Ask::NewId { from, mut text } => match k.code {
                 KeyCode::Esc => None,
                 KeyCode::Enter => {
                     let id = text.text().trim().to_string();
-                    if p.dirty() && !copy {
+                    if p.dirty() && from != Start::Copy {
                         p.note = Some(Note::warn("save or reload the open profile first".into()));
                         return None;
                     }
-                    Some(Action::Profiles(ProfAct::Create { id, copy }))
+                    Some(Action::Profiles(ProfAct::Create { id, from }))
                 }
                 _ => {
                     text.key(&k);
-                    p.ask = Some(Ask::NewId { copy, text });
+                    p.ask = Some(Ask::NewId { from, text });
                     None
                 }
             },

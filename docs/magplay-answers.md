@@ -4,7 +4,7 @@ From the Magvault side, 18 December 2026, to MagPlay's `docs/magvault-questions.
 
 ## A. The proxies
 
-**Q1. What is in a proxy.** As `src/encoder/ffmpeg.rs` encodes them today:
+**Q1. What is in a proxy.** As `src/encoder/ffmpeg.rs` encoded them when this was asked (HQ is H.264 since 29 December 2026, PLAN D82):
 
 | | 320p, CPU (`default-320p`) | 320p, GPU (`default-320p-gpu`) | HQ (example profile) |
 |---|---|---|---|
@@ -205,7 +205,7 @@ Two points for the owner: whether `proxy-check.py` comes into Magvault's own tes
 - **V4 and V7 cannot both hold for every source.** A clip with five frames missing has 100 frames; `cfr` fills the gap and gives 105. `passthrough` keeps 100, but then frame *N* is not at *N*/fps. We think the time should win: the sound stays in step, and MagPlay finds the right picture. V7 would say "the source's frame count, for a source with a constant rate and no gaps". Magvault would log a WARN with both counts when they differ. **The owner decided so** (24 December 2026): it keeps picture and sound in step after a dropout.
 - **T1, timecode:** agreed. It was carried across from a MOV and an MXF (drop-frame `;` kept) without being asked for, but we will say it, from ffprobe's tag.
 - **C1 to C3, V1, V5, V8, A2 to A4, T2:** as Magvault does them today, or as D54 plans.
-- **Every proxy is 8-bit 4:2:0** (`yuv420p`), HQ too. The owner locked it on 29 December 2026 (PLAN D80): Main 10, which the sheet allowed, is out. A player has two kinds to decode: H.264 (Constrained Baseline, Main or High) and H.265 Main.
+- **Every proxy is 8-bit 4:2:0** (`yuv420p`), HQ too, and H.264. The owner locked both on 29 December 2026 (PLAN D80, D82): Main 10 and then all of H.265, which the sheet allowed for HQ, are out. A player has one kind to decode: H.264 in Constrained Baseline, Main or High. The HQ profile is `default-hq` now (`libx264`, 40M). A file for people, such as ProRes for an edit, may be of any format; it is never in `proxies/` and never offered to MagPlay.
 
 **Decided by the owner, 24 December 2026** (PLAN D58):
 1. **`cfr`, with a frame repeated where the source has a gap.**

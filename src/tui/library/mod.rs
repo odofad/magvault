@@ -13,7 +13,7 @@ use crate::mag::store::{MagState, MagStatus, ProjectMag};
 use crate::projects::Request;
 use crate::tui::input::TextInput;
 use crate::tui::nav;
-use crate::tui::projects::titled;
+use crate::tui::projects::named;
 use crate::tui::question::Question;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use std::collections::{BTreeMap, BTreeSet};
@@ -259,10 +259,10 @@ impl Library {
     pub fn export_project(&mut self) {
         let Some(p) = self.project() else { return };
         if self.mags.is_empty() {
-            self.note = Some(format!("{} has no mags to export", p.label()));
+            self.note = Some(format!("{} has no mags to export", named(p)));
             return;
         }
-        let (name, what) = (p.name.clone(), format!("every mag of {} ({})", p.label(), self.mags.len()));
+        let (name, what) = (p.name.clone(), format!("every mag of {} ({})", named(p), self.mags.len()));
         self.ask_name(self.mags.iter().map(|m| m.id.clone()).collect(), &name, what);
     }
 
@@ -336,7 +336,7 @@ impl Library {
             .iter()
             .filter(|t| t.status == crate::projects::store::ProjectStatus::Open)
             .filter(|t| t.kind != crate::projects::Kind::Temp && t.id != p.from)
-            .filter(|t| titled(t).to_lowercase().contains(&f.replace('_', " ")))
+            .filter(|t| named(t).to_lowercase().contains(&f.replace('_', " ")))
             .collect()
     }
 
@@ -350,8 +350,8 @@ impl Library {
             c if nav::moves_beside_text(c) => p.sel = nav::step(c, p.sel, n),
             KeyCode::Enter => {
                 let p = p.clone();
-                let to = self.targets().get(p.sel).map(|t| (t.id.clone(), titled(t)))?;
-                let from = self.projects.iter().find(|x| x.id == p.from).map(titled).unwrap_or_default();
+                let to = self.targets().get(p.sel).map(|t| (t.id.clone(), named(t)))?;
+                let from = self.projects.iter().find(|x| x.id == p.from).map(named).unwrap_or_default();
                 self.picker = None;
                 let (mag, also) = p.mags.split_first()?;
                 let stays = if also.is_empty() { "It stays in" } else { "They stay in" };
@@ -401,7 +401,7 @@ impl Library {
             None => "Copies on this project's exports stay.".into(),
         };
         let text = vec![
-            format!("Remove {name} from {}?", titled(p)),
+            format!("Remove {name} from {}?", named(p)),
             copies,
             "A mag whose last project goes is in Unsorted.".into(),
         ];
@@ -618,7 +618,7 @@ mod tests {
         let mut l = library();
         l.export_project();
         assert_eq!(l.naming.as_ref().unwrap().input.text(), "Bamba_Cutaways");
-        assert!(l.naming.as_ref().unwrap().what.contains("every mag of Bamba_Cutaways (2)"));
+        assert!(l.naming.as_ref().unwrap().what.contains("every mag of Bamba Cutaways (2)"));
         let reqs = l.name_entered().unwrap();
         assert_eq!(actions(&reqs), [RequestAction::ExportCreate, RequestAction::ExportAdd], "one request adds all");
         let mags: Vec<&str> = reqs[1].library().unwrap().mags().map(String::as_str).collect();

@@ -14,12 +14,13 @@ use super::acl::{renumber, Which};
 use super::moved::read_record;
 use super::reader_access::{names, open_below, LIBRARY_GROUP, READERS_GROUP, READER_USER};
 use super::readers::{ask, group, reader_account, uid_of};
+use super::rules::devices_of;
 use super::server_record::{FILE, GROUPS, USERS};
 use super::setup_rules::{config_dir, ACCOUNT, EXPORTS, HOME};
 use super::zmag::capture;
 use super::zmag_rules::STEP;
 use super::{die, read, run, sys};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::Result;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -85,15 +86,36 @@ struct Walk {
     users: Map,
     groups: Map,
     pass: Pass,
+    /// The file systems of the pool: what else is mounted below its folders is somebody else's.
+    own: BTreeSet<u64>,
+    /// Places where something else is mounted.
+    left: BTreeSet<String>,
     changed: u64,
 }
 
 impl Walk {
+    /// Magvault's two places, each as far as the pool goes.
+    fn places(&mut self) {
+        for top in [HOME, EXPORTS] {
+            let walked =
+                sys::open_no_link(Path::new(top)).and_then(|d| match self.own.contains(&d.metadata()?.dev()) {
+                    true => self.tree(&d),
+                    false => Err(std::io::Error::other("something else is mounted there")),
+                });
+            if let Err(e) = walked {
+                die(&format!("not everything in {top} was handed over: {e}; try again"));
+            }
+        }
+    }
+
     fn tree(&mut self, dir: &File) -> Result<()> {
         self.one(dir)?;
         for name in names(dir)? {
             let Some(f) = open_below(dir, &name)? else { continue };
-            if f.metadata()?.is_dir() {
+            let m = f.metadata()?;
+            if !self.own.contains(&m.dev()) {
+                self.left.insert(std::fs::read_link(sys::path_of(dir))?.join(&name).display().to_string());
+            } else if m.is_dir() {
                 self.tree(&f)?;
             } else {
                 self.one(&f)?;
@@ -167,18 +189,24 @@ pub(super) fn hand_over(pool: &str) {
         _ => &[Pass::Whole],
     };
     strangers_folders(&users);
-    let mut changed = 0;
+    let own = devices(pool);
+    let (mut changed, mut left) = (0, BTreeSet::new());
     for pass in passes {
         let word = if *pass == Pass::Back { "back" } else { "begun" };
         run("zfs", &["set", &format!("{PASS_PROP}={word}"), pool]);
-        let mut walk = Walk { users: users.clone(), groups: groups.clone(), pass: *pass, changed: 0 };
-        for top in [HOME, EXPORTS] {
-            let walked = sys::open_no_link(Path::new(top)).and_then(|d| walk.tree(&d));
-            if let Err(e) = walked {
-                die(&format!("not everything in {top} was handed over: {e}; try again"));
-            }
-        }
-        changed = walk.changed;
+        let mut walk = Walk {
+            users: users.clone(),
+            groups: groups.clone(),
+            pass: *pass,
+            own: own.clone(),
+            left: BTreeSet::new(),
+            changed: 0,
+        };
+        walk.places();
+        (changed, left) = (walk.changed, walk.left);
+    }
+    for at in left {
+        println!("{STEP}{at} is not on the pool {pool}: what is there stays as it is");
     }
     println!("{STEP}{changed} folders and files of {} were handed to this computer's accounts", record.host);
     let now = |names: &[&str], of: fn(&str) -> Option<u32>| -> Vec<(String, u32)> {
@@ -187,6 +215,13 @@ pub(super) fn hand_over(pool: &str) {
     (record.host, record.users, record.groups) = (host, now(&USERS, uid_of), now(&GROUPS, gid_of));
     keep(Path::new(&config), &record.render(), (users.rest, groups.rest));
     run("zfs", &["inherit", PASS_PROP, pool]);
+}
+
+fn devices(pool: &str) -> BTreeSet<u64> {
+    match std::fs::read_to_string("/proc/self/mountinfo") {
+        Ok(text) => devices_of(pool, &text),
+        Err(e) => die(&format!("cannot read what is mounted: {e}")),
+    }
 }
 
 /// A program of the other server may have had a folder in the inbox, under its own account.
@@ -261,9 +296,20 @@ mod tests {
         std::fs::write(dir.join("a/f"), b"x").unwrap();
         let m = std::fs::metadata(&dir).unwrap();
         let same = |id: u32| Map { to: [(id, id)].into(), rest: id };
-        let mut w = Walk { users: same(m.uid()), groups: same(m.gid()), pass: Pass::Whole, changed: 0 };
+        let mut w = Walk {
+            users: same(m.uid()),
+            groups: same(m.gid()),
+            pass: Pass::Whole,
+            own: [m.dev()].into(),
+            left: BTreeSet::new(),
+            changed: 0,
+        };
         w.tree(&File::open(&dir).unwrap()).unwrap();
-        assert_eq!(w.changed, 0);
+        assert_eq!((w.changed, w.left.len()), (0, 0));
+        // Of another file system nothing is looked at.
+        w.own.clear();
+        w.tree(&File::open(&dir).unwrap()).unwrap();
+        assert!(w.left.len() == 1 && w.left.iter().all(|at| at.ends_with("/a")), "{:?}", w.left);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

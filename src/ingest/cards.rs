@@ -63,6 +63,7 @@ pub fn build_record(
         gamut: d.gamut.clone(),
         source_label: d.source_label.clone(),
         ingested_by: util::identity(),
+        came: Default::default(),
         ingested_at: now_iso.clone(),
         updated_at: now_iso,
         notes: d.notes.clone(),

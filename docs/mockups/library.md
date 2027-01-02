@@ -156,7 +156,7 @@ Behaviour source of truth is `PLAN.md` (D35 "The basic Library", D7 for `m` `c` 
 | Space, Shift+↑↓ | mark the mag (`*` before its name), mark on; the strip says `2 mags selected`. `e`, `m`, `c` and `x` act on the marked mags. Esc takes the marks away first |
 | `e` | export the selected mag, or the marked ones: the name popup offers its display name (in a form the bins take). In the projects pane: every mag of the project, under the project's name |
 | `/` | the basic search: type the words, Enter runs it; the Mags pane becomes `2 Search` with the mags found (name and state, then project and matching clips); Enter opens one in its project, `/` changes the words, Esc closes |
-| `m` | move the selected mag: a popup of open real projects and Unassigned (not the one browsed), filtered as you type; Enter asks `Move <mag> from <A> to <B>?` |
+| `m` | move the selected mag: a popup of open projects and Unassigned (not the one browsed), filtered as you type; Enter asks `Move <mag> from <A> to <B>?` |
 | `c` | copy it to another project (the same popup); it stays where it is |
 | `x` | remove it from the project browsed, asking first (how many of the project's exports it is on); its last project gone, it returns to Unassigned |
 | `d`, `r`, F1, Esc | details, read again, help, dashboard |
@@ -168,6 +168,6 @@ producer's `e` says so under the details. serve's export worker copies each mag 
 shows the folder in the bins once every mag is in (D35 step 2).
 
 `m`, `c` and `x` are the admin's, as exports are. Closed projects keep their mags and
-take none; temps are approved or merged in the Project manager, not targets (D3). Each is
+take none; projects from the field are approved or merged in the Project manager, not targets (D3). Each is
 one request (`mag-move`, `mag-copy`, `mag-remove`), and serve rewrites the mag card after it.
 Several marked mags go in one request, all or none (D7).

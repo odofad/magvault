@@ -95,13 +95,13 @@ grep -qF "INFO   events    event $s2 proxies-done written: $(basename "$pd")" "$
 pass "event files: mag-committed and proxies-done in the events folder (magvault-event/1, seq in order, 2750 / 0640)"
 [ "$GPU" = 0 ] && [ "$(cat "$SRV"/logs/*.log | grep -c "GPU not used, 320p jobs run on the CPU")" = 1 ] || [ "$GPU" = 1 ] || fail "the GPU WARN is logged more than once"
 
-# A profile with another codec is refused (PLAN.md D80). One ffmpeg cannot run fails with
+# A proxy profile with another codec is refused (PLAN.md D82). One ffmpeg cannot run fails with
 # ffmpeg's reason; fixed profile + retry → done.
 cat > "$ENC/broken.enc" <<'EOF'
 format: magvault-encoder/1
 id: broken
 name: Broken test profile
-type: custom
+type: hq
 codec: prores_ks
 height: 240
 rate_control: crf
@@ -110,8 +110,9 @@ preset: nope
 audio_codec: aac
 container: mov
 EOF
-out=$(ms encoder new "$EF" --profile broken 2>&1) && fail "a ProRes profile was taken"
-grep -q "8-bit 4:2:0" <<<"$out" || { echo "$out"; fail "why a ProRes profile is refused"; }
+out=$(ms encoder new "$EF" --profile broken 2>&1) && fail "a ProRes proxy was taken"
+grep -qF "A proxy is always H.264, 8-bit. For another format, make it a file for people." <<<"$out" || { echo "$out"; fail "why a ProRes proxy is refused"; }
+sed -i 's/^type: hq/type: custom/' "$ENC/broken.enc"
 sed -i 's/^codec: prores_ks/codec: libx264/' "$ENC/broken.enc"
 out=$(ms encoder new "$EF" --profile broken --file PRIVATE/M4ROOT/CLIP/C0002.MP4) || { echo "$out"; fail "new job"; }
 grep -q "^custom job [0-9a-f]\{8\} for $EN queued: 1 clip to custom_encode/$EF/broken/ (not a proxy)$" <<<"$out" || { echo "$out"; fail "new job message"; }
@@ -127,7 +128,7 @@ CE="$SRV/custom_encode/$EF/broken/PRIVATE/M4ROOT/CLIP/C0002.MP4.mov"
 [ -f "$CE" ] && [ "$(fp "$CE" v:0 stream=codec_name)" = h264 ] || fail "custom output in custom_encode/<mag>/<profile>/"
 [ "$(sql "select group_concat(distinct c.proxy_status) from clips c join mags m on m.id=c.mag_id where m.folder='$EF'")" = ready ] || fail "a custom job touched proxy_status"
 [ "$(sql "select requested_by from encoder_jobs where id='$JB'")" = "$ME" ] || fail "requested_by"
-pass "ad-hoc job: another codec is refused; a bad preset fails with ffmpeg's reason (status, log); fixed profile + retry → custom_encode/<mag>/<profile>/, proxies untouched"
+pass "ad-hoc job: a proxy in another codec is refused; a bad preset fails with ffmpeg's reason (status, log); fixed profile + retry → custom_encode/<mag>/<profile>/, proxies untouched"
 
 # Queue actions on waiting jobs (queue paused): priority, cancel, re-queue; errors are clear.
 ms encoder pause >/dev/null
@@ -262,7 +263,7 @@ pass "client keys: encoder refused on the client and by the gate, each refusal l
 
 TM=$(sql "select m.folder from mags m join mag_projects l on l.mag_id=m.id and l.removed_at is null join projects p on p.id=l.project_id where p.kind='temp' and m.status='online' and exists (select 1 from clips c where c.mag_id=m.id) limit 1")
 if [ -n "$TM" ]; then
-  expect_fail "no ad-hoc job on a temp-project mag" "ad-hoc jobs are for mags of real projects" ms encoder new "$TM" --profile default-320p
+  expect_fail "no ad-hoc job on a temp-project mag" "a project from the field. Approve or merge" ms encoder new "$TM" --profile default-320p
 else
   echo "   (no online temp-project mag with clips here: temp refusal not run)"
 fi
@@ -346,13 +347,13 @@ wait_job "$J320" done
 [ "$(fp "$P/C0001.MP4.mp4" a stream=channels)" = "1,1,1,1,1" ] || fail "CPU proxy restored"
 pass "a finished job names the profile it ran with (GPU), and the CPU after a fallback"
 touch "$W/ffslow"
-ms encoder new "$EF" --profile hevc-hq --file PRIVATE/M4ROOT/CLIP/C0002.MP4 >/dev/null; JS=$(job_of "$EF" custom)
+ms encoder new "$EF" --profile default-hq --file PRIVATE/M4ROOT/CLIP/C0002.MP4 >/dev/null; JS=$(job_of "$EF" custom)
 wait_job "$JS" running 10
 grep -q "cancel requested (the running clip stops)" <<<"$(ms encoder cancel "${JS:0:8}")" || fail "cancel running"
 t0=$(date +%s); wait_job "$JS" cancelled 10
 [ $(( $(date +%s) - t0 )) -lt 8 ] || fail "cancel took too long"
 [ -z "$(find "$SRV/custom_encode" -name '.*.partial')" ] || fail "cancelled clip left its temp file"
-[ ! -e "$SRV/custom_encode/$EF/hevc-hq" ] || { find "$SRV/custom_encode/$EF/hevc-hq"; fail "cancelled job left empty folders"; }
+[ ! -e "$SRV/custom_encode/$EF/default-hq" ] || { find "$SRV/custom_encode/$EF/default-hq"; fail "cancelled job left empty folders"; }
 [ -d "$SRV/custom_encode/$EF/default-320p" ] || fail "cleanup removed another job's output"
 # Only the stand-in's own sleep, by a length nobody else uses, not any process that mentions
 # it; the init process may take a moment to reap it.

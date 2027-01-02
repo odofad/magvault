@@ -42,6 +42,14 @@ fn profile(name: &str) -> EncoderProfile {
     p
 }
 
+/// A profile for people: the encoder's own quality, the source's size.
+fn for_people(codec: &str, sound: &str, container: &str) -> EncoderProfile {
+    let text = format!(
+        "name: own\nid: own\ntype: custom\ncodec: {codec}\nheight: source\naudio_codec: {sound}\ncontainer: {container}\n"
+    );
+    parse_encoder(Path::new("own.enc"), &text).unwrap()
+}
+
 fn run(program: &Path, args: &[String]) -> String {
     let out = Command::new(program).args(args).output().unwrap();
     let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
@@ -61,7 +69,7 @@ fn clip(ffmpeg: &Path, dir: &Dir, name: &str, args: &str) -> PathBuf {
 
 /// Encode `src` as serve does; the proxy and what ffmpeg said of its frames.
 fn encode(ffmpeg: &Path, src: &Path, profile: &EncoderProfile) -> (PathBuf, String) {
-    let out = src.with_extension(format!("{}.mp4", profile.id));
+    let out = src.with_extension(format!("{}.{}", profile.id, profile.container));
     let source = Source::of(&magvault::probe::ffprobe(src), None);
     let args = ffmpeg_args(profile, src, &out, &source, Path::new("/nonexistent"), Decode::Cpu).unwrap();
     let said = run(ffmpeg, &args);
@@ -162,9 +170,31 @@ fn an_hq_encode_has_the_shown_size_and_closed_groups() {
     let Some((dir, ffmpeg)) = tools("hq") else { return };
     let args = format!("-f lavfi -i testsrc2=s=720x576:r=25:d=2 -vf setsar=64/45 {PICTURE}");
     let src = clip(&ffmpeg, &dir, "sd.mov", &args);
-    let (proxy, _) = encode(&ffmpeg, &src, &profile("hevc-hq"));
+    let (proxy, _) = encode(&ffmpeg, &src, &profile("default-hq"));
     check("hq", &src, &proxy);
     assert_eq!(magvault::probe::ffprobe(&proxy).width, Some(1024), "stretched, not squeezed");
+}
+
+#[test]
+fn a_file_for_an_edit_keeps_ten_bits_and_every_channel() {
+    let Some((dir, ffmpeg)) = tools("edit") else { return };
+    let sound = "-f lavfi -i sine=duration=2 -af pan=stereo|c0=c0|c1=c0 -c:a pcm_s24le";
+    let args =
+        format!("-f lavfi -i testsrc2=s=640x360:r=25:d=2 {sound} -c:v libx264 -preset ultrafast -pix_fmt yuv422p10le");
+    let src = clip(&ffmpeg, &dir, "camera.mov", &args);
+    let (made, _) = encode(&ffmpeg, &src, &for_people("prores_ks", "pcm_s24le", "mov"));
+    let info = magvault::probe::ffprobe(&made);
+    assert_eq!((info.codec.as_deref(), info.width, info.height), (Some("prores"), Some(640), Some(360)));
+    assert_eq!(info.audio_channels.as_deref(), Some("1,1"));
+    let text = run(&ffmpeg, &["-hide_banner", "-i", &made.display().to_string(), "-f", "null", "-"].map(String::from));
+    assert!(text.contains("yuv422p10le"), "{text}");
+}
+
+#[test]
+fn an_h265_file_for_people_has_closed_groups() {
+    let Some((dir, ffmpeg)) = tools("h265") else { return };
+    let src = clip(&ffmpeg, &dir, "sd.mov", &format!("-f lavfi -i testsrc2=s=640x360:r=25:d=2 {PICTURE}"));
+    let (proxy, _) = encode(&ffmpeg, &src, &for_people("libx265", "aac", "mp4"));
     // Every keyframe is an IDR frame (NAL types 19 and 20), none an open group's (21).
     let raw = clip(&ffmpeg, &dir, "sd.hevc", &format!("-i {} -map 0:v -c copy", proxy.display()));
     let bytes = std::fs::read(raw).unwrap();

@@ -46,7 +46,7 @@ keeps the Phase 0 and Phase 1 end-to-end tests passing, and lists its decisions 
 | Server CLI | `magvault ingest --project <new name> [--require-fps <n>]` | A temp, never a real project. |
 | Server `serve` | an upload whose magcard names a project UUID the server does not have | Created as a temp from the card keys `project_name`, `project_requirements` and `project_notes`. |
 
-When the server creates a temp, `project_log` gets an INFO line: "Temp project created with
+When the server creates a temp, `project_log` gets an INFO line: "Made in the field, with
 mag <folder> (by <user@host>)". `magvault projects` counts only WARN lines as warnings.
 
 Real projects are made only in the Project manager (slice 2). Until it exists, the e2e
@@ -98,7 +98,7 @@ The rule is PLAN.md "Offline temp project" plus an **owner decision on 2026-12-0
 | Temp state | Edit / delete on the client |
 |---|---|
 | Local, no mag assigned | Allowed. Delete always asks first: `y` in the TUI, a prompt or `--yes` on the CLI. |
-| Local, at least one mag assigned here | Locked: "N mag(s) assigned here; the temp goes to the server with them". |
+| Local, at least one mag assigned here | Locked: "2 mags are in it; it goes to the server with them, and a producer edits it there". |
 | Listed by the server | Locked for good: server-owned. The producer renames or merges it in the Project manager. |
 | Real project | Never on the client. |
 
@@ -148,8 +148,9 @@ server (direct route). If a copy fails, no mag exists and nothing is locked.
 
 ### TUI
 
-- `(T)` follows the name of every temp project: dropdown, 3 Project pane and the form title.
-- `n` opens the temp project screen. Its rows are:
+- The dropdown says `· made here` after the name of a project this client made, and `· from the
+  field` once the server has it (Forgejo issue 100; before, `(T)`).
+- `n` opens the new project's screen. Its rows are:
   - Name (typed);
   - Frame rate (`←→`, required, 24/25/30/50/60);
   - Resolution (`←→`, none/4K/HD/SD);
@@ -165,9 +166,9 @@ server (direct route). If a copy fails, no mag exists and nothing is locked.
 - F1 does nothing while the form is open, so it cannot replace the form and lose what was
   typed.
 - The 3 Project pane shows one state line:
-  - "Temp · local · e edit · Del delete";
-  - "Temp · local · locked (mags assigned)";
-  - "Temp · on the server".
+  - "made here · e edit · x delete";
+  - "made here · locked (mags assigned)";
+  - "from the field, waiting for a producer".
 - The pulled project is always sent by UUID (`--project-id`). A local temp goes to the
   server as new, from its stored name, requirements and notes.
 
@@ -182,7 +183,7 @@ server (direct route). If a copy fails, no mag exists and nothing is locked.
   - schema 3;
   - a new temp without FPS is refused;
   - a temp has kind `temp`, no 320p job and its project log line;
-  - `(T)` in `projects`;
+  - `· from the field` in `projects`;
   - a known temp is reused;
   - reconcile of a temp mag.
 - **Phase 1 e2e:** passes, with 86 checks (was 76). New checks:
@@ -308,7 +309,7 @@ for `/dev/loop6`, which is the alpha server symptom; with the new bot it picks `
 
 **Not changed (from the retest notes):** a project list opened within about a second of
 starting the TUI is empty until the first server list arrives. Right after a sync, a temp
-shows as "local temp … locked" for a few seconds before it shows as a server temp.
+shows as "made here · locked" for a few seconds before it shows as "from the field".
 
 ## Slice 2: Project manager
 
@@ -453,15 +454,15 @@ The server now has a TUI (it used to say "comes in Phase 2").
 
 ### Server CLI
 
-`magvault projects` on the server lists open projects with `(T)` for temps; `--all` adds
+`magvault projects` on the server lists open projects, with `· from the field` after those that wait; `--all` adds
 closed ones with "· closed". The database is opened read-only, so `magvault-producer` can
 run it. `magvault project-log` is read-only too. The actions (each waits for serve's
 answer; `--wait <s>`):
 
 ```
 magvault projects create <name> [--require-fps <n>] [--require-resolution <r>] [--require-gop <g>] [--notes <text>]
-magvault projects merge <temp> --into <real>
-magvault projects approve <temp> [--name <new name>]
+magvault projects merge <project> --into <project>
+magvault projects approve <project> [--name <new name>]
 magvault projects rename <project> --name <new name>
 magvault projects requirements <project> [--require-fps <n>] [--require-resolution <r>] [--require-gop <g>]
 magvault projects close <project>
@@ -882,11 +883,15 @@ vaapi_device: /dev/dri/renderD128
 
 - `rate_control: crf | bitrate | qp`, each with its matching value (`crf: 23`, `bitrate: 8M`,
   `qp: 26`).
-- `codec: libx264 | libx265 | h264_vaapi | hevc_vaapi`, and nothing else; `crf` is 1 to 51.
-  Every proxy is 8-bit 4:2:0 (PLAN.md D80).
+- A proxy (`type: 320p` or `hq`): `codec: libx264 | h264_vaapi`, `audio_codec: aac`,
+  `container: mp4`, and nothing else; `crf` is 1 to 51. Every proxy is 8-bit 4:2:0 (PLAN.md D82).
+- A file for people (`type: custom`): any encoder of the installed ffmpeg. `rate_control` may
+  be left out: the encoder's own quality, as ProRes has it. H.264 and H.265 stay 8-bit 4:2:0;
+  another encoder takes the format nearest the source.
 - `qp` is for VAAPI profiles only (`-rc_mode CQP -qp N`). A VAAPI profile (codec ending in
   `_vaapi`) that sets `crf` or `preset` is refused when profiles load (PLAN.md).
-- Values are limited to letters, digits and `_ . -`. `container: mp4 | mov | mkv`.
+- Values are limited to letters, digits and `_ . -`. `container: mp4 | mov | mkv
+  | mxf | webm`.
 - A profile that fails to load is never used. An ad-hoc job naming it is refused; a queued
   job whose profile went bad fails with "bad profile".
 
@@ -919,8 +924,8 @@ vaapi_device: /dev/dri/renderD128
 ### Ad-hoc jobs (`custom_encode/`)
 
 1. **Mag:** any online mag with clips in a **real** project (folder or UUID on the CLI). The
-   TUI lists them newest first with their project. serve refuses a temp-project mag ("ad-hoc
-   jobs are for mags of real projects"), as 320p jobs are only queued for real projects.
+   TUI lists them newest first with their project. serve refuses a mag of a project from the
+   field ("jobs by hand are for mags of approved projects"), as 320p jobs are only queued for real projects.
 2. **Files or whole mag:** `--file` per clip (relative path, as the mag stores it), or none
    for the whole mag. In the TUI: a "whole mag" row and one row per clip; Space toggles, `a`
    all, `x` none.

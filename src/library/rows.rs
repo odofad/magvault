@@ -22,12 +22,7 @@ pub struct LibProject {
     pub status: ProjectStatus,
 }
 
-impl LibProject {
-    /// The name, `(T)` after a temp's.
-    pub fn label(&self) -> String {
-        format!("{}{}", self.name, self.kind.suffix())
-    }
-}
+impl LibProject {}
 
 /// Every project: Unassigned first, then the open ones, then the closed (PLAN.md D35).
 ///

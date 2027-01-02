@@ -99,6 +99,7 @@ An install without one has them under the incoming root as `.producer/`, `.admin
 | `<config>/recent-animals.txt` (a client); `~/.config/magvault/recent-animals.txt` (each account on the server) | the Logging screen | the Logging screen | no | `format: magvault-recent-animals/1`, then up to 8 ids of the species list, the last one picked first | `recent::the_last_ones_picked_are_kept_…` | no |
 | `<config>/logging-closed.txt` (a client); `~/.config/magvault/logging-closed.txt` (each account on the server) | the Logging screen, when the window is closed while a description is typed | the Logging screen, once | no | `format: magvault-logging-closed/1`, then the mag's id, then `<clip id> | <the description before>` for each clip | `closed::what_was_there_before_…` | no |
 | `<config>/lately.txt` | `client::lately`, as mags are dumped and sent | the client's dashboard | no | `format: magvault-lately/1`, then `<time> \| <what> \| <mag folder or card> \| <detail>`, the last 30 | `lately::the_last_things_are_kept_…` | no |
+| `<config>/sent.txt` | `client::field_sets`, when a mag was sent from a set this login cannot write | `client::field_sets` | no | `format: magvault-sent/1`, then `<set id> \| <mag folder> \| <time>` | `field_sets::a_mag_sent_from_another_login_…` | no |
 | `<config>/role.cache` | `client` | `client`, TUI | copy of a gate answer | `format: magvault-role/1`, then `operator`, `producer` or `admin` | `caches::the_role_cache_reads_with_and_without_a_version_line` | yes |
 | `<config>/dumps.txt` | `staging` | `staging`, `cards` | no | `format: magvault-dumps/1` | `staging::dumps_ledger_roundtrip_…` | yes |
 | `<logs>/issues.pending` | `client` | `client` (sent through the gate) | yes (sent) | `format: magvault-issues/1`, then `<LEVEL> [<time>] <message>` per line (the gate gets the lines only) | `issues::the_gate_gets_the_queued_lines_…` | no |
@@ -146,6 +147,7 @@ as data (the reader's own "unreadable" case, given per row).
 | `*.enc` | `magvault-encoder/1` | `profiles::parse_encoder` | invalid profile | same |
 | `dumps.txt` | `magvault-dumps/1` | `staging::parse_dumps` | empty ledger; never written over | `staging::dumps_ledger_roundtrip_…` |
 | `lately.txt` | `magvault-lately/1` | `lately::read` | nothing shown, a line in the log; never written over | `lately::a_newer_builds_file_…` |
+| `sent.txt` | `magvault-sent/1` | `field_sets::parse` | no mag counts as sent from here (the server is asked); never written over | `field_sets::a_mag_sent_from_another_login_…` |
 | `temp-projects.txt` | `magvault-temp-projects/1` (above the `#` header) | `temps::parse` | no temps shown; a change is refused | `temps::file_roundtrip`, `temps::a_temps_file_from_a_newer_build_…` |
 | `<staging>/.magvault/synced` | `magvault-synced/1` | `staging::synced` | no mag counts as synced; a change is refused | `staging::synced_list_and_pending` |
 | `issues.pending` | `magvault-issues/1` | `issues::queued` (the gate gets the lines only) | sent whole; the gate drops what it cannot read | `issues::the_gate_gets_the_queued_lines_…` |
@@ -379,7 +381,7 @@ magvault-event/1`, `seq:`, `event:` and `at:`; a reader ignores keys it does not
 
 | Event | Fields |
 |---|---|
-| `mag-committed` | `mag`, `mag_id`, `mag_path`, `project`, `project_id`, `project_kind`, `camera`, `clips` (videos), `photos`, `files`, `bytes`, `by` |
+| `mag-committed` | `mag`, `mag_id`, `mag_path`, `project`, `project_id`, `project_kind`, `camera`, `clips` (videos), `photos`, `files`, `bytes`, `by` (what the client said of itself, `login@computer`), and for a mag that a client sent `taken_in_by` (the person whose account it arrived under; empty for a computer of several) and `taken_in_on` (the computer) |
 | `proxies-done` | `mag`, `mag_id`, `mag_path`, `job`, `job_kind` (320p or custom), `profile`, `proxies_path`, `clips`, `photos` (their previews), `seconds`, `decoded_on_cpu`, `on_cpu_profile` |
 | `mag-logged` | `mag`, `mag_id`, `mag_path`, `by` |
 | `mag-claimed`, `mag-released`, `claim-expired`, `claim-cleared` | `mag`, `holder` (`key:<label>` or `uid:<n>`), `by` (the name people see); cleared: its file was deleted by hand |

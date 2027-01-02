@@ -100,27 +100,27 @@ Behaviour source of truth is `PLAN.md` ("Camera profiles", "Encoder profiles", "
 ```text
  MAGVAULT  ·  Profile editor  ·  encoder profiles                                                               admin (magvault) · unsaved changes
 ┌─ 1 Type ───────────┐┌─ 2 encoders/ ──────────────┐╔═ 3 Edit default-320p.enc ════════════════════════════╗┌─ 4 File on disk / checks ──────────────┐
-│                    ││                            │║                                                      ║│ name: default-320p                     │
+│                    ││ Proxies                    │║ Proxy · played in Magvault · H.264, 8-bit            ║│ name: default-320p                     │
 │   Camera           ││ ▶ default-320p.enc         │║ name                 default-320p                    ║│ id: default-320p                       │
-│                    ││   hevc-hq.enc              │║ id                   default-320p                    ║│ type: 320p                             │
-│ ▶ Encoder          ││   client-review.enc        │║ type                 320p                            ║│                                        │
-│                    ││   prores-proxy.enc         │║                                                      ║│ codec: libx264                         │
-│                    ││                            │║ codec                libx264                         ║│ height: 320                            │
-│ future types       ││                            │║ height               320                             ║│ rate_control: crf                      │
-│ appear here        ││                            │║ rate_control         crf  ▾                          ║│ crf: 23                                │
-│                    ││                            │║ crf                  23                              ║│ preset: veryfast                       │
-│                    ││                            │║ preset               veryfast                        ║│                                        │
-│                    ││                            │║                                                      ║│ audio_codec: aac                       │
-│                    ││                            │║ audio_codec          aac                             ║│ audio_bitrate: 128k                    │
-│                    ││                            │║ audio_bitrate        128k                            ║│                                        │
-│                    ││                            │║                                                      ║│ container: mp4                         │
+│                    ││   default-hq.enc           │║ id                   default-320p                    ║│ type: 320p                             │
+│ ▶ Encoder          ││                            │║ type                 320p                            ║│                                        │
+│                    ││ Files for people           │║ codec                libx264                         ║│ codec: libx264                         │
+│                    ││   client-review.enc        │║ codec family         H.264                           ║│ height: 320                            │
+│ future types       ││   prores-edit.enc          │║ bit depth            8-bit                           ║│ rate_control: crf                      │
+│ appear here        ││                            │║ colour sampling      4:2:0                           ║│ crf: 23                                │
+│                    ││                            │║ height               320                             ║│ preset: veryfast                       │
+│                    ││                            │║ rate_control         crf                             ║│                                        │
+│                    ││                            │║ crf                  23                              ║│ audio_codec: aac                       │
+│                    ││                            │║ bitrate                                              ║│ audio_bitrate: 48k                     │
+│                    ││                            │║ qp                                                   ║│                                        │
+│                    ││                            │║ preset               veryfast                        ║│ container: mp4                         │
+│                    ││                            │║ audio_codec          aac                             ║│                                        │
+│                    ││                            │║ audio_bitrate        48k                             ║│ notes: Library proxy. Always queued af │
 │                    ││                            │║ container            mp4                             ║│                                        │
-│                    ││                            │║                                                      ║│ notes: Library proxy. Always queued af │
-│                    ││                            │║ notes                Library proxy. Always queued a  ║│                                        │
-│                    ││                            │║                                                      ║│                                        │
-│                    ││                            │║ audio_channels       source (locked)                 ║│                                        │
-│                    ││                            │║ fps / aspect         source (locked)                 ║│                                        │
-│                    ││                            │║                                                      ║│                                        │
+│                    ││                            │║ frame rate           source (locked)                 ║│                                        │
+│                    ││                            │║ aspect               source (locked)                 ║│                                        │
+│                    ││                            │║ audio channels       source (locked)                 ║│                                        │
+│                    ││                            │║ notes                Library proxy.                  ║│                                        │
 │                    ││                            │║                                                      ║│                                        │
 │                    ││                            │║                                                      ║│                                        │
 │                    ││                            │║                                                      ║│                                        │
@@ -147,27 +147,27 @@ Behaviour source of truth is `PLAN.md` ("Camera profiles", "Encoder profiles", "
 ```text
  MAGVAULT  ·  Profile editor  ·  encoder profiles                                 admin (magvault) · unsaved changes
 ┌─ 1 Type ──────┐┌─ 2 encoders/ ──────────┐╔═ 3 Edit default-320p.enc ═════════════════╗┌─ 4 File on disk / checks ────┐
-│               ││                        │║                                           ║│ name: default-320p           │
-│   Camera      ││ ▶ default-320p.enc     │║ name                default-320p          ║│ id: default-320p             │
-│               ││   hevc-hq.enc          │║ id                  default-320p          ║│ type: 320p                   │
-│ ▶ Encoder     ││   client-review.enc    │║ type                320p                  ║│                              │
-│               ││   prores-proxy.enc     │║                                           ║│ codec: libx264               │
-│               ││                        │║ codec               libx264               ║│ height: 320                  │
-│ future types  ││                        │║ height              320                   ║│ rate_control: crf            │
-│ appear here   ││                        │║ rate_control        crf  ▾                ║│ crf: 23                      │
-│               ││                        │║ crf                 23                    ║│ preset: veryfast             │
-│               ││                        │║ preset              veryfast              ║│                              │
-│               ││                        │║                                           ║│ audio_codec: aac             │
-│               ││                        │║ audio_codec         aac                   ║│ audio_bitrate: 128k          │
-│               ││                        │║ audio_bitrate       128k                  ║│                              │
-│               ││                        │║                                           ║│ container: mp4               │
-│               ││                        │║ container           mp4                   ║│                              │
-│               ││                        │║                                           ║│ notes: Library proxy. Always │
-│               ││                        │║ notes               Library proxy. Alway  ║│                              │
-│               ││                        │║                                           ║│                              │
-│               ││                        │║ audio_channels      source (locked)       ║│                              │
-│               ││                        │║ fps / aspect        source (locked)       ║│                              │
-│               ││                        │║                                           ║│                              │
+│               ││ Proxies                │║ Proxy · played in Magvault · H.264, 8-bit ║│ name: default-320p           │
+│   Camera      ││ ▶ default-320p.enc     │║ name                 default-320p         ║│ id: default-320p             │
+│               ││   default-hq.enc       │║ id                   default-320p         ║│ type: 320p                   │
+│ ▶ Encoder     ││                        │║ type                 320p                 ║│                              │
+│               ││ Files for people       │║ codec                libx264              ║│ codec: libx264               │
+│               ││   client-review.enc    │║ codec family         H.264                ║│ height: 320                  │
+│ future types  ││   prores-edit.enc      │║ bit depth            8-bit                ║│ rate_control: crf            │
+│ appear here   ││                        │║ colour sampling      4:2:0                ║│ crf: 23                      │
+│               ││                        │║ height               320                  ║│ preset: veryfast             │
+│               ││                        │║ rate_control         crf                  ║│                              │
+│               ││                        │║ crf                  23                   ║│ audio_codec: aac             │
+│               ││                        │║ bitrate                                   ║│ audio_bitrate: 48k           │
+│               ││                        │║ qp                                        ║│                              │
+│               ││                        │║ preset               veryfast             ║│ container: mp4               │
+│               ││                        │║ audio_codec          aac                  ║│                              │
+│               ││                        │║ audio_bitrate        48k                  ║│ notes: Library proxy. Always │
+│               ││                        │║ container            mp4                  ║│                              │
+│               ││                        │║ frame rate           source (locked)      ║│                              │
+│               ││                        │║ aspect               source (locked)      ║│                              │
+│               ││                        │║ audio channels       source (locked)      ║│                              │
+│               ││                        │║ notes                Library proxy.       ║│                              │
 │               ││                        │║                                           ║│                              │
 │               ││                        │║                                           ║│                              │
 │               ││                        │║                                           ║│                              │
@@ -197,7 +197,7 @@ The camera screens show a validation failure (`default_gamma` is not in the `gam
 ## Fields
 
 - **Camera (`.cam`)**: `name`, `id`, `vendor`, `model`, `card_layout`, `filename_pattern`, `file_formats`, `default_format`, `gamma`, `default_gamma`, `gamut`, `default_gamut`, `typical_resolutions`, `typical_fps`, `audio_channels`, `notes`.
-- **Encoder (`.enc`)**: `name`, `id`, `type` (320p / hq / custom), `codec`, `height`, `rate_control` (crf / bitrate) with `crf` or `bitrate`, `preset`, `audio_codec`, `audio_bitrate`, `container`, `notes`.
+- **Encoder (`.enc`)**: under its name, what it is for: `Proxy · played in Magvault · H.264, 8-bit` or `File for people · not played in Magvault` (PLAN.md D82). The list has the same two groups, **Proxies** and **Files for people**, and `n` asks which, a file for people first. `name`, `id`, `type` (320p / hq / custom), `codec`, `height`, `rate_control` (crf / bitrate) with `crf` or `bitrate`, `preset`, `audio_codec`, `audio_bitrate`, `container`, `notes`.
 - **Locked, shown but not editable on encoder profiles**: audio channels, frame rate and aspect ratio are always source.
 
 ## Validation (from the locked schemas)

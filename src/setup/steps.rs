@@ -6,6 +6,7 @@ use super::plan::{number, Before, Plan};
 use crate::error::{Error, ErrorKind};
 use crate::fieldset::Secret;
 use crate::health::{Check, NOT_RUNNING};
+use crate::shared::in_the_way::{self, Early};
 use crate::shared::zmag_rules::FAILING;
 use crate::util::human;
 use std::time::{Duration, Instant};
@@ -52,7 +53,7 @@ pub enum Way {
 
 /// Said before an older server is brought up to date, on the screen and on the command line:
 /// the root helper writes a file for sshd (`sshd.rs`).
-pub const REMOTE_LOGIN: &str = "So that people and computers can be let in, the settings for remote login get one more file, for the new accounts only, and the folders of the mags, the proxies and the messages can keep a list of who may read them from then on (acltype=posixacl). The logins and the files of now stay as they are.";
+pub const REMOTE_LOGIN: &str = "So that people and computers can be let in, the settings for remote login get one more file, for the new accounts only, and the folders of the mags, the proxies, the messages and the settings can keep a list of who may read them from then on (acltype=posixacl). The logins and the files of now stay as they are.";
 
 impl Way {
     pub fn steps(self) -> &'static [Step] {
@@ -184,6 +185,11 @@ impl Stopped {
     /// sudo lets this account do nothing here, whatever its password is.
     pub fn may_not(&self) -> bool {
         self.refused() && self.why.msg() == crate::fieldset::MAY_NOT
+    }
+
+    /// It stopped before a drive was touched, for something that the first screen looks at too.
+    pub fn early(&self) -> Option<Early> {
+        in_the_way::early(self.why.msg())
     }
 
     /// The serial of the drive that the helper found failing: nothing was erased.

@@ -24,6 +24,6 @@ pub use disks::{candidate_disks, candidates, classify_disks, set_member_label, C
 pub use helper_call::{as_account, forget, is_root, run_helper, run_helper_lines, vouch, Secret, Sudo, MAY_NOT};
 pub use set::{
     add_pending, choose_set, clean_allowed, drives, mark_synced, master_blocks, prepare_allowed, prepare_allowed_set,
-    save_list, sets, slave_plan, valid_label, BackupFile, Drive, FieldSet, MagEntry, MagState, Role, SetStatus, BLOCK,
-    FILE, FORMAT, SLAVE_NOT_PREPARED,
+    save_list, sets, slave_plan, unread_member, valid_label, Access, BackupFile, Drive, FieldSet, MagEntry, MagState,
+    Role, SetStatus, BLOCK, FILE, FORMAT, LIST_CLOSED, SLAVE_NOT_PREPARED,
 };

@@ -158,13 +158,13 @@ fn send_project(cfg: &config::Config, d: &ZData, args: &[String], wait: std::tim
     let ids: Vec<String> = crate::mag::store::project_mags(&db, &p.id)?.into_iter().map(|m| m.id).collect();
     let rows = data::on_zmags(d, &ids);
     match args {
-        [_] => print(project_lines(&p.label(), ids.len(), &rows)),
+        [_] => print(project_lines(&p.name, ids.len(), &rows)),
         [_, z] => {
             let row = rows
                 .iter()
                 .find(|r| &r.zmag == z)
                 .ok_or_else(|| Error::new(format!("{} is not a zmag mounted here", util::esc(z))))?;
-            send(cfg, &project_requests(&p.label(), row)?, wait)
+            send(cfg, &project_requests(&p.name, row)?, wait)
         }
         _ => bail!("zmags project: wrong arguments (see `magvault zmags --help`)"),
     }

@@ -9,7 +9,7 @@ mod to_15;
 use tables::SCHEMA;
 use to_15::to_15;
 
-pub const SCHEMA_VERSION: i64 = 19;
+pub const SCHEMA_VERSION: i64 = 20;
 
 /// Run `f` in one transaction (rolled back on any error, a failed COMMIT included).
 fn migrate(db: &Db, f: impl FnOnce() -> Result<()>) -> Result<()> {
@@ -63,7 +63,7 @@ fn ensure_schema_from(db: &Db) -> Result<Option<i64>> {
 type Step = fn(&Db) -> Result<()>;
 
 /// Each upgrade, from the version it starts at.
-const STEPS: [(i64, Step); 18] = [
+const STEPS: [(i64, Step); 19] = [
     (1, to_2),
     (2, to_3),
     (3, to_4),
@@ -83,6 +83,7 @@ const STEPS: [(i64, Step); 18] = [
     // What is known of a damaged mag (PLAN.md D66): its tables come from SCHEMA.
     (17, |db| migrate(db, || db.set_schema_version(18))),
     (18, to_19),
+    (19, to_20),
 ];
 
 /// 1 → 2: project requirements and the project log (PLAN.md "Project requirements
@@ -286,6 +287,20 @@ fn to_19(db: &Db) -> Result<()> {
     })
 }
 
+/// 19 → 20 (PLAN.md D83): who a mag was taken in by, and on which computer, as the server
+/// knows it. Empty for the mags there are: nothing old is written again.
+fn to_20(db: &Db) -> Result<()> {
+    migrate(db, || {
+        if !has_column(db, "mags", "taken_in_on")? {
+            db.exec(
+                "ALTER TABLE mags ADD COLUMN taken_in_by TEXT NOT NULL DEFAULT '';
+                 ALTER TABLE mags ADD COLUMN taken_in_on TEXT NOT NULL DEFAULT '';",
+            )?;
+        }
+        db.set_schema_version(20)
+    })
+}
+
 /// Run `f` and set `version` in one transaction with foreign keys off, then check every
 /// foreign key before the commit (SQLite's procedure for a table rebuild; the pragma cannot
 /// change inside a transaction). Foreign keys are on again afterwards, whatever happened.
@@ -403,7 +418,7 @@ mod unit {
             .collect();
         let lines: Vec<&str> = text.lines().filter(|l| l.contains("database upgraded")).collect();
         assert_eq!(lines.len(), 1, "{text}");
-        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 19"), "{text}");
+        assert!(lines[0].contains("INFO   system    database upgraded: schema 9 → 20"), "{text}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

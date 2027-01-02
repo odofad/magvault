@@ -116,6 +116,7 @@ pub fn mag(db: &Db, id: &str, project: &str, files: &[(&str, &[u8])]) {
         file_count: files.len() as i64,
         source_label: "CARD1",
         ingested_by: "op@host",
+        came: &Default::default(),
         now: NOW,
         notes: "",
         mixed_cameras: false,

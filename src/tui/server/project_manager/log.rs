@@ -68,7 +68,7 @@ pub fn row(LogLine { at, level, message }: &LogLine) -> Line<'static> {
 /// The loop's work for [`Action::ProjectLog`].
 pub fn open(cfg: &Config, app: &mut App, id: &str) {
     let read = Db::open_readonly(&cfg.paths.db_file()).and_then(|db| log_lines(&db, id, LINES));
-    let of = app.selected().map(crate::projects::store::Project::label).unwrap_or_default();
+    let of = app.selected().map(super::project_name).unwrap_or_default();
     app.popup = Some(match read {
         Ok(mut lines) => {
             lines.reverse();

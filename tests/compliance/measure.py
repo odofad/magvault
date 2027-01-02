@@ -291,6 +291,28 @@ def stored_words_on_screens():
     return hits
 
 
+# What a project made in the field was called (Forgejo issue 100). `(T)` after a word is a
+# tuple variant of the code.
+OLD_PROJECT_WORDS = re.compile(r"(?<![\w>])\(T\)|\b[Tt]emp projects?\b|\b(an?|the|as|one) temp\b|\b[Rr]eal projects?\b")
+LOG_CALL = re.compile(r"\.(info|warn|error|debug)\(")
+
+
+def old_project_words():
+    """A text a person can see that says temp, (T) or real project: a string, or a line of a
+    help text. A line of the log file keeps its words, and so does what a file begins with."""
+    hits = []
+    for p in rust_files():
+        if p.startswith(SCHEMA):
+            continue
+        code, raw = production(p)
+        for i, line in enumerate(code):
+            said = OLD_PROJECT_WORDS.search(line) and not line.lstrip().startswith("//")
+            logged = LOG_CALL.search("".join(code[max(0, i - 1):i + 1]))
+            if said and not logged and "# magvault temp projects" not in line:
+                hits.append(f"{p}:{i + 1}: {raw[i].strip()}")
+    return hits
+
+
 # Our own words (a status line, a refusal, a title) compared to decide something.
 TEXT_DECISION = (r"\b(why|said|title|message|status|note|msg|summary|label|answer)\b[\w.()&]*?"
                  r"(\.(starts_with|ends_with|contains|strip_prefix|strip_suffix)\(|\s*[!=]=\s*\")")
@@ -316,6 +338,8 @@ MEASURES = {
                                lambda: [h for h in grep(r'''"[^"]*\b(sudo|serve|SSH|path\.conf|magvault\.conf|datasets?|SHA-256|committer|spool)\b[^"]*"''', files=tui_files(), in_strings=True) if not h.startswith("src/tui/server/plain.rs")]),
     "stored_words_on_screens": ("§14", "a screen says location, Unassigned or Project manager, which only files and commands keep",
                                 stored_words_on_screens),
+    "old_project_words": ("§14", "a text a person can see says temp project, (T) or real project (Forgejo issue 100)",
+                          old_project_words),
     "action_literals": ("§14", "request actions as string literals",
                         # A column read by name (`text("requirements")`) is not an action, nor is a
                         # word of the player's own protocol (`close`).

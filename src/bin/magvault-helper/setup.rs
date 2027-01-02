@@ -2,9 +2,11 @@
 //! `magvault install` run them in this order; each looks first whether it is done already,
 //! so all of them may run again, and only the first ever erases anything.
 //!
-//!   setup-pool mirror|raidz1|raidz2|raidz3 <2 to 12 disks>
+//!   setup-look          what is where the archive goes, seen as root; nothing is changed
+//!   setup-pool mirror|raidz1|raidz2|raidz3 <2 to 12 disks, each <name>:<bytes>:<serial>>
 //!       one parity group of raw, healthy disks, marked as a server's (`magvault:type`).
-//!       Every disk is looked at as for a zmag. Done already when such a pool is there:
+//!       Every disk is looked at as for a zmag, and has to be the one that was shown. What can
+//!       stop a later step is looked at first (`in_the_way.rs`). Done already when such a pool is there:
 //!       then no disk is touched, whatever the arguments say.
 //!   setup-folders       the datasets of the server layout, the archive account's; and what
 //!                       a pool brings from another server is handed to this one's accounts
@@ -22,22 +24,21 @@
 //! A server whose settings are somewhere else is refused by every one: it was set up by hand
 //! or by an older version, and its folders stay as they are.
 
+use super::in_the_way::{counted, kept, line_of, missing_accounts, places, AND, CLIENTS, IN_THE_WAY, NOT_ERASED};
 use super::readers::{ask, change};
 use super::setup_rules::{
-    administrators, computer_admins, config_dir, pool_name, Dataset, ACCOUNT, ADMINS, DATASETS, HAND_UNIT, HOME,
-    POINTER, PROGRAM, SERVER_VALUE,
+    administrators, computer_admins, config_dir, pool_name, read_shown, Dataset, ACCOUNT, ADMINS, DATASETS,
+    DRIVES_CHANGED, HAND_UNIT, HOME, POINTER, PROGRAM, SERVER_VALUE,
 };
 use super::snapshots::{keep, write};
-use super::sshd::open_door;
+use super::sshd::{asks_magvault, open_door, settings_hold};
 use super::upgrade::text;
-use super::zmag::{capture, checked_drives, importable, sizes_differ};
+use super::zmag::{capture, checked_drives, importable, sizes_differ, still_the_one};
 use super::zmag_rules::{ZLayout, SAFE_PROPS, STEP, TYPE_PROP};
 use super::{die, empty_or_absent, mounts, run, sys};
 use std::path::Path;
 
 pub(super) const SERVICE: &str = "magvault-serve.service";
-/// The account every client key logs in as.
-const CLIENTS: &str = "magvaultclient";
 const SSHD_FILE: &str = "/etc/ssh/sshd_config.d/60-magvault-keys.conf";
 const SSHD_TEXT: &str = "# Written by Magvault's setup: a client's key is asked of Magvault, and of nothing else.\n\
 Match User magvaultclient\n    AuthorizedKeysFile none\n    \
@@ -50,24 +51,47 @@ pub(super) fn server_pools() -> Vec<String> {
     out.lines().filter(ours).map(str::to_string).collect()
 }
 
+/// The server's pool that is open here, if there is one. With more nobody can say which.
+pub(super) fn open_pool() -> Option<String> {
+    let mut all = server_pools();
+    if all.len() > 1 {
+        die(&format!("{} pools say they are a Magvault server's: {}; nothing was changed", all.len(), all.join(", ")));
+    }
+    all.pop()
+}
+
 /// The one pool to set up.
 fn pool() -> String {
-    match server_pools().as_slice() {
-        [one] => one.clone(),
-        [] => die("there is no pool for Magvault yet; nothing was changed"),
-        more => die(&format!("{} pools say they are a Magvault server's; nothing was changed", more.len())),
+    open_pool().unwrap_or_else(|| die("there is no pool for Magvault yet; nothing was changed"))
+}
+
+/// What is in the archive's places, a line for each. Nothing is changed.
+fn look() {
+    let own = server_pools();
+    let all = kept(places(), &mounts(), &text("/etc/fstab").unwrap_or_default(), own.first().map(String::as_str));
+    // A person asked for it: longer than the first screen may take.
+    for (k, s) in counted(all, std::time::Duration::from_secs(20)) {
+        println!("{}", line_of(&k, &s));
     }
 }
 
 fn create_pool(args: &[String]) {
-    const USAGE: &str = "usage: setup-pool mirror|raidz1|raidz2|raidz3 <2 to 12 disks>";
+    const USAGE: &str = "usage: setup-pool mirror|raidz1|raidz2|raidz3 <2 to 12 disks, each <name>:<bytes>:<serial>>";
     let [layout, disks @ ..] = args else { die(USAGE) };
     let Some(layout) = ZLayout::parse(layout) else { die(USAGE) };
-    if let [there] = server_pools().as_slice() {
+    if let Some(there) = open_pool() {
         println!("the pool {there} is there already; no drive was touched");
         return;
     }
+    nothing_in_the_way();
+    let shown: Vec<_> = disks.iter().map(|d| read_shown(d).unwrap_or_else(|| die(USAGE))).collect();
+    let disks: &[String] = &shown.iter().map(|(name, ..)| name.to_string()).collect::<Vec<_>>();
     let devs = checked_drives(layout, disks);
+    for ((name, size, serial), dev) in shown.iter().zip(&devs) {
+        if let Err(why) = still_the_one(name, dev, *size, serial) {
+            die(&format!("{DRIVES_CHANGED}: {why}{NOT_ERASED}"));
+        }
+    }
     let (_, here) = capture("zpool", &["list", "-H", "-o", "name"]);
     // Also a pool on drives that are plugged in and not opened: its name comes back with it.
     let (_, closed) = capture("zpool", &["import"]);
@@ -76,6 +100,29 @@ fn create_pool(args: &[String]) {
     let a = pool_args(&name, layout, &devs, sizes_differ(disks).then_some("-f"));
     run("zpool", &a.iter().map(String::as_str).collect::<Vec<_>>());
     println!("{STEP}the pool {name} made: {} of {}", layout.word(), devs.join(" "));
+}
+
+/// All that would stop a later step, before the first one changes anything.
+fn nothing_in_the_way() {
+    let mut all: Vec<String> = in_places(None);
+    all.extend(missing_accounts(&text("/etc/passwd").unwrap_or_default()));
+    // Magvault's own lines are tried when they are written: a fault that is there now is not
+    // theirs, and no computer could be let in with it.
+    if !settings_hold() {
+        all.push("The settings for logging in to this computer over the network have a fault: `sshd -t`, as root, says where.".into());
+    }
+    refuse(&all);
+}
+
+/// What is in the way in the two places, but for what `own`, the setup's pool, has there.
+pub(super) fn in_places(own: Option<&str>) -> Vec<String> {
+    kept(places(), &mounts(), &text("/etc/fstab").unwrap_or_default(), own).iter().map(|k| k.line("")).collect()
+}
+
+pub(super) fn refuse(lines: &[String]) {
+    if !lines.is_empty() {
+        die(&format!("{IN_THE_WAY}{}{NOT_ERASED}", lines.join(AND)));
+    }
 }
 
 /// `zpool create` for a server: nothing is mounted at its top, and it grows when every drive
@@ -90,6 +137,10 @@ fn pool_args(name: &str, layout: ZLayout, devs: &[String], force: Option<&str>) 
 
 fn folders() {
     let pool = pool();
+    let there = in_places(Some(&pool));
+    if !there.is_empty() {
+        die(&format!("{} Nothing was put there.", there.join(" ")));
+    }
     let made = DATASETS.iter().filter(|d| dataset(&pool, d)).count();
     // Before anything here is this computer's: the numbers on a moved pool are the other's.
     super::owners::hand_over(&pool);
@@ -178,7 +229,7 @@ fn door() {
 /// sshd's lines for the one account that all the clients of before have.
 fn keys_of_before() {
     write(SSHD_FILE, SSHD_TEXT);
-    if capture("sshd", &["-t"]).0 != Some(0) {
+    if !settings_hold() {
         let gone = std::fs::remove_file(SSHD_FILE);
         die(&format!(
             "sshd does not take {SSHD_FILE}{}; other computers cannot be let in yet",
@@ -188,19 +239,28 @@ fn keys_of_before() {
     run("systemctl", &["try-reload-or-restart", "ssh.service"]);
 }
 
-/// A line of sshd's names the clients' account.
+/// sshd asks Magvault for the keys of the clients' account, or an admin has rules of their own
+/// for it: those stay as they are.
 fn sshd_knows() -> bool {
+    if asks_magvault(CLIENTS) {
+        return true;
+    }
     let of = |p: &Path| match std::fs::read_to_string(p) {
         Ok(text) => text,
         Err(e) => die(&format!("cannot read {}: {e}; other computers cannot be let in yet", p.display())),
     };
     let more = std::fs::read_dir("/etc/ssh/sshd_config.d").into_iter().flatten().flatten().map(|e| e.path());
     let mut files = more.chain([Path::new("/etc/ssh/sshd_config").to_path_buf()]);
-    files.any(|p| names_clients(&of(&p)))
+    files.any(|p| rules_for_clients(&of(&p)))
 }
 
-fn names_clients(text: &str) -> bool {
-    text.lines().map(str::trim).any(|l| !l.starts_with('#') && l.contains(CLIENTS))
+/// A `Match` that names the account. A list of who may log in, such as `AllowUsers`, says
+/// nothing about its keys.
+fn rules_for_clients(text: &str) -> bool {
+    text.lines().any(|l| {
+        let mut words = l.split(|c: char| c.is_whitespace() || "=,\"".contains(c)).filter(|w| !w.is_empty());
+        words.next().is_some_and(|w| w.eq_ignore_ascii_case("match")) && words.any(|w| w == CLIENTS)
+    })
 }
 
 /// The first administrator: the person who called, or `chosen`, for a call by the archive's
@@ -260,6 +320,7 @@ pub(super) fn refuse_another() {
 pub fn dispatch(verb: &str, args: &[String]) -> bool {
     let step: fn() = match verb {
         "setup-pool" => || (),
+        "setup-look" => look,
         "setup-folders" => folders,
         "setup-settings" => settings,
         "setup-snapshots" => snapshots,
@@ -304,8 +365,9 @@ mod tests {
 
     #[test]
     fn a_line_of_sshds_for_the_clients_is_left_alone() {
-        assert!(names_clients(SSHD_TEXT));
-        assert!(names_clients("Match User magvaultclient\n"));
-        assert!(!names_clients("# Match User magvaultclient\nPort 22\n"));
+        assert!(rules_for_clients(SSHD_TEXT));
+        assert!(rules_for_clients("  match user=\"anna,magvaultclient\"\n"));
+        assert!(!rules_for_clients("# Match User magvaultclient\nPort 22\n"));
+        assert!(!rules_for_clients("AllowUsers anna magvaultclient\nMatch User anna\n"));
     }
 }

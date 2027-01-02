@@ -22,7 +22,7 @@ pub(super) fn command(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
 
 /// `magvault staging`: every staged mag and its state.
 fn staging_list(cc: &config::ClientConfig, roots: &[PathBuf]) {
-    let sets = fieldset::sets(&fieldset::drives(roots));
+    let sets = crate::client::field_sets(cc, roots);
     let synced = staging::synced(&cc.staging);
     let on_server = staging::server_mags(crate::client::Transport::new(cc).as_ref());
     let all = staging::mags(&cc.staging);
@@ -86,7 +86,7 @@ fn clean_all(
 /// confirmed may go with one backup (asks first). A pending mag is never removed.
 fn staging_clean(cc: &config::ClientConfig, roots: &[PathBuf], folder: Option<&String>, yes: bool) -> Result<()> {
     let log = log::Log::new(&cc.logs);
-    let sets = fieldset::sets(&fieldset::drives(roots));
+    let sets = crate::client::field_sets(cc, roots);
     let synced = staging::synced(&cc.staging);
     // What the server has now, when it answers: a mag cleared there is not a backup.
     let on_server = staging::server_mags(crate::client::Transport::new(cc).as_ref());

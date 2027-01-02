@@ -41,6 +41,14 @@ pub fn send_fresh(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str
     upload(t, cc, mag_dir, &record(mag_dir, folder)?, ui)
 }
 
+/// Ask the server whether it has the files of this mag: only its cards are sent, and it
+/// compares what they list with what it has. For a mag that another login or computer sent.
+fn ask(t: &Transport, cc: &ClientConfig, mag_dir: &Path, folder: &str, ui: &dyn Ui) -> Result<()> {
+    t.wait_ready(cc.committer_wait, "sync", ui)?;
+    record(mag_dir, folder)?;
+    hand_over(t, cc, mag_dir, (folder, crate::client::client_ingest::internal_files(mag_dir)?), ui)
+}
+
 /// What the card in `mag_dir` says of the mag, which must be `folder`.
 fn record(mag_dir: &Path, folder: &str) -> Result<catalog::MagRecord> {
     let text = std::fs::read_to_string(mag_dir.join(magcard::FILE_NAME))
@@ -55,15 +63,20 @@ fn record(mag_dir: &Path, folder: &str) -> Result<catalog::MagRecord> {
 
 /// Upload the mag, ask for its commit and wait for the answer.
 fn upload(t: &Transport, cc: &ClientConfig, mag_dir: &Path, rec: &catalog::MagRecord, ui: &dyn Ui) -> Result<()> {
-    let folder = rec.folder.as_str();
     let mut rels: Vec<String> = rec.manifest.iter().map(|m| m.rel.clone()).collect();
     rels.extend(crate::client::client_ingest::internal_files(mag_dir)?);
+    hand_over(t, cc, mag_dir, (rec.folder.as_str(), rels), ui)
+}
+
+/// Send these files of the mag, and wait for the server's yes to it.
+fn hand_over(t: &Transport, cc: &ClientConfig, dir: &Path, mag: (&str, Vec<String>), ui: &dyn Ui) -> Result<()> {
+    let (folder, rels) = mag;
     let refs: Vec<&str> = rels.iter().map(String::as_str).collect();
     let tmp = cc.staging.join(".incoming");
     std::fs::create_dir_all(&tmp).ctx(format!("cannot create {}", tmp.display()))?;
     let list = tmp.join(format!(".{folder}.sync-files"));
     let r = (|| -> Result<()> {
-        t.upload(mag_dir, &refs, folder, &list, ui)?;
+        t.upload(dir, &refs, folder, &list, ui)?;
         t.commit(folder)?;
         t.wait_committed(folder, cc.committer_wait, ui)
     })();
@@ -130,7 +143,7 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
         return Err(Error::with(ErrorKind::Busy, "another Magvault on this computer is sending the waiting mags now"));
     };
     interrupt::install();
-    let mut sets = fieldset::sets(&fieldset::drives(scan_roots));
+    let mut sets = client::field_sets(cc, scan_roots);
     let cams = client::server_cameras(cc, Some(&t));
     match client::locations(cc, Some(&t)) {
         Ok(client::Locations { refresh_failed: Some(e), .. }) => {
@@ -152,11 +165,13 @@ pub fn run(cc: &ClientConfig, scan_roots: &[PathBuf], set_label: Option<&str>) -
         log: &log,
         cams: cams.as_deref(),
         rep: Report { synced: 0, failed: 0, waiting: Vec::new() },
+        on_server: None,
         committer_down: false,
     };
     pass.staging(&mut sets)?;
     autoclean_staged(cc, &sets, &log)?;
     let confirmed = staging::synced(&cc.staging);
+    pass.on_server = staging::server_mags(Some(&t));
     for set in sets.iter_mut().filter(|s| set_label.is_none_or(|l| l == s.label)) {
         pass.field_set(set, &confirmed)?;
     }
@@ -197,6 +212,8 @@ struct Pass<'a> {
     log: &'a Log,
     cams: Option<&'a [crate::published::ServerCamera]>,
     rep: Report,
+    /// The mags the server says it has (their UUIDs), when it answers.
+    on_server: Option<BTreeSet<String>>,
     /// A committer that stays down ends the whole sync (each mag would wait again).
     committer_down: bool,
 }
@@ -205,6 +222,12 @@ impl Pass<'_> {
     /// Stop here: a stop signal, or the committer stayed down.
     fn stopped(&self) -> bool {
         interrupt::requested() || self.committer_down
+    }
+
+    /// The server lists a mag of this name: it is asked for its files before all of it is sent.
+    fn has(&self, folder: &str) -> bool {
+        let uuid = crate::shared::rules::mag_folder_uuid(folder).unwrap_or(folder);
+        self.on_server.as_ref().is_some_and(|all| all.contains(uuid))
     }
 
     /// A mag that failed stays pending.
@@ -232,7 +255,7 @@ impl Pass<'_> {
                         .find(|s| s.status == SetStatus::Valid && s.mags.iter().any(|m| m.folder == folder))
                     {
                         if s.pending().iter().any(|m| m.folder == folder) {
-                            fieldset::mark_synced(s, &folder)?;
+                            client::mark_sent(cc, s, &folder, log);
                         }
                         on_set = Some(s.label.clone());
                     }
@@ -250,10 +273,19 @@ impl Pass<'_> {
 
     /// A field set: the master is the sync source; synced is recorded on both drives.
     fn field_set(&mut self, set: &mut fieldset::FieldSet, confirmed: &BTreeSet<String>) -> Result<()> {
-        let pending: Vec<String> = set.pending().iter().map(|m| m.folder.clone()).collect();
-        if pending.is_empty() {
+        let list_closed = set.status == SetStatus::Incomplete(fieldset::LIST_CLOSED.into());
+        if set.pending().is_empty() && !list_closed {
             return Ok(());
         }
+        if let Some(why) = set.not_read() {
+            crate::out!(
+                "waiting   {why} Connect it once under that login, or run: magvault usb open --set {}",
+                set.label
+            );
+            self.rep.waiting.push(set.label.clone());
+            return Ok(());
+        }
+        let pending: Vec<String> = set.pending().iter().map(|m| m.folder.clone()).collect();
         if set.status != SetStatus::Valid {
             let why = match &set.status {
                 SetStatus::Incomplete(r) | SetStatus::Inconsistent(r) => r.clone(),
@@ -276,6 +308,8 @@ impl Pass<'_> {
             let sent = if confirmed.contains(&folder) {
                 // Already confirmed from its local staging copy: no second upload.
                 Ok(())
+            } else if self.has(&folder) {
+                ask(self.t, self.cc, &master.join(&folder), &folder, &crate::out::Out)
             } else {
                 precheck(self.cams, &master.join(&folder), &folder)
                     .and_then(|_| send(self.t, self.cc, &master.join(&folder), &folder, &crate::out::Out))
@@ -296,10 +330,10 @@ impl Pass<'_> {
         folder: &str,
         confirmed: &BTreeSet<String>,
     ) -> Result<()> {
-        fieldset::mark_synced(set, folder)?;
+        client::mark_sent(self.cc, set, folder, self.log);
         staging::record_server(self.cc, folder, Some(&set.label));
-        self.log
-            .info("sync", &format!("Mag {folder} committed on the server; marked synced on field set {}", set.label));
+        let marked = if set.access.other_login { "noted on this computer for" } else { "marked synced on" };
+        self.log.info("sync", &format!("Mag {folder} committed on the server; {marked} field set {}", set.label));
         note(self.cc, What::OnServer, folder, "");
         crate::out!("synced    {folder}  (field set {})", set.label);
         self.rep.synced += 1;

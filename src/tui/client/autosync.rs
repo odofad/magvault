@@ -22,7 +22,9 @@ impl App {
 
     /// Mags that can go now: a field set needs both its drives.
     fn sendable(&self) -> usize {
-        let whole = self.snap.sets.iter().filter(|s| s.status == crate::fieldset::SetStatus::Valid);
+        let sent_from =
+            |s: &&crate::fieldset::FieldSet| s.status == crate::fieldset::SetStatus::Valid && s.not_read().is_none();
+        let whole = self.snap.sets.iter().filter(sent_from);
         self.snap.staging_pending.len() + whole.map(|s| s.pending().len()).sum::<usize>()
     }
 
@@ -45,6 +47,7 @@ impl App {
                 | Action::PrepareMaster { .. }
                 | Action::PrepareSlave { .. }
                 | Action::Clean { .. }
+                | Action::OpenSet { .. }
                 | Action::Quit
         );
         let again = matches!((&action, &self.held), (Action::Quit, Some(Action::Quit)));

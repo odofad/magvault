@@ -43,9 +43,9 @@ New commands are additions and change no existing behaviour.
 | Detected, manual path | ingest a folder that is not detected | `magvault ingest <path>` | same |
 | Card | card summary: clips, fps, resolution, GOP, dump state | `magvault cards --details` | same (G2 closed in wave 5) |
 | Project, Enter | choose a project | `--project`, `--project-id` | same |
-| `n` | new temp project | `magvault projects new` | same |
-| `e` (Project) | edit a local temp | `magvault projects edit` | same |
-| `x` (Project) | delete a local temp (asks) | `magvault projects delete [--yes]` | same |
+| `n` | new project, made here | `magvault projects new` | same |
+| `e` (Project) | edit a project made here | `magvault projects edit` | same |
+| `x` (Project) | delete a project made here (asks) | `magvault projects delete [--yes]` | same |
 | Details | camera, shoot date, notes, model; format, gamma and gamut when neither the card nor the camera settles them (D63) | `--camera --format --gamma --gamut --shoot-date --notes --model` | same |
 | Targets | the screen takes everything that is there and has room (D63); Enter takes another field set | `--via staging\|set\|direct`, `--set`, `--mirror-set` | the command line still names the route |
 | `p` | pull (start the ingest) | `magvault ingest … --yes` | same |
@@ -53,6 +53,7 @@ New commands are additions and change no existing behaviour.
 | `p` on a mixed card, confirm | accept a card that names several cameras | `--mixed-ok` | same |
 | `o` | Prepare a field set (first drive, then second; sudo) | `magvault usb prepare`, `usb prepare-master`, `usb prepare-slave` | same |
 | `c` | Clean a synced field set (sudo) | `magvault usb clean [--set] [--yes]` | same |
+| Enter on a field set that cannot be read yet | open it for reading by every login (sudo; D86) | `magvault usb open [--set]` | same |
 | `x` / Ctrl+C while a step runs | cancel the step | Ctrl+C | same |
 | password popup | your password for Prepare / Clean | sudo's own prompt | same |
 | `l` | the screen's log of this session | the CLI prints the same lines to the terminal; the daily log file | same |
@@ -65,7 +66,7 @@ New commands are additions and change no existing behaviour.
 |---|---|---|---|
 | — | every open project's Job card, this key's role | `magvault jobcard` | same |
 | `e` | change a project's requirements (producer key) | `magvault jobcard <project> --require-…` | same |
-| `e` (normal key, local temp, sending) | refusals, logged | the same refusals and log lines | same |
+| `e` (normal key, a project made here, sending) | refusals, logged | the same refusals and log lines | same |
 | `r` | refresh | re-run | n/a |
 
 ### Library screen (client)
@@ -101,7 +102,7 @@ Facts about this computer, and one pick (PLAN.md D73). The CLI changes more: wha
 | `z` | open the Zmag manager (admin; another account is told it is the admin's) | — | see Zmag manager screen |
 | `p` | open the Profile editor (admin; another account is told it is the admin's) | — | see Profile editor screen |
 | `t` (producer) | refused, logged by serve (`encoder-open`) | `magvault encoder pause` as the producer: refused, logged | same |
-| — | dashboard view: server running or not (the screens say "server running"; the gate and `magvault status` keep "serve alive"), counts (open real, temps, temp mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
+| — | dashboard view: server running or not (the screens say "server running"; the gate and `magvault status` keep "serve alive"), counts (open, from the field, their mags, closed, queued jobs), encoder line | `magvault status` | same (G3 closed in wave 5) |
 | — | the Snapshots row (admin, on ZFS): what the daily snapshots hold, the newest's age, amber with what is wrong (D36) | `magvault snapshots` | same |
 | Enter, on the panel that stands in place of the dashboard when the database is lost | brings it back, starts the server, compares every mag with its card (D76; your password) | `magvault database restore`, then start serve and `magvault reconcile --all` | the screen takes the newest whole copy; `--from <file>` is CLI only. `magvault database` lists the copies |
 | `f` | Snapshots of mags and proxies (admin): each, and what each choice would free | `magvault snapshots` | same |
@@ -125,12 +126,12 @@ Facts about this computer, and one pick (PLAN.md D73). The CLI changes more: wha
 
 | Key | Action | CLI | Status |
 |---|---|---|---|
-| — | open (and closed) projects, (T) for temps | `magvault projects [--all]` | same |
+| — | open (and closed) projects, with where one is from | `magvault projects [--all]` | same |
 | — | details pane: requirements, notes, mags, project log | `magvault projects show <project>` (full log: `project-log`) | same (G4 closed in wave 5) |
-| `n` | create a real project | `magvault projects create` | same |
+| `n` | create a project | `magvault projects create` | same |
 | `e` | rename and/or change requirements | `projects rename`, `projects requirements` | same (the form sends one or both requests) |
-| `a` | approve a temp (optionally renamed) | `projects approve [--name]` | same |
-| `m` | merge a temp into a real project | `projects merge --into` | same |
+| `a` | approve a project from the field (optionally renamed) | `projects approve [--name]` | same |
+| `m` | merge a project from the field into an open one | `projects merge --into` | same |
 | `c` | close / reopen (confirm) | `projects close`, `projects reopen` | same |
 | `l` | the places and people lists (also Ctrl+L in Settings): `a` add, `x` retire a place (confirm), Enter confirm and `m` merge a place from the field, `c` correct a person's name | `magvault locations [add\|retire\|confirm\|merge]`, `magvault people [add\|correct]` | same |
 
@@ -174,7 +175,7 @@ The server TUI (PLAN.md "Library module"); the client's is above. `magvault mags
 | `e` | export the selected mag, whole, into a folder in the bins the admin names (a name prompt offering the mag's name; a name of one of the project's exports adds to it): `export-create` when new, `export-add`; a cold mag gets its cold-pull request | `magvault exports new <name> --project <p>`, `exports add <export> <mag>` | done |
 | `/` | the basic search (D35): words ANDed over the logging and the mags' names, folder, camera, place and projects; the mags found with their project and count of matching clips; Enter opens one | `magvault mags search <word>…` (server) | done |
 | `Space`, `Shift+↑↓` | mark mags: `e`, `m`, `c` and `x` act on the marked ones; each as one request, all or none (D7) | several mags in one command (`mags move`, `copy`, `remove`, `exports add`) | done |
-| `m` | move the selected mag to another project (a popup of open real projects and Unsorted, filtered as typed; asks first): `mag-move` | `magvault mags move <mag>… --project <from> --into <project>` | done |
+| `m` | move the selected mag to another project (a popup of open projects and Unsorted, filtered as typed; asks first): `mag-move` | `magvault mags move <mag>… --project <from> --into <project>` | done |
 | `c` | copy it to another project (it stays where it is): `mag-copy` | `magvault mags copy <mag>… --into <project>` | done |
 | `u` | bring a cold mag back, or the cold ones of the marked mags (D66): a question that says whether there is room and which zmag to dock, then `mag-pull` for each; one still in the recycle bin comes back at once. Not only the admin | `magvault zmags back <mag>…` | done |
 | `x` on a mag a person asked back | leave it on its zmags: cancel the request (`pull-cancel`; asks) | `magvault zmags cancel <mag>` | done |
@@ -301,7 +302,7 @@ The ten `path.conf` roots (PLAN.md "Settings module", server). `magvault setting
 |---|---|---|
 | G1 | client dashboard's server state | `magvault status` on a client: the server (ready, committer down, offline), this key's role, pending mags |
 | G2 | Ingest card summary without ingesting | `magvault cards --details`: shoot date, clips, total size, fps, resolution, GOP, mixed cameras, ffprobe missing |
-| G3 | server dashboard | `magvault status` on the server: serve, project counts and temp mags, the encoder queue |
+| G3 | server dashboard | `magvault status` on the server: serve, project counts and the mags that wait, the encoder queue |
 | G4 | Projects details pane | `magvault projects show <project>`: kind and state, requirements, notes, dates, mags, latest log |
 | G5 | Encoder job details | `magvault encoder show <job>` |
 | G6 | the ad-hoc job's clip list | `magvault encoder clips <mag>` |

@@ -14,6 +14,8 @@ pub enum Command {
     Open {
         path: PathBuf,
         title: String,
+        /// Where it starts.
+        frame: i64,
     },
     Close,
     Play,
@@ -48,8 +50,9 @@ impl Command {
     /// The line that asks this; the player answers it with `id`.
     pub fn line(&self, id: u64) -> String {
         let (name, fields) = match self {
-            Command::Open { path, title } => {
-                ("open", format!(",\"path\":{},\"title\":{}", quoted(&path.to_string_lossy()), quoted(title)))
+            Command::Open { path, title, frame } => {
+                let (path, title) = (quoted(&path.to_string_lossy()), quoted(title));
+                ("open", format!(",\"path\":{path},\"title\":{title},\"frame\":{frame}"))
             }
             Command::Close => ("close", String::new()),
             Command::Play => ("play", String::new()),
@@ -184,9 +187,9 @@ mod tests {
 
     #[test]
     fn a_command_is_the_line_the_protocol_has() {
-        let open = Command::Open { path: "/c/A \"1\".mp4".into(), title: "B-roll".into() };
+        let open = Command::Open { path: "/c/A \"1\".mp4".into(), title: "B-roll".into(), frame: 7 };
         let want = [
-            (open, r#"{"cmd":"open","path":"/c/A \"1\".mp4","title":"B-roll","id":1}"#),
+            (open, r#"{"cmd":"open","path":"/c/A \"1\".mp4","title":"B-roll","frame":7,"id":1}"#),
             (Command::Hear(vec![0, 1]), r#"{"cmd":"audio","channels":[0,1],"map":"lr","id":1}"#),
             (Command::Rate(-2), r#"{"cmd":"rate","value":-2,"id":1}"#),
             (Command::Step(-1), r#"{"cmd":"step","frames":-1,"id":1}"#),

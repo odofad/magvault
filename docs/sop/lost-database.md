@@ -35,7 +35,7 @@ Magvault on the server opens on **The database is lost**, or **The database is d
 | Projects and mag numbers | yes | yes |
 | Logging and notes | yes | yes |
 | Which zmag has which mag | yes | yes, from the mounted zmags |
-| Requirements of real projects, closed projects | yes, as in the copy | no |
+| Requirements of projects that do not wait for an answer, closed projects | yes, as in the copy | no |
 | Exports, encoder jobs | yes, as in the copy | no |
 | Who set each field, and when | yes, as in the copy | no: "restore" |
 | "Logging complete" marks | yes, as in the copy | no |

@@ -121,6 +121,7 @@ pub fn check() -> crate::error::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::{Duration, Instant};
 
     /// In a process of its own: what is received here would stop the other tests' work.
     #[test]
@@ -133,14 +134,24 @@ mod tests {
             assert!(run.status.success(), "{}", run.stdout_text());
             return;
         }
+        // Whatever the one who started this had set: a build under `nohup` ignores SIGHUP.
+        let hang_up = || assert!(sys::signal_process(std::process::id(), sys::SIGHUP));
+        sys::set_signal_ignore(sys::SIGHUP);
+        install();
+        hang_up();
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!requested(), "what was started to outlive its terminal does");
+        sys::set_signal_default(sys::SIGHUP);
         install();
         request();
         assert!(requested() && !closed(), "a stop is of one step");
         reset();
         assert!(!requested());
-        assert!(sys::signal_process(std::process::id(), sys::SIGHUP));
+        hang_up();
+        let end = Instant::now() + Duration::from_secs(20);
         while !closed() {
-            std::thread::yield_now();
+            assert!(Instant::now() < end, "the closed window was not seen");
+            std::thread::sleep(Duration::from_millis(1));
         }
         request();
         reset();

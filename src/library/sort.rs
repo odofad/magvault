@@ -56,10 +56,10 @@ fn sort_one(cx: &ApplyCtx, r: &Request, id: &str, names: &crate::mag::names::Nam
 fn target(db: &Db, id: &str) -> Result<Project> {
     let p = projects::get(db, id)?;
     if !p.open {
-        crate::bail!("{} is closed: a closed project takes no mags", p.label());
+        crate::bail!("{} is closed: a closed project takes no mags", p.name);
     }
     if p.kind == Kind::Temp {
-        crate::bail!("{} is a temp project: approve or merge it in Projects first", p.label());
+        crate::bail!("{} is from the field: approve it or merge it in Projects first", p.name);
     }
     Ok(p)
 }
@@ -68,10 +68,10 @@ fn target(db: &Db, id: &str) -> Result<Project> {
 fn source(db: &Db, m: &Mag, name: &str, id: &str) -> Result<Project> {
     let p = projects::get(db, id)?;
     if !in_project(db, m, &p.id)? {
-        crate::bail!("{name} is not in {}", p.label());
+        crate::bail!("{name} is not in {}", p.name);
     }
     if !p.open {
-        crate::bail!("{} is closed: a closed project keeps its mags", p.label());
+        crate::bail!("{} is closed: a closed project keeps its mags", p.name);
     }
     Ok(p)
 }
@@ -83,20 +83,20 @@ fn in_project(db: &Db, m: &Mag, project: &str) -> Result<bool> {
 fn moved(cx: &ApplyCtx, m: &Mag, name: &str, from: &str, to: &str) -> Result<(String, String)> {
     let (from, to) = (source(cx.db, m, name, from)?, target(cx.db, to)?);
     if from.id == to.id {
-        crate::bail!("{name} is in {} already", to.label());
+        crate::bail!("{name} is in {} already", to.name);
     }
     if in_project(cx.db, m, &to.id)? {
-        crate::bail!("{name} is in {} already: remove it from {} instead (u)", to.label(), from.label());
+        crate::bail!("{name} is in {} already: remove it from {} instead (u)", to.name, from.name);
     }
     let n = mags::move_mag(cx.db, &m.id, &from.id, &to.id, cx.now, cx.by)?;
     let warned = checked(cx, m, &to)?;
-    Ok((format!("{name} moved from {} to {} (mag {n} there){warned}", from.label(), to.label()), to.id))
+    Ok((format!("{name} moved from {} to {} (mag {n} there){warned}", from.name, to.name), to.id))
 }
 
 fn copied(cx: &ApplyCtx, m: &Mag, name: &str, to: &str) -> Result<(String, String)> {
     let to = target(cx.db, to)?;
     if in_project(cx.db, m, &to.id)? {
-        crate::bail!("{name} is in {} already", to.label());
+        crate::bail!("{name} is in {} already", to.name);
     }
     let n = mags::link_mag(cx.db, &m.id, &to.id, cx.now, cx.by)?;
     // A mag that is sorted leaves Unassigned (D4: it holds what is not sorted yet).
@@ -108,7 +108,7 @@ fn copied(cx: &ApplyCtx, m: &Mag, name: &str, to: &str) -> Result<(String, Strin
         ""
     };
     let warned = checked(cx, m, &to)?;
-    Ok((format!("{name} copied to {} (mag {n} there){left}{warned}", to.label()), to.id))
+    Ok((format!("{name} copied to {} (mag {n} there){left}{warned}", to.name), to.id))
 }
 
 fn removed(cx: &ApplyCtx, m: &Mag, name: &str, from: &str) -> Result<(String, String)> {
@@ -120,14 +120,14 @@ fn removed(cx: &ApplyCtx, m: &Mag, name: &str, from: &str) -> Result<(String, St
     if others == 0 {
         // Its last project: it goes back to Unassigned (D3, D4).
         mags::move_mag(cx.db, &m.id, &from.id, UNASSIGNED_ID, cx.now, cx.by)?;
-        return Ok((format!("{name} removed from {}: back in Unassigned", from.label()), from.id));
+        return Ok((format!("{name} removed from {}: back in Unassigned", from.name), from.id));
     }
     mags::unlink_mag(cx.db, &m.id, &from.id, cx.now, cx.by)?;
     touch(cx, m)?;
     Ok((
         format!(
             "{name} removed from {} (in {projects})",
-            from.label(),
+            from.name,
             projects = crate::util::count(others, "other project")
         ),
         from.id,
@@ -243,7 +243,7 @@ mod tests {
         let s = install("lib-sort-refused");
         let refused = |r: Request| send(&s, r).unwrap_err().msg().to_string();
         assert!(refused(Request::mag_move(M, P, CLOSED).unwrap()).contains("Old is closed: a closed project takes no"));
-        assert!(refused(Request::mag_copy(M, TEMP).unwrap()).contains("Night (T) is a temp project"));
+        assert!(refused(Request::mag_copy(M, TEMP).unwrap()).contains("Night is from the field"));
         assert!(refused(Request::mag_move(M, Q, P).unwrap()).contains("is not in Karoo"));
         assert!(refused(Request::mag_move(M, P, P).unwrap()).contains("is in Bamba already"));
         assert!(refused(Request::mag_copy(M, P).unwrap()).contains("is in Bamba already"));

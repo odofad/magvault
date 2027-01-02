@@ -175,8 +175,14 @@ fn job_new(cfg: &Config, db: &Db, r: &crate::projects::Request, by: &str, now: &
     // Hardware test 2026-12-03: temp-project mags are not offered (as for 320p jobs).
     let project = crate::projects::store::by_id(db, &mag.project_id)?;
     if project.as_ref().map(|p| p.kind) != Some(crate::projects::store::Kind::Real) {
-        let name = project.map(|p| p.name).unwrap_or_default();
-        crate::bail!("mag {folder} is in the temp project {name}; ad-hoc jobs are for mags of real projects (merge or approve the temp first)");
+        let of_approved = "jobs by hand are for mags of approved projects.";
+        match project.filter(|p| p.kind == crate::projects::store::Kind::Temp) {
+            Some(p) => crate::bail!(
+                "{folder} is in {name}, a project from the field. Approve or merge {name} first; {of_approved}",
+                name = p.name
+            ),
+            None => crate::bail!("{folder} is in no project yet. Move it into one first; {of_approved}"),
+        }
     }
     let profiles = crate::profiles::load_encoders(&cfg.paths.encoders);
     let p = profiles.profiles.iter().find(|e| e.id == b.profile).ok_or_else(|| {

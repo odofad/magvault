@@ -52,10 +52,7 @@ fn create(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(St
     if let Some(e) = store::by_name(db, &b.name)? {
         // One whose folder people deleted is brought back, empty (D38).
         if e.project_id == p.id && watch::bring_back(cfg, db, &e, now)? {
-            return Ok((
-                format!("export {} brought back for {}: it was removed from the bins", e.name, p.label()),
-                p.id,
-            ));
+            return Ok((format!("export {} brought back for {}: it was removed from the bins", e.name, p.name), p.id));
         }
         crate::bail!("an export is already named {}", b.name);
     }
@@ -75,7 +72,7 @@ fn create(cfg: &Config, db: &Db, r: &Request, by: &str, now: &str) -> Result<(St
     }
     store::create(db, &e)?;
     // The folder and its card are made once the database has committed ([`after`]).
-    Ok((format!("export {} created for {}", e.name, p.label()), p.id))
+    Ok((format!("export {} created for {}", e.name, p.name), p.id))
 }
 
 /// A Library request as serve applies it, in tests: the transaction, then [`after`].

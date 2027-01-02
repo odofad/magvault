@@ -34,6 +34,8 @@ pub enum Running {
     Ready,
     /// There is none, and why.
     No(String),
+    /// It ended twice on the selected clip: it stays down until another one is selected.
+    Stops,
 }
 
 /// The selected clip's proxy.
@@ -105,6 +107,8 @@ pub struct Deck {
     pub full: bool,
     /// It is beside the screens in the one window: `F11` shows it large.
     pub in_window: bool,
+    /// It ended and was started again; until the next key.
+    pub again: bool,
     /// About the clip, or the player.
     pub note: Option<String>,
 }
@@ -145,6 +149,9 @@ impl Deck {
         if let Running::No(why) = &self.running {
             return Line::raw(format!("MagPlay  no player: {why}"));
         }
+        if self.running == Running::Stops {
+            return Line::raw("MagPlay  The player stops on this clip. It has been reported.");
+        }
         let (mark, what, style) = match &self.proxy {
             Proxy::Here => ("●", "proxy ready".to_string(), good()),
             Proxy::Coming => ("◌", "fetching the proxy …".into(), dim()),
@@ -166,6 +173,9 @@ impl Deck {
         if let Some(n) = &self.note {
             return (n.clone(), true);
         }
+        if self.again {
+            return ("The player started again. Space plays.".into(), false);
+        }
         if self.full {
             return (format!("{cache} · full: let a mag go (u)"), true);
         }
@@ -186,6 +196,14 @@ pub(super) fn height(place: Place) -> u16 {
     }
 }
 
+/// What goes on when there is no player.
+fn without(r: &Running) -> &'static str {
+    match r {
+        Running::Stops => "Logging works without it. The next clip starts it again.",
+        _ => "Logging works without it. Space starts it again.",
+    }
+}
+
 pub(super) fn draw(f: &mut Frame, area: Rect, place: Place, d: &Deck) {
     let w = area.width.saturating_sub(4) as usize;
     let lines = match (place, &d.running) {
@@ -193,11 +211,9 @@ pub(super) fn draw(f: &mut Frame, area: Rect, place: Place, d: &Deck) {
             Line::raw("No player: the server has no display"),
             Line::styled("Logging works without it. Loggers play the proxies on a client.", dim()),
         ],
-        (Place::Client, Running::No(_)) => vec![
-            d.first(),
-            Line::styled("Logging works without it. Space starts it again.", dim()),
-            Line::styled(cut(&d.last().0, w), dim()),
-        ],
+        (Place::Client, Running::No(_) | Running::Stops) => {
+            vec![d.first(), Line::styled(without(&d.running), dim()), Line::styled(cut(&d.last().0, w), dim())]
+        }
         (Place::Client, _) => {
             let keys = if w >= 90 && d.in_window {
                 "Space  j k l play · ←/→ frame · [ ] 5 s · . sound · F11 the video large, and back"
@@ -245,6 +261,10 @@ mod tests {
         assert_eq!(text(d.first()), "MagPlay  no player: magplay is not installed");
         (d.bytes, d.limit) = (1_250_000_000, 50_000_000_000);
         assert_eq!(d.last(), ("Proxies kept here: 1.2 of 50 GB".into(), false));
+        d.again = true;
+        assert_eq!(d.last(), ("The player started again. Space plays.".into(), false), "not a warning");
+        (d.again, d.running) = (false, Running::Stops);
+        assert_eq!(text(d.first()), "MagPlay  The player stops on this clip. It has been reported.");
         d.full = true;
         assert!(d.last().1 && d.last().0.contains("full"));
     }

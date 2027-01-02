@@ -39,7 +39,7 @@ grep -q "INFO   project   Job card of Field: Field now requires 25 fps · HD" "$
 expect_fail "the Job card cannot drop the frame rate" "a frame rate is required" gate "jobcard $(sql "select id from projects where name='Field'") res=SD" dit-a
 expect_fail "the Job card never creates a project" "not found" gate "jobcard $(python3 -I -c 'import uuid; print(uuid.uuid4())') fps=25" dit-a
 mc projects new LocalJ --require-fps 25 >/dev/null || fail "LocalJ"
-expect_fail "a local temp is changed with projects edit" "is a local temp project (not on the server yet)" mc jobcard LocalJ --require-fps 30
+expect_fail "a local temp is changed with projects edit" "was made here and is not on the server yet" mc jobcard LocalJ --require-fps 30
 mc projects delete LocalJ --yes >/dev/null
 expect_fail "another key is not a producer key" "the key dit-b is not a producer key" gate "jobcard $(sql "select id from projects where name='Field'") fps=30" dit-b
 wait_for 10 server_log_has "WARN   client    dit-b  Job card by client key dit-b refused" || true

@@ -50,8 +50,9 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let bar_h: u16 = if locked { 4 + u16::from(put_off.is_some()) } else { 3 + 2 * u16::from(app.sending().is_some()) };
     let avail = area.height.saturating_sub(3 + bar_h.max(3)) as usize;
     let log_h: u16 = if locked && avail >= 20 + 3 + 4 + 6 { 6 } else { 0 };
-    let target_rows = targets.len().min(8).min(avail.saturating_sub(20 + 3 + log_h as usize)).max(2);
-    let target_h = target_rows as u16 + 3;
+    let notes = set_notes(app, area.width.saturating_sub(2) as usize);
+    let target_rows = targets.len().min(8).min(avail.saturating_sub(20 + 3 + notes.len() + log_h as usize)).max(2);
+    let target_h = (target_rows + notes.len()) as u16 + 3;
     let [head, next, mid, bar, tgt, logp, foot] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(1),
@@ -77,7 +78,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     project_pane(f, proj, app, right_in);
     details_pane(f, details_area, app);
     pull_bar(f, bar, app);
-    targets_pane(f, tgt, app, &targets, target_rows);
+    targets_pane(f, tgt, app, (&targets, target_rows), notes);
 
     if log_h > 0 {
         let n = (log_h as usize).saturating_sub(2);
@@ -287,8 +288,8 @@ fn project_pane(f: &mut Frame, proj: Rect, app: &App, right_in: usize) {
     let check = app.req_check();
     let req = app.requirements();
     let chosen = match &app.project {
-        Some(k) if tech => format!("{}  ({})", k.label(), k.id),
-        Some(k) => k.label(),
+        Some(k) if tech => format!("{}  ({})", crate::tui::projects::on_screen(&k.id, &k.name), k.id),
+        Some(k) => crate::tui::projects::on_screen(&k.id, &k.name),
         None => "(pick one)".into(),
     };
     let mut l = vec![Line::raw(format!("{}Project    {chosen}  ▾", sel(app.pane == Pane::Project)))];
@@ -301,9 +302,9 @@ fn project_pane(f: &mut Frame, proj: Rect, app: &App, right_in: usize) {
         l.extend(wrap_indent(&asks, right_in, "  ").into_iter().map(Line::raw));
         if k.kind == crate::projects::Kind::Temp {
             let state = match k.lock {
-                crate::client::temps::Lock::Free => "  Temp · local · e edit · x delete",
-                crate::client::temps::Lock::Pending(_) => "  Temp · local · locked (mags assigned)",
-                _ => "  Temp · on the server",
+                crate::client::temps::Lock::Free => "  made here · e edit · x delete",
+                crate::client::temps::Lock::Pending(_) => "  made here · locked (mags assigned)",
+                _ => "  from the field, waiting for a producer",
             };
             l.push(Line::styled(state, dim()));
         }
@@ -448,8 +449,20 @@ fn pull_bar(f: &mut Frame, bar: Rect, app: &App) {
     f.render_widget(Paragraph::new(below), next);
 }
 
+/// Why a connected field set takes no mag from here, or is not read yet, under the rows.
+fn set_notes(app: &App, width: usize) -> Vec<Line<'static>> {
+    let lines = app.set_notes().into_iter().flat_map(|n| wrap_indent(&n, width, "    "));
+    lines.map(Line::raw).collect()
+}
+
 /// Targets
-fn targets_pane(f: &mut Frame, tgt: Rect, app: &App, targets: &[TargetRow], target_rows: usize) {
+fn targets_pane(
+    f: &mut Frame,
+    tgt: Rect,
+    app: &App,
+    (targets, target_rows): (&[TargetRow], usize),
+    notes: Vec<Line<'static>>,
+) {
     let mut l = Vec::new();
     let first =
         if app.pane == Pane::Targets { app.target_sel.saturating_sub(target_rows.saturating_sub(1)) } else { 0 };
@@ -457,6 +470,7 @@ fn targets_pane(f: &mut Frame, tgt: Rect, app: &App, targets: &[TargetRow], targ
         let cur = sel(app.pane == Pane::Targets && i == app.target_sel);
         l.push(target_line(app, cur, t));
     }
+    l.extend(notes);
     // One footer line: what the card is still needed for, and the staging rule.
     let rule = "Staging is cleaned once two backups exist, never when it is the only copy.";
     let width = tgt.width.saturating_sub(2) as usize;
@@ -541,23 +555,21 @@ fn server_row(app: &App, cur: &str) -> String {
 fn set_row(app: &App, cur: &str, k: usize) -> Line<'static> {
     let s = &app.snap.sets[k];
     let used = app.set_now().is_some_and(|n| n.label == s.label);
-    let action = if crate::fieldset::clean_allowed(s).is_ok() {
+    let action = if s.not_read().is_some() {
+        "Enter Open it for every login"
+    } else if crate::fieldset::clean_allowed(s).is_ok() {
         "c Clean"
     } else if s.master.is_some() && s.slave.is_none() && s.mags.is_empty() {
         "o Prepare second drive"
-    } else if !used && s.status == crate::fieldset::SetStatus::Valid {
+    } else if !used && !s.access.other_login && s.status == crate::fieldset::SetStatus::Valid {
         "Enter copy here instead"
     } else {
         ""
     };
-    let row = format!(
-        "{cur}{} USB set         {}  {} {} · {}",
-        GOES[usize::from(used)],
-        s.label,
-        s.roles(),
-        human(s.set_size),
-        set_state(s)
-    );
+    // The size is in the list, which may be closed.
+    let size = if s.set_size > 0 { format!(" {}", human(s.set_size)) } else { String::new() };
+    let goes = GOES[usize::from(used)];
+    let row = format!("{cur}{goes} USB set         {}  {}{size} · {}", s.label, s.roles(), set_state(s));
     key_after(row, action)
 }
 

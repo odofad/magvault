@@ -32,7 +32,7 @@ impl StateFile {
 
 /// Projects and temps made on this client, until the server knows them
 /// (`magvault-temp-projects/1`).
-pub const TEMPS: StateFile = StateFile { name: "temp-projects.txt", what: "the client's temp projects" };
+pub const TEMPS: StateFile = StateFile { name: "temp-projects.txt", what: "the projects made here" };
 /// Every card dumped here, so a card is never dumped twice by mistake (`magvault-dumps/1`).
 pub const DUMPS: StateFile = StateFile { name: "dumps.txt", what: "the dump ledger" };
 /// Lines for the server log, queued until the gate takes them (`magvault-issues/1`).
@@ -72,8 +72,11 @@ pub const LOGGING_CLOSED: StateFile =
 /// What happened to the mags here, for the dashboard (`magvault-lately/1`, PLAN.md D65).
 pub const LATELY: StateFile = StateFile { name: "lately.txt", what: "what happened to the mags lately" };
 
+/// The mags sent from field sets this login cannot write (`magvault-sent/1`, PLAN.md D86).
+pub const SENT: StateFile = StateFile { name: "sent.txt", what: "the mags sent from another login's field sets" };
+
 /// Every client state file.
-pub const FILES: [StateFile; 15] = [
+pub const FILES: [StateFile; 16] = [
     TEMPS,
     DUMPS,
     ISSUES,
@@ -89,6 +92,7 @@ pub const FILES: [StateFile; 15] = [
     RECENT_ANIMALS,
     LOGGING_CLOSED,
     LATELY,
+    SENT,
 ];
 
 /// The client's folder on a staging disk: what is on that disk travels with it.
@@ -138,7 +142,8 @@ mod tests {
                 "outbox",
                 "recent-animals.txt",
                 "logging-closed.txt",
-                "lately.txt"
+                "lately.txt",
+                "sent.txt"
             ]
         );
         assert!(FILES.iter().all(|f| !f.what.is_empty()));

@@ -508,7 +508,7 @@ USAGE
 A job is named by the first 8 or more characters of its UUID (from status).
 
 EXAMPLE
-  magvault encoder new 2026_12_03_Bamba_FX6_Mag04 --profile hevc-hq --file A001/C001.MP4
+  magvault encoder new 2026_12_03_Bamba_FX6_Mag04 --profile default-hq --file A001/C001.MP4
 --- stderr
 --- exit 0
 
@@ -587,10 +587,10 @@ USAGE
   magvault ingest [<card path>] --project <name> [options]
 
 FLAGS
-  --project <name>       the open real project with this name, else a known temp project
-                         (T), else a NEW temp project. Ingest never
-                         creates a real project (that is done in Projects)
-  --project-id <uuid>    an existing open project (real or temp)
+  --project <name>       the open project with this name, else one from the field, else
+                         a NEW project: a producer approves it or merges it
+                         into another later
+  --project-id <uuid>    an existing open project, also one from the field
   --location <name>      where the card was mainly shot: a name on the locations list
                          (`magvault locations`); asked for when not given, and --yes
                          refuses without it. It goes into the mag's folder name
@@ -607,10 +607,10 @@ FLAGS
   --notes <text>         mag-level notes
   --model <name>         camera model as you name it (default: the model the card's live
                          media names, shown as "model hint"; stored on the mag card)
-  --require-fps <n>      NEW temp project: frame rate 24, 25, 30, 50 or 60 (left out:
+  --require-fps <n>      NEW project: frame rate 24, 25, 30, 50 or 60 (left out:
                          the card's own; needed when its clips have several)
-  --require-resolution <r>  NEW temp project: 4K, HD or SD (optional)
-  --require-gop <g>      NEW temp project: intra or long-GOP (optional)
+  --require-resolution <r>  NEW project: 4K, HD or SD (optional)
+  --require-gop <g>      NEW project: intra or long-GOP (optional)
                          (a card that does not meet the project's requirements is
                          ingested with a warning; the mismatch is logged to the project)
   --mixed-ok             accept a card whose clips name more than one camera (otherwise
@@ -686,7 +686,7 @@ Shows the requirements (frame rate, resolution, GOP) of the open projects this c
 knows, so the field operator can set up the gear before shooting. Read-only for normal
 keys. A producer key (marked on the server) may change the requirements of an open
 project: the gate checks the key, serve applies the change and logs it with the key's
-label. It never creates a project. A local temp project is changed with `projects edit`.
+label. It never creates a project. A project made here is changed with `projects edit`.
 
 USAGE
   magvault jobcard                         every open project's Job card, and this key's role
@@ -968,14 +968,15 @@ magvault projects — projects and requirements; the Projects screen on the comm
 
 SERVER (read-only database; every change is a request that serve applies and logs with
 the account that sent it; the answer is printed, or the reason it was refused):
-  magvault projects [--all]                 open projects (--all: closed too), (T) = temp
+  magvault projects [--all]                 open projects (--all: closed too)
   magvault projects show <project> [--all]  kind and state, requirements, notes, dates, its
                                             mags and its latest 8 log lines (--all: every one)
   magvault projects create <name> [--require-fps <n>] [--require-resolution <r>]
-                        [--require-gop <g>] [--notes <text>]      a real project
-  magvault projects merge <temp> --into <real>   the temp's mags move to the real project
-                        (320p jobs queued, cards rewritten); the temp is closed
-  magvault projects approve <temp> [--name <new name>]   the temp becomes a real project
+                        [--require-gop <g>] [--notes <text>]
+  magvault projects merge <project> --into <project>   a project from the field: its mags
+                        move to the other one (320p jobs queued, cards rewritten); it is closed
+  magvault projects approve <project> [--name <new name>]   one from the field becomes a
+                        project of its own
   magvault projects rename <project> --name <new name>
   magvault projects requirements <project> [--require-fps <n>] [--require-resolution <r>]
                         [--require-gop <g>]          later ingests only; old mags stay
@@ -983,14 +984,13 @@ the account that sent it; the answer is printed, or the reason it was refused):
   --wait <seconds>      how long to wait for serve's answer (default 30)
 A project is named by UUID or name (any letter case). serve must be running.
 
-CLIENT: the server's open projects (cached when it cannot be reached) plus the temp
-projects this client created that the server does not have yet.
+CLIENT: the server's open projects (cached when it cannot be reached) plus the
+projects made here that the server does not have yet.
 
-Client temp projects (T). With no frame rate, the first card with video sets it. A name used by
-any project this client knows (any letter case) is refused. A temp can be edited or
-deleted only while it is local and has no mags; once a mag is assigned it is locked, and
-after it reaches the server the producer renames or merges it in Projects.
-Real projects are made only in Projects on the server.
+Projects made here. With no frame rate, the first card with video sets it. A name used by
+any project this client knows (any letter case) is refused. One can be edited or
+deleted only while it has no mags; once a mag is in it, it is locked. On the server it is
+from the field: a producer approves it or merges it in Projects.
 
 USAGE
   magvault projects
@@ -1183,8 +1183,9 @@ CLIENT: the server (ready, committer down, offline or none configured, with the 
 this key's role (administrator, producer or operator; the last known one when the server is
 offline) and the mags that wait for the server (local staging and each mounted field set).
 
-SERVER: serve (alive, or down and why), the projects (open real, temp, closed; the mags
-waiting in temp projects) and the encoder queue (queued jobs, paused, the running job).
+SERVER: serve (alive, or down and why), the projects (open, from the field, closed; the
+mags waiting in projects from the field) and the encoder queue (queued jobs, paused, the
+running job).
 
 FLAGS (server)
   --check             only the health file (/run/magvault/health, as monitors read it):
@@ -1230,8 +1231,8 @@ Server (no `mode: client`): a read-only dashboard and Projects (m). The
 producer logs in to the server as `magvault-producer` and runs `magvault ui`; the
 database is read-only for that account, and every change is a request that serve applies
 and logs with the account (the admin sees the same screens). Projects keys:
-n new real project, e edit name / requirements, a approve a temp (T) as real, m merge a
-temp into a real project, c close / reopen, r refresh, d details, Esc dashboard, F1 help.
+n new project, e edit name / requirements, a approve a project from the field, m merge
+one into an open project, c close / reopen, r refresh, d details, Esc dashboard, F1 help.
 The admin also has the Encoder (t; not the producer): the queue with progress, waiting and
 failed jobs and the default profiles; p pause / resume, Enter try a failed job again.
 The other modules: Logging (g), Library (l), Export bins (e), Logs (v); the admin's Settings
@@ -1252,9 +1253,9 @@ KEYS
   dashboard: i Ingest, j Job card, g Logging, s This computer, r refresh,
              a Archive server (for an administrator)
   job card: ↑↓ project, e change it (producer key only), r refresh
-  ingest: n new temp project (its frame rate from the card; resolution, GOP optional),
+  ingest: n new project (its frame rate from the card; resolution, GOP optional),
           r rescan, p pull, o Prepare, c Clean, l log; in 3 Project (or its list):
-          e edit, x delete a local temp that has no mags (delete asks first)
+          e edit, x delete a project made here that has no mags (delete asks first)
   both: y sync pending mags, d show / hide details (paths, UUIDs, device names)
   while a pull runs: x or Ctrl-C aborts it
 
@@ -1303,6 +1304,7 @@ USAGE
   magvault usb prepare-master --device <dev> --label <SET> [--yes]
   magvault usb prepare-slave  --device <dev> [--set <SET>] [--yes]
   magvault usb clean [--set <SET>] [--yes]
+  magvault usb open  [--set <SET>]
 
 FLAGS
   --device <dev>      whole USB disk, e.g. /dev/sdb (never an SD card slot or camera card)
@@ -1314,6 +1316,10 @@ FLAGS
 Rules: the smaller drive is the first (prepare-master), and a smaller second one is refused,
 a larger one is limited to the first one's size; Prepare is blocked while mags are pending;
 Clean only when every mag is synced and both drives are mounted.
+
+A set can be read and sent under every login, and added to only under the one that prepared
+it. One that an older Magvault filled opens by itself under that login, or with `usb open`
+(sudo) under another.
 
 EXAMPLE
   magvault usb prepare-master --device /dev/sdb --label FIELD-A
@@ -1429,7 +1435,7 @@ created <W>/server/cameras/sony-pxw-fs7.cam
 created <W>/server/cameras/sony-vg20.cam
 created <W>/server/encoders/default-320p.enc
 created <W>/server/encoders/default-320p-gpu.enc
-created <W>/server/encoders/hevc-hq.enc
+created <W>/server/encoders/default-hq.enc
 created <W>/srv/db/magvault.sqlite
 config directory ready: <W>/server
 --- stderr
@@ -1486,7 +1492,7 @@ error: serve down: not running; Projects needs serve running (nothing was sent)
 $ ms status
 --- stdout
 serve     serve down: not running
-projects  0 open real · 0 temp (T) · 0 closed
+projects  0 open · 0 from the field · 0 closed
 encoder   0 jobs queued
 --- stderr
 --- exit 0
@@ -1523,7 +1529,7 @@ queue    PAUSED (p resumes)
 ### projects create Field
 $ ms projects create Field --require-fps 25 --require-resolution HD --notes Main unit
 --- stdout
-real project Field created (requires 25 fps · HD)
+project Field created (requires 25 fps · HD)
   project <UUID>
 --- stderr
 --- exit 0
@@ -1531,7 +1537,7 @@ real project Field created (requires 25 fps · HD)
 ### projects create Spare
 $ ms projects create Spare --require-fps 50
 --- stdout
-real project Spare created (requires 50 fps)
+project Spare created (requires 50 fps)
   project <UUID>
 --- stderr
 --- exit 0
@@ -1539,7 +1545,7 @@ real project Spare created (requires 50 fps)
 ### projects create: no frame rate
 $ ms projects create NoFps
 --- stdout
-real project NoFps created (requires none)
+project NoFps created (requires none)
   project <UUID>
 --- stderr
 --- exit 0
@@ -1548,7 +1554,7 @@ real project NoFps created (requires none)
 $ ms projects create field --require-fps 25
 --- stdout
 --- stderr
-error: refused by serve: an open real project is already named "Field" (<UUID>); pick another name, or merge into it
+error: refused by serve: an open project is already named "Field" (<UUID>); pick another name, or merge into it
 --- exit 1
 
 ### projects rename
@@ -1699,7 +1705,7 @@ ok        20250520_E2E-Field_A7SIII_mixed_<UUID>
 $ ms project-log Field
 --- stdout
 project Field  requires 25 fps · HD
-<TIME>  INFO   Real project created by <USER> (requires 25 fps · HD)
+<TIME>  INFO   Project created by <USER> (requires 25 fps · HD)
 <TIME>  WARN   Camera footage does not meet project requirements. Mag 20250520_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
 --- stderr
 --- exit 0
@@ -1708,7 +1714,7 @@ project Field  requires 25 fps · HD
 $ ms projects show Field
 --- stdout
 Field
-  kind       real · open
+  kind       open
   requires   25 fps · HD
   notes      Main unit
   created    <TIME>
@@ -1717,7 +1723,7 @@ Field
   mags       1
     20250520_E2E-Field_A7SIII_mixed_<UUID>
   log (latest)
-    <TIME>  INFO  Real project created by <USER> (requires 25 fps · HD)
+    <TIME>  INFO  Project created by <USER> (requires 25 fps · HD)
     <TIME>  WARN  Camera footage does not meet project requirements. Mag 20250520_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
 --- stderr
 --- exit 0
@@ -1742,7 +1748,7 @@ queue    PAUSED (p resumes)
 $ ms status
 --- stdout
 serve     serve alive
-projects  3 open real · 0 temp (T) · 0 closed
+projects  3 open · 0 from the field · 0 closed
 encoder   1 job queued · PAUSED
 --- stderr
 --- exit 0
@@ -1768,7 +1774,7 @@ $ mc projects
 ### client projects new
 $ mc projects new Dawn --require-fps 50 --require-resolution HD --notes B cam
 --- stdout
-<UUID>  Dawn (T)  requires 50 fps · HD  · local temp, not on the server yet
+<UUID>  Dawn · made here  requires 50 fps · HD  · not on the server yet
 --- stderr
 --- exit 0
 
@@ -1782,14 +1788,14 @@ error: the name "field" is already used by Field on this client; pick another na
 ### client projects edit
 $ mc projects edit Dawn --name Dawn2 --require-fps 25
 --- stdout
-<UUID>  Dawn2 (T)  requires 25 fps · HD
+<UUID>  Dawn2 · made here  requires 25 fps · HD
 --- stderr
 --- exit 0
 
 ### client projects delete
 $ mc projects delete Dawn2 --yes
 --- stdout
-deleted Dawn2 (T)
+deleted Dawn2
 --- stderr
 --- exit 0
 
@@ -1903,7 +1909,7 @@ kept      20250521_E2E-Field_A7SIII_mixed_<UUID>  (on the server; kept in stagin
 ### client projects new Dusk
 $ mc projects new Dusk --require-fps 25 --notes Night unit
 --- stdout
-<UUID>  Dusk (T)  requires 25 fps  · local temp, not on the server yet
+<UUID>  Dusk · made here  requires 25 fps  · not on the server yet
 --- stderr
 --- exit 0
 
@@ -1926,7 +1932,7 @@ probing <W>/cards/vol/A7SIII_128 …
   gamma       S-Log3  (guessed)
   gamut       S-Gamut3.Cine  (guessed)
   shoot day   2025-05-22
-  project     Dusk (T)  NEW temp project (requires 25 fps), until a producer merges or approves it
+  project     Dusk  NEW project (requires 25 fps), until a producer approves it or merges it
   route       card → local staging <W>/cli/staging → server
   server      local test gate (dit-a) (not contacted: --no-sync; mag stays pending)
   backup      none: keep the card until the server confirms
@@ -2059,7 +2065,7 @@ USB set FIELD-B  ·  both drives  ·  1.1 GB  ·  valid  ·  1 mag: 0 pending, 1
 $ mc jobcard
 --- stdout
 this key: operator (the Job card is read-only)
-Dusk (T)  frame rate  25 fps · resolution  any · GOP         any
+Dusk · from the field  frame rate  25 fps · resolution  any · GOP         any
 Field  frame rate  25 fps · resolution  HD · GOP         any
 NoFps  no requirements set (the producer has not set the Job card)
 Spare2  frame rate  30 fps · resolution  any · GOP         long-GOP
@@ -2137,7 +2143,7 @@ error: `encoder` is a server command: the Encoder is on the server, for the admi
 ### projects list (with the temp)
 $ ms projects
 --- stdout
-<UUID>  Dusk (T)  requires 25 fps
+<UUID>  Dusk · from the field  requires 25 fps
 <UUID>  Field  requires 25 fps · HD · long-GOP  · 3 warnings in the project log
 <UUID>  NoFps  requires none
 <UUID>  Spare2  requires 30 fps · long-GOP
@@ -2148,7 +2154,7 @@ $ ms projects
 ### projects merge Dusk into Field
 $ ms projects merge Dusk --into Field
 --- stdout
-Dusk (T) merged into Field: 1 mag; not as the project asks: 1 mag (project log)
+Dusk merged into Field: 1 mag; not as the project asks: 1 mag (project log)
 --- stderr
 --- exit 0
 
@@ -2156,7 +2162,7 @@ Dusk (T) merged into Field: 1 mag; not as the project asks: 1 mag (project log)
 $ ms projects approve Field
 --- stdout
 --- stderr
-error: refused by serve: Field is already a real project
+error: refused by serve: Field is not from the field: there is nothing to approve
 --- exit 1
 
 ### encoder status (jobs waiting)
@@ -3039,9 +3045,9 @@ error: exports are made on the server, by its administrator
 $ ms profiles --type encoder
 --- stdout
 type      id                              check
-encoder   default-320p-gpu                ok
 encoder   default-320p                    ok
-encoder   hevc-hq                         ok
+encoder   default-320p-gpu                ok
+encoder   default-hq                      ok
 --- stderr
 --- exit 0
 
@@ -3049,11 +3055,15 @@ encoder   hevc-hq                         ok
 $ ms profiles show default-320p
 --- stdout
 encoder profile default-320p  (<W>/server/encoders/default-320p.enc)
+Proxy · played in Magvault · H.264, 8-bit
 
   name                default-320p
   id                  default-320p
   type                320p
   codec               libx264
+  codec family        H.264
+  bit depth           8-bit
+  colour sampling     4:2:0
   height              320
   rate_control        crf
   crf                 23

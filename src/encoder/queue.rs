@@ -675,6 +675,7 @@ mod tests {
             file_count: 2,
             source_label: "",
             ingested_by: "op",
+            came: &Default::default(),
             now: "t",
             notes: "",
             mixed_cameras: false,

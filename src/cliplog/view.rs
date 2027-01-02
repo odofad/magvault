@@ -127,7 +127,7 @@ pub fn load(cfg: &Config) -> LogData {
 /// A database error.
 pub fn read(db: &Db, shorts: &BTreeMap<String, String>, lists: Lists) -> Result<LogData> {
     let projects = crate::projects::store::list(db)?;
-    let label = |id: &str| projects.iter().find(|p| p.id == id).map(|p| p.label()).unwrap_or_default();
+    let label = |id: &str| projects.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
     let names = crate::mag::names::Names::with_cameras(db, shorts)?;
     let mut mags: Vec<MagRow> = store::log_mags(db)?
         .into_iter()

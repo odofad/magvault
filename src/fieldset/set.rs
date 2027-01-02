@@ -3,7 +3,7 @@
 
 use crate::discover;
 use crate::error::{Error, ErrorKind, Result};
-use crate::textfile::atomic_write;
+use crate::textfile::atomic_write_mode;
 use crate::time;
 use crate::util::{self, esc, human};
 use std::collections::BTreeMap;
@@ -143,8 +143,9 @@ impl BackupFile {
         }
     }
 
+    /// Every login may read it (PLAN.md D86).
     pub fn save(&self, root: &Path) -> Result<()> {
-        atomic_write(&root.join(FILE), self.render().as_bytes())
+        atomic_write_mode(&root.join(FILE), self.render().as_bytes(), 0o644)
     }
 }
 
@@ -171,7 +172,23 @@ pub struct FieldSet {
     pub slave: Option<PathBuf>,
     pub mags: Vec<MagEntry>,
     pub status: SetStatus,
+    pub access: Access,
 }
+
+/// What this login may do with a mounted set, and what it knows that the drives do not show
+/// (PLAN.md D86). [`sets`] leaves it empty; `client::field_sets` fills it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Access {
+    /// Another login prepared the set: it is read and sent from here, not added to.
+    pub other_login: bool,
+    /// Something on it cannot be read from here yet (filled before D86).
+    pub closed: bool,
+    /// Mags sent from here whose mark is only on this computer.
+    pub sent_here: Vec<String>,
+}
+
+/// Why a set whose list is closed to this login is not used.
+pub const LIST_CLOSED: &str = "its list cannot be read from here yet";
 
 /// Why an empty master has no slave with it (see `sets`).
 pub const SLAVE_NOT_PREPARED: &str = "second drive not prepared (or not connected)";
@@ -185,6 +202,33 @@ impl FieldSet {
             (false, true) => "second drive only",
             (false, false) => "no drive",
         }
+    }
+
+    /// Why no mag is added to this set from here.
+    pub fn not_added_to(&self) -> Option<String> {
+        self.access.other_login.then(|| {
+            format!(
+                "Field set {} was prepared under another login. It can be read and sent from here, not added to.",
+                self.label
+            )
+        })
+    }
+
+    /// Why nothing on this set is read from here.
+    pub fn not_read(&self) -> Option<String> {
+        (self.access.other_login && self.access.closed).then(|| {
+            format!("Field set {} was filled under another login and cannot be read from here yet.", self.label)
+        })
+    }
+
+    /// Why a set whose mags were all sent is not emptied from here: its drives do not show it.
+    fn marked_here_only(&self) -> Option<String> {
+        (!self.access.sent_here.is_empty()).then(|| {
+            format!(
+                "Field set {} was sent from here, and its drives do not show that yet. Connect it once under the login that filled it, with the server in reach; then it can be emptied.",
+                self.label
+            )
+        })
     }
 
     pub fn pending(&self) -> Vec<&MagEntry> {
@@ -235,6 +279,16 @@ pub fn drives(scan_roots: &[PathBuf]) -> Vec<Drive> {
         .collect()
 }
 
+/// The set and the role of a mounted drive whose list is there and closed to this login: by the
+/// name it is mounted under, which is the one Prepare gave it (PLAN.md D86).
+pub fn unread_member(mount: &Path) -> Option<(String, Role)> {
+    let closed = std::fs::File::open(mount.join(FILE)).is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
+    if !closed {
+        return None;
+    }
+    super::set_member_label(&mount.file_name()?.to_string_lossy())
+}
+
 fn same_list(a: &[MagEntry], b: &[MagEntry]) -> bool {
     let key = |l: &[MagEntry]| -> Vec<(String, MagState)> {
         let mut v: Vec<_> = l.iter().map(|m| (m.folder.clone(), m.state)).collect();
@@ -265,6 +319,7 @@ pub fn sets(drives: &[Drive]) -> Vec<FieldSet> {
             slave: slaves.first().map(|(d, _)| d.mount.clone()),
             mags: masters.first().map(|(_, b)| b.mags.clone()).unwrap_or_else(|| first.mags.clone()),
             status: SetStatus::Valid,
+            access: Access::default(),
         };
         set.status = if masters.len() > 1 || slaves.len() > 1 {
             SetStatus::Inconsistent("more than one drive with the same role is mounted".into())
@@ -386,6 +441,9 @@ pub fn prepare_allowed(existing: Option<&BackupFile>) -> Result<()> {
 
 /// The same rule for a set as a whole (the TUI's set row): blocked while any mag is pending.
 pub fn prepare_allowed_set(set: &FieldSet) -> Result<()> {
+    if let Some(why) = set.not_read().or_else(|| set.marked_here_only()) {
+        return Err(Error::new(why));
+    }
     let p = set.pending().len();
     if p > 0 {
         crate::bail!(
@@ -398,6 +456,9 @@ pub fn prepare_allowed_set(set: &FieldSet) -> Result<()> {
 /// clean.
 pub fn clean_allowed(set: &FieldSet) -> Result<()> {
     set.roots()?;
+    if let Some(why) = set.marked_here_only() {
+        return Err(Error::new(why));
+    }
     let p = set.pending().len();
     if p > 0 {
         crate::bail!(

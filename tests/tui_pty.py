@@ -18,6 +18,7 @@ SCRIPT lines (blank lines and # comments ignored):
     waitwith A | B  wait until one screen line contains A and also B as a whole token
                     (e.g. the Prepare confirmation names the drive that was picked)
     sleep SECONDS
+    run COMMAND     meanwhile, run a shell command as whoever runs this script; it has to work
     close           close the terminal's window, as a person does (only `exit` may follow)
     exit CODE       wait for the program to end with CODE
 
@@ -31,6 +32,7 @@ import re
 import select
 import signal
 import struct
+import subprocess
 import sys
 import termios
 import time
@@ -266,6 +268,9 @@ def main():
             end = time.time() + float(arg)
             while time.time() < end:
                 pump(0.1)
+        elif word == "run":
+            if (code := subprocess.run(arg, shell=True, stdin=subprocess.DEVNULL).returncode) != 0:
+                fail(f"exit code {code} of {arg!r}")
         elif word == "close":
             os.close(fd)  # the program gets SIGHUP, and its terminal is gone
             closed = True

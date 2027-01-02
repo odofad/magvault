@@ -299,6 +299,7 @@ fn video_codec(p: &EncoderProfile, source: &Source) -> Vec<String> {
         RateControl::Crf(n) => a.extend(strings(["-crf", &n.to_string()])),
         RateControl::Bitrate(b) => a.extend(strings(["-b:v", b])),
         RateControl::Qp(n) => a.extend(strings(["-rc_mode", "CQP", "-qp", &n.to_string()])),
+        RateControl::Own => {}
     }
     if let Some(preset) = &p.preset {
         a.extend(strings(["-preset", preset]));
@@ -319,7 +320,7 @@ fn video_codec(p: &EncoderProfile, source: &Source) -> Vec<String> {
     a
 }
 
-/// The `-vf` chain: 8-bit 4:2:0, limited range, square pixels, at the profile's height, at a
+/// The `-vf` chain: 8-bit 4:2:0 (`EncoderProfile::eight_bit`), limited range, square pixels, at the profile's height, at a
 /// constant rate. The `fps` filter repeats a frame for each one missing in a gap; `-fps_mode
 /// cfr` alone repeats too many and drops others when the source has B-frames.
 /// Decoded on the GPU, the frames are already on the card (no upload). Interlaced video is
@@ -342,7 +343,9 @@ fn video_filter(p: &EncoderProfile, source: &Source, decode: Decode) -> Result<S
             Some(h) => format!("w=round(dar*{h}/2)*2:h={h}"),
             None => "w=round(iw*sar/2)*2:h=round(ih/2)*2".to_string(),
         };
-        return Ok(format!("{deint}{fps}scale={size}:out_range=tv{matrix},format=yuv420p,{tags}"));
+        // Without `format`, ffmpeg takes the one nearest the source that the encoder has.
+        let pixels = if p.eight_bit() { "format=yuv420p," } else { "" };
+        return Ok(format!("{deint}{fps}scale={size}:out_range=tv{matrix},{pixels}{tags}"));
     }
     // 8-bit 4:2:0 for every camera, scaled on the GPU, width from the source's shape. Decoded
     // on the GPU, scale_vaapi also converts (10-bit P010 to nv12, full range to limited).
@@ -379,7 +382,7 @@ mod tests {
         let text = match name {
             "default-320p" => include_str!("../../share/encoders/default-320p.enc"),
             "default-320p-gpu" => include_str!("../../share/encoders/default-320p-gpu.enc"),
-            _ => include_str!("../../share/encoders/hevc-hq.enc"),
+            _ => include_str!("../../share/encoders/default-hq.enc"),
         };
         parse_encoder(Path::new(&format!("{name}.enc")), text).unwrap()
     }
@@ -431,10 +434,24 @@ mod tests {
         has(&s, "-r 25/1 ");
         assert!(!s.contains("filter_complex") && !s.contains("0:a"), "no sound: {s}");
         // HQ: the source's size, closed groups.
-        let s = line("hevc-hq", &Source::of(&info(1920, 1080, "30000/1001"), None), Decode::Gpu);
+        let s = line("default-hq", &Source::of(&info(1920, 1080, "30000/1001"), None), Decode::Gpu);
         has(&s, "-vf fps=30000/1001,scale=w=round(iw*sar/2)*2:h=round(ih/2)*2:out_range=tv,format=yuv420p,");
-        has(&s, "-c:v libx265 -b:v 40M -preset medium -g 30 -x265-params open-gop=0 ");
+        has(&s, "-c:v libx264 -b:v 40M -preset medium -g 30 -color_range tv");
         has(&s, "-b:a 192k");
+        // Files for people: ProRes keeps the picture its encoder takes; H.265 closes its groups.
+        let own = |codec: &str| {
+            let text = include_str!("../../share/encoders/default-hq.enc").replace("type: hq ", "type: custom ");
+            let text = text.replace("codec: libx264 ", &format!("codec: {codec} "));
+            let text = text.replace("rate_control: bitrate", "# its own rate").replace("preset: medium", "");
+            let p = parse_encoder(Path::new("default-hq.enc"), &text).unwrap();
+            let source = Source::of(&info(1920, 1080, "25/1"), None);
+            ffmpeg_args(&p, Path::new("/i"), Path::new("/o"), &source, Path::new("/d"), Decode::Cpu).unwrap().join(" ")
+        };
+        let s = own("prores_ks");
+        has(&s, "out_range=tv,setsar=1,");
+        has(&s, "-c:v prores_ks -g 25 -color_range tv");
+        has(&own("libx265"), "out_range=tv,format=yuv420p,setsar=1,");
+        has(&own("libx265"), "-c:v libx265 -g 25 -x265-params open-gop=0 ");
     }
 
     #[test]

@@ -51,7 +51,7 @@ mod tests {
         for verb in ["readers-add", "snapshots-clear", "zmag-import"] {
             assert!(refusal(verb, "client").is_some(), "{verb}");
         }
-        for verb in ["usb-format", "usb-clean"] {
+        for verb in ["usb-format", "usb-clean", "usb-open"] {
             assert!(refusal(verb, "server").is_some(), "{verb}");
         }
         assert!(refusal("usb-format", "").is_some());

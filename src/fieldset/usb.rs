@@ -15,9 +15,31 @@ use std::path::{Path, PathBuf};
 
 pub const SMALLER_FIRST: &str = "Mount the smaller drive first and prepare it as the first drive.";
 
-pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
+/// What can be done with a mounted set, in a few words.
+fn actions(s: &FieldSet) -> String {
+    let list_closed = s.status == SetStatus::Incomplete(fieldset::LIST_CLOSED.into());
+    if s.not_read().is_some() && (list_closed || s.status == SetStatus::Valid) {
+        return "open it for every login first".into();
+    }
+    match (&s.status, s.pending().len(), s.mags.len()) {
+        (SetStatus::Valid, 0, 0) => "empty, ready for new mags".to_string(),
+        (SetStatus::Valid, 0, n) if !s.access.sent_here.is_empty() => {
+            format!("{} sent · emptied once its own login has connected it", util::count(n, "mag"))
+        }
+        (SetStatus::Valid, 0, _) => "all synced · [usb clean] available".to_string(),
+        (SetStatus::Valid, p, _) => {
+            format!("{p} pending · selectable · Prepare blocked until they are on the server")
+        }
+        (SetStatus::Incomplete(r), ..) if r == fieldset::SLAVE_NOT_PREPARED => {
+            "prepare the second drive (`magvault usb prepare-slave --device <dev> --set <SET>`, or o in the TUI), or connect and mount it".to_string()
+        }
+        _ => "mount both drives of the set".to_string(),
+    }
+}
+
+pub fn status(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Result<()> {
     let drives = fieldset::drives(scan_roots);
-    let sets = fieldset::sets(&drives);
+    let sets = crate::client::sets_on(cc, &drives);
     if sets.is_empty() {
         crate::out!("no field backup set mounted");
     }
@@ -38,19 +60,18 @@ pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
         }
     }
     for s in &sets {
-        let actions = match (&s.status, s.pending().len(), s.mags.len()) {
-            (SetStatus::Valid, 0, 0) => "empty, ready for new mags".to_string(),
-            (SetStatus::Valid, 0, _) => "all synced · [usb clean] available".to_string(),
-            (SetStatus::Valid, p, _) => {
-                format!("{p} pending · selectable · Prepare blocked until they are on the server")
-            }
-            (SetStatus::Incomplete(r), ..) if r == fieldset::SLAVE_NOT_PREPARED => {
-                "prepare the second drive (`magvault usb prepare-slave --device <dev> --set <SET>`, or o in the TUI), or connect and mount it".to_string()
-            }
-            _ => "mount both drives of the set".to_string(),
-        };
-        crate::out!("{}", s.line());
-        crate::out!("    set id {}  ·  {actions}", s.set_id);
+        if s.set_id.is_empty() {
+            crate::out!("USB set {}  ·  {}  ·  {}", s.label, s.roles(), fieldset::LIST_CLOSED);
+        } else {
+            crate::out!("{}", s.line());
+            crate::out!("    set id {}  ·  {}", s.set_id, actions(s));
+        }
+        if let Some(why) = s.not_read() {
+            crate::out!("    {why}");
+            crate::out!("    Connect it once under that login, or run: magvault usb open --set {}", s.label);
+        } else if let Some(why) = s.not_added_to() {
+            crate::out!("    {why}");
+        }
         for (role, root) in [(Role::Master.said(), &s.master), (Role::Slave.said(), &s.slave)] {
             if let Some(r) = root {
                 let free = util::free_bytes(r).map(human).unwrap_or_else(|_| "?".into());
@@ -66,11 +87,12 @@ pub fn status(scan_roots: &[PathBuf]) -> Result<()> {
                 // d.line() already ends with the state ("not valid"): said once.
                 Ok(d) if d.backup.is_none() => crate::out!("USB drive {}  ·  [usb prepare]", d.line()),
                 Ok(_) => {}
+                Err(_) if c.unread_set => {}
                 Err(why) => crate::out!("USB drive {why}"),
             }
         }
     } else {
-        let in_roots = |m: &Path| scan_roots.iter().any(|r| m.starts_with(r));
+        let in_roots = |m: &Path| scan_roots.iter().any(|r| m.starts_with(r)) && fieldset::unread_member(m).is_none();
         for d in drives.iter().filter(|d| !matches!(d.backup, Ok(Some(_))) && in_roots(&d.mount)) {
             let why = match &d.backup {
                 Err(e) => format!("not valid ({})", esc(e)),
@@ -350,7 +372,7 @@ fn unlisted(root: &Path, set: &FieldSet) -> Result<Vec<String>> {
 
 pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[PathBuf], sudo: Sudo) -> Result<()> {
     let log = Log::new(&cc.logs);
-    let set = fieldset::choose_set(fieldset::sets(&fieldset::drives(scan_roots)), label)?;
+    let set = fieldset::choose_set(crate::client::field_sets(cc, scan_roots), label)?;
     let what = format!("Clean of {}", set.label);
     checked(&log, &what, fieldset::clean_allowed(&set))?;
     let (m, s) = set.roots()?;
@@ -384,7 +406,11 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
         &what,
         fieldset::run_helper(&cc.usb_helper, &["usb-clean", &m.display().to_string(), &s.display().to_string()], sudo),
     )?;
-    fieldset::save_list(&set, &[])?;
+    // Another login's list is not ours to write: what is gone from both drives is not shown
+    // any more, and its own login writes the list without it.
+    if !set.access.other_login {
+        fieldset::save_list(&set, &[])?;
+    }
     // An empty incoming/ folder left by earlier ingests goes too.
     for r in [m, s] {
         util::remove_if_empty(&r.join(".incoming"));
@@ -401,6 +427,37 @@ pub fn clean(cc: &ClientConfig, label: Option<&str>, yes: bool, scan_roots: &[Pa
         ),
     );
     crate::out!("cleaned   {}  ({} removed; set still valid and empty)", set.label, crate::util::count(n, "mag"));
+    Ok(())
+}
+
+/// The set that waits to be opened: the one named, or the only one.
+fn unread_set(cc: &ClientConfig, label: Option<&str>, scan_roots: &[PathBuf]) -> Result<FieldSet> {
+    let all = crate::client::field_sets(cc, scan_roots);
+    let mut closed: Vec<_> = all.into_iter().filter(|s| s.not_read().is_some()).collect();
+    closed.retain(|s| label.is_none_or(|l| l == s.label));
+    match (closed.len(), label) {
+        (1, _) => Ok(closed.remove(0)),
+        (0, Some(l)) => Err(Error::new(format!("no connected field set {l} is closed to this login; nothing to open"))),
+        (0, None) => Err(Error::new("every connected field set can be read from here; nothing to open".into())),
+        _ => Err(Error::new("several field sets wait to be opened; pick one with --set <label>".into())),
+    }
+}
+
+/// `magvault usb open`: a set that another login filled before D86 is opened for reading by
+/// every login, through the root helper.
+///
+/// # Errors
+/// No such set is connected, the password was refused, or the helper could not open it.
+pub fn open(cc: &ClientConfig, label: Option<&str>, scan_roots: &[PathBuf], sudo: Sudo) -> Result<()> {
+    let log = Log::new(&cc.logs);
+    let set = unread_set(cc, label, scan_roots)?;
+    let what = format!("Opening {} for every login", set.label);
+    let roots: Vec<String> = [&set.master, &set.slave].into_iter().flatten().map(|r| r.display().to_string()).collect();
+    let mut args = vec!["usb-open"];
+    args.extend(roots.iter().map(String::as_str));
+    sudo_checked(&log, &what, fieldset::run_helper(&cc.usb_helper, &args, sudo))?;
+    log.info("fieldset", &format!("Field set {}: every login can read it from now on", set.label));
+    crate::out!("opened    {}  (every login can read it; nobody can change more than before)", set.label);
     Ok(())
 }
 
@@ -515,6 +572,7 @@ mod tests {
             slave: None,
             mags: Vec::new(),
             status: SetStatus::Incomplete(fieldset::SLAVE_NOT_PREPARED.into()),
+            access: fieldset::Access::default(),
         };
         let slave_disk = || disk("/dev/sdy", 16 * GIB, None);
         let refused = [

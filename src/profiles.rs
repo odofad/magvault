@@ -35,7 +35,7 @@ pub struct EncoderProfile {
     pub id: String,
     pub name: String,
     pub kind: String, // 320p | hq | custom
-    /// ffmpeg video encoder, one of `CODECS`.
+    /// ffmpeg video encoder; a proxy's is one of `PROXY_CODECS`.
     pub codec: String,
     /// Output height; None = "source" (no resize). Width keeps the aspect, rounded to even.
     pub height: Option<u32>,
@@ -44,7 +44,7 @@ pub struct EncoderProfile {
     pub preset: Option<String>,
     pub audio_codec: String,
     pub audio_bitrate: Option<String>,
-    /// `mp4` (default), `mov` or `mkv`.
+    /// `mp4` (default), or for a file for people another of `CONTAINERS`.
     pub container: String,
 }
 
@@ -54,6 +54,8 @@ pub enum RateControl {
     Bitrate(String),
     /// VAAPI constant quality (`-rc_mode CQP -qp N`).
     Qp(u32),
+    /// The encoder's own choice, as ProRes makes it. Files for people only.
+    Own,
 }
 
 impl EncoderProfile {
@@ -62,6 +64,16 @@ impl EncoderProfile {
     pub fn vaapi(&self) -> bool {
         self.codec.ends_with("_vaapi")
     }
+    /// It makes the proxies of mags, which is what the archive plays and registers (PLAN.md
+    /// D82).
+    pub fn library(&self) -> bool {
+        self.kind == LIBRARY
+    }
+    /// Its pictures are H.264 or H.265: always encoded as 8-bit 4:2:0, whatever the source.
+    /// Another encoder takes the format that suits it and the source (ProRes: 10-bit 4:2:2).
+    pub fn eight_bit(&self) -> bool {
+        self.vaapi() || matches!(self.codec.as_str(), "libx264" | "libx265")
+    }
     /// "H.264 · 320p · qp 26" for screens.
     pub fn summary(&self) -> String {
         let h = self.height.map(|h| format!("{h}p")).unwrap_or_else(|| "source size".into());
@@ -69,6 +81,7 @@ impl EncoderProfile {
             RateControl::Crf(n) => format!("crf {n}"),
             RateControl::Bitrate(b) => format!("{b}b/s"),
             RateControl::Qp(n) => format!("qp {n}"),
+            RateControl::Own => "the encoder's own quality".into(),
         };
         format!("{} · {h} · {r} · {}", self.codec, self.container)
     }
@@ -184,20 +197,47 @@ pub fn parse_camera(path: &Path, text: &str) -> Result<CameraProfile, String> {
     Ok(p)
 }
 
-/// The video encoders a profile may name: H.264 and H.265. With the 8-bit 4:2:0 that every
-/// encode converts to, a player has two kinds of picture to decode and no more (PLAN.md D80).
-/// Another encoder, such as ProRes, would turn the picture into 10-bit 4:2:2 by itself.
-const CODECS: [&str; 4] = ["libx264", "libx265", "h264_vaapi", "hevc_vaapi"];
+/// `type:` of the profiles that make every mag's 320p proxies.
+const LIBRARY: &str = "320p";
+/// `type:` of a file for people, such as ProRes for an edit: any encoder of the installed
+/// ffmpeg. It stays in `custom_encode/` and is never registered, fetched or played as a proxy.
+pub const FOR_PEOPLE: &str = "custom";
 
-/// Refuses what would not come out as 8-bit 4:2:0 H.264 or H.265 (PLAN.md D80).
-fn check_picture(codec: &str, rate: &RateControl) -> Result<(), String> {
-    if !CODECS.contains(&codec) {
-        return Err(format!("codec {codec:?} must be {}: proxies are H.264 or H.265, 8-bit 4:2:0", CODECS.join(", ")));
+/// A profile of this `type:` makes proxies: files that Magvault and MagPlay play.
+pub fn is_proxy(kind: &str) -> bool {
+    [LIBRARY, "hq"].contains(&kind)
+}
+
+/// Why a proxy profile of another format is refused (PLAN.md D82).
+pub const PROXY_LOCK: &str = "A proxy is always H.264, 8-bit. For another format, make it a file for people.";
+/// The encoders of a proxy: H.264 on the CPU and on the card. With the 8-bit 4:2:0 that both
+/// convert to, a player has one kind of picture to decode and no more.
+const PROXY_CODECS: [&str; 2] = ["libx264", "h264_vaapi"];
+const CONTAINERS: [&str; 5] = ["mp4", "mov", "mkv", "mxf", "webm"];
+
+/// Refuses a proxy that would not come out as 8-bit 4:2:0 H.264 with AAC sound in MP4.
+fn check_proxy(p: &EncoderProfile) -> Result<(), String> {
+    if !PROXY_CODECS.contains(&p.codec.as_str()) || p.audio_codec != "aac" || p.container != "mp4" {
+        return Err(PROXY_LOCK.into());
     }
-    // At crf 0 x264 leaves the usual H.264 profiles for one that few players decode.
-    match rate {
-        RateControl::Crf(n) if !(1..=51).contains(n) => Err(format!("crf {n} must be 1 to 51")),
+    match p.rate {
+        // At crf 0 x264 leaves the usual H.264 profiles for one that few players decode.
+        RateControl::Crf(n) if !(1..=51).contains(&n) => Err(format!("crf {n} must be 1 to 51")),
+        RateControl::Own => Err("missing required keys: rate_control".into()),
         _ => Ok(()),
+    }
+}
+
+/// The `rate_control` of a profile and its value.
+fn rate_control(get: &dyn Fn(&str) -> String) -> Result<RateControl, String> {
+    let num = |k: &str| get(k).parse::<u32>().map_err(|_| format!("{k} {:?} must be a whole number", get(k)));
+    match get("rate_control").as_str() {
+        "" => Ok(RateControl::Own),
+        "crf" if !get("crf").is_empty() => Ok(RateControl::Crf(num("crf")?)),
+        "bitrate" if !get("bitrate").is_empty() => Ok(RateControl::Bitrate(get("bitrate"))),
+        "qp" if !get("qp").is_empty() => Ok(RateControl::Qp(num("qp")?)),
+        "crf" | "bitrate" | "qp" => Err("rate_control needs its matching crf, bitrate or qp value".into()),
+        other => Err(format!("rate_control {other:?} must be crf, bitrate or qp")),
     }
 }
 
@@ -205,10 +245,8 @@ pub fn parse_encoder(path: &Path, text: &str) -> Result<EncoderProfile, String> 
     let text = versioned(text, ENCODER_FORMAT)?;
     let kv: BTreeMap<String, String> = parse_config(text).into_iter().collect();
     let get = |k: &str| kv.get(k).cloned().unwrap_or_default();
-    let missing: Vec<&str> = ["name", "id", "type", "codec", "height", "rate_control", "audio_codec"]
-        .into_iter()
-        .filter(|k| get(k).is_empty())
-        .collect();
+    let missing: Vec<&str> =
+        ["name", "id", "type", "codec", "height", "audio_codec"].into_iter().filter(|k| get(k).is_empty()).collect();
     if !missing.is_empty() {
         return Err(format!("missing required keys: {}", missing.join(", ")));
     }
@@ -220,23 +258,15 @@ pub fn parse_encoder(path: &Path, text: &str) -> Result<EncoderProfile, String> 
         return Err(format!("id {id:?} does not match file name {:?}", path.file_name().unwrap_or_default()));
     }
     let kind = get("type");
-    if !["320p", "hq", "custom"].contains(&kind.as_str()) {
+    if !is_proxy(&kind) && kind != FOR_PEOPLE {
         return Err(format!("type {kind:?} must be 320p, hq or custom"));
     }
     let height = get("height");
     if height != "source" && height.parse::<u32>().map_or(true, |h| h == 0) {
         return Err(format!("height {height:?} must be a positive integer or 'source'"));
     }
-    let num = |k: &str| get(k).parse::<u32>().map_err(|_| format!("{k} {:?} must be a whole number", get(k)));
-    let rate = match get("rate_control").as_str() {
-        "crf" if !get("crf").is_empty() => RateControl::Crf(num("crf")?),
-        "bitrate" if !get("bitrate").is_empty() => RateControl::Bitrate(get("bitrate")),
-        "qp" if !get("qp").is_empty() => RateControl::Qp(num("qp")?),
-        "crf" | "bitrate" | "qp" => return Err("rate_control needs its matching crf, bitrate or qp value".into()),
-        other => return Err(format!("rate_control {other:?} must be crf, bitrate or qp")),
-    };
+    let rate = rate_control(&get)?;
     let codec = get("codec");
-    check_picture(&codec, &rate)?;
     // PLAN.md "Encoder profiles": crf and preset are for libx264 (and libx265); a VAAPI
     // profile has its own rate control (qp or bitrate).
     if codec.ends_with("_vaapi") {
@@ -261,10 +291,10 @@ pub fn parse_encoder(path: &Path, text: &str) -> Result<EncoderProfile, String> 
     }
     let container = match get("container").as_str() {
         "" | "mp4" => "mp4".to_string(),
-        c @ ("mov" | "mkv") => c.to_string(),
-        other => return Err(format!("container {other:?} must be mp4, mov or mkv")),
+        c if CONTAINERS.contains(&c) => c.to_string(),
+        other => return Err(format!("container {other:?} must be one of {}", CONTAINERS.join(", "))),
     };
-    Ok(EncoderProfile {
+    let p = EncoderProfile {
         id,
         name: get("name"),
         kind,
@@ -275,7 +305,11 @@ pub fn parse_encoder(path: &Path, text: &str) -> Result<EncoderProfile, String> 
         audio_codec: get("audio_codec"),
         audio_bitrate: Some(get("audio_bitrate")).filter(|b| !b.is_empty()),
         container,
-    })
+    };
+    if is_proxy(&p.kind) {
+        check_proxy(&p)?;
+    }
+    Ok(p)
 }
 
 pub fn load_cameras(dir: &Path) -> Loaded<CameraProfile> {
@@ -405,7 +439,7 @@ gamma: S-Log3, S-Log2, S-Cinetone, Rec.709\ndefault_gamma: S-Log3\ngamut: S-Gamu
         let cpu =
             parse_encoder(Path::new("default-320p.enc"), include_str!("../share/encoders/default-320p.enc")).unwrap();
         assert!(!cpu.vaapi() && cpu.rate == RateControl::Crf(23) && cpu.preset.as_deref() == Some("veryfast"));
-        let hq = parse_encoder(Path::new("hevc-hq.enc"), include_str!("../share/encoders/hevc-hq.enc")).unwrap();
+        let hq = parse_encoder(Path::new("default-hq.enc"), include_str!("../share/encoders/default-hq.enc")).unwrap();
         assert!(hq.height.is_none() && hq.rate == RateControl::Bitrate("40M".into()));
         let e = |t: &str| parse_encoder(Path::new("default-320p-gpu.enc"), t).unwrap_err();
         assert!(e(&gpu.replace("qp: 26", "qp: 26\npreset: fast")).contains("VAAPI"));
@@ -428,31 +462,38 @@ gamma: S-Log3, S-Log2, S-Cinetone, Rec.709\ndefault_gamma: S-Log3\ngamut: S-Gamu
     }
 
     #[test]
-    fn a_profile_can_only_make_8_bit_h264_or_h265() {
+    fn a_proxy_is_h264_8_bit_and_a_file_for_people_is_free() {
         let x264 = include_str!("../share/encoders/default-320p.enc");
         let gpu = include_str!("../share/encoders/default-320p-gpu.enc");
-        for kind in ["320p", "hq", "custom"] {
-            let read = |file: &str, text: &str, from: &str, to: &str| {
-                let text = text.replace("type: 320p", &format!("type: {kind}")).replace(from, to);
-                parse_encoder(Path::new(file), &text)
-            };
-            let cpu = |codec: &str| read("default-320p.enc", x264, "codec: libx264", &format!("codec: {codec}"));
-            let card = |codec: &str| read("default-320p-gpu.enc", gpu, "codec: h264_vaapi", &format!("codec: {codec}"));
-            for codec in ["libx264", "libx265"] {
-                assert_eq!(cpu(codec).unwrap().codec, codec);
+        let read = |file: &str, text: &str, kind: &str, from: &str, to: &str| {
+            let text = text.replace("type: 320p", &format!("type: {kind}"));
+            assert!(text.contains(from), "{from}");
+            parse_encoder(Path::new(file), &text.replace(from, to))
+        };
+        for kind in ["320p", "hq"] {
+            let cpu = |from: &str, to: &str| read("default-320p.enc", x264, kind, from, to);
+            let card = |to: &str| read("default-320p-gpu.enc", gpu, kind, "codec: h264_vaapi", to);
+            assert!(cpu("codec: libx264", "codec: libx264").is_ok() && card("codec: h264_vaapi").is_ok());
+            for codec in ["libx265", "prores_ks", "libsvtav1", "libx264rgb", "LIBX264", "copy"] {
+                assert_eq!(cpu("codec: libx264", &format!("codec: {codec}")).unwrap_err(), PROXY_LOCK, "{kind}");
             }
-            for codec in ["h264_vaapi", "hevc_vaapi"] {
-                assert_eq!(card(codec).unwrap().codec, codec);
+            for codec in ["hevc_vaapi", "av1_vaapi"] {
+                assert_eq!(card(&format!("codec: {codec}")).unwrap_err(), PROXY_LOCK, "{kind}");
             }
-            for codec in ["prores_ks", "dnxhd", "libsvtav1", "libx264rgb", "LIBX264", "copy"] {
-                assert!(cpu(codec).unwrap_err().contains("8-bit 4:2:0"), "{kind} {codec}");
-            }
-            assert!(card("av1_vaapi").unwrap_err().contains("8-bit 4:2:0"));
+            assert_eq!(cpu("container: mp4", "container: mov").unwrap_err(), PROXY_LOCK);
+            assert_eq!(cpu("audio_codec: aac", "audio_codec: pcm_s16le").unwrap_err(), PROXY_LOCK);
             for crf in ["0", "52"] {
-                let e = read("default-320p.enc", x264, "crf: 23", &format!("crf: {crf}")).unwrap_err();
-                assert!(e.contains("1 to 51"), "{e}");
+                assert!(cpu("crf: 23", &format!("crf: {crf}")).unwrap_err().contains("1 to 51"));
             }
+            assert!(cpu("rate_control: crf ", "# ").unwrap_err().contains("rate_control"));
         }
+        let own = |from: &str, to: &str| read("default-320p.enc", x264, FOR_PEOPLE, from, to);
+        for codec in ["libx265", "prores_ks", "dnxhd", "libsvtav1"] {
+            assert_eq!(own("codec: libx264", &format!("codec: {codec}")).unwrap().codec, codec);
+        }
+        assert_eq!(own("container: mp4", "container: mxf").unwrap().container, "mxf");
+        assert_eq!(own("rate_control: crf ", "# ").unwrap().rate, RateControl::Own);
+        assert_eq!(own("crf: 23", "crf: 0").unwrap().rate, RateControl::Crf(0));
     }
 
     #[test]

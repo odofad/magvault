@@ -8,12 +8,15 @@
 #   MONO     it has one sound channel instead of eight
 #   PRESS k  once it is open, key k is pressed in the window
 # Every command is written to the file `commands` beside the program, if that file is there:
-# a test runs it through a link in a folder of its own.
+# a test runs it through a link in a folder of its own. Its process id goes into `pid` there.
 import json, os, sys
 
 FPS, FRAMES = 25, 1000
 log = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "commands")
 log = open(log, "a") if os.path.exists(log) else None
+if log:
+    with open(os.path.join(os.path.dirname(log.name), "pid"), "w") as f:
+        print(os.getpid(), file=f)
 clip = None  # path, what it does, channels
 frame = rate = 0
 
@@ -51,6 +54,7 @@ def opened(c):
     clip = (path, does, 1 if "MONO" in does else 8)
     sound = [{"index": i, "layout": "mono"} for i in range(clip[2])]
     say("opened", id=c["id"], path=path, frames=FRAMES, duration_s=FRAMES / FPS, audio=sound, channels_total=clip[2])
+    frame = c.get("frame", 0)
     position()
     if "PRESS" in does:
         say("key", key=does.split()[does.split().index("PRESS") + 1], mods=[])

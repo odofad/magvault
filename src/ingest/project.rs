@@ -67,7 +67,7 @@ fn project_requirements(db: &Db, p: &ProjectChoice) -> Result<Requirements> {
 /// Said when a new temp project has no frame rate, and its first card's clips do not agree on one.
 pub fn fps_needed() -> String {
     format!(
-        "a new temp project needs a frame rate, and this card does not give one: --require-fps {} (resolution and GOP are optional)",
+        "a new project needs a frame rate, and this card does not give one: --require-fps {} (resolution and GOP are optional)",
         crate::cardinfo::fps_choices()
     )
 }
@@ -107,9 +107,7 @@ pub fn with_requirements(
 
 pub fn project_name_arg(a: &Args) -> Result<String> {
     let Some(name) = a.project.as_deref().map(str::trim).filter(|n| !n.is_empty()) else {
-        crate::bail!(
-            "choose a project: --project <name> (an open project, or a new temp project) or --project-id <uuid>"
-        );
+        crate::bail!("choose a project: --project <name> (an open project, or a new one) or --project-id <uuid>");
     };
     check_card_field("project name", name)?;
     Ok(name.to_string())
@@ -225,8 +223,8 @@ mod tests {
             other => panic!("expected a new project, got {other:?}"),
         }
         assert_eq!((p.kind(), p.status()), (Kind::Temp, crate::projects::store::ProjectStatus::Open));
-        assert!(p.summary_line().contains("(T)"), "a temp project is marked (T) in the summary");
-        assert!(!existing(REAL, Kind::Real).summary_line().contains("(T)"));
+        assert!(p.summary_line().contains("until a producer"), "a project that waits says so in the summary");
+        assert!(!existing(REAL, Kind::Real).summary_line().contains("until a producer"));
     }
 
     #[test]

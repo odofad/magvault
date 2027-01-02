@@ -8,6 +8,7 @@ use crate::client::temps::Lock;
 use crate::fieldset::SetStatus;
 use crate::gate::Role;
 use crate::tui::nav;
+use crate::tui::projects::{listed, on_screen};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::PathBuf;
 
@@ -108,8 +109,8 @@ impl App {
                     Some("A Job card change is on its way to the server; wait for the answer.".to_string())
                 } else if p.local() {
                     Some(format!(
-                        "{} is a local temp project (not on the server yet): change it in Ingest (Project, e).",
-                        p.label()
+                        "{} was made here and is not on the server yet: change it in Ingest (Project, e).",
+                        on_screen(&p.id, &p.name)
                     ))
                 } else if !self.snap.manages_projects() {
                     Some("Only a producer key can change the Job card. This key is read-only for it.".to_string())
@@ -124,7 +125,7 @@ impl App {
                         self.popup = Some(Popup::Message(vec![w]));
                         if not_producer {
                             return Some(Action::JobCardRefused {
-                                label: p.label(),
+                                label: p.name.clone(),
                                 why: "this key is not a producer key; the Job card is read-only for it".into(),
                             });
                         }
@@ -308,27 +309,26 @@ impl App {
         self.choose_source(c.volume.mount)
     }
 
-    /// Enter on the project: the dropdown of open real projects, temps (T), then "new temp project…".
+    /// Enter on the project: the dropdown of open real projects, those from the field, then "new project…".
     fn open_project_picker(&mut self) -> Option<Action> {
-        // The project dropdown: open real projects, temps (T), then "new temp project…".
         let mut items: Vec<String> = self
             .projects()
             .iter()
             .map(|p| {
                 let r = self.snap.requirements.get(&p.id).copied().unwrap_or_default();
-                let mut s = p.label();
+                let mut s = listed(p);
                 if !r.is_empty() {
                     s.push_str(&format!("  · requires {}", r.display()));
                 }
                 match p.lock {
-                    Lock::Free => s.push_str("  · local (e edit, x delete)"),
-                    Lock::Pending(_) => s.push_str("  · local, locked"),
+                    Lock::Free => s.push_str("  · e edit, x delete"),
+                    Lock::Pending(_) => s.push_str("  · locked"),
                     _ => {}
                 }
                 s
             })
             .collect();
-        items.push("+ new temp project…".into());
+        items.push("+ new project…".into());
         let sel = self.project_sel.min(items.len() - 1);
         self.popup = Some(Popup::Picker { field: Field::Project, items, sel });
         None
@@ -389,18 +389,26 @@ impl App {
         None
     }
 
-    /// Enter on a target: switch it on or off (a set only when it is valid).
-    /// Enter on a target: a field set is taken instead of another one, a drive is prepared.
+    /// Enter on a target: a field set is taken instead of another one, a drive is prepared,
+    /// a set of another login that cannot be read yet is opened.
     /// Everything else that is there is used without asking (`targets`).
     fn enter_target(&mut self) -> Option<Action> {
         match self.targets().get(self.target_sel) {
             Some(TargetRow::Set(i)) => {
                 let s = &self.snap.sets[*i];
-                if s.status == SetStatus::Valid {
+                if s.not_read().is_some() {
+                    return self.sudo_step(SudoOp::Open { label: s.label.clone() });
+                }
+                if let Some(why) = s.not_added_to() {
+                    self.popup = Some(Popup::Message(vec![why]));
+                } else if s.status == SetStatus::Valid {
                     self.picked_set = Some(s.label.clone());
                 } else {
-                    self.popup =
-                        Some(Popup::Message(vec![format!("{} cannot be a target: {}", s.label, set_state(s))]));
+                    self.popup = Some(Popup::Message(vec![format!(
+                        "{} cannot be a target: {}",
+                        s.label,
+                        super::targets::set_state(s)
+                    )]));
                 }
                 None
             }
@@ -503,7 +511,7 @@ mod tests {
         // Project pane (→ →): Enter opens the dropdown, Enter picks the open project.
         press(&mut app, &[key(KeyCode::Right), key(KeyCode::Right), key(KeyCode::Enter)]);
         assert!(
-            matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "+ new temp project…"),
+            matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "+ new project…"),
             "{:?}",
             app.popup
         );

@@ -4,6 +4,7 @@
 use super::super::view::Panel;
 use super::super::view::{footer, header};
 use super::super::*;
+use super::project_name;
 use crate::mag::shown;
 use crate::tui::forms::ReqField;
 use crate::tui::question;
@@ -47,8 +48,8 @@ pub(in crate::tui::server) fn project_screen(f: &mut Frame, area: Rect, app: &Ap
         d.push(Line::raw(""));
         let actions: &[&str] = match (p.open, p.kind) {
             (true, Kind::Temp) => &[
-                "  a approve as a real project (the name can change)",
-                "  m merge into a real project · e edit · c close (empty only)",
+                "  a approve as a project of its own (the name can change)",
+                "  m merge into an open project · e edit · c close (empty only)",
             ],
             (true, Kind::Real) => &["  e edit name / requirements · c close"],
             (_, Kind::Unassigned) => &["  fixed: never renamed, closed, approved or merged"],
@@ -157,15 +158,15 @@ pub(in crate::tui::server) fn form_panel(fm: &Form) -> Panel {
         rows.push(("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" })));
     }
     let (title, intro) = match (fm.mode, &fm.project) {
-        (FormMode::Create, _) => ("New real project".to_string(), "A real project, offered at ingest.".to_string()),
+        (FormMode::Create, _) => ("New project".to_string(), "A project, offered at ingest.".to_string()),
         (FormMode::Edit, Some(p)) => (
-            format!("Edit {}", p.label()),
+            format!("Edit {}", project_name(p)),
             "Requirements apply to later ingests; old mags are not rewritten.".to_string(),
         ),
         (FormMode::Approve, Some(p)) => (
-            format!("Approve {}", p.label()),
+            format!("Approve {}", project_name(p)),
             format!(
-                "It becomes a real project with {mags}; their cards are rewritten. Keep or change the name.",
+                "It becomes a project of its own with {mags}; their cards are rewritten. Keep or change the name.",
                 mags = crate::util::count(p.mags, "mag")
             ),
         ),
@@ -223,24 +224,25 @@ fn keys_line(app: &App) -> String {
 pub(in crate::tui::server) fn help() -> Panel {
     let lines = [
         "",
-        "  Real projects are made here only. Ingest creates temp projects (T).",
+        "  Projects are made here. A project made at Ingest on a field computer",
+        "  comes in as \"from the field\" and waits for your answer.",
         "  The right pane lists the selected project's mags, read only: name,",
         "  camera, frame rate, shoot day and logged clips. Sorting mags into",
         "  projects is the Library's.",
         "  The server checks every change and makes it; what it says",
         "  shows at the bottom, and the log has it with your name.",
         "",
-        "  n   new real project: its name; a frame rate left empty is set by the",
+        "  n   new project: its name; a frame rate left empty is set by the",
         "      first card with video; resolution, GOP and notes optional",
         "  e   edit an open project's name or requirements (later ingests",
         "      only; old mags are not rewritten)",
-        "  a   approve a temp: it becomes a real project (the name can change);",
-        "      its mags' cards are rewritten (every mag has its 320p job",
-        "      from its commit)",
-        "  m   merge a temp into an open real project: its mags move there and",
-        "      their cards are rewritten; the temp is closed",
-        "  c   close (hidden from ingest) or reopen; a temp with mags is merged",
-        "      or approved, not closed",
+        "  a   approve a project from the field: it becomes a project of its own",
+        "      (the name can change); its mags' cards are rewritten",
+        "  m   merge a project from the field into an open project: its mags move",
+        "      there and their cards are rewritten; the project from the field",
+        "      is closed",
+        "  c   close (hidden from Ingest) or reopen; a project from the field that",
+        "      holds mags is merged or approved, not closed",
         "  l   the places and people lists ingest picks from: add a name,",
         "      retire a place (never taken again), correct a person's name",
         "  Enter  all of the project's log",

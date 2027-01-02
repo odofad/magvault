@@ -15,6 +15,7 @@
 //! the mags dataset). The result (`committed` or `error: …`) is written where the client's
 //! gate can read it but the client cannot write it.
 
+use crate::access::came::Came;
 use crate::catalog;
 use crate::config::{self, Config};
 use crate::db::{self, Db};
@@ -123,6 +124,8 @@ fn bring_up_to_date(cfg: &Config, db: &Db, log: &Log) {
     ingest::late_photos::at_start(cfg, db, log);
     // Installed profiles from before short names get the shipped ones (each save is logged).
     crate::profile_edit::add_shipped_short_names(cfg);
+    // A proxy profile of before the H.264 lock goes on as a file for people (D82).
+    crate::profile_update::proxies_are_h264(cfg);
     tidy_config(cfg, log);
 }
 
@@ -191,7 +194,7 @@ pub fn run(cfg: &Config, once: bool) -> Result<()> {
         crate::event_folder::client_inboxes(cfg, &log);
         for (client, folder) in ready_requests(&spool) {
             log.debug("serve", &format!("accepted commit request {folder} from client {client}"));
-            handle(cfg, &db, &log, (&spool, &results), &client, &beat.committing(&folder));
+            handle(cfg, &db, &log, (&spool, &results), (&client, &folder), &beat);
             beat.set("idle");
             if interrupt::requested() {
                 break;
@@ -429,10 +432,17 @@ fn ready_requests(spool: &Path) -> Vec<(String, String)> {
     out
 }
 
-fn handle(cfg: &Config, db: &Db, log: &Log, spool: (&Path, &Path), client: &str, commit: &Committing) {
-    let ((spool, results), folder) = (spool, commit.folder);
+fn handle(
+    cfg: &Config,
+    db: &Db,
+    log: &Log,
+    (spool, results): (&Path, &Path),
+    (client, folder): (&str, &str),
+    beat: &Heartbeat,
+) {
     let dir = spool.join(client).join(folder);
     let marker = spool.join(client).join(format!(".{folder}.ready"));
+    let commit = &beat.committing(folder, Came::sent(cfg, log, &marker, client));
     let rdir = results.join(client);
     let result_path = rdir.join(format!("{folder}.result"));
     // The client reads the result to know where its commit stands: a failed write is logged
@@ -459,7 +469,7 @@ fn handle(cfg: &Config, db: &Db, log: &Log, spool: (&Path, &Path), client: &str,
             }
             answer(format!("{}\n", crate::gate::CommitAnswer::Committed));
             log.debug("serve", &format!("commit {folder} from client {client}: committed"));
-            log.info("ingest", &format!("Mag {folder} committed from client {client} · {msg}"));
+            log.info("ingest", &format!("Mag {folder} {} · {msg}", commit.came.taken_in()));
         }
         Err(_) if interrupt::requested() => {
             // Server stopping: leave the request queued; it is picked up again on restart.
@@ -491,6 +501,9 @@ fn commit_upload(cfg: &Config, db: &Db, log: &Log, dir: &Path, commit: &Committi
     if crate::mag::store::folder_exists(db, folder)? {
         if final_dir.is_dir() {
             if dir.exists() {
+                // Other files stay until they are answered as refused: a serve that stops in
+                // between compares them again.
+                catalog::same_files(db, dir, folder)?;
                 // A duplicate upload of a committed mag; a leftover is replaced by the next one.
                 let _ = std::fs::remove_dir_all(dir);
             }
@@ -568,6 +581,7 @@ fn check_and_commit(cfg: &Config, db: &Db, log: &Log, dir: &Path, commit: &Commi
     }
     debug_assert_eq!(expected_of(&entries).len(), rec.manifest.len());
     let mut rec = rec;
+    rec.came = commit.came.clone();
     take_servers_values(cfg, &project, card, &mut rec, dir)?;
     // The server's own requirements check (authoritative; the client showed the warning).
     let summary = crate::cardinfo::summarize(&probe);
@@ -598,7 +612,7 @@ fn take_servers_values(
     dir: &Path,
 ) -> Result<()> {
     let now = time::iso_utc(time::now_secs());
-    let place = crate::lists::places::arrive(cfg, &rec.facts.location, &rec.ingested_by, &now)?;
+    let place = crate::lists::places::arrive(cfg, &rec.facts.location, &rec.by(), &now)?;
     let same = place == rec.facts.location && rec.project_uuid == project.id() && rec.project_name == project.name();
     if !same || card.projects.len() != 1 {
         card.projects = catalog::one_project(project.id(), project.name());
@@ -631,7 +645,7 @@ pub fn project_for_upload(db: &Db, card: &MagCard, uuid: &str, name: &str) -> Re
         Some(p) if p.kind == crate::projects::Kind::Temp => match store::merged_into(db, uuid)? {
             Some(target) => match store::by_id(db, &target)? {
                 Some(t) if t.open => Ok(existing(t)),
-                _ => Err(Error::new(format!("temp project {} was merged into a project that is now closed; closed projects do not receive new mags", p.name))),
+                _ => Err(Error::new(format!("{}, a project from the field, was merged into a project that is now closed; closed projects take no new mags.", p.name))),
             },
             None => Err(Error::new(format!("project {} is closed; closed projects do not receive new mags", p.name))),
         },

@@ -8,7 +8,8 @@
 //! changed, in place (`textfile::set_keys`): comments, unknown keys and the order are kept.
 //! A profile's id is its file name, fixed once made; `c` duplicates under a new id. The
 //! encoder rules enforced at encode time (frame rate, aspect, audio channels) are shown as
-//! "source (locked)" and never written.
+//! "source (locked)" and never written. An encoder profile makes proxies or files for people
+//! (its `type`; PLAN.md D82): of a proxy's, the format is shown as facts.
 
 use crate::config::Config;
 use crate::error::{Error, Result};
@@ -37,6 +38,8 @@ pub enum Row {
     Key(&'static str),
     /// Shown as "source (locked)": enforced at encode time, not stored (label).
     Locked(&'static str),
+    /// What every proxy is (label, value): shown, not edited (PLAN.md D82).
+    Fact(&'static str, &'static str),
 }
 
 const CAMERA_ROWS: &[Row] = &[
@@ -79,6 +82,30 @@ const ENCODER_ROWS: &[Row] = &[
     Row::Key("notes"),
 ];
 
+/// A proxy's profile: the same, with its format as facts.
+const PROXY_ROWS: &[Row] = &[
+    Row::Key("name"),
+    Row::Key("id"),
+    Row::Key("type"),
+    Row::Key("codec"),
+    Row::Fact("codec family", "H.264"),
+    Row::Fact("bit depth", "8-bit"),
+    Row::Fact("colour sampling", "4:2:0"),
+    Row::Key("height"),
+    Row::Key("rate_control"),
+    Row::Key("crf"),
+    Row::Key("bitrate"),
+    Row::Key("qp"),
+    Row::Key("preset"),
+    Row::Fact("audio_codec", "aac"),
+    Row::Key("audio_bitrate"),
+    Row::Fact("container", "mp4"),
+    Row::Locked("frame rate"),
+    Row::Locked("aspect"),
+    Row::Locked("audio channels"),
+    Row::Key("notes"),
+];
+
 /// What a locked row shows.
 pub const LOCKED: &str = "source (locked)";
 
@@ -111,7 +138,7 @@ impl ProfileKind {
             .iter()
             .filter_map(|r| match r {
                 Row::Key(k) => Some(*k),
-                Row::Locked(_) => None,
+                Row::Locked(_) | Row::Fact(..) => None,
             })
             .collect()
     }
@@ -124,7 +151,7 @@ impl ProfileKind {
                 profiles::CAMERA_FORMAT
             ),
             ProfileKind::Encoder => format!(
-                "format: {}\n# Magvault encoder profile\nname: {id}\nid: {id}\ntype: custom          # 320p | hq | custom\n\n# Video\ncodec: libx264\nheight: 320           # \"source\" = no resize; width keeps the aspect\nrate_control: crf     # crf | bitrate (qp: VAAPI only)\ncrf: 23\npreset: veryfast\n\n# Audio\naudio_codec: aac\naudio_bitrate: 128k\n# every channel kept, one mono stream per channel; frame rate and aspect are always source:\n# not stored, not editable\n\n# Container\ncontainer: mp4\n\nnotes:\n",
+                "format: {}\n# Magvault encoder profile\nname: {id}\nid: {id}\ntype: custom          # 320p | hq (proxies) | custom (a file for people)\n\n# Video\ncodec: libx264\nheight: 320           # \"source\" = no resize; width keeps the aspect\nrate_control: crf     # crf | bitrate (qp: VAAPI only); a file for people may leave it out\ncrf: 23\npreset: veryfast\n\n# Audio\naudio_codec: aac\naudio_bitrate: 128k\n# every channel kept, one mono stream per channel; frame rate and aspect are always source:\n# not stored, not editable\n\n# Container\ncontainer: mp4\n\nnotes:\n",
                 profiles::ENCODER_FORMAT
             ),
         }
@@ -138,31 +165,69 @@ impl ProfileKind {
     }
 }
 
+/// What the files of a profile are for: the list's headings (PLAN.md D82).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Group {
+    Proxies,
+    People,
+}
+
+impl Group {
+    /// By an encoder profile's `type:`; one of no known type is nobody's proxy.
+    fn of(kind: ProfileKind, type_: &str) -> Option<Group> {
+        let group = if profiles::is_proxy(type_) { Group::Proxies } else { Group::People };
+        (kind == ProfileKind::Encoder).then_some(group)
+    }
+
+    pub fn heading(self) -> &'static str {
+        match self {
+            Group::Proxies => "Proxies",
+            Group::People => "Files for people",
+        }
+    }
+
+    /// The line under a profile's name.
+    pub fn about(self) -> &'static str {
+        match self {
+            Group::Proxies => "Proxy · played in Magvault · H.264, 8-bit",
+            Group::People => "File for people · not played in Magvault",
+        }
+    }
+}
+
 /// A profile file in the list: its id (the file name) and, when it does not load, why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     pub id: String,
+    /// Of an encoder profile.
+    pub group: Option<Group>,
     pub path: PathBuf,
     pub problem: Option<String>,
 }
 
-/// The profile files of `kind` in `dir`, by name, each with whether it loads.
+/// The profile files of `kind` in `dir`, by name (encoders: the proxies first), each with
+/// whether it loads.
 pub fn list(kind: ProfileKind, dir: &Path) -> Vec<Entry> {
     let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
         .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect())
         .unwrap_or_default();
     v.retain(|p| p.extension().is_some_and(|e| e == kind.ext()));
-    v.sort();
-    v.into_iter()
+    let mut found: Vec<Entry> = v
+        .into_iter()
         .map(|path| {
             let id = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            let problem = match std::fs::read_to_string(&path) {
-                Ok(t) => kind.parse(&path, &t).err(),
-                Err(e) => Some(e.to_string()),
+            let (problem, group) = match std::fs::read_to_string(&path) {
+                Ok(t) => {
+                    let of = Draft::from_text(kind, &path, t.clone()).group();
+                    (kind.parse(&path, &t).err(), of)
+                }
+                Err(e) => (Some(e.to_string()), Group::of(kind, "")),
             };
-            Entry { id, path, problem }
+            Entry { id, group, path, problem }
         })
-        .collect()
+        .collect();
+    found.sort_by(|a, b| (a.group, &a.id).cmp(&(b.group, &b.id)));
+    found
 }
 
 /// How a check came out.
@@ -237,6 +302,31 @@ impl Draft {
         self.path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
     }
 
+    /// What its files are for, of an encoder profile; by the `type` as it stands.
+    pub fn group(&self) -> Option<Group> {
+        Group::of(self.kind, self.value("type"))
+    }
+
+    /// A new profile from the template, as one that makes proxies.
+    pub fn make_proxy(&mut self) {
+        for (key, value) in &mut self.values {
+            match key.as_str() {
+                "type" => *value = "320p".into(),
+                // For each channel, as the shipped ones have it.
+                "audio_bitrate" => *value = "48k".into(),
+                _ => {}
+            }
+        }
+    }
+
+    /// The edit pane's rows.
+    pub fn rows(&self) -> &'static [Row] {
+        match self.group() {
+            Some(Group::Proxies) => PROXY_ROWS,
+            _ => self.kind.rows(),
+        }
+    }
+
     pub fn value(&self, key: &str) -> &str {
         self.values.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str()).unwrap_or("")
     }
@@ -291,6 +381,9 @@ impl Draft {
         let required: &[&str] = match self.kind {
             ProfileKind::Camera => {
                 &["name", "id", "file_formats", "default_format", "gamma", "default_gamma", "gamut", "default_gamut"]
+            }
+            ProfileKind::Encoder if self.group() == Some(Group::People) => {
+                &["name", "id", "type", "codec", "height", "audio_codec"]
             }
             ProfileKind::Encoder => &["name", "id", "type", "codec", "height", "rate_control", "audio_codec"],
         };
@@ -382,7 +475,7 @@ fn use_for_320p(cfg: &Config, id: &str) -> Option<&'static str> {
 ///
 /// # Errors
 /// A check fails, or the file cannot be written.
-fn save(cfg: &Config, d: &Draft, by: &str) -> Result<String> {
+pub(crate) fn save(cfg: &Config, d: &Draft, by: &str) -> Result<String> {
     if let Some(c) = d.checks().iter().find(|c| c.mark == Mark::Bad) {
         crate::bail!("not saved: {}", c.text);
     }
@@ -600,7 +693,7 @@ mod tests {
         cfg.settings.encoder = crate::config::Encoder::Cpu;
         assert!(used(&cfg, "default-320p-gpu").contains("not in use"));
         assert!(used(&cfg, "default-320p").ends_with("every new mag's proxies use it"));
-        assert_eq!(used(&cfg, "hevc-hq"), "no");
+        assert_eq!(used(&cfg, "default-hq"), "no");
         // A queue that cannot be read is said, never "not in use".
         let mut gone = s.cfg.clone();
         gone.paths.db_dir = s.root.join("no-such-db-folder");

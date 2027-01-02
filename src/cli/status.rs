@@ -5,7 +5,7 @@
 
 use crate::client::{ServerStatus, Transport};
 use crate::error::Result;
-use crate::{client, config, db, encoder, fieldset, gate, projects};
+use crate::{client, config, db, encoder, gate, projects};
 use std::path::PathBuf;
 
 /// This key's role: the server's fresh answer, the last known one, or none.
@@ -48,7 +48,7 @@ pub(super) fn client_status(cc: &config::ClientConfig, scan_roots: &[PathBuf]) -
         (None, _) => Role::Unknown,
     };
     let staging = client::staging::pending(&cc.staging).len();
-    let sets: Vec<(String, usize)> = fieldset::sets(&fieldset::drives(scan_roots))
+    let sets: Vec<(String, usize)> = crate::client::field_sets(cc, scan_roots)
         .into_iter()
         .map(|s| (s.label.clone(), s.pending().len()))
         .filter(|(_, n)| *n > 0)
@@ -138,11 +138,11 @@ pub(super) fn server_check() -> std::process::ExitCode {
 fn server_lines(serve: &gate::ServeState, c: &projects::Counts, q: &Queue) -> Vec<String> {
     let mut l = vec![
         format!("serve     {serve}"),
-        format!("projects  {} open real · {} temp (T) · {} closed", c.open_real, c.temps, c.closed),
+        format!("projects  {} open · {} from the field · {} closed", c.open_real, c.temps, c.closed),
     ];
     if c.temps > 0 {
         l.push(format!(
-            "waiting   {mags} in temp projects, for a producer to merge or approve them",
+            "waiting   {mags} in projects from the field, for a producer to merge or approve them",
             mags = crate::util::count(c.temp_mags, "mag")
         ));
     }
@@ -195,8 +195,8 @@ mod tests {
             server_lines(&gate::ServeState::Alive, &c, &Queue { paused: true, running: vec!["20261201_a 40%".into()] }),
             [
                 "serve     serve alive",
-                "projects  2 open real · 1 temp (T) · 4 closed",
-                "waiting   3 mags in temp projects, for a producer to merge or approve them",
+                "projects  2 open · 1 from the field · 4 closed",
+                "waiting   3 mags in projects from the field, for a producer to merge or approve them",
                 "encoder   5 jobs queued · PAUSED · running 20261201_a 40%",
             ]
         );
@@ -207,7 +207,7 @@ mod tests {
                 &quiet,
                 &Queue { paused: false, running: Vec::new() }
             )[1..],
-            ["projects  0 open real · 0 temp (T) · 0 closed", "encoder   0 jobs queued",]
+            ["projects  0 open · 0 from the field · 0 closed", "encoder   0 jobs queued",]
         );
     }
 }

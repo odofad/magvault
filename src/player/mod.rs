@@ -56,11 +56,16 @@ impl Player {
     /// Ask for something: the number its answer has. `None` when it cannot be asked: the
     /// player has gone, or answers nothing any more.
     pub fn ask(&mut self, c: &Command) -> Option<u64> {
-        if self.asked - self.answered >= UNANSWERED_MOST {
+        if self.silent() {
             return None;
         }
         self.asked += 1;
         self.stdin.write_all(c.line(self.asked).as_bytes()).ok().map(|()| self.asked)
+    }
+
+    /// It answers nothing any more.
+    pub fn silent(&self) -> bool {
+        self.asked - self.answered >= UNANSWERED_MOST
     }
 
     /// The player answered command `id`; it answers them in order.

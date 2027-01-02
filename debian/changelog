@@ -1,3 +1,27 @@
+magvault (0.1.0~alpha3-1) resolute; urgency=medium
+
+  * Every proxy is H.264, 8-bit. A profile for a file for people, such as
+    ProRes for an edit, may name any format. "hevc-hq" is now "default-hq".
+  * A mag's record names the person who sent it, then the computer: on its
+    card, in the log, in the event file and in the Library.
+  * A player that ends by itself is started again once, on the same frame. If
+    it ends again on that clip, the clip is reported.
+  * Setup looks at everything that can stop it before it asks to erase: what is
+    kept where the archive goes, the accounts, sshd's settings, and that each
+    drive is still the one that was shown. It looks as root into what a person
+    may not see.
+  * The files of a moved archive get this server's accounts; another drive that
+    is mounted among them keeps its own.
+  * A field set can be read and sent from every login of a computer, and on
+    another computer. One that was filled before opens by itself under its own
+    login, or with the administrator's password under another.
+  * Holding sleep back during a step never makes the system ask for a password.
+  * A project made in the field has one name on every screen and in every
+    command: "made here" on its computer, "from the field" once the server has
+    it. The words temp, (T) and real project are gone.
+
+ -- Painted Dog TV (Pty) Ltd <ppa@painteddog.tv>  Sat, 02 Jan 2027 01:21:43 +0200
+
 magvault (0.1.0~alpha2-1) resolute; urgency=medium
 
   * Setup: "Getting ready" never waits for a package manager that has already

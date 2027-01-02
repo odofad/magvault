@@ -188,6 +188,22 @@ pub fn is_pool_name(name: &str) -> bool {
     number.is_some_and(|n| n.is_empty() || (n.len() < 5 && n.bytes().all(|b| b.is_ascii_digit())))
 }
 
+/// Said by the helper when a drive is not the one that was shown; nothing was erased then.
+pub const DRIVES_CHANGED: &str = "the drives changed since they were shown";
+
+/// A drive as it was shown: its name, its size and its serial (none: some have none). Names
+/// change when a drive is plugged in or out, so the helper looks whether it is the same one.
+pub fn shown_drive(name: &str, size: u64, serial: &str) -> String {
+    format!("{name}:{size}:{serial}")
+}
+
+/// The name, the size and the serial of [`shown_drive`].
+pub fn read_shown(word: &str) -> Option<(&str, u64, &str)> {
+    let (name, rest) = word.split_once(':')?;
+    let (size, serial) = rest.split_once(':')?;
+    Some((name, size.parse().ok()?, serial))
+}
+
 /// The words a person types before drives are erased: `erase 6 drives`.
 pub fn erase_words(drives: usize) -> String {
     format!("erase {drives} drives")
@@ -227,6 +243,8 @@ mod tests {
         assert_eq!(pool_name([]), "vault");
         assert_eq!(pool_name(["zmag-01", "vault", "vault3"]), "vault2");
         assert_eq!(erase_words(6), "erase 6 drives");
+        assert_eq!(read_shown(&shown_drive("sdb", 16, "WD:A 1")), Some(("sdb", 16, "WD:A 1")));
+        assert_eq!((read_shown("sdb"), read_shown("sdb:x:1")), (None, None));
         assert!(is_pool_name("vault") && is_pool_name("vault12"));
         assert!(!is_pool_name("tank") && !is_pool_name("vaults") && !is_pool_name("zmag-01"));
     }

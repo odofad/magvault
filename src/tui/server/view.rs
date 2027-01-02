@@ -132,7 +132,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
                 Line::raw(""),
                 Line::raw(format!(
                     "  Merge {} ({mags}) into:",
-                    temp.label(),
+                    super::project_manager::project_name(temp),
                     mags = crate::util::count(temp.mags, "mag")
                 )),
                 Line::raw(""),
@@ -142,7 +142,7 @@ fn popup(f: &mut Frame, area: Rect, app: &App, p: &Popup) {
             }
             l.push(Line::raw(""));
             l.push(key_words("  ↑↓ pick · Enter next · Esc cancel"));
-            ("Merge temp project".into(), l, 90)
+            ("Merge a project from the field".into(), l, 90)
         }
         Popup::Form(fm) => super::project_manager::view::form_panel(fm),
         Popup::Lists(l) => super::lists::panel(l, &app.data),

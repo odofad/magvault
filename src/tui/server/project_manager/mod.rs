@@ -10,6 +10,17 @@ use crate::tui::words::on_screen;
 pub mod log;
 pub mod view;
 
+/// A project in a sentence of this screen: its name alone.
+pub(super) fn project_name(p: &Project) -> String {
+    crate::tui::projects::on_screen(&p.id, &p.name)
+}
+
+/// The form of a project that exists, filled with what it has.
+fn form_of(mode: FormMode, p: Project) -> Form {
+    let (name, req) = (p.name.clone(), p.requirements);
+    Form { mode, name, req, notes: String::new(), row: 0, error: None, project: Some(p) }
+}
+
 impl App {
     pub(super) fn projects_key(&mut self, k: KeyEvent) -> Option<Action> {
         let n = self.data.projects.len();
@@ -48,47 +59,36 @@ impl App {
                     self.popup = Some(Popup::Message(vec![on_screen(crate::projects::UNASSIGNED_FIXED)]));
                     return None;
                 }
+                let name = project_name(&p);
+                let say = |text: String| Popup::Message(vec![text]);
                 self.popup = Some(match (c, p.open, p.kind) {
-                    ('e', true, _) => Popup::Form(Form {
-                        mode: FormMode::Edit,
-                        name: p.name.clone(),
-                        req: p.requirements,
-                        notes: String::new(),
-                        row: 0,
-                        error: None,
-                        project: Some(p),
-                    }),
-                    ('a', true, Kind::Temp) => Popup::Form(Form {
-                        mode: FormMode::Approve,
-                        name: p.name.clone(),
-                        req: p.requirements,
-                        notes: String::new(),
-                        row: 0,
-                        error: None,
-                        project: Some(p),
-                    }),
+                    ('e', true, _) => Popup::Form(form_of(FormMode::Edit, p)),
+                    ('a', true, Kind::Temp) => Popup::Form(form_of(FormMode::Approve, p)),
                     ('m', true, Kind::Temp) => {
                         let into: Vec<Project> =
                             self.data.projects.iter().filter(|q| q.open && q.kind == Kind::Real).cloned().collect();
                         if into.is_empty() {
-                            Popup::Message(vec!["There is no open real project to merge into. Create one (n), or approve this temp (a).".into()])
+                            say(format!(
+                                "There is no open project to merge into. Make one (n), or approve {} (a).",
+                                name
+                            ))
                         } else {
                             Popup::Merge { temp: p, into, sel: 0 }
                         }
                     }
                     // serve refuses it: said before the question, in serve's words.
-                    ('c', true, Kind::Temp) if p.mags > 0 => Popup::Message(vec![format!(
-                        "{} holds {mags}; a temp with mags is merged (m) or approved (a), not closed.",
-                        p.label(),
+                    ('c', true, Kind::Temp) if p.mags > 0 => say(format!(
+                        "{} holds {mags}. A project from the field that holds mags is merged (m) or approved (a), not closed.",
+                        name,
                         mags = crate::util::count(p.mags, "mag")
-                    )]),
+                    )),
                     ('c', _, _) => {
                         let action = if p.open { RequestAction::Close } else { RequestAction::Reopen };
                         let r = Request::on_project(action, &p.id).ok()?;
                         let what = if p.open {
-                            format!("Close {}? It is hidden from ingest; files do not move.", p.label())
+                            format!("Close {}? It is hidden from ingest; files do not move.", name)
                         } else {
-                            format!("Reopen {}? It is offered at ingest again.", p.label())
+                            format!("Reopen {}? It is offered at ingest again.", name)
                         };
                         Popup::Confirm(Question {
                             text: vec![what],
@@ -97,13 +97,13 @@ impl App {
                         })
                     }
                     ('e', false, _) => {
-                        Popup::Message(vec![format!("{} is closed; reopen it (c) to change it.", p.label())])
+                        say(format!("{} is closed; reopen it (c) to change it.", name))
                     }
-                    (_, false, _) => Popup::Message(vec![format!("{} is closed.", p.label())]),
-                    (_, true, Kind::Real) => Popup::Message(vec![format!(
-                        "{} is a real project; approve (a) and merge (m) are for temp projects (T).",
-                        p.label()
-                    )]),
+                    (_, false, _) => say(format!("{} is closed.", name)),
+                    (_, true, Kind::Real) => say(format!(
+                        "{} is not from the field. Approve (a) and merge (m) are for projects from the field.",
+                        name
+                    )),
                     _ => return None,
                 });
                 None
@@ -131,10 +131,11 @@ impl App {
                 let target = &into[sel];
                 let r = Request::merge(&temp.id, &target.id).ok()?;
                 let mut text = vec![
-                    format!("Merge {} into {}?", temp.label(), target.name),
+                    format!("Merge {} into {}?", project_name(&temp), project_name(target)),
                     format!(
-                        "Its {mags} move to {}; their cards are rewritten; the temp is closed.",
-                        target.name,
+                        "Its {mags} move to {}; their cards are rewritten; {} is closed.",
+                        project_name(target),
+                        project_name(&temp),
                         mags = crate::util::count(temp.mags, "mag")
                     ),
                 ];
@@ -146,7 +147,7 @@ impl App {
                         "Requirements differ ({} vs {}): mags that do not meet them are logged to {}.",
                         temp.requirements.display(),
                         target.requirements.display(),
-                        target.name
+                        project_name(target)
                     ));
                 }
                 self.popup = Some(Popup::Confirm(Question { text, yes: "merge them", reqs: vec![r] }));
@@ -259,7 +260,7 @@ mod tests {
         );
         let s = screen(&a, 120, 36);
         assert!(
-            s.contains("New real project") && s.contains("Frame rate  ◀ 24 fps ▶") && s.contains("Resolution  ◀ HD ▶"),
+            s.contains("New project") && s.contains("Frame rate  ◀ 24 fps ▶") && s.contains("Resolution  ◀ HD ▶"),
             "{s}"
         );
         press(&mut a, &[key(KeyCode::Down), key(KeyCode::Down)]);
@@ -286,15 +287,15 @@ mod tests {
         // On a real project: approve / merge explain themselves.
         press(&mut a, &[ch('a')]);
         assert!(
-            matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("approve (a) and merge (m) are for temp projects"))
+            matches!(&a.popup, Some(Popup::Message(m)) if m[0].contains("is not from the field. Approve (a) and merge (m)"))
         );
         press(&mut a, &[key(KeyCode::Esc)]);
         // The temp: merge into the open real project, confirm, send.
         press(&mut a, &[key(KeyCode::Down), ch('m')]);
-        assert!(screen(&a, 120, 36).contains("Merge Night (T) (2 mags) into:"));
+        assert!(screen(&a, 120, 36).contains("Merge Night (2 mags) into:"));
         press(&mut a, &[key(KeyCode::Enter)]);
         let s = screen(&a, 120, 36);
-        assert!(s.contains("Merge Night (T) into ACME?") && s.contains("Enter merge them"), "{s}");
+        assert!(s.contains("Merge Night into ACME?") && s.contains("Enter merge them"), "{s}");
         let acts = press(&mut a, &[key(KeyCode::Enter)]);
         let [Action::Submit(r)] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!(
@@ -308,7 +309,7 @@ mod tests {
         // A temp with mags is not closed: said at once, no question.
         press(&mut a, &[ch('c')]);
         assert!(
-            matches!(&a.popup, Some(Popup::Message(m)) if m[0] == "Night (T) holds 2 mags; a temp with mags is merged (m) or approved (a), not closed."),
+            matches!(&a.popup, Some(Popup::Message(m)) if m[0] == "Night holds 2 mags. A project from the field that holds mags is merged (m) or approved (a), not closed."),
             "{:?}",
             a.popup
         );

@@ -57,10 +57,7 @@ pub(in crate::tui::server) fn encoder_screen(f: &mut Frame, area: Rect, app: &Ap
         }
     }
     if app.data.jobs.is_empty() {
-        l.push(Line::styled(
-            "  No encoder jobs. A mag assigned to a real project queues its 320p job by itself.",
-            dim(),
-        ));
+        l.push(Line::styled("  No encoder jobs. A mag queues its 320p job by itself.", dim()));
     }
     let h = left.height.saturating_sub(2) as usize;
     let skip = sel_line.saturating_sub(h.saturating_sub(3));

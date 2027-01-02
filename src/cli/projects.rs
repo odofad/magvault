@@ -37,11 +37,11 @@ pub(super) fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Resul
             for k in &known {
                 let r = reqs.get(&k.id).copied().unwrap_or_default();
                 let note = match &k.lock {
-                    temps::Lock::Free => "  · local temp, not on the server yet (e edit, delete)".to_string(),
-                    temps::Lock::Pending(n) => format!("  · local temp, {mags} not on the server yet (locked)", mags = crate::util::count(*n, "mag")),
+                    temps::Lock::Free => "  · not on the server yet (e edit, delete)".to_string(),
+                    temps::Lock::Pending(n) => format!("  · {mags} not on the server yet (locked)", mags = crate::util::count(*n, "mag")),
                     _ => String::new(),
                 };
-                println!("{}  {}  requires {}{note}", k.id, util::esc(&k.label()), r.display());
+                println!("{}  {}  requires {}{note}", k.id, util::esc(&k.listed_as(&k.name)), r.display());
             }
         }
         (Some("new"), 2) => {
@@ -50,13 +50,13 @@ pub(super) fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Resul
             cli.reject_unknown(&[])?;
             let tp = temps::create(cc, &known, &cli.positional[1], req, &notes)?;
             log::Log::new(&cc.logs).info("project", &format!("temp project {} created (requires {})", tp.name, tp.req.display()));
-            println!("{}  {} (T)  requires {}  · local temp, not on the server yet", tp.id, util::esc(&tp.name), tp.req.display());
+            println!("{}  {} · made here  requires {}  · not on the server yet", tp.id, util::esc(&tp.name), tp.req.display());
         }
         (Some("edit"), 2) => {
             let k = pick(&cli.positional[1])?;
             let cur = temps::get(cc, &k.id);
             if cur.is_none() || !k.lock.editable() {
-                bail!("{} cannot be changed here: {}", k.label(), k.lock.why().unwrap_or_default());
+                bail!("{} cannot be changed here: {}", k.name, k.lock.why().unwrap_or_default());
             }
             let cur = cur.expect("checked");
             let req = flags(cli, cur.req)?;
@@ -65,21 +65,21 @@ pub(super) fn client_projects(cc: &config::ClientConfig, cli: &mut Cli) -> Resul
             cli.reject_unknown(&[])?;
             let tp = temps::edit(cc, &known, &k.id, &name, req, &notes)?;
             log::Log::new(&cc.logs).info("project", &format!("temp project {} edited: name {}, requires {}", cur.name, tp.name, tp.req.display()));
-            println!("{}  {} (T)  requires {}", tp.id, util::esc(&tp.name), tp.req.display());
+            println!("{}  {} · made here  requires {}", tp.id, util::esc(&tp.name), tp.req.display());
         }
         (Some("delete"), 2) => {
             let yes = cli.flag(&["--yes", "-y"]);
             cli.reject_unknown(&["--yes", "-y"])?;
             let k = pick(&cli.positional[1])?;
             if let Some(why) = k.lock.why() {
-                bail!("{} cannot be deleted here: {why}", k.label());
+                bail!("{} cannot be deleted here: {why}", k.name);
             }
-            if !yes && !crate::out::confirm(&format!("Delete temp project {}?", k.label()))? {
+            if !yes && !crate::out::confirm(&format!("Delete the project {}? It was made here and has no mags.", k.name))? {
                 bail!("cancelled; nothing deleted");
             }
             let tp = temps::delete(cc, &known, &k.id)?;
             log::Log::new(&cc.logs).info("project", &format!("temp project {} deleted", tp.name));
-            println!("deleted {} (T)", util::esc(&tp.name));
+            println!("deleted {}", util::esc(&tp.name));
         }
         _ => bail!("usage: magvault projects [new <name> | edit <name|uuid> | delete <name|uuid>] (see `magvault projects --help`)"),
     }
@@ -119,17 +119,14 @@ fn project_show(db: &db::Db, cli: &mut Cli) -> Result<()> {
 fn project_lines(p: &projects::store::Project, mags: &[String], log: &[projects::store::LogLine]) -> Vec<String> {
     use projects::store::Kind;
     let kind = match (p.kind, p.open) {
-        (Kind::Real, true) => "real · open",
-        (Kind::Real, false) => "real · closed",
-        (Kind::Temp, true) => "temp (T) · open · waiting to be merged or approved",
-        (Kind::Temp, false) => "temp (T) · closed",
+        (Kind::Real, true) => "open",
+        (Kind::Real, false) => "closed",
+        (Kind::Temp, true) => "from the field · open · waiting to be merged or approved",
+        (Kind::Temp, false) => "from the field · closed",
         (Kind::Unassigned, _) => "Unassigned · mags not sorted into a project yet",
     };
-    let mut l = vec![
-        util::esc(&p.label()),
-        format!("  kind       {kind}"),
-        format!("  requires   {}", p.requirements.display()),
-    ];
+    let mut l =
+        vec![util::esc(&p.name), format!("  kind       {kind}"), format!("  requires   {}", p.requirements.display())];
     if !p.notes.is_empty() {
         l.push(format!("  notes      {}", util::esc(&p.notes)));
     }
@@ -183,7 +180,12 @@ pub(super) fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()>
                     String::new()
                 };
                 let closed = if p.open { "" } else { "  · closed" };
-                println!("{}  {}  requires {}{closed}{log}", p.id, util::esc(&p.label()), p.requirements.display());
+                println!(
+                    "{}  {}  requires {}{closed}{log}",
+                    p.id,
+                    util::esc(&p.kind.listed(&p.name)),
+                    p.requirements.display()
+                );
             }
             return Ok(());
         }
@@ -212,13 +214,12 @@ pub(super) fn server_projects(cfg: &config::Config, cli: &mut Cli) -> Result<()>
         }
         A::Merge => {
             let db = db()?;
-            let temp = projects::store::find(&db, &arg(1, "the temp project")?)?.id;
-            let into =
-                cli.take("--into").ok_or_else(|| Error::new("projects merge needs --into <real project>".into()))?;
+            let temp = projects::store::find(&db, &arg(1, "the project from the field")?)?.id;
+            let into = cli.take("--into").ok_or_else(|| Error::new("projects merge needs --into <project>".into()))?;
             Request::merge(&temp, &projects::store::find(&db, &into)?.id)?
         }
         A::Approve => {
-            let temp = projects::store::find(&db()?, &arg(1, "the temp project")?)?.id;
+            let temp = projects::store::find(&db()?, &arg(1, "the project from the field")?)?.id;
             Request::named(A::Approve, &temp, &cli.take("--name").unwrap_or_default())?
         }
         A::Rename => {
@@ -280,7 +281,7 @@ pub(super) fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result
             println!("{role_line}");
             for k in &known {
                 let req = reqs.get(&k.id).copied().unwrap_or_default();
-                println!("{}  {}", util::esc(&k.label()), jobcard_lines(&req).join(" · "));
+                println!("{}  {}", util::esc(&k.listed_as(&k.name)), jobcard_lines(&req).join(" · "));
             }
             Ok(())
         }
@@ -294,7 +295,7 @@ pub(super) fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result
             };
             let cur = reqs.get(&k.id).copied().unwrap_or_default();
             if !set {
-                println!("Job card  {}", util::esc(&k.label()));
+                println!("Job card  {}", util::esc(&k.listed_as(&k.name)));
                 for l in jobcard_lines(&cur) {
                     println!("  {l}");
                 }
@@ -302,10 +303,7 @@ pub(super) fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result
                 return Ok(());
             }
             if k.local() {
-                bail!(
-                    "{} is a local temp project (not on the server yet); change it with `magvault projects edit`",
-                    k.label()
-                );
+                bail!("{} was made here and is not on the server yet; change it with `magvault projects edit`", k.name);
             }
             let given =
                 cardinfo::Requirements::from_flags(f.as_deref(), r.as_deref(), g.as_deref()).map_err(Error::new)?;
@@ -319,11 +317,11 @@ pub(super) fn client_jobcard(cc: &config::ClientConfig, cli: &mut Cli) -> Result
             let msg = match t.jobcard(&k.id, &new) {
                 Ok(m) => m,
                 Err(e) => {
-                    log.warn("project", &crate::projects::jobcard::log_line(&k.label(), Err(e.msg())));
+                    log.warn("project", &crate::projects::jobcard::log_line(&k.name, Err(e.msg())));
                     return Err(e);
                 }
             };
-            log.info("project", &crate::projects::jobcard::log_line(&k.label(), Ok(&msg)));
+            log.info("project", &crate::projects::jobcard::log_line(&k.name, Ok(&msg)));
             println!("{}", util::esc(&msg));
             Ok(())
         }
@@ -370,8 +368,8 @@ mod tests {
         assert_eq!(
             project_lines(&p, &["20261201_a".into()], &log),
             [
-                "Dusk (T)",
-                "  kind       temp (T) · open · waiting to be merged or approved",
+                "Dusk",
+                "  kind       from the field · open · waiting to be merged or approved",
                 "  requires   25 fps",
                 "  notes      Night unit",
                 "  created    2026-12-01T10:00:00Z",
@@ -385,7 +383,7 @@ mod tests {
         let closed =
             projects::store::Project { kind: projects::store::Kind::Real, open: false, notes: String::new(), ..p };
         let l = project_lines(&closed, &[], &[]);
-        assert_eq!(l[1], "  kind       real · closed");
+        assert_eq!(l[1], "  kind       closed");
         assert_eq!(l[l.len() - 3..], ["  mags       0", "  log (latest)", "    (nothing logged)"]);
     }
 }

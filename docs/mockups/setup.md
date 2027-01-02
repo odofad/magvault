@@ -39,6 +39,27 @@ The panels are 116 wide and stand in the middle at any size.
 - Enter asks for the person's own password in a popup, once.
 - The drives' own health is not in the list: only root can read it. It is checked after the password and before anything is erased. A failing drive is then marked `[-]`, and the words are typed again.
 - Fewer than two empty drives of one size: the panel says so and offers only `r look again`.
+- A drive that is another one by the time the password is given (its size or serial differs): nothing is erased, and the list is shown afresh with a line that says so.
+
+Something that would stop the setup later is said here, in place of the drives, and no words are asked for (D85):
+
+```text
+  ╭─ Magvault cannot be set up here yet ─────────────────────────────────────────────────────────────────────────────╮
+  │                                                                                                                  │
+  │  ! Something is already kept at /srv/magvault: a drive is mounted there, and it holds files (1.2 TB, the newest  │
+  │    from 3 May 2025).                                                                                             │
+  │                                                                                                                  │
+  │  Magvault does not write over it, move it or delete it.                                                          │
+  │                                                                                                                  │
+  │  If it is not needed here, take it away from that place, then press r.                                           │
+  │                                                                                                                  │
+  ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ r look again   Esc leave, nothing changed
+```
+
+- The same panel comes when something got in the way after the first screen: it is looked at again after the password, before a drive is touched.
+- What Magvault cannot look into may be footage: the line says so, and the last sentences are "Find out what it is before anything else." and "Enter and your password look inside. Nothing is changed by looking." Then the panel that fits comes. A folder too large to count at once is treated the same.
+- Footage that Magvault took in is no obstacle: the panel is then "A Magvault was found here", says to keep it, and never to take it away.
 
 ## 2. The list that ticks
 

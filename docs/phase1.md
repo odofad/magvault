@@ -334,8 +334,8 @@ as much as the server.
 **Unmounted field sets.** A drive whose ext4 filesystem carries a set label (`<SET>_M` /
 `<SET>_S`, given by Prepare) is never offered for Prepare unless it is mounted with its
 `magvault-backup.txt`: unmounted, `usb status`, the TUI and the Prepare popup show "is the
-master of field set X: set not mounted"; mounted without a readable list, it is refused
-with "check it before anything else". The root helper refuses to format an unmounted set
+first drive of field set X: set not mounted"; mounted without its list, it is refused with
+"its list is missing". The root helper refuses to format an unmounted set
 drive too. Drives that were never a set are offered as before.
 
 ### Client → server
@@ -379,8 +379,12 @@ marks a mag synced (set) or removes it (staging) only after the server answered
   model name, and any drive with a mounted camera layout are left out of `usb status` and
   `usb prepare`, and `prepare-master --device` refuses them (the helper also refuses
   `mmcblk*`). A disk that still carries a ZFS, LVM, RAID or LUKS signature is refused with
-  `/dev/sdX already holds ZFS data: it is not prepared, so nothing on it is lost. Use another drive` (shown in
-  `usb status` too); Magvault never wipes such a disk itself. A disk mounted outside
+  `/dev/sdX already holds ZFS data. Magvault will not erase it. Use another drive.` (shown in
+  `usb status` too); Magvault never wipes such a disk itself. So is a drive with a field set's
+  label or list, unless its list can be read and says that every mag is sent: that set can be
+  prepared again. A drive whose list this login cannot read is shown as a set that waits to be
+  opened (PLAN.md D86). A drive whose top folder is closed to this login is refused with
+  "cannot be looked into from this login". A disk mounted outside
   `/media`, `/run/media`, `/mnt` is refused with "unmount it first".
 - **Clean** (`usb clean`): only when both drives are mounted, belong to the same set, list
   the same mags, and every mag is `synced`. After confirmation and sudo, the helper deletes
@@ -398,6 +402,7 @@ password is asked every time). Two verbs, both strictly validated:
   pending mags; `wipefs`, `mkfs.ext4 -b 4096 -m 0 -L <label>` with the root directory owned
   by the sudo user, mount `nosuid,nodev,noexec`.
 - `usb-clean <master-mount> <slave-mount>`: the Clean rules above, checked again as root.
+- `usb-open <mount> [<mount>]`: every login may read the mags that the drive's own list names (PLAN.md D86).
 
 Client sudo is used for nothing else.
 

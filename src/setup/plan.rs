@@ -2,7 +2,7 @@
 //! with the layout D33 gives for their number. The person may leave one out or take one in;
 //! there is no layout to choose.
 
-use crate::shared::setup_rules::erase_words;
+use crate::shared::setup_rules::{erase_words, shown_drive};
 use crate::shared::zmag_rules::{layouts_for, room, ZLayout, MAX_DRIVES};
 use crate::zmag::drives::RawDrive;
 
@@ -135,7 +135,7 @@ impl Plan {
     /// The helper's arguments.
     pub fn args(&self) -> Vec<String> {
         let layout = self.layout().map(|l| l.word().to_string());
-        layout.into_iter().chain(self.taken().map(|d| d.name.clone())).collect()
+        layout.into_iter().chain(self.taken().map(|d| shown_drive(&d.name, d.size, &d.serial))).collect()
     }
 
     /// The drives sent are found failing by the helper, by the serial in its refusal: take
@@ -168,7 +168,8 @@ mod tests {
         assert_eq!((p.count(), p.layout(), p.words().as_str()), (6, Some(ZLayout::Raidz2), "erase 6 drives"));
         assert_eq!(p.drives[2].why, Some("left out: another size"));
         assert_eq!(p.safety(), "any two of the six drives may fail and nothing is lost");
-        assert_eq!(p.args(), ["raidz2", "sdb", "sdc", "sdd", "sde", "sdf", "sdg"]);
+        assert_eq!(p.args()[..2], ["raidz2", "sdb:16000900661248:ZL2A1B7K"]);
+        assert_eq!(p.args().len(), 7);
         assert!((61..=63).contains(&(p.room() / 1_000_000_000_000)));
         // The small one in: every drive counts as large as it.
         p.turn(2);

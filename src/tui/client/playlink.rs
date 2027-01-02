@@ -3,6 +3,9 @@
 //! playing keys ask. The screen never waits for it: [`PlayLink::tick`] runs at every turn of
 //! the screen's loop, and takes what the player and the fetching thread said meanwhile.
 
+mod again;
+
+use self::again::Again;
 use super::app::{App, Screen};
 use super::fetchlink::{self, Heard};
 use crate::client::proxies::{Cache, Step, Want};
@@ -73,6 +76,7 @@ pub(super) struct PlayLink {
     missing: BTreeMap<String, String>,
     stuck: Option<String>,
     trouble: BTreeMap<String, Trouble>,
+    again: Again,
 }
 
 impl PlayLink {
@@ -111,6 +115,7 @@ impl PlayLink {
             missing: BTreeMap::new(),
             stuck: None,
             trouble: BTreeMap::new(),
+            again: Again::default(),
         }
     }
 
@@ -205,13 +210,15 @@ impl PlayLink {
         self.log.warn("magplay", &format!("no player: {why}"));
         self.player = None;
         (self.shows, self.opening) = (None, None);
-        (d.running, d.open) = (Running::No(why), None);
+        (d.running, d.open, d.at) = (Running::No(why), None, Default::default());
     }
 
     /// Ask the player; the command's number.
     fn ask(&mut self, d: &mut Deck, c: &Command) -> Option<u64> {
-        let n = self.player.as_mut()?.ask(c);
-        if n.is_none() {
+        let p = self.player.as_mut()?;
+        let n = p.ask(c);
+        // One that has gone says so itself.
+        if n.is_none() && p.silent() {
             self.no(d, SILENT.into());
         }
         n
@@ -235,6 +242,7 @@ impl PlayLink {
         if clip != self.clip {
             (self.clip, self.since, self.played) = (clip, Instant::now(), false);
             l.deck.note = None;
+            self.another(&mut l.deck);
         }
         if l.open_of != self.mag.0 {
             self.mag = (l.open_of.clone(), Instant::now());
@@ -304,13 +312,14 @@ impl PlayLink {
             self.ask(d, &Command::Close);
             return;
         };
-        self.opening = self.ask(d, &Command::Open { path: self.cache.file(&rel), title });
+        let frame = self.again.back_to(&rel);
+        self.opening = self.ask(d, &Command::Open { path: self.cache.file(&rel), title, frame });
     }
 
     fn autoplay(&mut self, d: &mut Deck) {
         let Some(secs) = self.how.autoplay else { return };
         let ready = d.open.is_some() && self.opening.is_none() && d.at.rate == 0;
-        if ready && !self.played && self.since.elapsed() >= Duration::from_secs(secs) {
+        if ready && !self.played && !self.again.used && self.since.elapsed() >= Duration::from_secs(secs) {
             self.played = true;
             self.ask(d, &Command::Play);
         }
@@ -318,8 +327,8 @@ impl PlayLink {
 
     /// A playing key.
     pub(super) fn press(&mut self, d: &mut Deck, p: Press) {
-        if matches!(d.running, Running::No(_)) {
-            if p == Press::Toggle {
+        if matches!(d.running, Running::No(_) | Running::Stops) {
+            if p == Press::Toggle && d.running != Running::Stops {
                 self.start(d);
             }
             return;
@@ -348,16 +357,9 @@ impl PlayLink {
     }
 
     fn heard(&mut self, app: &mut App, n: News) -> Option<Out> {
-        let d = &mut app.logbook.deck;
         let (id, event) = match n {
             News::Said(id, event) => (id, event),
-            News::Gone(code) => {
-                if !matches!(d.running, Running::No(_)) {
-                    let how = code.map_or("was stopped".to_string(), |c| format!("ended (exit {c})"));
-                    self.no(d, format!("it {how}"));
-                }
-                return None;
-            }
+            News::Gone(code) => return self.ended(app, code),
         };
         if let (Some(id), Some(p)) = (id, self.player.as_mut()) {
             p.answered(id);
@@ -365,6 +367,7 @@ impl PlayLink {
         if id.is_some() && id == self.opening {
             self.opening = None;
         }
+        let d = &mut app.logbook.deck;
         match event {
             Event::Hello { protocol, software } if protocol == PROTOCOL => {
                 (d.running, d.software) = (Running::Ready, software);
@@ -523,15 +526,15 @@ mod tests {
 
     /// The Logging screen with the player's test double beside it, a proxy for each of its two
     /// clips, and a fetching thread that is only listened to.
-    struct Bench {
-        cc: ClientConfig,
-        app: App,
-        link: PlayLink,
+    pub(super) struct Bench {
+        pub(super) cc: ClientConfig,
+        pub(super) app: App,
+        pub(super) link: PlayLink,
         asks: Receiver<fetchlink::Ask>,
     }
 
     impl Bench {
-        fn new(name: &str, autoplay: Option<u64>) -> Bench {
+        pub(super) fn new(name: &str, autoplay: Option<u64>) -> Bench {
             let mut cc = ClientConfig::for_tests(&crate::testkit::scratch(name));
             let program = cc.dir.join("magplay");
             std::os::unix::fs::symlink(DOUBLE, &program).unwrap();
@@ -551,17 +554,17 @@ mod tests {
         }
 
         /// A proxy comes into the cache.
-        fn proxy(&self, n: i64, text: &str) {
+        pub(super) fn proxy(&self, n: i64, text: &str) {
             std::fs::create_dir_all(self.file(n).parent().unwrap()).unwrap();
             std::fs::write(self.file(n), text).unwrap();
         }
 
-        fn deck(&self) -> &Deck {
+        pub(super) fn deck(&self) -> &Deck {
             &self.app.logbook.deck
         }
 
         /// Turns of the screen's loop until `done`; what they gave.
-        fn until(&mut self, what: &str, done: impl Fn(&Bench) -> bool) -> Vec<Out> {
+        pub(super) fn until(&mut self, what: &str, done: impl Fn(&Bench) -> bool) -> Vec<Out> {
             let end = Instant::now() + Duration::from_secs(20);
             let mut out = Vec::new();
             while !done(self) {
@@ -572,12 +575,12 @@ mod tests {
             out
         }
 
-        fn shows(&mut self, n: i64) {
+        pub(super) fn shows(&mut self, n: i64) {
             let path = self.file(n);
             self.until("the clip is open", |b| b.deck().open.as_ref().is_some_and(|o| o.path == path));
         }
 
-        fn press(&mut self, p: Press) {
+        pub(super) fn press(&mut self, p: Press) {
             self.link.press(&mut self.app.logbook.deck, p);
         }
 
@@ -591,7 +594,7 @@ mod tests {
             self.deck().note.as_deref().unwrap_or_default()
         }
 
-        fn end(self) {
+        pub(super) fn end(self) {
             drop(self.link);
             let _ = std::fs::remove_dir_all(&self.cc.dir);
         }
@@ -733,6 +736,10 @@ mod tests {
         b.press(Press::Toggle);
         b.until("it is there now", |b| b.deck().running == Running::Ready);
         let gone = News::Gone(Some(3));
+        b.link.tell.send((b.link.run, gone.clone())).unwrap();
+        b.link.tick(&mut b.app);
+        b.until("it is started again once", |b| b.deck().running == Running::Ready);
+        assert!(!b.deck().again, "no clip was open");
         b.link.tell.send((b.link.run, gone.clone())).unwrap();
         b.link.tick(&mut b.app);
         assert_eq!(b.deck().running, Running::No("it ended (exit 3)".into()));

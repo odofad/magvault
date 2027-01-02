@@ -3,6 +3,7 @@
 //! and roles are the enums below, bound as parameters (§14), and rows are read by column
 //! name.
 
+use crate::access::came::Came;
 use crate::cliplog::{Kind, SlowMotion};
 use crate::db::{Db, FromRow, NamedRow, Value};
 use crate::error::Result;
@@ -73,7 +74,9 @@ pub struct Mag {
     pub gamma: String,
     pub gamut: String,
     pub source_label: String,
+    /// What the computer that made the mag said of itself, `login@computer`.
     pub ingested_by: String,
+    pub came: Came,
     pub ingested_at: String,
     pub updated_at: String,
     pub notes: String,
@@ -114,6 +117,7 @@ impl FromRow for Mag {
             gamut: text(r, "gamut")?,
             source_label: text(r, "source_label")?,
             ingested_by: text(r, "ingested_by")?,
+            came: Came { person: text(r, "taken_in_by")?, computer: text(r, "taken_in_on")? },
             ingested_at: text(r, "ingested_at")?,
             updated_at: text(r, "updated_at")?,
             notes: text(r, "notes")?,
@@ -129,7 +133,7 @@ fn select_mag() -> String {
     format!(
         "SELECT m.id, m.folder, {FIRST_PROJECT}, m.shoot_date, m.camera_profile_id, m.file_format, m.gamma, m.gamut,
                 m.source_label, m.ingested_by, m.ingested_at, m.updated_at, m.notes, m.status, m.mixed_cameras,
-                m.location, m.kind, m.camera_operator, m.primary_project_id
+                m.location, m.kind, m.camera_operator, m.primary_project_id, m.taken_in_by, m.taken_in_on
            FROM mags m"
     )
 }
@@ -359,6 +363,8 @@ pub struct NewMag<'a> {
     pub file_count: i64,
     pub source_label: &'a str,
     pub ingested_by: &'a str,
+    /// Who sent it, as the server knows it (PLAN.md D83).
+    pub came: &'a Came,
     pub now: &'a str,
     /// Empty notes are stored as NULL.
     pub notes: &'a str,
@@ -374,7 +380,8 @@ pub struct NewMag<'a> {
 /// A database error.
 pub fn insert(db: &Db, m: &NewMag) -> Result<()> {
     insert_row(db, m)?;
-    link_mag(db, m.id, m.project_id, m.now, m.ingested_by).map(drop)
+    let by = if m.came.is_known() { m.came.to_string() } else { m.ingested_by.to_string() };
+    link_mag(db, m.id, m.project_id, m.now, &by).map(drop)
 }
 
 /// The mag's row alone: a restore links it itself, with the numbers its card has.
@@ -385,8 +392,10 @@ pub fn insert_row(db: &Db, m: &NewMag) -> Result<()> {
     db.execute(
         "INSERT INTO mags(id, folder, shoot_date, camera_profile_id, file_format, gamma, gamut, status,
                           logging_complete, size_bytes, file_count, source_label, ingested_by, ingested_at, notes,
-                          updated_at, mixed_cameras, location, kind, camera_operator, primary_project_id)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9, ?10, ?11, ?12, ?13, ?14, ?13, ?15, ?16, ?17, ?18, ?19)",
+                          updated_at, mixed_cameras, location, kind, camera_operator, primary_project_id,
+                          taken_in_by, taken_in_on)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 0, ?9, ?10, ?11, ?12, ?13, ?14, ?13, ?15, ?16, ?17, ?18, ?19, ?20,
+                 ?21)",
         &[
             m.id.into(),
             m.folder.into(),
@@ -407,6 +416,8 @@ pub fn insert_row(db: &Db, m: &NewMag) -> Result<()> {
             m.facts.kind.as_str().into(),
             m.facts.camera_operator.as_str().into(),
             m.project_id.into(),
+            m.came.person.as_str().into(),
+            m.came.computer.as_str().into(),
         ],
     )
     .map(drop)
@@ -598,6 +609,7 @@ mod tests {
             file_count: 2,
             source_label: "A7SIII_128",
             ingested_by: "op@dit",
+            came: &Default::default(),
             now: "2026-12-03T10:00:00Z",
             notes: "",
             mixed_cameras: false,

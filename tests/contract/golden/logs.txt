@@ -77,9 +77,9 @@ srv: INFO   export    full check of 20250523_E2E-Field_A7SIII_mixed_<UUID> in Cu
 srv: INFO   export    full check of 20250523_E2E-Field_A7SIII_mixed_<UUID> in Cuts: every hash is right (6 files)
 srv: INFO   health    20250520_E2E-Field_A7SIII_mixed_<UUID> checks out again: every hash is right
 srv: INFO   ingest    Mag 20250520_E2E-Field_A7SIII_mixed_<UUID> ingested (380.0 KB) · 6 files, 2 clips · 1 photo · project Field
-srv: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · 1 photo · project Field
-srv: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · 1 photo · project Dusk
-srv: INFO   ingest    Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> committed from client dit-a · 380.0 KB · 6 files, 2 clips · 1 photo · project Field
+srv: INFO   ingest    Mag 20250521_E2E-Field_A7SIII_mixed_<UUID> taken in on dit-a · 380.0 KB · 6 files, 2 clips · 1 photo · project Field
+srv: INFO   ingest    Mag 20250522_E2E-Field_A7SIII_mixed_<UUID> taken in on dit-a · 380.0 KB · 6 files, 2 clips · 1 photo · project Dusk
+srv: INFO   ingest    Mag 20250523_E2E-Field_A7SIII_mixed_<UUID> taken in on dit-a · 380.0 KB · 6 files, 2 clips · 1 photo · project Field
 srv: INFO   keys      key-add by <USER>: client key cart-a added (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A)
 srv: INFO   keys      key-revoke by <USER>: client key cart-a revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
 srv: INFO   keys      key-revoke by <USER>: reader key cuda revoked (SHA256:Vq/4Hc7+qp9rq9snLzarnWW5t4Et4gLDfS3a2xxt23A); it can no longer log in
@@ -105,10 +105,10 @@ srv: INFO   profiles  profile-delete by <USER>: encoder profile review-540 delet
 srv: INFO   profiles  profile-save by <USER>: encoder profile review-540 created by <USER>: <W>/server/encoders/review-540.enc
 srv: INFO   project   Job card by client key dit-a: Field now requires 25 fps · HD · long-GOP
 srv: INFO   project   close by <USER>: Spare2 closed (hidden from ingest)
-srv: INFO   project   create by <USER>: real project Field created (requires 25 fps · HD)
-srv: INFO   project   create by <USER>: real project NoFps created (requires none)
-srv: INFO   project   create by <USER>: real project Spare created (requires 50 fps)
-srv: INFO   project   merge by <USER>: Dusk (T) merged into Field: 1 mag; not as the project asks: 1 mag (project log)
+srv: INFO   project   create by <USER>: project Field created (requires 25 fps · HD)
+srv: INFO   project   create by <USER>: project NoFps created (requires none)
+srv: INFO   project   create by <USER>: project Spare created (requires 50 fps)
+srv: INFO   project   merge by <USER>: Dusk merged into Field: 1 mag; not as the project asks: 1 mag (project log)
 srv: INFO   project   rename by <USER>: Spare renamed to Spare2
 srv: INFO   project   reopen by <USER>: Spare2 reopened
 srv: INFO   project   requirements by <USER>: Spare2 now requires 30 fps · long-GOP
@@ -132,8 +132,8 @@ srv: WARN   encoder   job-new by <USER> refused: nope.MP4 is not a clip of mag 2
 srv: WARN   encoder   job-priority by <USER> refused: priority 12 must be between -9 and 9 (0 is normal)
 srv: WARN   library   export-check by <USER> refused: Cuts is not in the bins: nothing to check
 srv: WARN   library   mag-move by <USER> refused: 2025_05_20_Field_A7SIII_Mag01 is in Field already: remove it from Unassigned instead (u)
-srv: WARN   project   approve by <USER> refused: Field is already a real project
-srv: WARN   project   create by <USER> refused: an open real project is already named "Field" (<UUID>); pick another name, or merge into it
+srv: WARN   project   approve by <USER> refused: Field is not from the field: there is nothing to approve
+srv: WARN   project   create by <USER> refused: an open project is already named "Field" (<UUID>); pick another name, or merge into it
 srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250520_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
 srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250521_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)
 srv: WARN   project   project Field: Camera footage does not meet project requirements. Mag 20250522_E2E-Field_A7SIII_mixed_<UUID>: resolution 4K  mixed (project requires HD)

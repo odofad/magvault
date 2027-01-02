@@ -85,7 +85,7 @@ grep -q "^[0-9a-f]\{64\} | $F1 | server | - | folder:$(realpath "$ONE")/A7SIII_1
 [ "$(sql "select count(*) from encoder_jobs e join mags m on m.id=e.mag_id where m.folder='$F1' and e.status='queued'")" = 1 ] || fail "320p job"
 [ "$(sql "select count(*) from encoder_job_clips jc join encoder_jobs e on e.id=jc.job_id join mags m on m.id=e.mag_id where m.folder='$F1'")" = "$(sql "select count(*) from clips c join mags m on m.id=c.mag_id where m.folder='$F1'")" ] || fail "client mag: job clip links"
 grep -q "^ok  *$F1" <<<"$(ms reconcile "$F1")" || fail "server reconcile of client mag"
-grep -q "INFO   ingest    Mag $F1 committed from client dit-a" "$SRV"/logs/*.log || fail "server log"
+grep -q "INFO   ingest    Mag $F1 taken in on dit-a · " "$SRV"/logs/*.log || fail "server log"
 grep -q "Mag $F1 committed on the server" "$CLI"/logs/*.log || fail "client log"
 [ -z "$(ls -A "$SRV/mags/.incoming/.clients/dit-a" | grep -v "^\.client-log")" ] || fail "spool not empty after commit"
 pass "card picked by discovery (no TTY), staged, verified, committed by serve (job linked to clips), staging kept until a second backup, logged on both sides"

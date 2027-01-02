@@ -1,11 +1,11 @@
 //! The setup's terminal loop, and the thread that runs the steps meanwhile.
 
-use super::{view, Act, App, By};
+use super::{view, Act, App, At, By};
 use crate::error::Result;
 use crate::fieldset::Secret;
 use crate::setup::moved::{self, Moved};
 use crate::setup::steps::{self, State, Step, Stopped};
-use crate::setup::End;
+use crate::setup::{End, Found};
 use crate::tui::{event_within, look};
 use ratatui::crossterm::event::{self, Event, KeyEventKind};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,6 +18,8 @@ enum News {
     At(Step, State),
     /// What the closed pool holds.
     Seen(Result<Moved>),
+    /// What is where the archive goes, seen as root.
+    Within(Result<Found>),
     Ended(std::result::Result<(), Stopped>),
 }
 
@@ -41,11 +43,15 @@ fn work(app: &App, from: Step, password: Option<Secret>) -> Work {
     Work { news, stop, thread }
 }
 
-/// Look into the closed pool, meanwhile.
-fn look_inside(password: Option<Secret>) -> Work {
+/// Look as root, meanwhile.
+fn look_into(at: At, password: Option<Secret>) -> Work {
     let (tx, news) = channel();
+    let look = move || match at {
+        At::Pool => News::Seen(moved::look(password)),
+        At::Places => News::Within(crate::setup::look_inside(password)),
+    };
     // ignore: the screen that asked has gone
-    let thread = std::thread::spawn(move || drop(tx.send(News::Seen(moved::look(password)))));
+    let thread = std::thread::spawn(move || drop(tx.send(look())));
     Work { news, stop: Arc::default(), thread }
 }
 
@@ -74,7 +80,11 @@ pub fn run(user: &str) -> Result<End> {
             }
             match app.on_key(k) {
                 Some(Act::Look) => app.found(crate::setup::look()),
-                Some(Act::Inside(pw)) => at_work = Some(look_inside(pw.map(super::Pw::secret))),
+                Some(Act::Beside) => {
+                    let raw = app.plan.drives.iter().map(|c| c.drive.clone()).collect();
+                    app.found(crate::setup::new_on(raw));
+                }
+                Some(Act::Looks(at, pw)) => at_work = Some(look_into(at, pw.map(super::Pw::secret))),
                 Some(Act::Run(from, pw)) => at_work = Some(work(&app, from, pw.map(super::Pw::secret))),
                 Some(Act::Leave) => {
                     leaving = true;
@@ -108,9 +118,16 @@ fn listen(app: &mut App, w: Work) -> Option<Work> {
                 app.seen(seen);
                 return None;
             }
+            News::Within(found) => {
+                app.within(found);
+                return None;
+            }
             News::Ended(ended) => {
                 if let Err(s) = &ended {
-                    app.stopped(s);
+                    match s.early() {
+                        Some(why) => app.overtaken(why, crate::setup::look()),
+                        None => app.stopped(s),
+                    }
                 }
                 return None;
             }

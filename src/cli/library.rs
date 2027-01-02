@@ -202,7 +202,7 @@ fn mag_list(lib: &dyn Lib, only: Option<&str>) -> Result<Vec<String>> {
         // By display name: the shoot day first, then the camera and the mag number.
         let mut mags = lib.read().mags(&p.id)?;
         mags.sort_by(|a, b| a.name.cmp(&b.name));
-        rows.extend(mags.into_iter().map(|m| (state(&m), m.name, p.label())));
+        rows.extend(mags.into_iter().map(|m| (state(&m), m.name, p.name.clone())));
     }
     let w = column(rows.iter().map(|(_, name, _)| name.as_str()), 44);
     let mut out = vec![format!("{:<w$}{:<12}project", "mag", "state")];
@@ -217,7 +217,7 @@ fn mag_list(lib: &dyn Lib, only: Option<&str>) -> Result<Vec<String>> {
 fn mag_search(lib: &dyn Lib, query: &str) -> Result<Vec<String>> {
     let hits = lib.search(query)?;
     let projects = lib.read().projects()?;
-    let label = |id: &str| projects.iter().find(|p| p.id == id).map(|p| p.label()).unwrap_or_default();
+    let label = |id: &str| projects.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
     let w = column(hits.iter().map(|h| h.name.as_str()), 44);
     let mut out = vec![format!("{:<w$}{:<12}{:<32}project", "mag", "state", "matched")];
     for h in &hits {
@@ -246,7 +246,7 @@ fn mag_show(lib: &dyn Lib, key: &str) -> Result<Vec<String>> {
     let mut inn = Vec::new();
     for p in lib.read().projects()? {
         if let Some(x) = lib.read().mags(&p.id)?.into_iter().find(|x| x.mag.id == m.mag.id) {
-            inn.push((p.kind == crate::projects::Kind::Unassigned, format!("{} ({})", p.label(), x.name)));
+            inn.push((p.kind == crate::projects::Kind::Unassigned, format!("{} ({})", p.name, x.name)));
         }
     }
     inn.sort_by_key(|(unassigned, _)| *unassigned);
@@ -292,7 +292,7 @@ fn export_list(lib: &dyn Lib) -> Result<Vec<String>> {
     let w = column(exports.iter().map(|e| e.name.as_str()), 38);
     let mut out = vec![format!("{:<w$}project", "export")];
     for e in exports {
-        let p = projects.iter().find(|p| p.id == e.project_id).map(LibProject::label).unwrap_or_else(|| "—".into());
+        let p = projects.iter().find(|p| p.id == e.project_id).map(|p| p.name.clone()).unwrap_or_else(|| "—".into());
         let removed = if e.removed { "  (removed from the bins)" } else { "" };
         out.push(format!("{:<w$}{p}{removed}", e.name));
     }

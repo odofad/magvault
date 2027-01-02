@@ -9,7 +9,9 @@ pub mod plan;
 pub mod record;
 pub mod steps;
 
-use crate::error::{Context, Result};
+use crate::error::{Context, Error, Result};
+use crate::fieldset::Secret;
+use crate::shared::in_the_way::{self, Kept, Seen};
 use crate::shared::setup_rules::{
     administrators, can_move, computer_admins, config_dir, is_pool_name, ACCOUNT, HAND_UNIT, POINTER, ROLE_FILE,
     SERVER_VALUE,
@@ -34,6 +36,12 @@ pub enum Found {
     Unled,
     /// A setup that was begun: its pool is there. No drive is chosen again.
     Begun,
+    /// Something is where the archive has to go, or an account is not there: a line for each.
+    /// No drive is offered.
+    InTheWay(Vec<String>),
+    /// Footage that Magvault took in is where the archive has to go, and this computer has no
+    /// settings for it. It is no obstacle to clear.
+    Archive(Vec<String>),
     /// Something the setup has no way for: what it is, in a line. Nothing is changed.
     Other(String),
 }
@@ -143,6 +151,22 @@ pub fn drives_are_closed() -> bool {
 /// # Errors
 /// The drives cannot be listed.
 pub fn look() -> Result<Found> {
+    look_with(kept_here)
+}
+
+/// Look with root's eyes into the places where the archive goes; nothing is changed by it.
+///
+/// # Errors
+/// The password was refused, or the drives cannot be listed.
+pub fn look_inside(password: Option<Secret>) -> Result<Found> {
+    let said = crate::zmag::helper::call_verb(&["setup-look".to_string()], password).0?;
+    let lines = crate::zmag::helper::split_steps(&said).1;
+    let kept: Option<Vec<_>> = lines.iter().filter(|l| !l.is_empty()).map(|l| in_the_way::read_line(l)).collect();
+    let kept = kept.ok_or_else(|| Error::new("the look inside gave no answer that can be read; look again".into()))?;
+    look_with(|_| Ok(kept))
+}
+
+fn look_with(kept: impl FnOnce(Option<&str>) -> Result<Vec<(Kept, Seen)>>) -> Result<Found> {
     if is_older() {
         return Ok(Found::Older);
     }
@@ -152,6 +176,14 @@ pub fn look() -> Result<Found> {
     }
     if is_unled() {
         return Ok(Found::Unled);
+    }
+    // The root helper would refuse it, with the words typed already.
+    let named = if_there(POINTER)?;
+    if ![String::new(), config_dir()].contains(&named.trim().to_string()) {
+        return Ok(Found::Other(format!(
+            "This server's Magvault has its settings in {}, and they cannot be read. The drive they are on may be closed or not connected.",
+            named.trim()
+        )));
     }
     let pools = match crate::cmd::Cmd::new(crate::zmag::tool("zfs"))
         .args(["list", "-H", "-d", "0", "-o", &format!("name,{TYPE_PROP}")])
@@ -167,14 +199,87 @@ pub fn look() -> Result<Found> {
         }
         Err(e) => return Ok(Found::Other(format!("ZFS, which keeps the drives, is not there: {}", e.msg()))),
     };
-    Ok(judge(&pools, drives::list()?))
+    let found = judge(&pools, drives::list()?);
+    let begun = pools.lines().find(is_marked).and_then(|l| l.split('\t').next());
+    Ok(match found {
+        Found::Other(_) => found,
+        Found::Begun => blocked(&kept(begun)?)?.unwrap_or(found),
+        _ => blocked(&kept(None)?)?.unwrap_or(found),
+    })
+}
+
+/// A new Magvault on these drives, whatever else is on the others.
+///
+/// # Errors
+/// The accounts or the mounts of this computer cannot be read.
+pub fn new_on(raw: Vec<RawDrive>) -> Result<Found> {
+    Ok(blocked(&kept_here(None)?)?.unwrap_or_else(|| of_empty(raw)))
+}
+
+/// How long the first screen counts the files that are in the way.
+const COUNTED_IN: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// What is in the archive's places, by the rule that the root helper has too
+/// (`shared/in_the_way.rs`); `own` is the pool of a setup that was begun.
+fn kept_here(own: Option<&str>) -> Result<Vec<(Kept, Seen)>> {
+    let mounts = crate::shared::rules::mounts(&if_there("/proc/self/mounts")?);
+    let kept = in_the_way::kept(in_the_way::places(), &mounts, &if_there("/etc/fstab")?, own);
+    Ok(in_the_way::counted(kept, COUNTED_IN))
+}
+
+/// What would stop the setup later on.
+fn blocked(kept: &[(Kept, Seen)]) -> Result<Option<Found>> {
+    Ok(judge_blocked(kept, in_the_way::missing_accounts(&if_there("/etc/passwd")?)))
+}
+
+/// The text of a file, empty when there is none.
+fn if_there(path: &str) -> Result<String> {
+    match std::fs::read_to_string(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        read => read.ctx(format!("cannot read {path}")),
+    }
+}
+
+/// An archive is not among the things to take away.
+fn judge_blocked(kept: &[(Kept, Seen)], accounts: Vec<String>) -> Option<Found> {
+    let line = |(k, s): &(Kept, Seen)| k.line(&if k.files { facts(*s) } else { String::new() });
+    let lines: Vec<String> = kept.iter().map(line).chain(accounts).collect();
+    match lines.is_empty() {
+        true => None,
+        false if kept.iter().any(|(k, _)| k.archive) => Some(Found::Archive(lines)),
+        false => Some(Found::InTheWay(lines)),
+    }
+}
+
+/// ` (1.2 TB, the newest from 3 May 2025)`.
+fn facts(s: Seen) -> String {
+    let least = if s.more { "at least " } else { "" };
+    let newest = s.newest.map(|t| {
+        let (y, m, d) = crate::time::local_date(crate::time::system_time_secs(t));
+        format!(", the newest from {}", crate::time::date_text(y, m, d))
+    });
+    let facts = match s.files {
+        0 if s.more => String::new(),
+        0 => " (folders without files)".into(),
+        _ => format!(" ({least}{}{})", crate::util::human(s.bytes), newest.unwrap_or_default()),
+    };
+    // A large folder is the likeliest to be footage.
+    match (s.closed, s.more) {
+        (true, _) => format!("{facts}, and {}", in_the_way::unseen("Magvault cannot look into all of it")),
+        (_, true) => format!("{facts}, and {}", in_the_way::unseen("Magvault has not looked into all of it yet")),
+        _ => facts,
+    }
+}
+
+/// This line of an open pool says that it is a server's.
+fn is_marked(line: &&str) -> bool {
+    line.split_once('\t').is_some_and(|(name, mark)| mark == SERVER_VALUE && !valid_name(name))
 }
 
 /// What the open pools here (`name<TAB>mark`) and the drives come to.
 fn judge(pools: &str, here: drives::Found) -> Found {
     let raw = here.raw;
-    let marked = |l: &&str| l.split_once('\t').is_some_and(|(name, mark)| mark == SERVER_VALUE && !valid_name(name));
-    match pools.lines().filter(marked).count() {
+    match pools.lines().filter(is_marked).count() {
         1 => return Found::Begun,
         0 => {}
         n => return Found::Other(format!("{n} pools on this computer say that they are a Magvault server's")),
@@ -234,6 +339,24 @@ mod tests {
 
     fn judge(pools: &str, raw: Vec<RawDrive>) -> Found {
         super::judge(pools, drives::Found { raw, ..Default::default() })
+    }
+
+    #[test]
+    fn what_is_in_the_way_is_said_with_its_files_and_an_archive_apart() {
+        let kept =
+            |archive| (Kept { at: "/nowhere".into(), what: "a link".into(), archive, files: false }, Seen::default());
+        assert_eq!(judge_blocked(&[], Vec::new()), None);
+        let Some(Found::InTheWay(lines)) = judge_blocked(&[kept(false)], vec!["No account.".into()]) else { panic!() };
+        assert_eq!(lines, ["Something is already kept at /nowhere: a link.", "No account."]);
+        assert!(
+            matches!(judge_blocked(&[kept(false), kept(true)], Vec::new()), Some(Found::Archive(l)) if l.len() == 2)
+        );
+        let newest = Some(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_746_273_600));
+        let s = Seen { files: 3, bytes: 1_200_000_000_000, newest, more: true, closed: false };
+        assert_eq!(facts(s), " (at least 1.2 TB, the newest from 3 May 2025), and Magvault has not looked into all of it yet: it may be footage");
+        assert_eq!(facts(Seen { more: false, ..s }), " (1.2 TB, the newest from 3 May 2025)");
+        let closed = facts(Seen { more: true, closed: true, ..Seen::default() });
+        assert_eq!(closed, ", and Magvault cannot look into all of it: it may be footage");
     }
 
     #[test]

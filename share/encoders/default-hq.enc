@@ -1,0 +1,22 @@
+format: magvault-encoder/1
+# Magvault encoder profile
+name: default-hq
+id: default-hq
+type: hq            # 320p | hq | custom
+
+# Video
+codec: libx264      # a proxy is always H.264, 8-bit
+height: source      # the source's own size
+rate_control: bitrate
+bitrate: 40M
+preset: medium
+
+# Audio
+audio_codec: aac
+audio_bitrate: 192k # per channel
+# every channel kept, one mono stream per channel: not stored, not editable
+
+# Container
+container: mp4
+
+notes: HQ proxy. Made only when asked for. 40M is a first guess, until a real 1080p file has been tried on a logger's computer.

@@ -86,10 +86,10 @@ USAGE
   magvault ingest [<card path>] --project <name> [options]
 
 FLAGS
-  --project <name>       the open real project with this name, else a known temp project
-                         (T), else a NEW temp project. Ingest never
-                         creates a real project (that is done in Projects)
-  --project-id <uuid>    an existing open project (real or temp)
+  --project <name>       the open project with this name, else one from the field, else
+                         a NEW project: a producer approves it or merges it
+                         into another later
+  --project-id <uuid>    an existing open project, also one from the field
   --location <name>      where the card was mainly shot: a name on the locations list
                          (`magvault locations`); asked for when not given, and --yes
                          refuses without it. It goes into the mag's folder name
@@ -106,10 +106,10 @@ FLAGS
   --notes <text>         mag-level notes
   --model <name>         camera model as you name it (default: the model the card's live
                          media names, shown as \"model hint\"; stored on the mag card)
-  --require-fps <n>      NEW temp project: frame rate 24, 25, 30, 50 or 60 (left out:
+  --require-fps <n>      NEW project: frame rate 24, 25, 30, 50 or 60 (left out:
                          the card's own; needed when its clips have several)
-  --require-resolution <r>  NEW temp project: 4K, HD or SD (optional)
-  --require-gop <g>      NEW temp project: intra or long-GOP (optional)
+  --require-resolution <r>  NEW project: 4K, HD or SD (optional)
+  --require-gop <g>      NEW project: intra or long-GOP (optional)
                          (a card that does not meet the project's requirements is
                          ingested with a warning; the mismatch is logged to the project)
   --mixed-ok             accept a card whose clips name more than one camera (otherwise
@@ -266,8 +266,9 @@ CLIENT: the server (ready, committer down, offline or none configured, with the 
 this key's role (administrator, producer or operator; the last known one when the server is
 offline) and the mags that wait for the server (local staging and each mounted field set).
 
-SERVER: serve (alive, or down and why), the projects (open real, temp, closed; the mags
-waiting in temp projects) and the encoder queue (queued jobs, paused, the running job).
+SERVER: serve (alive, or down and why), the projects (open, from the field, closed; the
+mags waiting in projects from the field) and the encoder queue (queued jobs, paused, the
+running job).
 
 FLAGS (server)
   --check             only the health file (/run/magvault/health, as monitors read it):
@@ -312,6 +313,7 @@ USAGE
   magvault usb prepare-master --device <dev> --label <SET> [--yes]
   magvault usb prepare-slave  --device <dev> [--set <SET>] [--yes]
   magvault usb clean [--set <SET>] [--yes]
+  magvault usb open  [--set <SET>]
 
 FLAGS
   --device <dev>      whole USB disk, e.g. /dev/sdb (never an SD card slot or camera card)
@@ -324,6 +326,10 @@ Rules: the smaller drive is the first (prepare-master), and a smaller second one
 a larger one is limited to the first one's size; Prepare is blocked while mags are pending;
 Clean only when every mag is synced and both drives are mounted.
 
+A set can be read and sent under every login, and added to only under the one that prepared
+it. One that an older Magvault filled opens by itself under that login, or with `usb open`
+(sudo) under another.
+
 EXAMPLE
   magvault usb prepare-master --device /dev/sdb --label FIELD-A
 ";
@@ -335,8 +341,8 @@ Server (no `mode: client`): a read-only dashboard and Projects (m). The
 producer logs in to the server as `magvault-producer` and runs `magvault ui`; the
 database is read-only for that account, and every change is a request that serve applies
 and logs with the account (the admin sees the same screens). Projects keys:
-n new real project, e edit name / requirements, a approve a temp (T) as real, m merge a
-temp into a real project, c close / reopen, r refresh, d details, Esc dashboard, F1 help.
+n new project, e edit name / requirements, a approve a project from the field, m merge
+one into an open project, c close / reopen, r refresh, d details, Esc dashboard, F1 help.
 The admin also has the Encoder (t; not the producer): the queue with progress, waiting and
 failed jobs and the default profiles; p pause / resume, Enter try a failed job again.
 The other modules: Logging (g), Library (l), Export bins (e), Logs (v); the admin's Settings
@@ -357,9 +363,9 @@ KEYS
   dashboard: i Ingest, j Job card, g Logging, s This computer, r refresh,
              a Archive server (for an administrator)
   job card: ↑↓ project, e change it (producer key only), r refresh
-  ingest: n new temp project (its frame rate from the card; resolution, GOP optional),
+  ingest: n new project (its frame rate from the card; resolution, GOP optional),
           r rescan, p pull, o Prepare, c Clean, l log; in 3 Project (or its list):
-          e edit, x delete a local temp that has no mags (delete asks first)
+          e edit, x delete a project made here that has no mags (delete asks first)
   both: y sync pending mags, d show / hide details (paths, UUIDs, device names)
   while a pull runs: x or Ctrl-C aborts it
 
@@ -375,14 +381,15 @@ magvault projects — projects and requirements; the Projects screen on the comm
 
 SERVER (read-only database; every change is a request that serve applies and logs with
 the account that sent it; the answer is printed, or the reason it was refused):
-  magvault projects [--all]                 open projects (--all: closed too), (T) = temp
+  magvault projects [--all]                 open projects (--all: closed too)
   magvault projects show <project> [--all]  kind and state, requirements, notes, dates, its
                                             mags and its latest 8 log lines (--all: every one)
   magvault projects create <name> [--require-fps <n>] [--require-resolution <r>]
-                        [--require-gop <g>] [--notes <text>]      a real project
-  magvault projects merge <temp> --into <real>   the temp's mags move to the real project
-                        (320p jobs queued, cards rewritten); the temp is closed
-  magvault projects approve <temp> [--name <new name>]   the temp becomes a real project
+                        [--require-gop <g>] [--notes <text>]
+  magvault projects merge <project> --into <project>   a project from the field: its mags
+                        move to the other one (320p jobs queued, cards rewritten); it is closed
+  magvault projects approve <project> [--name <new name>]   one from the field becomes a
+                        project of its own
   magvault projects rename <project> --name <new name>
   magvault projects requirements <project> [--require-fps <n>] [--require-resolution <r>]
                         [--require-gop <g>]          later ingests only; old mags stay
@@ -390,14 +397,13 @@ the account that sent it; the answer is printed, or the reason it was refused):
   --wait <seconds>      how long to wait for serve's answer (default 30)
 A project is named by UUID or name (any letter case). serve must be running.
 
-CLIENT: the server's open projects (cached when it cannot be reached) plus the temp
-projects this client created that the server does not have yet.
+CLIENT: the server's open projects (cached when it cannot be reached) plus the
+projects made here that the server does not have yet.
 
-Client temp projects (T). With no frame rate, the first card with video sets it. A name used by
-any project this client knows (any letter case) is refused. A temp can be edited or
-deleted only while it is local and has no mags; once a mag is assigned it is locked, and
-after it reaches the server the producer renames or merges it in Projects.
-Real projects are made only in Projects on the server.
+Projects made here. With no frame rate, the first card with video sets it. A name used by
+any project this client knows (any letter case) is refused. One can be edited or
+deleted only while it has no mags; once a mag is in it, it is locked. On the server it is
+from the field: a producer approves it or merges it in Projects.
 
 USAGE
   magvault projects
@@ -480,7 +486,7 @@ Shows the requirements (frame rate, resolution, GOP) of the open projects this c
 knows, so the field operator can set up the gear before shooting. Read-only for normal
 keys. A producer key (marked on the server) may change the requirements of an open
 project: the gate checks the key, serve applies the change and logs it with the key's
-label. It never creates a project. A local temp project is changed with `projects edit`.
+label. It never creates a project. A project made here is changed with `projects edit`.
 
 USAGE
   magvault jobcard                         every open project's Job card, and this key's role
@@ -522,7 +528,7 @@ USAGE
 A job is named by the first 8 or more characters of its UUID (from status).
 
 EXAMPLE
-  magvault encoder new 2026_12_03_Bamba_FX6_Mag04 --profile hevc-hq --file A001/C001.MP4
+  magvault encoder new 2026_12_03_Bamba_FX6_Mag04 --profile default-hq --file A001/C001.MP4
 ";
 
 pub(super) const BINS: &str = "\

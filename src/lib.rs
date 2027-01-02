@@ -49,6 +49,7 @@ pub mod out;
 pub mod player;
 pub mod probe;
 pub mod profile_edit;
+pub mod profile_update;
 pub mod profiles;
 pub mod projects;
 pub mod published;

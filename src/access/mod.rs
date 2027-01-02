@@ -3,6 +3,7 @@
 //! serve writes; its rules are in [`crate::shared::access_rules`], where the root helper has
 //! them too. The accounts themselves are made and taken away by the root helper.
 
+pub mod came;
 pub mod root;
 pub mod steps;
 

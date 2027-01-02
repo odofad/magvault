@@ -223,6 +223,25 @@ pub(super) fn checked_drives(layout: ZLayout, disks: &[String]) -> Vec<String> {
     devs
 }
 
+/// The drive that a path of [`checked_drives`] leads to is still the one that was shown, by its
+/// size and, where it has one, its serial. Asked of the path that the pool is made with.
+///
+/// # Errors
+/// What is there now.
+pub(super) fn still_the_one(disk: &str, dev: &str, size: u64, serial: &str) -> Result<(), String> {
+    let of = if disk.starts_with("dm-") { multipath_path(disk) } else { dev.to_string() };
+    // `-P` as the list of the drives has it: some letters of a serial are written otherwise there.
+    let ask = |dev: &str, what: &str| {
+        let said = capture("lsblk", &["-d", "-b", "-P", "-o", what, dev]).1;
+        said.split('"').nth(1).unwrap_or_default().trim().to_string()
+    };
+    match (ask(dev, "SIZE"), ask(&of, "SERIAL")) {
+        (s, now) if s.parse() == Ok(size) && now == serial.trim() => Ok(()),
+        (_, now) if now.is_empty() => Err(format!("{disk} is another one now")),
+        (_, now) => Err(format!("{disk} is another one now, with the serial {now}")),
+    }
+}
+
 fn create(args: &[String]) {
     const USAGE: &str = "usage: zmag-create zmag-NN primary|backup mirror|raidz1|raidz2|raidz3 <2 to 12 disks>";
     let [name, role, layout, disks @ ..] = args else { die(USAGE) };

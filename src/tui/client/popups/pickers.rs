@@ -173,7 +173,7 @@ pub(super) fn picker_panel(field: Field, items: &[String], s: usize, lists_from:
     }
     l.push(Line::raw(""));
     let foot = match field {
-        Field::Project => "  open projects only · (T) temp · Enter pick · e edit · x delete · Esc cancel".to_string(),
+        Field::Project => "  open projects only · Enter pick · e edit · x delete · Esc cancel".to_string(),
         // Offline: the copy this client keeps, with its time.
         Field::Operator if !lists_from.is_empty() => {
             format!("  {lists_from} · Enter pick · Esc cancel")
@@ -268,7 +268,7 @@ mod tests {
         }
         press(&mut app, &[key(KeyCode::Enter)]);
         assert_eq!(app.details.shoot_date, "2026-11-20");
-        // n: the temp project screen; a name is enough, the card gives the frame rate.
+        // n: the new project's screen; a name is enough, the card gives the frame rate.
         press(&mut app, &[ch('n')]);
         for c in "Night".chars() {
             press(&mut app, &[ch(c)]);

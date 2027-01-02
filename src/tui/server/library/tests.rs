@@ -180,7 +180,7 @@ fn the_details_show_the_mag_and_the_name_prompt_its_rules() {
     a.lib.export_project();
     let sc = screen(&a, 120, 36);
     for want in [
-        "Export every mag of Bamba_Cutaways (2)",
+        "Export every mag of Bamba Cutaways (2)",
         "This project's exports (a name of one adds",
         "Bamba-Cutaways, Old (removed)",
         "Enter export",
@@ -212,7 +212,8 @@ fn a_mag_on_its_way_back_says_so_in_its_row_and_its_details_name_its_copies() {
         gamma: String::new(),
         gamut: String::new(),
         source_label: String::new(),
-        ingested_by: String::new(),
+        ingested_by: "made@up".into(),
+        came: crate::access::came::Came { person: "Sipho Ncube".into(), computer: "sipho-laptop".into() },
         ingested_at: String::new(),
         updated_at: String::new(),
         notes: String::new(),
@@ -232,6 +233,7 @@ fn a_mag_on_its_way_back_says_so_in_its_row_and_its_details_name_its_copies() {
     for (w, h) in [(120, 36), (150, 42)] {
         let s = screen(&a, w, h);
         assert!(s.contains("zmag-03") && s.contains("not brought back:"), "{w}x{h}\n{s}");
+        assert!(s.contains("taken in by Sipho Ncube") && !s.contains("made@up"), "{w}x{h}\n{s}");
     }
     let pull = OpenPull {
         id: fixtures::X.into(),

@@ -5,15 +5,16 @@
 use super::*;
 use crate::client::temps::{self, Known, Lock};
 use crate::tui::forms::{Rate, ReqField};
+use crate::tui::projects::on_screen;
 use crate::tui::question::{answer, keys, Answer};
-use crate::tui::widgets::{dim, key_words, needs_look_rows};
+use crate::tui::widgets::{dim, key_words, needs_look_rows, wrap_line};
 
 impl App {
     pub(super) fn project_form_key(&mut self, mut f: ProjectForm, k: KeyEvent) -> Option<Action> {
         f.error = None;
         match k.code {
             KeyCode::Esc => {
-                self.log(if f.edit.is_some() { "edit cancelled".into() } else { "new temp project cancelled".into() });
+                self.log(if f.edit.is_some() { "edit cancelled".into() } else { "new project cancelled".into() });
                 return None;
             }
             KeyCode::Up | KeyCode::BackTab => f.row = f.row.saturating_sub(1),
@@ -80,8 +81,10 @@ impl App {
             return;
         };
         if let Some(why) = k.lock.why() {
-            self.popup =
-                Some(Popup::Message(vec![format!("{} cannot be edited here:", k.label()), format!("  {why}")]));
+            self.popup = Some(Popup::Message(vec![
+                format!("{} cannot be edited here:", on_screen(&k.id, &k.name)),
+                format!("  {why}"),
+            ]));
             return;
         }
         let notes = self.snap.temp_notes.get(&k.id).cloned().unwrap_or_default();
@@ -105,19 +108,19 @@ impl App {
         };
         match k.lock.why() {
             Some(why) => {
-                self.popup =
-                    Some(Popup::Message(vec![format!("{} cannot be deleted here:", k.label()), format!("  {why}")]))
+                self.popup = Some(Popup::Message(vec![
+                    format!("{} cannot be deleted here:", on_screen(&k.id, &k.name)),
+                    format!("  {why}"),
+                ]))
             }
-            None => self.popup = Some(Popup::DeleteTemp { id: k.id.clone(), label: k.label() }),
+            None => self.popup = Some(Popup::DeleteTemp { id: k.id.clone(), label: on_screen(&k.id, &k.name) }),
         }
     }
 
     /// The temp project was saved (created or edited): choose it.
     pub fn temp_saved(&mut self, r: Result<crate::client::temps::Temp, String>, edited: bool) {
         match r {
-            Err(e) => {
-                self.popup = Some(Popup::Message(vec!["The temp project was not saved:".into(), format!("  {e}")]))
-            }
+            Err(e) => self.popup = Some(Popup::Message(vec!["The project was not saved:".into(), format!("  {e}")])),
             Ok(t) => {
                 let k = Known {
                     id: t.id.clone(),
@@ -130,8 +133,12 @@ impl App {
                 self.snap.projects.push(k.clone());
                 self.snap.requirements.insert(t.id.clone(), t.req);
                 self.snap.temp_notes.insert(t.id.clone(), t.notes.clone());
-                let what = if edited { "edited" } else { "new temp" };
-                self.log(format!("{what:<15} {} · requires {}", k.label(), crate::tui::forms::asks(&t.req, k.kind)));
+                let what = if edited { "edited" } else { "new project" };
+                self.log(format!(
+                    "{what:<15} {} · requires {}",
+                    on_screen(&k.id, &k.name),
+                    crate::tui::forms::asks(&t.req, k.kind)
+                ));
                 self.project = Some(k);
             }
         }
@@ -140,16 +147,14 @@ impl App {
     /// The local temp was deleted.
     pub fn temp_deleted(&mut self, r: Result<crate::client::temps::Temp, String>) {
         match r {
-            Err(e) => {
-                self.popup = Some(Popup::Message(vec!["The temp project was not deleted:".into(), format!("  {e}")]))
-            }
+            Err(e) => self.popup = Some(Popup::Message(vec!["The project was not deleted:".into(), format!("  {e}")])),
             Ok(t) => {
                 self.reads.changed();
                 self.snap.projects.retain(|p| p.id != t.id);
                 if self.project.as_ref().is_some_and(|p| p.id == t.id) {
                     self.project = None;
                 }
-                self.log(format!("deleted         {} (T)", t.name));
+                self.log(format!("deleted         {}", on_screen(&t.id, &t.name)));
             }
         }
     }
@@ -164,9 +169,14 @@ pub(super) fn form_panel(fm: &ProjectForm) -> Panel {
         gop,
         ("Notes", format!("{}{}", fm.notes, if fm.row == 4 { "▏" } else { "" }), true),
     ];
-    let title = if fm.edit.is_some() { "Edit temp project" } else { "New temp project" };
-    let mut l =
-        vec![Line::raw(""), Line::raw(format!("  {title} (T): until a producer merges or approves it")), Line::raw("")];
+    let (title, what) = match fm.edit {
+        Some(_) => ("Edit project", "A project made here."),
+        None => ("New project", "New project, made in the field."),
+    };
+    let what = format!("  {what} A producer approves it or merges it into another later.");
+    let mut l = vec![Line::raw("")];
+    l.extend(wrap_line(&Line::raw(what), 80));
+    l.push(Line::raw(""));
     for (i, (label, val, _)) in rows.iter().enumerate() {
         l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == fm.row))));
     }
@@ -188,12 +198,12 @@ pub(super) fn form_panel(fm: &ProjectForm) -> Panel {
 pub(super) fn delete_panel(label: &str) -> Panel {
     let l = vec![
         Line::raw(""),
-        Line::raw(format!("  Delete temp project {label}?")),
-        Line::raw("  It has no mags; it is not on the server."),
+        Line::raw(format!("  Delete the project {label}?")),
+        Line::raw("  It was made here and has no mags."),
         Line::raw(""),
         keys("delete it", "keep it"),
     ];
-    ("Delete temp project".into(), l, 70)
+    ("Delete project".into(), l, 70)
 }
 
 #[cfg(test)]
@@ -253,18 +263,19 @@ mod tests {
         let [Action::SaveTemp { id: Some(id), name, .. }] = acts.as_slice() else { panic!("{acts:?}") };
         assert_eq!((id.as_str(), name.as_str()), (TEMP_ID, "Night 2"));
         app.temp_saved(Ok(saved("Night 2", fps25, "B unit")), true);
-        assert_eq!(app.project.as_ref().map(|p| p.label()).as_deref(), Some("Night 2 (T)"));
-        // In the dropdown: (T), requirements, local.
+        assert_eq!(app.project.as_ref().map(crate::tui::projects::listed).as_deref(), Some("Night 2 · made here"));
+        // In the dropdown: where it is from, requirements, keys.
         press(&mut app, &[key(KeyCode::Enter)]);
         assert!(
-            matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "Night 2 (T)  · requires 25 fps  · local (e edit, x delete)"),
+            matches!(&app.popup, Some(Popup::Picker { items, .. }) if items[0] == "CardTestFix" && items[1] == "Night 2 · made here  · requires 25 fps  · e edit, x delete"),
             "{:?}",
             app.popup
         );
         press(&mut app, &[key(KeyCode::Esc)]);
         press(&mut app, &[key(KeyCode::Char('x'))]);
         assert!(matches!(&app.popup, Some(Popup::DeleteTemp { .. })));
-        assert!(screen(&app, 150, 42, "delete-temp").contains("Delete temp project Night 2 (T)?"));
+        let sc = screen(&app, 150, 42, "delete-temp");
+        assert!(sc.contains("Delete the project Night 2?") && sc.contains("It was made here and has no mags."), "{sc}");
         assert!(press(&mut app, &[ch('n'), key(KeyCode::Esc)]).is_empty(), "Esc keeps it");
         assert!(app.popup.is_none() && app.project.is_some());
         let acts = press(&mut app, &[key(KeyCode::Char('x')), key(KeyCode::Enter)]);
@@ -370,7 +381,7 @@ mod tests {
         }
         let sc = screen(&app, 150, 42, "temp-project-form");
         for want in [
-            "New temp project (T): until a producer merges or approves it",
+            "New project, made in the field. A producer approves it or merges it into",
             "Name        Night",
             "Frame rate  25 fps, from this card",
             "Resolution  ◀ SD ▶",
@@ -386,8 +397,7 @@ mod tests {
         assert_eq!(app.requirements().render(), "fps=25 res=SD");
         let sc = screen(&app, 150, 42, "temp-project-chosen");
         assert!(
-            crate::tui::testing::row_has(&sc, "Project    Night (T)")
-                && sc.contains("Temp · local · e edit · x delete"),
+            crate::tui::testing::row_has(&sc, "Project    Night") && sc.contains("made here · e edit · x delete"),
             "{sc}"
         );
     }

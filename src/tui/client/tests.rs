@@ -66,6 +66,7 @@ pub(super) fn disk(path: &str, size: u64, label: &str) -> DriveRow {
             mounts: vec![PathBuf::from(format!("/media/op/{label}"))],
             backup: None,
         }),
+        unread_set: false,
     })
 }
 
@@ -80,6 +81,7 @@ pub(super) fn set(label: &str, state: Option<MagState>) -> FieldSet {
             .map(|s| vec![MagEntry { folder: F1.into(), state: s, updated: "2026-11-27T00:00:00Z".into() }])
             .unwrap_or_default(),
         status: SetStatus::Valid,
+        access: crate::fieldset::Access::default(),
     }
 }
 
@@ -131,10 +133,8 @@ pub(super) fn snapshot() -> Snapshot {
         disk("/dev/sde", 32 * GB, "NEW_32"),
         DriveRow::Disk(Candidate {
             path: "/dev/sdf".into(),
-            disk: Err(
-                "/dev/sdf already holds ZFS data: it is not prepared, so nothing on it is lost. Use another drive"
-                    .into(),
-            ),
+            disk: Err("/dev/sdf already holds ZFS data. Magvault will not erase it. Use another drive.".into()),
+            unread_set: false,
         }),
     ];
     s

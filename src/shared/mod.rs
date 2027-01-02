@@ -2,6 +2,8 @@
 
 pub mod access_rules;
 pub mod acl;
+pub mod in_the_way;
+pub mod open_reading;
 pub mod reader_access;
 pub mod rules;
 pub mod server_record;

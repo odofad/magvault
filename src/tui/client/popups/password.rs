@@ -5,11 +5,7 @@ use super::*;
 use crate::tui::widgets::{dim, key_words};
 
 pub(super) fn panel(op: &SudoOp, text: &str) -> Panel {
-    let what = match op {
-        SudoOp::PrepareMaster { label, .. } => format!("Prepare the first drive of {label}"),
-        SudoOp::PrepareSlave { label, .. } => format!("Prepare the second drive of {label}"),
-        SudoOp::Clean { label } => format!("Clean {label}"),
-    };
+    let what = op.what();
     let l = vec![
         Line::raw(""),
         Line::raw(format!("  {what} needs your password.")),

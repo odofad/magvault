@@ -13,11 +13,11 @@ send \r
 wait Shoot date   20 Nov 2026
 wait Frame rate   25 fps
 send nTuiTest
-wait New temp project (T)
+wait New project, made in the field.
 wait 25 fps, from this card
 send \r
-wait Project    TuiTest (T)
-wait Temp · local · e edit · x delete
+wait Project    TuiTest
+wait made here · e edit · x delete
 # Where it was shot (D37): Details (three panes right of Detected), the Location row,
 # from the synced list.
 right
@@ -53,7 +53,7 @@ grep -q "Mag $TF committed on the server" "$CLI"/logs/*.log || fail "TUI pull no
 grep -q "re-ingest of an already dumped card (earlier mag .*): forced (--force, or confirmed in the TUI)" "$CLI"/logs/*.log || fail "TUI re-pull not logged"
 [ "$(sql "select kind, requirements from projects where name='TuiTest'")" = "temp|fps=25" ] || fail "TUI temp project on the server"
 [ "$(sql "select count(*) from encoder_jobs j join mags m on m.id=j.mag_id where m.folder='$TF'")" = 1 ] || fail "TUI temp mag without its 320p job (D5)"
-pass "TUI: card picked with Enter, card summary (no file list), n new temp project (its frame rate from the card), already dumped asked, p pulls inside the TUI with a progress bar (committed as temp with its 320p job, staging kept), Esc, q"
+pass "TUI: card picked with Enter, card summary (no file list), n new project (its frame rate from the card), already dumped asked, p pulls inside the TUI with a progress bar (committed as temp with its 320p job, staging kept), Esc, q"
 cat > "$W/tui2.script" <<'TUI'
 wait Modules
 send i
@@ -96,7 +96,7 @@ wait ╔═ Project
 send \r
 seek TuiTest
 send \r
-wait Project    TuiTest (T)
+wait Project    TuiTest
 right
 wait ╔═ Details
 seek Place

@@ -130,7 +130,7 @@ Paths are relative to the root they belong to. UUIDs are the keys and never chan
 
 Not in the catalogue:
 - keys, client labels and accounts;
-- who did what (`ingested_by`, change history by person), except who wrote a note (fuller copy only);
+- who did what (`ingested_by`, `taken_in_by`, change history by person), except who wrote a note (fuller copy only);
 - request spools and job queues;
 - pending events;
 - drives SMART calls failing;

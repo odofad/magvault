@@ -1,8 +1,8 @@
 //! Drawing the Profile editor (docs/mockups/profile-editor.md): 1 Type, 2 the type's files,
 //! 3 Edit (one row per schema field), 4 File on disk / checks; the questions over them.
 
-use super::{Ask, Pane, Profiles, Then};
-use crate::profile_edit::{Mark, ProfileKind, Row, LOCKED};
+use super::{Ask, Pane, Profiles, Start, Then, WHICH};
+use crate::profile_edit::{Group, Mark, ProfileKind, Row, LOCKED};
 use crate::tui::look;
 use crate::tui::question;
 use crate::tui::widgets::{
@@ -75,7 +75,15 @@ fn files_pane(f: &mut Frame, area: Rect, p: &Profiles) {
         ProfileKind::Encoder => "encoders/",
     };
     let mut lines = vec![Line::raw("")];
+    let mut group = None;
     for (i, e) in p.files.iter().enumerate() {
+        if e.group != group {
+            if i > 0 {
+                lines.push(Line::raw(""));
+            }
+            group = e.group;
+            lines.extend(group.map(|g| Line::styled(format!(" {}", g.heading()), dim())));
+        }
         let name = cut(&format!("{}.{}", e.id, p.kind.ext()), w.saturating_sub(4));
         let mut line = Line::raw(format!(" {}{name}", sel(i == p.fsel && p.draft.as_ref().is_some_and(|d| !d.new))));
         if e.problem.is_some() {
@@ -104,10 +112,11 @@ fn edit_pane(f: &mut Frame, area: Rect, p: &Profiles) {
         Some(d) => format!("Edit {}.{}", d.id(), p.kind.ext()),
         None => "Edit".to_string(),
     };
-    let mut lines = vec![Line::raw("")];
+    let about = p.draft.as_ref().and_then(|d| d.group()).map(|g| cut(&format!(" {}", g.about()), w));
+    let mut lines = vec![Line::styled(about.unwrap_or_default(), dim())];
     if let Some(d) = &p.draft {
         let vw = w.saturating_sub(23).max(8);
-        for (i, r) in p.kind.rows().iter().enumerate() {
+        for (i, r) in p.rows().iter().enumerate() {
             let on = i == p.row && p.pane == Pane::Edit;
             let (key, value, style) = match r {
                 Row::Key(k) => match (&p.editing, on) {
@@ -115,6 +124,7 @@ fn edit_pane(f: &mut Frame, area: Rect, p: &Profiles) {
                     _ => (*k, cut(d.value(k), vw), Style::default()),
                 },
                 Row::Locked(what) => (*what, LOCKED.to_string(), dim()),
+                Row::Fact(what, value) => (*what, value.to_string(), dim()),
             };
             lines.push(Line::from(vec![Span::raw(format!(" {}{key:<20}", sel(on))), Span::styled(value, style)]));
         }
@@ -190,12 +200,28 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
     out
 }
 
+/// What a new encoder profile is for.
+fn which(at: Group) -> Vec<Line<'static>> {
+    let mut l = vec![Line::raw("")];
+    for g in WHICH {
+        let (name, says) = match g {
+            Group::People => ("File for people", "any format, such as ProRes for an edit"),
+            Group::Proxies => ("Proxy", "H.264, 8-bit: Magvault plays it"),
+        };
+        l.push(Line::from(vec![Span::raw(format!("  {}{name:<17}", sel(g == at))), Span::styled(says, dim())]));
+    }
+    l.extend([Line::raw(""), key_words("  ↑↓ choose · Enter go on · Esc cancel")]);
+    l
+}
+
 fn ask(f: &mut Frame, area: Rect, p: &Profiles, a: &Ask) {
     let (title, lines) = match a {
-        Ask::NewId { copy, text } => {
-            let what = if *copy { "Duplicate as" } else { "New profile" };
+        Ask::Which(at) => ("New profile", which(*at)),
+        Ask::NewId { from, text } => {
+            let copy = *from == Start::Copy;
+            let what = if copy { "Duplicate as" } else { "New profile" };
             let from =
-                p.draft.as_ref().filter(|_| *copy).map(|d| format!(" (a copy of {})", d.id())).unwrap_or_default();
+                p.draft.as_ref().filter(|_| copy).map(|d| format!(" (a copy of {})", d.id())).unwrap_or_default();
             (
                 what,
                 vec![
@@ -254,7 +280,9 @@ pub fn help() -> (String, Vec<Line<'static>>, u16) {
         "  Pane 4 shows the file as a save writes it (only changed lines change;",
         "  comments and other keys stay) and its checks: ✖ blocks the save, ! warns",
         "  (an encoder profile that waiting jobs or the settings use).",
-        "  Encoders: frame rate, aspect and audio channels are always the source's.",
+        "  Encoders: frame rate, aspect and audio channels are always the source's. A proxy",
+        "  is always H.264, 8-bit, so that Magvault plays it; a file for people is of any",
+        "  format, such as ProRes for an edit, and stays in custom_encode.",
         "",
         "  n new · c duplicate · x delete (asks) · r reload · Ctrl+S save",
         "  Esc dashboard (asks when there are unsaved changes). Saves and deletes are",

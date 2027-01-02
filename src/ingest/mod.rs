@@ -186,15 +186,14 @@ impl ProjectChoice {
         match self {
             ProjectChoice::Existing { name, id, kind: Kind::Real, .. } => format!("{name} [{id}]"),
             ProjectChoice::Existing { name, id, kind: Kind::Temp, .. } => {
-                format!("{name} (T) [{id}]  temp project, until a producer merges or approves it")
+                format!("{name} [{id}]  from the field, until a producer approves it or merges it")
             }
             ProjectChoice::Existing { name, id, kind: Kind::Unassigned, .. } => {
                 format!("{name} [{id}]  not sorted into a project yet")
             }
-            ProjectChoice::New { name, req, .. } => format!(
-                "{name} (T)  NEW temp project (requires {}), until a producer merges or approves it",
-                req.display()
-            ),
+            ProjectChoice::New { name, req, .. } => {
+                format!("{name}  NEW project (requires {}), until a producer approves it or merges it", req.display())
+            }
         }
     }
 }

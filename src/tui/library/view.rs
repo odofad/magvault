@@ -10,7 +10,8 @@ use crate::mag::store::MagStatus;
 use crate::tui::input::{text_box, Focus};
 use crate::tui::look::DONE;
 use crate::tui::widgets::{
-    accent, bad, cut, cut_left, dim, good, key_words, needs_look, needs_look_rows, pane, popup_frame, sel, wrap_line,
+    accent, bad, cut, cut_left, dim, good, key_words, needs_look, needs_look_rows, pane, popup_frame, sel, wrap,
+    wrap_line,
 };
 use crate::util::number;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -324,6 +325,7 @@ fn details_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail, viewer: 
             lines.push(Line::from(vec![Span::styled(format!(" {:<10}", "state"), dim()), Span::styled(word, style)]));
             if let Some(d) = l.detail.as_ref().filter(|d| d.mag.id == m.id) {
                 record_lines(&mut lines, l, d, w);
+                taken_in_lines(&mut lines, &d.mag, detail, w);
             }
             lines.push(Line::raw(""));
             lines.push(Line::styled(" mag folder", dim()));
@@ -356,6 +358,17 @@ fn details_pane(f: &mut Frame, area: Rect, l: &Library, detail: Detail, viewer: 
     };
     let lines = with_legend(lines, legend, area);
     f.render_widget(Paragraph::new(lines).block(pane("Details", l.pane() == Pane::Details)), area);
+}
+
+/// Who took the mag in; under the technical details, what its computer said of itself.
+fn taken_in_lines(lines: &mut Vec<Line<'static>>, m: &crate::mag::store::Mag, detail: Detail, w: usize) {
+    if m.came.is_known() {
+        let said = wrap(&m.came.taken_in(), w.saturating_sub(1)).into_iter();
+        lines.extend(said.map(|l| Line::raw(format!(" {l}"))));
+    }
+    if detail == Detail::Tech {
+        lines.push(Line::styled(cut(&format!(" copied by {}", m.ingested_by), w), dim()));
+    }
 }
 
 /// The mag's record: camera, day, place, frame rates, clips, size and the exports it is on.

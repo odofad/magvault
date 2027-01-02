@@ -245,7 +245,7 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
     let cameras = profiles::load_cameras(&cc.cameras).profiles;
     let cards = discover::find_cards(&discover::volumes(scan_roots), &cameras);
     let all_drives = fieldset::drives(scan_roots);
-    let sets = fieldset::sets(&all_drives);
+    let sets = client::sets_on(cc, &all_drives);
     let ledger = staging::dumps(cc);
     let past = from_catalogue(&client::state::CATALOGUE.at(cc), &ledger, &cameras);
     let (past, catalogue_unread) = match past {
@@ -260,7 +260,7 @@ pub fn gather(cc: &ClientConfig, scan_roots: &[PathBuf]) -> Snapshot {
         fieldset::candidates()
             .unwrap_or_default()
             .into_iter()
-            .filter(|c| !matches!(&c.disk, Ok(d) if d.backup.is_some()))
+            .filter(|c| !c.unread_set && !matches!(&c.disk, Ok(d) if d.backup.is_some()))
             .map(DriveRow::Disk)
             .collect()
     } else {
@@ -389,7 +389,7 @@ fn pick_lists(cc: &ClientConfig, t_online: Option<&Transport>) -> crate::ingest:
 /// fingerprint of its files and its volume's identity against this client's ledger).
 pub fn with_dump(mut p: Preview, path: &Path, cc: &ClientConfig, roots: &[PathBuf]) -> Preview {
     let ledger = staging::dumps(cc);
-    let sets = fieldset::sets(&fieldset::drives(roots));
+    let sets = client::field_sets(cc, roots);
     let identity = discover::identity_of_path(path, roots);
     p.dump = Some(staging::card_status(&ledger, Some(&p.fingerprint), Some(&identity), &sets));
     p

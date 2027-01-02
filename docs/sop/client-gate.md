@@ -12,7 +12,7 @@ Logging from a client and the download of 320p proxies need more: the server's f
 
 | Path | Access for `magvaultclient` | Why |
 |---|---|---|
-| every folder above the config folder (`/home/magvault`) | `x` | to reach the config |
+| every folder above the config folder (`/srv/magvault`; `/home/magvault` on a server set up by hand and not yet updated) | `x` | to reach the config |
 | the config folder | `x` only | to open the two files below. Not `r`: the folder stays unlisted, and `client-keys.txt`, the profiles and the rest stay closed. |
 | `<config>/path.conf` | `r` | the roots |
 | `<config>/magvault.conf` | `r` | read when it exists |
@@ -26,8 +26,8 @@ The gate reads nothing else from the config: not the settings, profiles, roots o
 Use per-user ACLs. **Never** add `magvaultclient` to the group `magvault-producer`: that group may write the producer spool, so a client key could send producer requests. Do not chmod or chgrp anything for this.
 
 ```sh
-C=/home/magvault/config            # the config folder (/etc/magvault/config-dir names it)
-sudo setfacl -m u:magvaultclient:x /home/magvault "$C"
+C=/srv/magvault/config             # the config folder (/etc/magvault/config-dir names it)
+sudo setfacl -m u:magvaultclient:x "$(dirname "$C")" "$C"
 sudo setfacl -m u:magvaultclient:r "$C/path.conf" "$C/magvault.conf"
 
 # only if something in them is not readable yet:

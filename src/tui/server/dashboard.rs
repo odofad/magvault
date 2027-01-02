@@ -34,8 +34,8 @@ pub(super) fn keys(app: &App) -> String {
 pub(super) fn help(app: &App) -> Panel {
     let mut l = vec![
         Line::raw(""),
-        Line::raw("  The Dashboard shows how the server is, the projects, the mags waiting in"),
-        Line::raw("  temp projects and the encoder queue. Each module opens from here:"),
+        Line::raw("  The Dashboard shows how the server is, the mags waiting in projects"),
+        Line::raw("  from the field and the encoder queue. Each module opens from here:"),
         Line::raw(""),
     ];
     for m in app.menu() {

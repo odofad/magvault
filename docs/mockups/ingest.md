@@ -34,7 +34,7 @@ A card read, no project yet, 150x42:
  Next: pick a project (Enter in Project), or n for a new one.
 ╔ Detected ══════════════════════╗┌ Card ────────────────────────────────────────────────────────┐┌ Project ─────────────────────────────────────────┐
 ║                                ║│                                                              ││  Project    (pick one)  ▾                        │
-║▶ Sony A7S III          106.8 MB║│ Card         Sony A7S III · 50.0 MB                          ││  Enter pick · n new temp project                 │
+║▶ Sony A7S III          106.8 MB║│ Card         Sony A7S III · 50.0 MB                          ││  Enter pick · n new project                      │
 ║  A7SIII_128 · exfat            ║│              A7SIII_128                                      ││                                                  │
 ║  ● not dumped · selected       ║│                                                              ││                                                  │
 ║                                ║│ Shoot date   30/04/2011  11:30 – 15:43                       ││                                                  │
@@ -68,7 +68,7 @@ A card read, no project yet, 150x42:
 │    USB drive       ST500LM021 · 64.0 GB · NEW_64  ·  not prepared  ·  [ o Prepare ]                                                                │
 │    USB drive       ST500LM021 · 128.0 GB · NEW_128  ·  not prepared  ·  [ o Prepare ]                                                              │
 │    USB drive       ST500LM021 · 32.0 GB · NEW_32  ·  not prepared  ·  [ o Prepare ]                                                                │
-│    USB drive       this drive already holds ZFS data: it is not prepared. Use another drive                                                        │
+│    USB drive       this drive already holds ZFS data. Magvault will not erase it. Use another drive.                                               │
 │[!] No field backup: keep the card until the server confirms.  ·  Staging is cleaned once two backups exist, never when it is the only copy.        │
 └────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  ←→ pane · Enter pick · n new project · p PULL · r read again · l log · F1 help · Esc dashboard
@@ -109,7 +109,7 @@ Ready, while waiting mags are sent, 120x36:
 │    USB drive       ST500LM021 · 64.0 GB · NEW_64  ·  not prepared  ·  [ o Prepare ]                                  │
 │    USB drive       ST500LM021 · 128.0 GB · NEW_128  ·  not prepared  ·  [ o Prepare ]                                │
 │    USB drive       ST500LM021 · 32.0 GB · NEW_32  ·  not prepared  ·  [ o Prepare ]                                  │
-│    USB drive       this drive already holds ZFS data: it is not prepared. Use another drive                          │
+│    USB drive       this drive already holds ZFS data. Magvault will not erase it. Use another drive.                 │
 │[!] No field backup: keep the card until the server confirms.                                                         │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  ←→ pane · Enter pick · n new project · p PULL · r read again · l log · F1 help · Esc dashboard
@@ -261,7 +261,7 @@ Ready, while waiting mags are sent, 120x36:
 
 ## Field backup sets and the Prepare popup
 
-Field USB only; it has nothing to do with zmag primary/backup roles. A field backup is a matched set (master + slave, set size = the smaller drive). The set is the target and is **one row** in Targets: `USB set`, label, `master + slave`, set size, valid, pending / synced (or empty after a clean). Individual drives are not selectable. A drive that is not valid shows `USB drive · not valid · [o Prepare]`.
+Field USB only; it has nothing to do with zmag primary/backup roles. A field backup is a matched set (master + slave, set size = the smaller drive). The set is the target and is **one row** in Targets: `USB set`, label, `master + slave`, set size, valid, pending / synced (or empty after a clean). Individual drives are not selectable. A drive that is not valid shows `USB drive · not valid · [o Prepare]`. Under the rows stands a line for a set that another login prepared: `Field set <label> was prepared under another login. It can be read and sent from here, not added to.`, or `Field set <label> was filled under another login and cannot be read from here yet.`, whose row then has the key `Enter Open it for every login` (D86).
 
 **Prepare popup** (`o` on a not-valid drive; drawn over the dimmed ingest screen):
 

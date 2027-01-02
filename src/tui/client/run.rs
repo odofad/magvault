@@ -303,7 +303,7 @@ impl Session<'_> {
     ) -> Result<End> {
         let mut looks = Looks::new(self.cc);
         let mut play = PlayLink::new(self.cc, Log::new(&self.cc.logs));
-        let mut awake = crate::awake::Awake::default();
+        let mut awake = crate::awake::Awake::new(&self.cc.logs);
         while !interrupt::closed() {
             awake.during(app.job.as_ref().map(|j| j.title.as_str()));
             // A step that runs ends on the settings it began with.
@@ -512,6 +512,7 @@ impl Session<'_> {
             Action::PrepareMaster { disk, label, password } => self.prepare_master(app, disk, label, password),
             Action::PrepareSlave { disk, label, password } => self.prepare_slave(app, disk, label, password),
             Action::Clean { label, password } => self.clean(app, label, password),
+            Action::OpenSet { label, password } => self.open_set(app, label, password),
         }
         ControlFlow::Continue(())
     }
@@ -628,6 +629,16 @@ impl Session<'_> {
         spawn_job(&self.tx, None, move || {
             usb::clean(&cc2, Some(&label), true, &roots, Sudo::Given(password))?;
             Ok(format!("{label} cleaned; set still valid and empty"))
+        });
+    }
+
+    fn open_set(&self, app: &mut App, label: String, password: Option<Secret>) {
+        app.popup = None;
+        app.start_job(&format!("Open {label} for every login"));
+        let (cc2, roots) = (self.cc.clone(), self.scan_roots.clone());
+        spawn_job(&self.tx, None, move || {
+            usb::open(&cc2, Some(&label), &roots, Sudo::Given(password))?;
+            Ok(format!("{label} can be read by every login now"))
         });
     }
 }

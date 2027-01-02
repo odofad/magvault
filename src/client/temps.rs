@@ -58,11 +58,12 @@ impl Lock {
         match self {
             Lock::Free => None,
             Lock::Pending(n) => Some(format!(
-                "locked: {mags} assigned here; the temp goes to the server with them and the producer edits it there",
-                mags = crate::util::count(*n, "mag")
+                "locked: {mags} in it; it goes to the server with {them}, and a producer edits it there",
+                mags = if *n == 1 { "1 mag is".into() } else { format!("{n} mags are") },
+                them = if *n == 1 { "it" } else { "them" }
             )),
             Lock::OnServer => Some("on the server: the producer renames or merges it in Projects".into()),
-            Lock::Real => Some("real project: changed only in Projects on the server".into()),
+            Lock::Real => Some("changed only in Projects on the server".into()),
         }
     }
 }
@@ -77,9 +78,13 @@ pub struct Known {
 }
 
 impl Known {
-    /// `Name` or `Name (T)`.
-    pub fn label(&self) -> String {
-        format!("{}{}", self.name, self.kind.suffix())
+    /// The project in a list, under `name`: one made on this client says so until the server
+    /// has it, then it is from the field.
+    pub fn listed_as(&self, name: &str) -> String {
+        match self.local() {
+            true => format!("{name} · made here"),
+            false => self.kind.listed(name),
+        }
     }
     pub fn local(&self) -> bool {
         matches!(self.lock, Lock::Free | Lock::Pending(_))
@@ -254,7 +259,7 @@ pub fn need_rate(req: &Requirements) -> Result<()> {
     if req.fps.is_some() {
         return Ok(());
     }
-    let why = format!("a temp project needs a frame rate ({})", crate::cardinfo::fps_choices());
+    let why = format!("A project made here needs a frame rate ({}).", crate::cardinfo::fps_choices());
     Err(Error::with(ErrorKind::Missing, why))
 }
 
@@ -262,7 +267,7 @@ pub fn need_rate(req: &Requirements) -> Result<()> {
 pub fn check(known: &[Known], name: &str, notes: &str, except: Option<&str>) -> Result<String> {
     let name = name.trim();
     if name.is_empty() {
-        crate::bail!("a temp project needs a name");
+        crate::bail!("A project made here needs a name.");
     }
     check_card_field("project name", name)?;
     check_card_field("project notes", notes)?;
@@ -270,7 +275,7 @@ pub fn check(known: &[Known], name: &str, notes: &str, except: Option<&str>) -> 
         crate::bail!(
             "the name {:?} is already used by {} on this client; pick another name (no merge by name: the producer merges projects on the server)",
             name,
-            k.label()
+            k.name
         );
     }
     Ok(name.to_string())
@@ -301,10 +306,10 @@ fn editable(known: &[Known], all: &[Temp], id: &str) -> Result<usize> {
         .find(|k| k.id == id)
         .ok_or_else(|| Error::new(format!("project {id} is not known to this client")))?;
     if let Some(why) = k.lock.why() {
-        crate::bail!("{} cannot be changed here: {why}", k.label());
+        crate::bail!("{} cannot be changed here: {why}", k.name);
     }
     all.iter().position(|t| t.id == id && t.mags.is_empty()).ok_or_else(|| {
-        Error::new(format!("{} cannot be changed here: it is not a local temp project without mags", k.label()))
+        Error::new(format!("{} cannot be changed here: only a project made here, with no mags yet, can be.", k.name))
     })
 }
 
@@ -400,7 +405,7 @@ mod tests {
         let e = need_rate(&Requirements::default()).unwrap_err();
         assert_eq!(
             (e.kind(), e.msg()),
-            (ErrorKind::Missing, "a temp project needs a frame rate (24, 25, 30, 50 or 60)")
+            (ErrorKind::Missing, "A project made here needs a frame rate (24, 25, 30, 50 or 60).")
         );
         assert_eq!(
             create(&cc, &known, "", Requirements::default(), "").unwrap_err().kind(),
@@ -412,7 +417,7 @@ mod tests {
         assert_eq!((t.name.as_str(), t.notes.as_str()), ("Night", "B unit"));
         let known = merge(&cc, server.clone(), ListFrom::Server);
         let k = known.iter().find(|k| k.id == t.id).unwrap();
-        assert_eq!((k.label(), &k.lock), ("Night (T)".to_string(), &Lock::Free));
+        assert_eq!((k.listed_as(&k.name), &k.lock), ("Night · made here".to_string(), &Lock::Free));
         assert!(create(&cc, &known, "NIGHT", fps(50), "").is_err(), "a local temp's name is in use too");
         // Edit: own name is fine; another project's name is not.
         let e = edit(&cc, &known, &t.id, "Night", fps(50), "").unwrap();
@@ -475,7 +480,7 @@ mod tests {
         std::fs::write(cc.dir.join("projects.local"), format!("{id} | Old\n")).unwrap();
         std::fs::write(cc.dir.join("requirements.local"), format!("{id} | res=SD\n")).unwrap();
         let known = merge(&cc, Vec::new(), ListFrom::Cache);
-        assert_eq!(known[0].label(), "Old (T)");
+        assert_eq!(known[0].listed_as("Old"), "Old · made here");
         assert!(matches!(known[0].lock, Lock::Pending(1)));
         assert_eq!(get(&cc, id).unwrap().req.render(), "res=SD");
         assert!(!cc.dir.join("projects.local").exists());

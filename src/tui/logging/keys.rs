@@ -36,6 +36,7 @@ fn send(reqs: Vec<Request>) -> Option<Do> {
 impl Logbook {
     /// A key, with no popup open.
     pub fn key(&mut self, k: KeyEvent) -> Option<Do> {
+        self.deck.again = false;
         if self.leaving {
             // Waiting for serve's answers before the dashboard.
             return None;

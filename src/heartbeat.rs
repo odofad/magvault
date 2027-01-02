@@ -1,6 +1,7 @@
 //! serve's heartbeat: that it runs, and what it is doing. Every 2 s `alive <unix> <pid> <state>`
 //! goes into the results folders; the gate reads it ([`crate::gate::serve_state`], [`reading`]).
 
+use crate::access::came::Came;
 use crate::ui::Ui;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -70,16 +71,18 @@ impl Drop for Heartbeat {
 }
 
 impl Heartbeat {
-    /// The [`Ui`] of a commit: how far it has read `folder` goes into the heartbeat.
-    pub fn committing<'a>(&'a self, folder: &'a str) -> Committing<'a> {
+    /// The [`Ui`] of a commit: how far it has read `folder`, which `came` sent, goes into the
+    /// heartbeat.
+    pub fn committing<'a>(&'a self, folder: &'a str, came: Came) -> Committing<'a> {
         self.set(&format!("{COMMITTING} {folder}"));
-        Committing { beat: self, folder }
+        Committing { beat: self, folder, came }
     }
 }
 
 pub struct Committing<'a> {
     beat: &'a Heartbeat,
     pub folder: &'a str,
+    pub came: Came,
 }
 
 impl Ui for Committing<'_> {
@@ -137,7 +140,7 @@ mod tests {
         };
         assert_eq!(reading(&d, "a"), None, "no serve");
         let beat = Heartbeat::start(&[&d]);
-        let ui = beat.committing("a");
+        let ui = beat.committing("a", Came::default());
         ui.progress("verifying upload", 5, 20);
         now(Some((5, 20)));
         assert_eq!(reading(&d, "b"), None, "another mag");

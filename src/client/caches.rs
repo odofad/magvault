@@ -346,7 +346,7 @@ pub fn choose_project(
     let p = match p {
         ingest::ProjectChoice::Existing { id, .. } if known.iter().any(|k| k.id == id && k.local()) => {
             let t = temps::get(cc, &id)
-                .ok_or_else(|| Error::new(format!("temp project {id} vanished from {}", super::state::TEMPS.name)))?;
+                .ok_or_else(|| Error::new(format!("project {id} vanished from {}", super::state::TEMPS.name)))?;
             ingest::ProjectChoice::New { id: t.id, name: t.name, req: t.req, notes: t.notes }
         }
         ingest::ProjectChoice::New { name, .. } => {

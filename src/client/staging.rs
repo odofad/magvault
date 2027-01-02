@@ -540,6 +540,7 @@ mod tests {
                 updated: String::new(),
             }],
             status,
+            access: crate::fieldset::Access::default(),
         };
         use crate::fieldset::SetStatus::{Inconsistent, Valid};
         let on_a = d(false, Some("FIELD-A"), F1);

@@ -18,7 +18,7 @@ use crate::cardinfo::{Check, Requirements};
 use crate::client::client_ingest::ClientArgs;
 use crate::client::staging::DumpStatus;
 use crate::client::temps::Known;
-use crate::fieldset::{Disk, FieldSet, SetStatus};
+use crate::fieldset::Disk;
 use crate::ingest;
 use crate::profiles::CameraProfile;
 use crate::util::human;
@@ -29,9 +29,21 @@ pub use crate::fieldset::Secret;
 /// A step that needs sudo, waiting for the password prompt.
 #[derive(Debug, Clone)]
 pub enum SudoOp {
-    PrepareMaster { disk: Disk, label: String },
-    PrepareSlave { disk: Disk, label: String },
-    Clean { label: String },
+    PrepareMaster {
+        disk: Disk,
+        label: String,
+    },
+    PrepareSlave {
+        disk: Disk,
+        label: String,
+    },
+    Clean {
+        label: String,
+    },
+    /// Open another login's set for reading by every login.
+    Open {
+        label: String,
+    },
 }
 
 impl SudoOp {
@@ -40,6 +52,7 @@ impl SudoOp {
             SudoOp::PrepareMaster { label, .. } => format!("Prepare the first drive of {label}"),
             SudoOp::PrepareSlave { label, .. } => format!("Prepare the second drive of {label}"),
             SudoOp::Clean { label } => format!("Clean {label}"),
+            SudoOp::Open { label } => format!("Open {label} for every login"),
         }
     }
     pub(in crate::tui::client) fn into_action(self, password: Option<Secret>) -> Action {
@@ -47,6 +60,7 @@ impl SudoOp {
             SudoOp::PrepareMaster { disk, label } => Action::PrepareMaster { disk, label, password },
             SudoOp::PrepareSlave { disk, label } => Action::PrepareSlave { disk, label, password },
             SudoOp::Clean { label } => Action::Clean { label, password },
+            SudoOp::Open { label } => Action::OpenSet { label, password },
         }
     }
 }
@@ -297,6 +311,10 @@ pub enum Action {
         password: Option<Secret>,
     },
     Clean {
+        label: String,
+        password: Option<Secret>,
+    },
+    OpenSet {
         label: String,
         password: Option<Secret>,
     },
@@ -743,22 +761,6 @@ pub fn prepare_rows(snap: &Snapshot, step: &PrepStep) -> Vec<usize> {
             _ => true,
         })
         .collect()
-}
-
-pub fn set_state(s: &FieldSet) -> String {
-    match &s.status {
-        SetStatus::Valid => {
-            let p = s.pending().len();
-            if s.mags.is_empty() {
-                "valid · empty".into()
-            } else if p > 0 {
-                format!("valid · {p} pending sync")
-            } else {
-                format!("valid · {} synced", s.mags.len())
-            }
-        }
-        SetStatus::Incomplete(r) | SetStatus::Inconsistent(r) => format!("not usable: {r}"),
-    }
 }
 
 #[cfg(test)]

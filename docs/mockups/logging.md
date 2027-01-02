@@ -729,6 +729,8 @@ While another logger has the mag, the Mag pane says who and until when, and the 
 | No player (missing binary, no display, no GPU) | `no player: <why>` (Q15, H4) |
 | Player draws on the CPU | a note that it may stutter (H4) |
 | More than 16 audio channels | `16 of 24 channels` (H1) |
+| The player ended by itself | it is started again once on the same frame, paused: `The player started again. Space plays.` until the next key (D84) |
+| It ends again on the same clip | `The player stops on this clip. It has been reported.` The next clip starts it again (D84) |
 | Proxy fails to decode | a note on the clip, the proxy is fetched again, then reported to serve if it fails again (D56) |
 
 Only the first two are drawn. The pane also says when the proxy is still being fetched, when the server has none yet, and when the cache is full.

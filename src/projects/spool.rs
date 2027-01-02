@@ -15,6 +15,7 @@ use super::held::{Say, Wait, REFUSALS_LOGGED};
 use super::request::{render_outcome, Outcome, Request, Status};
 use super::sender::Sender;
 use super::{is_admin, own_uid, user_name};
+use crate::access::{came::Came, User};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::ErrorKind;
@@ -61,10 +62,12 @@ impl Queue<'_> {
         }
     }
 
-    /// Who sent the request file `owner` owns.
-    fn sender(self, owner: u32) -> std::result::Result<Sender, String> {
+    /// Who sent the request file `owner` owns; `people` are those with access here.
+    fn sender(self, owner: u32, people: &[User]) -> std::result::Result<Sender, String> {
         match self {
-            Queue::Client(label) => Ok(Sender::Client { label: label.into() }),
+            Queue::Client(label) => {
+                Ok(Sender::Client { label: label.into(), came: Came::by_account(people, owner, label) })
+            }
             Queue::Pulls(Asker { sender: Sender::Program { uid, name }, .. }) if *uid != owner => {
                 Err(format!("the request file is not {name}'s own"))
             }
@@ -124,8 +127,8 @@ fn allowed(db: &Db, queue: Queue, sender: &Sender, r: &Request, producers: &[Str
             Err(Refusal { message: "a client key logs clips and changes the Job card, nothing else".into(), log: None })
         }
         Queue::Client(_) => match sender {
-            Sender::Client { label } if producers.contains(label) => Ok(()),
-            Sender::Client { label } => Err(Refusal {
+            Sender::Client { label, .. } if producers.contains(label) => Ok(()),
+            Sender::Client { label, .. } => Err(Refusal {
                 message: format!("the key {label} is not a producer key; the Job card is read-only for it"),
                 log: Some(format!("Job card by {sender} refused: not a producer key")),
             }),
@@ -229,6 +232,8 @@ struct Pass<'a> {
     /// The producer keys (`producer_keys` in magvault.conf), for the Job card; why not, when
     /// magvault.conf cannot be read.
     producers: crate::error::Result<Vec<String>>,
+    /// The people and computers with access, for the names in the records.
+    people: Vec<User>,
     /// A request waits for a busy database: the rest of this pass waits too, in order.
     busy: Cell<bool>,
     held: RefCell<&'a mut Held>,
@@ -242,7 +247,12 @@ impl Pass<'_> {
         producers: crate::error::Result<Vec<String>>,
         held: &'a mut Held,
     ) -> Pass<'a> {
-        Pass { cfg, db, log, producers, busy: Cell::new(false), held: RefCell::new(held) }
+        let people = crate::access::read(&cfg.dir).unwrap_or_else(|e| {
+            // Nobody can come in then either; a request that waits names its computer.
+            log.debug("system", &format!("who has access is not known: {}", e.msg()));
+            Vec::new()
+        });
+        Pass { cfg, db, log, producers, people, busy: Cell::new(false), held: RefCell::new(held) }
     }
 
     /// Every request of one queue: read, checked, applied, logged, answered, removed. One
@@ -353,7 +363,7 @@ impl Pass<'_> {
             if r.id != q.stem {
                 return Err("request_id does not match the file name".into());
             }
-            Ok((r, queue.sender(*owner)?))
+            Ok((r, queue.sender(*owner, &self.people)?))
         });
         // A program's every refusal is in the log (docs/app-access.md §10b).
         if let (Err(why), Queue::Pulls(_)) = (&read, queue) {
@@ -545,7 +555,7 @@ mod tests {
         let may = |queue: Queue, who: &Sender, r: &Request| allowed(&s.db, queue, who, r, &[]).is_ok();
         assert!(may(Queue::Producer, &anna, &Request::mag_pull(m, "").unwrap()));
         assert!(!may(Queue::Producer, &anna, &Request::on_mag(RequestAction::MagEvict, m).unwrap()));
-        let client = Sender::Client { label: "dit-a".into() };
+        let client = Sender::Client { label: "dit-a".into(), came: None };
         assert!(!may(Queue::Client("dit-a"), &client, &Request::mag_pull(m, "").unwrap()), "not a client key");
         let (theirs, programs) = ("cce28b9f-0000-4000-8000-0000000000e1", "cce28b9f-0000-4000-8000-0000000000e2");
         ask_pull(&s.db, theirs, m, "naledi", "", "t").unwrap();

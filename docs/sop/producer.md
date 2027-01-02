@@ -5,7 +5,7 @@
 ## Your day
 
 1. Before a shoot, check that the **project** exists and is open, and that the places and people are on the lists.
-2. After it, answer what was made in the field: **temporary projects** and **new places**.
+2. After it, answer what was made in the field: **new projects** and **new places**.
 3. Look at what has come in, in the Library.
 
 Making and changing projects is done on the server's own screen: log in on the server with your own account and open Magvault. If you cannot, ask the admin.
@@ -27,14 +27,14 @@ A card that does not meet them is warned about when it is taken in. It is not re
 
 From your own computer you can change the requirements of an open project: press `j` (Job card), choose the project, then `e`. This needs the server.
 
-## Sort out a temporary project
+## Answer a project from the field
 
-**When:** somebody in the field made one. It is listed under **Waiting for you** as **from the field** (on the computer that made it, with `(T)`).
+**When:** somebody in the field made one. It is listed under **Waiting for you** as **from the field** (on the computer that made it, as **made here** until it has reached the server).
 
 **Steps** (Projects)
 
-- `a` approves it: it becomes a real project. You may change its name.
-- `m` moves its mags into an existing open project and closes it.
+- `a` approves it: it becomes a project of its own. You may change its name.
+- `m` merges it into another open project: its mags move there, and it is closed.
 
 **It worked when:** nothing from the field is left that should not be.
 
@@ -56,7 +56,7 @@ In Projects, press `l`. Add a name, retire a place, or correct a person's name. 
 
 ## Close a project
 
-In Projects, `c` closes it. It is then not offered for new cards, and keeps its mags. `c` again opens it. A temporary project with mags is approved or moved first.
+In Projects, `c` closes it. It is then not offered for new cards, and keeps its mags. `c` again opens it. A project from the field that has mags is approved or moved first.
 
 ## Find footage
 

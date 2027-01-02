@@ -422,3 +422,21 @@ fn schema_19_takes_every_clip_there_is_for_a_video() {
     assert_eq!((clips.len(), clips[0].photo.is_none()), (1, true));
     let _ = std::fs::remove_dir_all(&s.root);
 }
+
+#[test]
+fn schema_20_leaves_the_mags_there_are_without_a_name() {
+    let s = crate::testkit::server("db-to20");
+    let (p, m) = ("cce28b9f-0000-4000-8000-0000000000a1", "cce28b9f-0000-4000-8000-0000000000a2");
+    crate::testkit::project(&s.db, p, "Bamba", crate::projects::Kind::Real, None);
+    crate::testkit::mag(&s.db, m, p, &[("A/C1.MP4", b"one")]);
+    s.db.exec(
+        "ALTER TABLE mags DROP COLUMN taken_in_by; ALTER TABLE mags DROP COLUMN taken_in_on;
+         UPDATE meta SET value = '19' WHERE key = 'schema_version';",
+    )
+    .unwrap();
+    ensure_schema(&s.db).unwrap();
+    assert_eq!(s.db.schema_version().unwrap(), SCHEMA_VERSION);
+    let mag = crate::mag::store::get(&s.db, m).unwrap().unwrap();
+    assert!(!mag.came.is_known() && mag.ingested_by == "op@host", "{mag:?}");
+    let _ = std::fs::remove_dir_all(&s.root);
+}

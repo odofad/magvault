@@ -17,6 +17,13 @@
 # duration of the test and removes it again if it was not there).
 set -euo pipefail
 
+# One run at a time on a computer, whichever checkout it is from: the drives that one mounts
+# are seen on the screens of the other. The lock is on a folder that every account can open.
+if [ -z "${E2E_LOCKED:-}" ]; then
+  flock -n /run/lock true || echo "another end-to-end test runs on this computer; waiting for it"
+  exec env E2E_LOCKED=1 flock -o /run/lock bash "$0" "$@"
+fi
+
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 MEDIA="/media/${SUDO_USER:-root}"   # the helper mounts under /media/<sudo user>
 W="$REPO/target/e2e1-work"

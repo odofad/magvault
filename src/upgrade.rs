@@ -143,6 +143,7 @@ pub fn settings(cfg: &Config) -> Result<Did> {
             steps.push(format!("{id}: the sound is {SOUND} for each channel"));
         }
     }
+    steps.extend(crate::profile_update::proxies_are_h264(cfg));
     if close_database(&cfg.paths.db_file())? {
         steps.push(format!("{} may not read the database any more", crate::keys::CLIENT_USER));
     }

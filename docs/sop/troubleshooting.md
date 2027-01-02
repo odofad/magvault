@@ -56,6 +56,10 @@ So if something is wrong: keep the card, leave the drives as they are, and ask.
 | `no removable drive found` | Plug the drive in again, then press `r` on Ingest. |
 | `… still holds … mags` and all are on the server | Press `c` to empty both drives. |
 | `… not yet on the server` | Connect and leave Magvault open. Do not clean or prepare these drives. |
+| `… was prepared under another login. It can be read and sent from here, not added to.` | Send its mags as usual. To add cards, use the login that prepared the set. Until then keep the card until it says safe to format. |
+| `… was filled under another login and cannot be read from here yet.` | Press `Enter` on the set on Ingest (**Open it for every login**) and give the administrator's password, or connect it once under the login that filled it. |
+| `… was sent from here, and its drives do not show that yet.` | Connect it once under the login that filled it, with the server in reach. Then it can be emptied. |
+| `… Magvault will not erase it.` | The drive holds something, or belongs to a field set. Read the whole line. Do not erase it another way; use another drive, or ask the admin. |
 
 ## The server and the connection
 
@@ -76,6 +80,9 @@ So if something is wrong: keep the card, leave the drives as they are, and ask.
 |---|---|
 | `being logged by …` | Somebody else has this mag. Wait, or ask them to press `u` to let it go. |
 | `The mag is being logged by …` after you made a change | Your change was not saved. Send it again when they are done. |
+| `The player started again. Space plays.` | It stopped and came back on the same frame. Press `Space` and go on. |
+| `The player stops on this clip. It has been reported.` | Log the clip without the picture if you can, or leave it. The next clip starts the player again. |
+| `Logging works without it. Space starts it again.` | The player did not start. Read the line above it, press `Space`, and tell the admin if it stays down. |
 
 ## For the administrator
 
@@ -83,6 +90,7 @@ So if something is wrong: keep the card, leave the drives as they are, and ask.
 - **A failing drive, or cold storage:** [Zmags](zmags.md).
 - **The screen says `The database is lost` or `The database is damaged`:** [A lost database](lost-database.md). The mags are safe.
 - **Somebody cannot get in:** [Who has access](accounts.md).
+- **The screen says `Magvault cannot be set up here yet` or `A Magvault was found here`:** nothing was erased. Keep what is there until you know what it is. [Set up the server](set-up-a-server.md) says what to do.
 - **Setting up the server stopped half way:** open Magvault again; it goes on from there. See [Set up the server](set-up-a-server.md).
 
 ## Still stuck

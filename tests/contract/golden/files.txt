@@ -1030,21 +1030,29 @@ notes: Library proxy. Queued for every committed mag, whatever its project.
 
 **HQ example**
 
-=== <W>/server/encoders/hevc-hq.enc  (1 file(s))
+=== <W>/server/encoders/default-hq.enc  (1 file(s))
 format: magvault-encoder/1
-name: hevc-hq
-id: hevc-hq
-type: hq
-codec: libx265
-height: source
+# Magvault encoder profile
+name: default-hq
+id: default-hq
+type: hq            # 320p | hq | custom
+
+# Video
+codec: libx264      # a proxy is always H.264, 8-bit
+height: source      # the source's own size
 rate_control: bitrate
 bitrate: 40M
 preset: medium
+
+# Audio
 audio_codec: aac
 audio_bitrate: 192k # per channel
+# every channel kept, one mono stream per channel: not stored, not editable
+
+# Container
 container: mp4
 
-**Rules enforced at encode time (not editable)**
+notes: HQ proxy. Made only when asked for. 40M is a first guess, until a real 1080p file has been tried on a logger's computer.
 
 === <W>/server/locations.txt  (1 file(s))
 format: magvault-locations/1
@@ -1096,7 +1104,7 @@ format: magvault-server/1
 host: <HOST>
 seen: <EPOCH>
 version: 0.1.0
-schema: 19
+schema: 20
 mags: 4
 projects: 4
 clients: 0
@@ -1343,7 +1351,7 @@ message: 3 mags, 4 on the export now: 3 added to Cuts; their copies are queued
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: Dusk (T) merged into Field: 1 mag; not as the project asks: 1 mag (project log)
+message: Dusk merged into Field: 1 mag; not as the project asks: 1 mag (project log)
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1408,17 +1416,17 @@ message: note added to PRIVATE/M4ROOT/CLIP/C0001.MP4 in 20250520_E2E-Field_A7SII
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: real project Field created (requires 25 fps · HD)
+message: project Field created (requires 25 fps · HD)
 --- next copy
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: real project NoFps created (requires none)
+message: project NoFps created (requires none)
 --- next copy
 format: magvault-outcome/1
 status: ok
 project: <UUID>
-message: real project Spare created (requires 50 fps)
+message: project Spare created (requires 50 fps)
 --- next copy
 format: magvault-outcome/1
 status: ok
@@ -1438,7 +1446,7 @@ message: Cuts is not in the bins: nothing to check
 format: magvault-outcome/1
 status: refused
 project: 
-message: an open real project is already named "Field" (<UUID>); pick another name, or merge into it
+message: an open project is already named "Field" (<UUID>); pick another name, or merge into it
 --- next copy
 format: magvault-outcome/1
 status: refused
@@ -1463,7 +1471,7 @@ message: 2025_05_20_Field_A7SIII_Mag01 is in Field already: remove it from Unass
 format: magvault-outcome/1
 status: refused
 project: <UUID>
-message: Field is already a real project
+message: Field is not from the field: there is nothing to approve
 
 === <W>/srv/event_folder/answers/assignments.txt  (1 file(s))
 format: magvault-assignments/2
@@ -1588,6 +1596,8 @@ photos: 1
 files: 6
 bytes: 380044
 by: <USER>@<HOST>
+taken_in_by: 
+taken_in_on: dit-a
 
 === <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000004-mag-committed.txt  (1 file(s))
 format: magvault-event/1
@@ -1606,6 +1616,8 @@ photos: 1
 files: 6
 bytes: 380044
 by: <USER>@<HOST>
+taken_in_by: 
+taken_in_on: dit-a
 
 === <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000005-mag-committed.txt  (1 file(s))
 format: magvault-event/1
@@ -1624,6 +1636,8 @@ photos: 1
 files: 6
 bytes: 380044
 by: <USER>@<HOST>
+taken_in_by: 
+taken_in_on: dit-a
 
 === <W>/srv/event_folder/events/<TODAYC>T<HHMMSS>Z-00000006-mag-claimed.txt  (1 file(s))
 format: magvault-event/1
@@ -2018,6 +2032,8 @@ ingested_at: <TIME>
 updated_at: <TIME>
 notes: 
 requirements_warning: resolution 4K  mixed (project requires HD)
+taken_in_by: 
+taken_in_on: dit-a
 
 # projects
 # project_uuid | project_name | mag_number | display_name
@@ -2060,6 +2076,8 @@ notes:
 project_requirements: fps=25
 project_notes: Night unit
 reingest_of: 20250521_E2E-Field_A7SIII_mixed_<UUID>
+taken_in_by: 
+taken_in_on: dit-a
 
 # projects
 # project_uuid | project_name | mag_number | display_name
@@ -2166,6 +2184,8 @@ ingested_by: <USER>@<HOST>
 ingested_at: <TIME>
 updated_at: <TIME>
 notes: 
+taken_in_by: 
+taken_in_on: dit-a
 reingest_of: 20250521_E2E-Field_A7SIII_mixed_<UUID>
 
 # projects
@@ -2273,6 +2293,8 @@ updated_at: <TIME>
 notes: 
 requirements_warning: resolution 4K  mixed (project requires HD)
 reingest_of: 20250522_E2E-Field_A7SIII_mixed_<UUID>
+taken_in_by: 
+taken_in_on: dit-a
 
 # projects
 # project_uuid | project_name | mag_number | display_name

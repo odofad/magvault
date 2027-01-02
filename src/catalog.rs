@@ -1,14 +1,17 @@
 //! A mag as the database knows it, and the magcard rendered from it
 //! (database is authoritative for metadata: PLAN.md "Conflict handling").
 
+use crate::access::came::Came;
 use crate::cliplog::names::SlowOnCard;
 use crate::cliplog::{clip_name, Lists};
 use crate::db::Db;
-use crate::error::Result;
+use crate::error::{Context, Error, Result};
 use crate::mag::names::Camera;
 use crate::mag::store::MagFacts;
 use crate::magcard::{CardProject, LoggingRow, MagCard, ManifestRow, NoteRow, FORMAT, OLDER_FORMATS};
 use crate::profiles::CameraProfile;
+use std::collections::BTreeSet;
+use std::path::Path;
 
 #[derive(Debug, Clone)]
 pub struct MagRecord {
@@ -30,7 +33,10 @@ pub struct MagRecord {
     pub gamma: String,
     pub gamut: String,
     pub source_label: String,
+    /// What the computer that made the mag said of itself, `login@computer`.
     pub ingested_by: String,
+    /// Who sent it, as the server knows it (PLAN.md D83).
+    pub came: Came,
     pub ingested_at: String,
     pub updated_at: String,
     pub notes: String,
@@ -44,6 +50,21 @@ pub struct MagRecord {
     /// The notes added in Logging, to the mag and its clips (D39).
     pub note_rows: Vec<NoteRow>,
 }
+
+impl MagRecord {
+    /// Whose doing the mag is, for what is recorded beside it.
+    pub fn by(&self) -> String {
+        if self.came.is_known() {
+            self.came.to_string()
+        } else {
+            self.ingested_by.clone()
+        }
+    }
+}
+
+/// The card's lines of who took the mag in (PLAN.md D83).
+const TAKEN_IN_BY: &str = "taken_in_by";
+const TAKEN_IN_ON: &str = "taken_in_on";
 
 /// Header values that must match between card and database. `camera_model` is derived
 /// from the profile file (not stored in the database) and `updated_at` is the card's own
@@ -63,6 +84,8 @@ pub const COMPARED_KEYS: &[&str] = &[
     "primary_project",
     "source_label",
     "ingested_by",
+    TAKEN_IN_BY,
+    TAKEN_IN_ON,
     "ingested_at",
     "notes",
 ];
@@ -90,10 +113,21 @@ pub fn card_from_record(r: &MagRecord, camera: Option<&CameraProfile>) -> MagCar
     c.set("ingested_at", &r.ingested_at);
     c.set("updated_at", &r.updated_at);
     c.set("notes", &r.notes);
+    name_who(&mut c, &r.came);
     c.manifest = r.manifest.clone();
     c.logging = r.logging.clone();
     c.notes = r.note_rows.clone();
     c
+}
+
+/// Write on the card who took the mag in, in place of whatever it said. A card of a mag of
+/// which that is not known has no such line, as before.
+pub fn name_who(card: &mut MagCard, came: &Came) {
+    card.header.retain(|(k, _)| k != TAKEN_IN_BY && k != TAKEN_IN_ON);
+    if came.is_known() {
+        card.set(TAKEN_IN_BY, &came.person);
+        card.set(TAKEN_IN_ON, &came.computer);
+    }
 }
 
 /// The record's projects, each with the mag's name there (D2).
@@ -197,6 +231,7 @@ pub fn load_record(db: &Db, lists: &Lists, mag_id: &str) -> Result<Option<MagRec
         gamut: m.gamut,
         source_label: m.source_label,
         ingested_by: m.ingested_by,
+        came: m.came,
         ingested_at: m.ingested_at,
         updated_at: m.updated_at,
         notes: m.notes,
@@ -278,6 +313,8 @@ pub fn record_from_card(card: &MagCard) -> Result<MagRecord> {
         gamut: get("gamut"),
         source_label: get("source_label"),
         ingested_by: get("ingested_by"),
+        // As the server wrote it; from a client, serve puts what it knows itself in its place.
+        came: Came { person: get(TAKEN_IN_BY), computer: get(TAKEN_IN_ON) },
         ingested_at: get("ingested_at"),
         updated_at: get("updated_at"),
         notes: get("notes"),
@@ -358,6 +395,28 @@ pub fn safe_rel(rel: &str) -> Result<()> {
 
 /// The mag and clip states (owned by the mags store; named here as before).
 pub use crate::mag::store::{MagStatus, ProxyStatus};
+
+/// Is what was handed over again the mag that is here? Its card lists the same files. A client
+/// that finds a mag waiting on a field drive hands over its cards alone to ask this (PLAN.md
+/// D86), and may empty the drive once the answer is yes.
+///
+/// # Errors
+/// It has no readable card, or lists other files.
+pub fn same_files(db: &Db, dir: &Path, folder: &str) -> Result<()> {
+    let text =
+        std::fs::read_to_string(dir.join(crate::magcard::FILE_NAME)).ctx("upload has no readable magcard.txt")?;
+    let card = MagCard::parse(&text).map_err(|e| Error::new(format!("magcard.txt: {e}")))?;
+    let rec = record_from_card(&card)?;
+    let mag = crate::mag::store::by_id_or_folder(db, folder)?
+        .ok_or_else(|| Error::new(format!("{folder} is not in the database")))?;
+    let here = crate::mag::store::files_of(db, &mag.id)?;
+    let here: BTreeSet<_> = here.iter().map(|f| (f.rel.as_str(), f.size, f.sha256.as_str())).collect();
+    let theirs: BTreeSet<_> = rec.manifest.iter().map(|m| (m.rel.as_str(), m.size, m.sha256.as_str())).collect();
+    if here != theirs {
+        crate::bail!("the server has a mag {folder} with other files; this one is not on the server");
+    }
+    Ok(())
+}
 
 #[cfg(test)]
 mod tests {

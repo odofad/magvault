@@ -103,7 +103,7 @@ fn apply_one(dir: &Path, map: &Assignments, cams: &[CameraProfile]) -> Result<Op
         let names: Vec<&str> = card.projects.iter().map(|p| p.display_name.as_str()).collect();
         return Ok(Some(Change::Numbered(names.join(", "))));
     }
-    let names: Vec<String> = list.iter().map(|a| format!("{}{}", a.name, a.kind.suffix())).collect();
+    let names: Vec<String> = list.iter().map(|a| a.name.clone()).collect();
     Ok(Some(Change::Assigned(names.join(", "))))
 }
 
@@ -123,7 +123,7 @@ fn mag_dirs(root: &Path) -> Vec<(String, PathBuf)> {
 /// Apply the mapping to staging and to every mounted field-set drive.
 pub fn apply(cc: &ClientConfig, map: &Assignments, scan_roots: &[PathBuf], log: &Log) -> Vec<Rewritten> {
     let mut places: Vec<(String, PathBuf)> = vec![("local staging".into(), cc.staging.clone())];
-    for s in crate::fieldset::sets(&crate::fieldset::drives(scan_roots)) {
+    for s in crate::client::field_sets(cc, scan_roots).iter().filter(|s| !s.access.other_login) {
         for (role, root) in
             [(crate::fieldset::Role::Master.said(), &s.master), (crate::fieldset::Role::Slave.said(), &s.slave)]
         {
@@ -140,7 +140,14 @@ pub fn apply(cc: &ClientConfig, map: &Assignments, scan_roots: &[PathBuf], log: 
     crate::client::with_server_short_names(cc, &mut cams);
     for (place, root) in places {
         for (folder, dir) in mag_dirs(&root) {
-            match apply_one(&dir, map, &cams) {
+            let done = apply_one(&dir, map, &cams);
+            // On a field drive the new card is every login's to read, as the old one was (D86).
+            if matches!(done, Ok(Some(_))) && root != cc.staging {
+                if let Err(e) = crate::client::open_for_all(&[&dir]) {
+                    log.warn("sync", &format!("Mag {folder} ({place}): {}", e.msg()));
+                }
+            }
+            match done {
                 // Not a producer's change: logged, not listed.
                 Ok(Some(Change::Numbered(names))) => log.info(
                     "sync",
@@ -232,7 +239,7 @@ mod tests {
             number: Some(1),
         };
         two.get_mut(MAG).unwrap().push(night);
-        assert_eq!(apply_one(&dir, &two, &[]).unwrap(), Some(Change::Assigned("ACME, Night (T)".into())));
+        assert_eq!(apply_one(&dir, &two, &[]).unwrap(), Some(Change::Assigned("ACME, Night".into())));
         let after = MagCard::parse(&std::fs::read_to_string(dir.join(magcard::FILE_NAME)).unwrap()).unwrap();
         let rows: Vec<_> = after.projects.iter().map(|p| (p.uuid.as_str(), p.number)).collect();
         assert_eq!(rows, [(REAL, Some(4)), (TEMP, Some(1))]);

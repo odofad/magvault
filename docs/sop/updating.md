@@ -8,7 +8,7 @@
 
 1. Choose a quiet time: no card being taken in, no export or copy running.
 2. **The server first.** Close Magvault there, and install the newer `magvault` and `magvault-server` packages the same way you installed the first ones.
-3. Open Magvault. Read the dashboard.
+3. Open Magvault. It may say that the server was made by an older version, or that it has no administrator. Then check or pick the administrator, press `Enter`, and give the password of the account you are logged in as. Read the dashboard.
 4. **Then each client.** Close Magvault, install the newer packages the same way, and open it.
 
 **It worked when:** the server's dashboard shows no new problem, and each client's dashboard says the server answers.

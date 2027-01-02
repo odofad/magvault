@@ -9,8 +9,16 @@ out=$(mc ingest "$CARD" "${ING[@]}" --force --no-sync 2>&1) || { echo "$out"; fa
 FO=$(awk '/^ingested /{print $2}' <<<"$out"); [ -n "$FO" ] && [ -d "$CLI/staging/$FO" ] || { echo "$out"; fail "--once: mag not staged"; }
 SPOOL="$SRV/mags/.incoming/.clients"; RES="$SRV/event_folder/answers"
 mkdir -p "$SPOOL/dit-a/$FO" && cp -a "$CLI/staging/$FO/." "$SPOOL/dit-a/$FO/"
+# A name the client made up: serve goes by the account the request is of (PLAN.md D83).
+sed -i 's/^ingested_at:/taken_in_by: Somebody Else\ntaken_in_on: elsewhere\n&/' "$SPOOL/dit-a/$FO/magcard.txt"
 [ "$(gate "commit $FO")" = queued ] || fail "--once: gate did not queue the commit"
 [ "$(gate "status $FO" | head -1)" = queued ] || fail "--once: not queued before the pass"
+WHO="on dit-a"
+if [ "$(id -u)" = 0 ]; then
+  printf 'format: magvault-users/1\nmg_sipho_ncube | 40001 | person | - | active | 2026-12-29 | Sipho Ncube\n' > "$SCFG/users.txt"
+  chown 40001 "$SPOOL/dit-a/.$FO.ready"
+  WHO="by Sipho Ncube on dit-a"
+fi
 # Log retention on startup (PLAN.md "Logs module"): a day file older than 30 days goes.
 echo "2020-01-01T00:00:00Z  INFO   system    old" > "$SRV/logs/2020-01-01.log"
 "$MV" --config "$SCFG" serve --once > "$W/once.out" 2>&1 || { cat "$W/once.out"; fail "serve --once"; }
@@ -18,7 +26,14 @@ echo "2020-01-01T00:00:00Z  INFO   system    old" > "$SRV/logs/2020-01-01.log"
 [ -n "$(ls "$SRV"/logs/"$(date -u +%F)".log 2>/dev/null)" ] || fail "--once: today's log is gone"
 grep -q "INFO   system    log retention: removed 1 day file older than 30 days; oldest date kept " "$SRV"/logs/*.log || fail "--once: retention not logged"
 [ -d "$SRV/mags/$FO" ] && [ ! -e "$SPOOL/dit-a/.$FO.ready" ] || { cat "$W/once.out"; fail "serve --once did not commit the queued upload"; }
-grep -q "INFO   ingest    Mag $FO committed from client dit-a" "$SRV"/logs/*.log || fail "--once: commit not logged"
+grep -q "INFO   ingest    Mag $FO taken in $WHO · " "$SRV"/logs/*.log || fail "--once: commit not logged"
+said=$(sed -n 's/^taken_in_\(by\|on\): *//p' "$SRV/mags/$FO/magcard.txt" | paste -sd'|')
+[ "$said" = "$(sql "select taken_in_by || '|' || taken_in_on from mags where folder='$FO'")" ] || { echo "$said"; fail "--once: card and database name who"; }
+case "$WHO" in on*) want="|dit-a" ;; *) want="Sipho Ncube|dit-a" ;; esac
+[ "$said" = "$want" ] || { echo "$said"; fail "--once: who the server says it was, not the client"; }
+grep -rqx "taken_in_on: dit-a" "$SRV/event_folder/events" || fail "--once: the event names the computer"
+rm -f "$SCFG/users.txt"
+pass "a mag's record names the account it arrived under, not what the client wrote (card, database, event, log)"
 st=$(gate "status $FO")
 [ "$(sed -n 1p <<<"$st")" = committed ] && grep -q "^serve down: stopped at " <<<"$(sed -n 2p <<<"$st")" || { echo "$st"; fail "--once: result, and the heartbeat left as stopped"; }
 pass "serve --once: one pass commits an upload queued while serve was down, then exits (heartbeat: stopped); an old day log is removed on startup, today's kept"

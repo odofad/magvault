@@ -154,12 +154,24 @@ fn clock(snap: &Snapshot, now: i64) -> Check {
 fn drives(s: &FieldSet) -> Check {
     let (label, size) = (&s.label, human(s.set_size));
     match &s.status {
+        _ if s.not_read().is_some() => to_do(
+            format!("{label} was filled under another login and cannot be read from here yet"),
+            "i, then Enter on it in Targets",
+        ),
         SetStatus::Incomplete(why) | SetStatus::Inconsistent(why) => {
             to_do(format!("{label} is not ready: {why}"), "see Targets on Ingest (i)")
         }
+        SetStatus::Valid if s.mags.is_empty() && s.access.other_login => to_do(
+            format!("{label} was prepared under another login"),
+            "it can be read and sent from here, not added to",
+        ),
         SetStatus::Valid if s.mags.is_empty() => {
             good("The field drives are in and good", format!("{label} · 2 drives · {size} each"))
         }
+        SetStatus::Valid if s.pending().is_empty() && !s.access.sent_here.is_empty() => good(
+            format!("{label}: {} on the server", mags(s.mags.len())),
+            "connect it once under the login that filled it, to empty it".to_string(),
+        ),
         SetStatus::Valid if s.pending().is_empty() => to_do(
             format!("{label} still holds {}", mags(s.mags.len())),
             "all safe on the server · c empties both drives",

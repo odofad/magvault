@@ -76,7 +76,7 @@ pub fn confirm_not_dumped(
 ) -> Result<Option<(String, String)>> {
     use crate::client::staging::{self, DumpStatus};
     let ledger = staging::dumps(cc);
-    let sets = fieldset::sets(&fieldset::drives(roots));
+    let sets = client::field_sets(cc, roots);
     let status = staging::card_status(&ledger, Some(fingerprint), Some(identity), &sets);
     let Some(earlier) = staging::matched_folder(&ledger, fingerprint, identity) else { return Ok(None) };
     let (msg, hint) = match &status {
@@ -160,7 +160,7 @@ pub fn run(cc: &ClientConfig, mut a: ClientArgs, ui: &dyn Ui) -> Result<Report> 
     }
     let mut set: Option<FieldSet> = None;
     if a.via == Via::Set || a.mirror_set {
-        let s = fieldset::choose_set(fieldset::sets(&fieldset::drives(&a.scan_roots)), a.set_label.as_deref())?;
+        let s = client::set_to_fill(cc, &a.scan_roots, a.set_label.as_deref())?;
         s.roots()?;
         set = Some(s);
     }
@@ -475,7 +475,7 @@ impl Ingest<'_> {
     fn committed(&self, folder: &str, set: &mut Option<FieldSet>, local: Option<&Path>) -> Result<()> {
         let cc = self.cc;
         if let Some(s) = set.as_mut() {
-            fieldset::mark_synced(s, folder)?;
+            client::mark_sent(cc, s, folder, self.log);
         }
         if local.is_none() {
             crate::client::staging::record_dump(cc, &self.fingerprint, &self.identity, folder, None);
@@ -634,6 +634,7 @@ pub fn put_on_set(
         interrupt::check()?;
         std::fs::create_dir(&ss.dir).ctx(format!("cannot create {}", ss.dir.display()))?;
         copy_whole_mag(&sm.dir, &ss.dir, &ss.list, entries, ui)?;
+        client::open_for_all(&[&sm.dir, &ss.dir])?;
         interrupt::check()?;
         std::fs::rename(&sm.dir, &mt).ctx("cannot move the mag into place on the first drive")?;
         if let Err(e) = std::fs::rename(&ss.dir, &stt) {

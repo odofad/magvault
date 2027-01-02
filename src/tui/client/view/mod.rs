@@ -12,8 +12,9 @@ mod job;
 mod jobcard;
 mod settings;
 
-use super::app::{set_state, App, Job, Pane, Screen, TargetRow};
+use super::app::{App, Job, Pane, Screen, TargetRow};
 use super::data::{DriveRow, LogEntry, ServerState};
+use super::targets::set_state;
 use crate::client::staging::DumpStatus;
 use crate::fieldset::Disk;
 use crate::ingest::is_mag_folder;

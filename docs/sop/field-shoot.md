@@ -49,6 +49,25 @@ Status: draft, 21 December 2026.
 2. **Field set:** Clean it only once every mag on it is on the server. Magvault refuses otherwise.
 3. **Staging** clears itself once each mag has two backups (the server plus the field set).
 
+## A field set and more than one login
+
+A field set belongs to the login that prepared it: the account you were in at the computer when the drives were prepared.
+
+| | The login that prepared the set | Any other login, also on another computer |
+|---|---|---|
+| Add cards to the set | Yes | No |
+| See its mags and send them to the server | Yes | Yes |
+| Empty it (`c`), once every mag is on the server | Yes, with the administrator's password | Only once the drives themselves show every mag as sent |
+
+**Under another login** Magvault says `Field set <label> was prepared under another login. It can be read and sent from here, not added to.` The card can still be copied to this computer and sent to the server. The set is not one of its places, so keep the card until it says safe to format.
+
+**A set that is still closed.** Drives filled with an older version may say `Field set <label> was filled under another login and cannot be read from here yet.` Either:
+
+- press `Enter` on the set in Targets on Ingest (**Open it for every login**) and give the administrator's password; or
+- connect both drives once under the login that filled them, and open Magvault there. It opens the set by itself.
+
+**Before emptying a set that was sent from another login:** connect it once under the login that filled it, with the server in reach. Magvault asks the server about each mag and marks the drives. No footage is sent twice. Until then Magvault refuses to empty it from the other login.
+
 ## Never
 
 - Rename, move, add or delete anything inside a mag folder: on the client, on a field drive or on the server.

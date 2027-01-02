@@ -21,7 +21,7 @@ In the field, follow [A field shoot](field-shoot.md). Below is the same work at 
 **Steps**
 
 1. Press `i`. One new card is picked and read by itself. Of several, pick one with `Enter`.
-2. **Project:** `Enter` picks it. `n` makes a temporary project, if yours is not there yet: it needs only a name. The frame rate comes from the card, and is asked only if the card holds clips of more than one rate. Photos have none: the first card with video sets it. A producer sorts it out on the server.
+2. **Project:** `Enter` picks it. `n` makes a new project, if yours is not there yet: it needs only a name, and the list shows it as **made here**. The frame rate comes from the card, and is asked only if the card holds clips of more than one rate. Photos have none: the first card with video sets it. On the server it is **from the field**, and a producer approves it or merges it into another.
 3. **Details:** check the camera and the shoot day. Magvault reads them from the card where it can; pick or correct them if not. Then choose the place and the operator. For the place, start typing and pick it. If it is on no list, type its whole name and pick **(a new place)**. Look at **Did you mean** first. A producer confirms it later. Add notes if you have something to say. A person who is not on the list: leave the operator not set and write the name in the notes.
 4. **Targets:** the arrows (`→`) show where the mag goes. Magvault picks them.
 5. Check the mag's name in the bar at the bottom, after the word `folder`. Look for the **shoot day**, the **place** and the **camera**. It cannot be changed afterwards.
@@ -35,7 +35,7 @@ In the field, follow [A field shoot](field-shoot.md). Below is the same work at 
 
 ## Empty the field drives
 
-**When:** every mag on them is on the server.
+**When:** every mag on them is on the server. A set sent from another login is first connected once under the login that filled it ([A field shoot](field-shoot.md#a-field-set-and-more-than-one-login)).
 
 **Steps:** on the dashboard or in Ingest, press `c`. It asks first.
 

@@ -5,6 +5,7 @@ use super::*;
 use crate::cardinfo::Requirements;
 use crate::client::temps::Known;
 use crate::tui::forms::{Rate, ReqField};
+use crate::tui::projects::on_screen;
 use crate::tui::widgets::{dim, key_words, needs_look};
 
 impl App {
@@ -30,8 +31,12 @@ impl App {
                     error = Some("nothing changed".to_string());
                 } else {
                     self.jc_sending = true;
-                    self.log(format!("job card        {} → {} (sent to the server)", project.label(), req.display()));
-                    return Some(Action::JobCard { project: project.id.clone(), label: project.label(), req });
+                    self.log(format!(
+                        "job card        {} → {} (sent to the server)",
+                        on_screen(&project.id, &project.name),
+                        req.display()
+                    ));
+                    return Some(Action::JobCard { project: project.id.clone(), label: project.name.clone(), req });
                 }
             }
             _ => {}
@@ -58,8 +63,11 @@ impl App {
 
 pub(super) fn panel(project: &Known, req: &Requirements, row: usize, error: Option<&str>) -> Panel {
     let rows = ReqField::ALL.map(|f| (f.label(), f.value(req, Rate::MayWait, "any")));
-    let mut l =
-        vec![Line::raw(""), Line::raw(format!("  Job card of {} (producer key)", project.label())), Line::raw("")];
+    let mut l = vec![
+        Line::raw(""),
+        Line::raw(format!("  Job card of {} (producer key)", on_screen(&project.id, &project.name))),
+        Line::raw(""),
+    ];
     for (i, (label, val)) in rows.iter().enumerate() {
         l.push(Line::raw(format!("  {}{label:<11} {val}", sel(i == row))));
     }
@@ -98,7 +106,7 @@ mod tests {
         let sc = screen(&app, 120, 36, "jobcard");
         for want in [
             "▶ CardTestFix",
-            "Night (T)",
+            "Night · made here",
             "Frame rate   25 fps",
             "Resolution   HD",
             "GOP          any",
@@ -128,7 +136,9 @@ mod tests {
         // A local temp is changed in Ingest, producer or not (not a refusal: nothing logged).
         app.snap.role = Some(crate::gate::Role::Producer);
         assert!(press(&mut app, &[key(KeyCode::Down), ch('e')]).is_empty());
-        assert!(matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("local temp project")));
+        assert!(
+            matches!(&app.popup, Some(Popup::Message(m)) if m[0].contains("Night was made here and is not on the server yet"))
+        );
         assert!(screen(&app, 120, 36, "jobcard-temp").contains("Frame rate   not set yet (photos only so far)"));
         press(&mut app, &[key(KeyCode::Esc), key(KeyCode::Up)]);
         // A producer key: frame rate 25 → 30, nothing changed is refused, Enter sends.

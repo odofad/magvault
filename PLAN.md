@@ -84,6 +84,12 @@ Every decision (D1–D73, in "Decisions 2026-12-12" below) and where it stands o
 | D73 | What the client decides about itself: "This computer" shows facts and one pick | 28 December. Built |
 | D80 | Proxies are 8-bit 4:2:0, H.264 or H.265, and nothing else | decided and built 29 December |
 | D81 | The update of an older server leaves it whole | 29 December. Built |
+| D82 | HQ proxies are H.264 too; a file for people may be of any format | decided and built 29 December |
+| D83 | A record names the person, then the computer | 29 December. Built |
+| D84 | A player that ends by itself is started again once | 29 December. Built |
+| D85 | Setup looks at everything that can stop it before it asks for the words | 30 December. Built |
+| D86 | A field set is read and sent from every login, and added to only from its own | 30 December. Built |
+| D87 | The virtual machine host is production; the old one is set up with the owner, then takes planned tests until the staff sessions end | 2 January 2027 |
 
 ## Goal
 
@@ -120,7 +126,7 @@ proxies/
   db/                              # 320p library proxies
     <YYYYMMDD>_<mag-uuid>/
       <proxy files, relative path under mags/ preserved>
-  hq/                              # optional full-res, lower bitrate (HEVC or H.264)
+  hq/                              # optional full-res, lower bitrate (H.264)
     <YYYYMMDD>_<mag-uuid>/
       <proxy files>
 
@@ -214,7 +220,7 @@ Projects, mags and clips are identified by UUID. Names are labels. The database 
 - `mag_projects` (schema 7, D3): mag_id, project_id (key together), mag_number (unique per project), added_at, added_by, removed_at (null while linked), removed_by. A link is never deleted. A mag's first project is the one it joined earliest (D1).
 
 **Mags and clips**
-- `mags`: id, folder (`YYYYMMDD_<uuid>`, unique), shoot_date, camera_profile_id, file_format, gamma, gamut, status (ingesting / online / cold / pulling / failed), logging_complete, logging_edited (schema 16: its logging changed after it was marked complete), size_bytes, file_count, source_label, ingested_by, ingested_at, notes, updated_at, mixed_cameras (schema 9: a card of several cameras, `Mixed` in its name, D2).
+- `mags`: id, folder (`YYYYMMDD_<uuid>`, unique), shoot_date, camera_profile_id, file_format, gamma, gamut, status (ingesting / online / cold / pulling / failed), logging_complete, logging_edited (schema 16: its logging changed after it was marked complete), size_bytes, file_count, source_label, ingested_by, ingested_at, notes, updated_at, mixed_cameras (schema 9: a card of several cameras, `Mixed` in its name, D2), taken_in_by and taken_in_on (schema 20: the person and the computer it came from, as the server knows them, D83).
 - `clips`: one media file each: id, mag_id, relative_path (unique in the mag), original_filename, size, checksum (SHA-256), duration_ms, fps, width, height (`fps` as ffprobe gives it, `25/1i` for interlaced video), audio_streams, audio_channels, proxy_status and hq_status (none / pending / ready / failed), created_at, updated_at; since schema 15 (D39) clip_number (fixed, unique in the mag), recorded_fps (from the camera's sidecar; null when it is not known) and the logging fields: clip_type, shot_size, location (empty: the mag's), description, rating 1–5, slow_motion_set (auto / yes / no) and slow_motion (what it comes to).
 - `files`: every file of the mag as on the card (the manifest): mag_id, relative_path, size, mtime, sha256, role (media / sidecar / other), clip_id.
 - `clip_movements`, `clip_people`, `clip_animals` (schema 15, D39): clip_id, position, and a movement, a person's id or an animal's id. They replaced `tags`, `clip_tags`, `people` and the old `clip_people`.
@@ -435,10 +441,10 @@ notes: Library proxy on the GPU. Same proxy rules as default-320p.
 
 **HQ example**
 ```text
-name: hevc-hq
-id: hevc-hq
+name: default-hq
+id: default-hq
 type: hq
-codec: libx265
+codec: libx264
 height: source
 rate_control: bitrate
 bitrate: 40M
@@ -449,15 +455,15 @@ container: mp4
 ```
 
 **Rules enforced at encode time (not editable)**
-- 8-bit 4:2:0, H.264 or H.265 (D80).
+- A proxy is H.264, 8-bit 4:2:0, with AAC sound in MP4 (D82). A file for people (`type: custom`) may be of any format.
 - Aspect ratio preserved.
 - Frame rate = source exactly, constant; a keyframe every second.
 - Every audio channel kept, each as a mono stream of its own (no downmix).
 
 **Required minimum**
 - `name`, `id`, `type`
-- `codec` (`libx264`, `libx265`, `h264_vaapi` or `hevc_vaapi`; D80), `height`
-- `rate_control` (`crf`, `bitrate` or `qp`) + its matching value. `crf` and `preset` are for libx264 only; a VAAPI profile that sets them is refused when profiles load.
+- `codec` (a proxy: `libx264` or `h264_vaapi`; D82), `height`
+- `rate_control` (`crf`, `bitrate` or `qp`) + its matching value; a file for people may leave it out. `crf` and `preset` are for libx264 only; a VAAPI profile that sets them is refused when profiles load.
 - `audio_codec`
 
 
@@ -976,7 +982,7 @@ Dashboard stays light (queue depth + active progress). Full management lives in 
 ## Proxies
 
 - `proxies/db/` — always-on 320p library proxies. Same folder naming as mags.
-- `proxies/hq/` — optional full-resolution lower-bitrate HEVC or H.264, chosen when asked for (D64; 30-60 Mbps). Same naming. Generated only when requested.
+- `proxies/hq/` — optional full-resolution lower-bitrate H.264 (D82; 30-60 Mbps). Same naming. Generated only when requested.
 - A 320p job is created only when a mag is assigned to a real project (ingest into a real project, or Project manager assignment). Temp mags are not encoded. Jobs already queued in Phase 0/1 for real projects stay queued. From Phase 7 this changes: every committed mag gets its 320p job when serve commits it, real, temp or Unassigned (D5).
 - Per-asset (or whole-mag) toggle in the encoding stage decides what also goes to `hq/`. Noted for later.
 - NLE-specific proxies (Resolve etc.) are created with bin exports and live with the bins, not here.
@@ -1379,7 +1385,7 @@ Never refuse a dump because the server is down.
 
 - Ingest `n` (new project) always creates a temp project. There is no real-project create on that screen.
 - The new project screen has editable fields (name, FPS, optional requirements, notes). Edit and delete actions are available on temp projects while they remain temp and have no assigned mags.
-- Temp projects show a `(T)` suffix.
+- A temp project is called **from the field** on every screen, in every answer and in what a command prints; on the computer that made it **made here**, until the server has it. A list shows that after the name (`Night · from the field`); in a sentence the name stands alone. The words temp, `(T)` and real project are only in stored values, file names and the log file (Forgejo issue 100, 2 January 2027; before, a `(T)` suffix).
 - Operator sets a project name and FPS (other requirements optional). Once mags are assigned to a temp project, edit and delete are locked until those mags have synced to the server. Delete always asks first.
 - Dumping and uploading are unhindered. Approval only gates the encode pipeline, not the copy.
 - Dump proceeds as normal and gets a UUID. Copy can go to staging and/or the field set.
@@ -2806,7 +2812,7 @@ From the workflow planner's proposals (Forgejo issues 33 to 36). Each is built w
 - Every date a person reads on a screen is `27 Nov 2026`, and the setting for the date's form goes (owner, 27 December 2026). Files, logs and the wire keep ISO. Built with the look of the screens (issue 38).
 
 **High quality proxies**
-- HEVC or H.264 is chosen when they are asked for, not fixed. Probably only certain projects need them; without a request none is made.
+- H.264 only since 29 December 2026 (D82); before that, HEVC or H.264 was to be chosen when they are asked for. Probably only certain projects need them; without a request none is made.
 
 ### D65. The look of the screens (decided 2026-12-26, reviewed 2026-12-27)
 
@@ -2916,7 +2922,7 @@ The builder's choices inside D67, with the planner's page and Forgejo issues 58,
 - **`F11` shows the video large, and back.** Not `f`, which is a letter of Logging's; in the large video `f` and `Esc` lead back too. The logging keys work there. A key that opens something to type or pick brings the screens back first, so nobody types into what they cannot see. On a small screen a clip that begins to play is shown large by itself.
 - **Closing the window in any way ends all of it** (D67): the terminal is told, Magvault stops the running step and waits for it, and the player goes. Magvault that stopped with an error stays readable until Enter.
 - **Without a desktop** `magvault-field.service` runs the window on the first screen, as the person Ubuntu's installer made. It starts again when it ends, so there `q` asks: shut down, restart, or stay. Cards and drives are opened by `udiskie`, as a desktop would. The other screens (Ctrl+Alt+F2) still give the admin a login. A monitor that goes off stops nothing.
-- **The computer stays awake while a step runs**, with the lid closed too. Ubuntu puts a laptop on its battery to sleep after 15 minutes, in the middle of a card.
+- **The computer stays awake while a step runs**, with the lid closed too. Ubuntu puts a laptop on its battery to sleep after 15 minutes, in the middle of a card. The system is asked so that it never asks for a password itself (over SSH it would, across the screen). Where it does not allow this without one, the step runs all the same and the log says once that the computer may sleep (Forgejo issue 99).
 
 ### D72. One account per person: how it is built (2026-12-28)
 
@@ -3021,9 +3027,83 @@ From the test of the packages on the test server (Forgejo issues 86, 87, 88 and 
 - **The settings move** to the place a new server keeps them, a dataset of their own beside the mags. They were in the archive account's home, which stays closed: a person who was let in could send cards and not log. They are copied, compared and read once more before the old place becomes a link, which the keys of the clients of before name. The old folder is kept beside it, with a note. No mag, no proxy and no database moves. The new folder has the rights of a new server's, whatever the old one's were: nothing closed stands above it any more, so others get nothing, in it either (but the two files a client's gate reads), and an account that the old folder named, such as the clients', may pass through it and no more (issue 92). Settings on a drive of their own, or in a folder that is somebody else's, stay, and the step says so.
 - **A server from before the event folder gets one,** a dataset of its own where a new server has it, and `path.conf` names it (issue 93). Letting a computer in needs it. The service then moves the old folders for requests, answers and events there. It is the only line of `path.conf` that the oldest layout lacks; a test compares the two.
 - **"Magvault is ready" is said only when a computer can be let in.** Else the last screen says that Magvault runs and that nobody can be let in yet, and the reason stands under the step "Other computers can be let in". For that the update writes sshd's file for the accounts that are let in, as a new server's setup does, and asks sshd; the first screen says so before anything begins. The file holds nothing for any other login, and is taken out again when sshd does not take it.
-- **The folders take ACLs.** Letting a person in needs them on the uploads, the event folder and the proxies, and the datasets of a server set up by hand have `acltype` off. The update sets `acltype=posixacl` on the datasets of these folders and on no other; the first screen says so. A pool itself and a zmag are never changed. The first step refuses a folder that cannot take one, before anything is changed; after the change, and before the service stops, the account tries an ACL in each, and the last step does it again.
+- **The folders take ACLs.** Letting a person in needs them on the uploads, the event folder and the proxies, and the datasets of a server set up by hand have `acltype` off. The update sets `acltype=posixacl` on the datasets of these folders, on that of the settings when these stay where they are, and on no other; the first screen says so. A pool itself and a zmag are never changed. The first step refuses a folder that cannot take one, before anything is changed; after the change, and before the service stops, the account tries an ACL in each, and the last step does it again.
 - **What else is closed is said.** When the uploads, the event folder or the proxies are under a folder that others may not pass, the last step names it.
 - **Only something new stops the update.** The last check compares with the health report from before the first step. A moved server, or one that did not run, has none: it has to run and report, and what it reports stands beside the step.
 - **There is always an administrator.** From a person's own login it is that person. From the archive's account it is one who administers the computer (its group `sudo`), by the one question when there are several; without any, nothing begins. The root helper checks it again, and only while there is no administrator.
 - **A server that was updated before this** takes the steps again when Magvault is opened, and one without an administrator asks once.
 - **`magvault join` makes the settings of a client by itself.**
+
+### D82. HQ proxies are H.264 too; a file for people may be of any format (2026-12-29)
+
+The owner's decisions of the same day: HQ proxies are H.264 only, as MagPlay's planned decoder takes nothing else, and Magvault goes on making files for an edit ("yes. the vulcan move just affect magply and those proxies"). This narrows D80 for the proxies, and lifts it for everything else (Forgejo issue 91, the designer's decision).
+
+- **The lock belongs to what a profile is for.** A proxy (`type: 320p` or `hq`) is H.264, 8-bit 4:2:0, with AAC sound in MP4. Anything else is refused with "A proxy is always H.264, 8-bit. For another format, make it a file for people."
+- **A file for people** (`type: custom`) takes any encoder of the installed ffmpeg, such as ProRes for an edit. It stays in `custom_encode/`, and is never registered, fetched or offered as a proxy.
+- **The Profile editor shows the two apart,** under the headings Proxies and Files for people. A proxy's format stands there as facts. `n` asks which of the two, a file for people first.
+- **`hevc-hq` became `default-hq`,** in H.264. An older server's copy goes if nobody changed it. Any other proxy profile that breaks the lock stays under its own name as a file for people, said in a line. One that makes the 320p proxies ships again under its name, and what was there gets `-own` behind it.
+- **40 Mbit/s for HQ is a placeholder** until a real 1080p file has been played back and forth on a logger's computer. The profile's notes say so.
+- **A job that was queued with `hevc-hq`** runs with `default-hq` when the update took the old profile away; the log says so. An HQ job takes a proxy profile only.
+
+### D83. A record names the person, then the computer (2026-12-29)
+
+One account per person (D72) exists so that the archive can say who did what (Forgejo issue 89, the designer's decision).
+
+- **The server decides who it was,** by the account that the request to take a mag in belongs to, which the system sets. A name that a client writes on its card is thrown away. A computer that several people use, and one that joined the old way, has no person: the record names the computer.
+- **Kept** as two lines on the mag card (`taken_in_by`, `taken_in_on`), in the event file, in the database (schema 20) and in the log: "taken in by Sipho Ncube on sipho-laptop", "taken in on Field cart". They are the names of that day, not a pointer, so they stay when somebody's access ends. An older Magvault keeps the two lines as they are.
+- **What the client says of itself** (`ingested_by`, `login@computer`) stays beside it, and the Library shows it only with the technical details (`d`).
+- **Requests from a client** are named the same way wherever the sender is recorded: notes, logging, the Job card, a new place, a mag's place in a project. The label of a key is still how a claim is held.
+- **Nothing old is written again.** A mag from before has neither line.
+
+### D84. A player that ends by itself is started again once (2026-12-29)
+
+A logger should not have to know how to start the player again (Forgejo issue 85, point 1, the designer's decision).
+
+- **Once for each clip:** the player comes back with the same clip on the same frame, paused, also where clips play by themselves. The pane says "The player started again. Space plays." until the next key.
+- **A second time on that clip** it stays down: "The player stops on this clip. It has been reported." The clip is reported as a proxy that does not play (D56), without fetching it again first. Logging goes on, and the next clip starts the player again.
+- **A player that does not come up** (not installed, or gone before it said hello) is not the clip's doing: the pane says why, and `Space` starts it, as before.
+- No change to the protocol. How the player ended goes to the log.
+
+### D85. Setup looks at everything that can stop it before it asks for the words (2026-12-30)
+
+On a virtual machine something was mounted where the archive goes. The setup said so only at its second step: by then the two chosen drives had been erased and joined into the new pool (Forgejo issue 95, the designer's decision; the reviewer's points 1 to 3). The other drives, the older pool and its mags were not touched.
+
+- **One rule, asked twice** (`shared/in_the_way.rs`): by the first screen before any words, and by the root helper after the password, before its first step that changes anything.
+- **What it looks at:** `/srv/magvault` and `/srv/exports` (files, a mounted drive even when it is empty, a link, a drive that `/etc/fstab` mounts there the next time), and the two accounts that the package makes. sshd's own settings can be tried only by root, so the helper alone does that.
+- **In place of the drives** the screen says "Magvault cannot be set up here yet", a line for each thing with how much is there and from when the newest file is, and that Magvault does not write over it, move it or delete it. The keys are `r` and `Esc`. Where Magvault could not look, or not into all of it, the line says that it may be footage, and the panel "Find out what it is before anything else" in place of taking it away. So does a folder too large to be counted in the two seconds that the screen takes. Enter and the password then look inside as root (`setup-look`, up to 20 seconds, nothing is changed), and the panel that fits comes: an archive, or something else. When the helper finds something the first screen did not, the same panel comes, and no drive was erased.
+- **An archive of Magvault there is never called an obstacle.** This computer lacks the settings that belong to it, so Magvault cannot take it over by itself: the panel says so, that nothing on it was changed, to keep it, and to have it mounted at another place for a new Magvault beside it.
+- **Settings that are named and cannot be read** (`/etc/magvault/config-dir`) stop the setup on the first screen too: the drive they are on may be closed.
+- **The drives are named with their size and serial.** The helper compares both, by the path it makes the pool with. When one is another drive by then, nothing is erased and the list is shown afresh.
+- **With two pools that say they are a Magvault server's** the helper stops before it makes or opens another (Forgejo issue 96).
+- **The hand-over of a moved archive (D69) stays on the pool.** Something else that is mounted below its folders keeps its owners, and is named in a line.
+- **The clients' key lines for sshd are left out** only when sshd asks Magvault already, or an admin has a `Match` of their own for that account. A list of who may log in, such as `AllowUsers`, says nothing about keys.
+
+### D86. A field set is read and sent from every login, and added to only from its own (2026-12-30)
+
+A set belongs to the login that prepared it, and what was copied to it was closed to everybody else. On a computer that two people use, or on a second computer, the mags could not be sent (Forgejo issue 98, the designer's decision; the reviewer's points on the mark and on Clean).
+
+- **Everything Magvault puts on a field drive can be read by every login,** whatever the login's own settings for new files are: the mags, the drive's list, the folders. Nothing becomes writable for others, and no owner changes.
+- **Another login lists the set, sends it and sees it as sent.** It adds nothing to it: "Field set FIELD-A was prepared under another login. It can be read and sent from here, not added to." The screen says so before a card is copied, and the card goes where it goes when no set is connected.
+- **A set that was filled before** is opened by itself when its own login connects it, with one line in the record. Under another login the screen says "Field set FIELD-A was filled under another login and cannot be read from here yet." and `Enter` opens it with the administrator's password (`magvault usb open`). The root step takes mounted drives only, whose list belongs to the drive's owner. It opens that list and the mags it names, for reading, and follows no link.
+- **A drive whose list is closed as well** (filled by a login whose files are its own alone) is a set like that too, by the name that Prepare gave the drive: the same line and the same key (Forgejo issue 99). Prepare refuses a drive with a set's name or a set's list on it, unless its list can be read here and says that every mag is sent: such a set can be prepared again. A drive whose top folder is closed to this login is refused too, as one that cannot be looked into. A refusal says "Magvault will not erase it", never that a drive "is not prepared".
+- **The mark that a mag is sent** goes on the drives only from a login that may write them. Any other login keeps it in its own `sent.txt` and does not send the mag again.
+- **When its own login connects the set,** it asks the server for each mag that waits and that the server lists. It hands over the mag's cards alone, and the server compares the files they name, by size and hash, with what it has. Only a yes marks the drives. With no answer, or another file, the mag goes on waiting. No footage is sent twice.
+- **Clean goes by what the drives say,** and by nothing else: the root step is unchanged. A set that was sent from another login is emptied once its own login has connected it. A set whose drives say that all is sent can be emptied from any login by an administrator. Its list is then written by its own login; until then a mag that is on neither drive is not shown and counts as no copy.
+
+### D87. The virtual machine host is production; the old one is set up with the owner, then takes planned tests until the staff sessions end (2027-01-02)
+
+The owner, on 2 January:
+
+- The new virtual machine host is a production host. It only hosts virtual machines, and all testing there happens inside one. Nothing of Magvault is installed or tried on the host itself.
+- The old host, cleared when the virtual machines left it, is available for a full bare-metal test.
+- The old host is set up as the server for the staff sessions. Its six data drives may be erased. Magvault's own installer does it, as part of a full setup test; nothing is set up by hand. It is installed on the bare metal, as decided on 29 December, and not in a virtual machine.
+- Later the same day: the six data drives are blank and free for practising Magvault installs and the making of pools. The system drive is kept. The temporary administrator access lasts until the staff sessions end, and is then removed.
+- Asked whether the old host may come off the off-limits list, for Magvault installs on its six data drives until the staff sessions end: it is now open for use as tests, and the lines are to be changed.
+- The server is set up first, and the other computers once MagPlay is on the package site.
+- Then: the test server has been pulled offline, and tests are now based on the old host. The rules about the test server's own system stay, for when it returns. The field computer for the setup test is the field laptop.
+- Asked whether, once the setup is done, planned tests may run on the old host's six data drives without asking each time, as on the test server: yes. A written plan is then enough, until the staff sessions end.
+- The newest Magvault, version `0.1.0~alpha3-1`, may go into `dev`, and then into the `main` part of the package site, once it has passed its tests and review. The git branch `main` is not meant: nothing goes there. The yes is for this one version, not a standing one.
+
+So nothing runs there before the setup with the owner: no practice install either, although the drives were called free for practising. That is the stricter reading, taken on purpose. The setup follows a plan the owner has said yes to; after it, and until the staff sessions end, the assistant builder runs planned tests there, and none that destroys anything on drives that hold real footage. Every other use of that machine, and the production hosts, stay out of bounds (`CLAUDE.md`).
+
+Read from the decision, not said in so many words: pools are made there by Magvault's installer, since no `zpool` command is typed by hand; and the installer writes Magvault's own sshd files there, as it does on any server. Tests that ran on the test server run there within the limits above, nothing set up by hand, until the staff sessions end. What tests run on after that is open.

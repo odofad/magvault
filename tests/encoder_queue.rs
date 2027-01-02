@@ -54,12 +54,12 @@ fn proxy_job_at(s: &Server, now: &str) -> String {
 #[test]
 fn a_new_job_encodes_the_chosen_clips_of_a_real_projects_mag_into_custom_encode() {
     let s = install("eq-new");
-    let o = job_new(&s, &folder(&uuid(11)), "hevc-hq", &["A/C2.MP4"]);
+    let o = job_new(&s, &folder(&uuid(11)), "default-hq", &["A/C2.MP4"]);
     assert!(o.ok(), "{o:?}");
     let j = queue::jobs(&s.db, 10).unwrap().pop().unwrap();
     assert_eq!((j.kind, j.status, j.clips_total), (JobType::Custom, JobStatus::Queued, 1));
-    assert_eq!(j.output_root, format!("custom_encode/{}/hevc-hq", folder(&uuid(11))));
-    assert!(job_new(&s, &uuid(11), "hevc-hq", &[]).ok(), "the whole mag, named by UUID");
+    assert_eq!(j.output_root, format!("custom_encode/{}/default-hq", folder(&uuid(11))));
+    assert!(job_new(&s, &uuid(11), "default-hq", &[]).ok(), "the whole mag, named by UUID");
     assert_eq!(queue::jobs(&s.db, 10).unwrap().iter().map(|j| j.clips_total).max(), Some(2));
 }
 
@@ -68,10 +68,10 @@ fn a_new_job_is_refused_for_a_temp_projects_mag_an_unknown_profile_mag_or_clip()
     // Hardware test of 5d6f535: temp-project mags were offered for ad-hoc jobs.
     let s = install("eq-new-refused");
     for (mag, profile, files) in [
-        (folder(&uuid(12)), "hevc-hq", vec![]),
+        (folder(&uuid(12)), "default-hq", vec![]),
         (folder(&uuid(11)), "no-such-profile", vec![]),
-        (folder(&uuid(11)), "hevc-hq", vec!["A/C1.XML"]),
-        (folder(&uuid(99)), "hevc-hq", vec![]),
+        (folder(&uuid(11)), "default-hq", vec!["A/C1.XML"]),
+        (folder(&uuid(99)), "default-hq", vec![]),
     ] {
         let o = job_new(&s, &mag, profile, &files);
         assert!(!o.ok(), "{mag} {profile} {files:?}: {o:?}");

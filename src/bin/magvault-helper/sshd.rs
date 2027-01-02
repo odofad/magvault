@@ -85,8 +85,32 @@ fn lines_work() -> Result<(), String> {
     refusal(&said.map(|(_, text)| text), file_with)
 }
 
+/// sshd asks Magvault for the keys of this account, whichever file says so.
+pub(super) fn asks_magvault(user: &str) -> bool {
+    let (code, said) = settings_for(user);
+    let asks = |l: &str| l.starts_with("authorizedkeyscommand ") && l.contains("/magvault authorized-keys");
+    code == Some(0) && said.lines().any(asks)
+}
+
+/// sshd takes its own files as they are now.
+pub(super) fn settings_hold() -> bool {
+    run_folder();
+    capture("sshd", &["-t"]).0 == Some(0)
+}
+
+/// sshd looks at nothing without this folder, which its service makes: on a computer that
+/// nobody has logged in to yet since it started, it is not there.
+fn run_folder() {
+    use std::os::unix::fs::DirBuilderExt;
+    match std::fs::DirBuilder::new().mode(0o755).create("/run/sshd") {
+        Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => die(&format!("cannot make /run/sshd: {e}")),
+        _ => {}
+    }
+}
+
 /// sshd's settings as they are for this account, whatever its files say.
 fn settings_for(user: &str) -> (Option<i32>, String) {
+    run_folder();
     capture("sshd", &["-T", "-C", &format!("user={user},host=localhost,addr=127.0.0.1")])
 }
 

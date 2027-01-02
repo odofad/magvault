@@ -28,14 +28,19 @@ impl Kind {
         s.trim().parse().ok()
     }
 
-    /// The name suffix shown everywhere a project is listed (PLAN.md: temp shows `(T)`).
-    pub fn suffix(self) -> &'static str {
+    /// A project's name in a list: one that waits for a producer says where it is from. In a
+    /// sentence the name stands alone (Forgejo issue 100).
+    pub fn listed(self, name: &str) -> String {
         match self {
-            Kind::Temp => " (T)",
-            Kind::Real | Kind::Unassigned => "",
+            Kind::Temp => format!("{name} · {FROM_FIELD}"),
+            Kind::Real | Kind::Unassigned => name.to_string(),
         }
     }
 }
+
+/// What a project is called on every screen and in every answer that somebody made in the
+/// field, until a producer approves it or merges it (kind `temp`; Forgejo issue 100).
+pub const FROM_FIELD: &str = "from the field";
 
 /// The fixed Unassigned project (PLAN.md D4): the same id on every machine, so an offline
 /// client can use it. It is never renamed, closed, approved, merged or deleted.
@@ -119,10 +124,6 @@ pub struct Project {
 }
 
 impl Project {
-    pub fn label(&self) -> String {
-        format!("{}{}", self.name, self.kind.suffix())
-    }
-
     pub fn status(&self) -> ProjectStatus {
         if self.open {
             ProjectStatus::Open
@@ -234,7 +235,7 @@ pub fn find(db: &Db, key: &str) -> Result<Project> {
                 _ => Err(Error::new(format!(
                     "{} projects are named {key:?}; use the UUID ({})",
                     many.len(),
-                    many.iter().map(|p| format!("{} {}", p.id, p.label())).collect::<Vec<_>>().join(", ")
+                    many.iter().map(|p| format!("{} {}", p.id, p.kind.listed(&p.name))).collect::<Vec<_>>().join(", ")
                 ))),
             }
         }
@@ -535,15 +536,19 @@ mod tests {
         add(&db, "r1", "ACME", Kind::Real, "fps=25", Some("magvault-producer"));
         add(&db, "r2", "Zulu", Kind::Real, "fps=24 res=HD", Some("magvault-producer"));
         assert_eq!(next_order(&db).unwrap(), 4);
-        let order: Vec<String> = list(&db).unwrap().into_iter().map(|p| p.label()).collect();
-        assert_eq!(order, ["Unassigned", "ACME", "Zulu", "Night (T)"], "Unassigned, open real, then temps; by name");
+        let order: Vec<String> = list(&db).unwrap().into_iter().map(|p| p.kind.listed(&p.name)).collect();
+        assert_eq!(
+            order,
+            ["Unassigned", "ACME", "Zulu", "Night · from the field"],
+            "Unassigned, open real, then temps; by name"
+        );
         let acme = find(&db, "ACME").unwrap();
         assert_eq!((acme.kind, acme.open, acme.approved_by.as_str()), (Kind::Real, true, "magvault-producer"));
         assert_eq!(acme.requirements, Requirements::parse("fps=25"));
         let night = by_id(&db, "t1").unwrap().unwrap();
         assert_eq!((night.approved_at.as_str(), night.requirements), ("", Requirements::default()), "NULLs read empty");
         approve(&db, "t1", "Night Shoot", "t2", "magvault-producer").unwrap();
-        assert_eq!(get(&db, "t1").unwrap().label(), "Night Shoot");
+        assert_eq!(get(&db, "t1").unwrap().name, "Night Shoot");
         rename(&db, "r2", "Yankee", "t3").unwrap();
         set_requirements(&db, "r2", &Requirements::parse("fps=50"), "t3").unwrap();
         set_status(&db, "r2", ProjectStatus::Closed, "t4").unwrap();

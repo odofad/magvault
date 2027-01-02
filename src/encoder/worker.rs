@@ -289,19 +289,37 @@ fn job_profile(
             None => (be.cpu.clone(), false),
         });
     }
-    match encs.profiles.iter().find(|e| &e.id == profile_id) {
-        Some(p) => Some((p.clone(), false)),
-        None => {
-            let why = encs.why_refused(profile_id);
-            fail_job(db, log, job, &format!("bad profile: {profile_id} is not a valid encoder profile{why}"));
-            log.error(
-                "encoder",
-                &format!("job {} ({kind} {folder}) failed: bad profile {profile_id}{why}", short(job)),
-                &[],
-            );
+    match own_profile(&encs, kind, profile_id) {
+        Ok(p) => {
+            if &p.id != profile_id {
+                log.info("encoder", &format!("job {}: {} takes the place of {profile_id}", short(job), p.id));
+            }
+            Some((p.clone(), false))
+        }
+        Err(why) => {
+            fail_job(db, log, job, &format!("bad profile: {profile_id} {why}"));
+            let line = format!("job {} ({kind} {folder}) failed: bad profile: {profile_id} {why}", short(job));
+            log.error("encoder", &line, &[]);
             None
         }
     }
+}
+
+/// The profile that a job names, or the one that took its place when the update removed it;
+/// else why there is none. An HQ proxy is played like every proxy, so its profile is one.
+fn own_profile<'a>(
+    encs: &'a crate::profiles::Loaded<EncoderProfile>,
+    kind: JobType,
+    id: &str,
+) -> Result<&'a EncoderProfile, String> {
+    let of = |id: &str| encs.profiles.iter().find(|e| e.id == id);
+    let why = encs.why_refused(id);
+    let instead = || crate::profile_update::successor(id).filter(|_| why.is_empty()).and_then(of);
+    let p = of(id).or_else(instead).ok_or_else(|| format!("is not a valid encoder profile{why}"))?;
+    if kind == JobType::Hq && !crate::profiles::is_proxy(&p.kind) {
+        return Err("makes files for people, not proxies".into());
+    }
+    Ok(p)
 }
 
 /// Where a job writes, and the folder that is never removed when empty folders are cleaned
@@ -631,15 +649,39 @@ mod tests {
     }
 
     #[test]
+    fn a_job_of_before_the_update_runs_with_what_took_the_profiles_place() {
+        let s = crate::testkit::server("enc-old-hq");
+        let dir = &s.cfg.paths.encoders;
+        std::fs::create_dir_all(dir).unwrap();
+        let shipped = include_str!("../../share/encoders/default-hq.enc");
+        std::fs::write(dir.join("default-hq.enc"), shipped).unwrap();
+        let people = shipped.replace("default-hq", "for-an-edit").replace("type: hq ", "type: custom ");
+        std::fs::write(dir.join("for-an-edit.enc"), people).unwrap();
+        let load = || crate::profiles::load_encoders(dir);
+        let encs = load();
+        let id = |kind, id: &str| own_profile(&encs, kind, id).map(|p| p.id.clone());
+        assert_eq!(id(JobType::Custom, "hevc-hq"), Ok("default-hq".into()));
+        assert_eq!(id(JobType::Custom, "for-an-edit"), Ok("for-an-edit".into()));
+        assert_eq!(id(JobType::Custom, "gone"), Err("is not a valid encoder profile".into()));
+        assert_eq!(id(JobType::Hq, "default-hq"), Ok("default-hq".into()));
+        assert_eq!(id(JobType::Hq, "for-an-edit"), Err("makes files for people, not proxies".into()));
+        // One that is there and cannot be read is somebody's own: said, not passed over.
+        std::fs::write(dir.join("hevc-hq.enc"), "name: hevc-hq\n").unwrap();
+        let why = own_profile(&load(), JobType::Custom, "hevc-hq").map(|p| p.id.clone()).unwrap_err();
+        assert!(why.starts_with("is not a valid encoder profile: "), "{why}");
+        let _ = std::fs::remove_dir_all(&s.root);
+    }
+
+    #[test]
     fn prune_removes_only_empty_folders_below_keep() {
         let t = std::env::temp_dir().join(format!("mv-prune-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&t);
         let keep = t.join("custom_encode");
-        std::fs::create_dir_all(keep.join("MAG/hevc-hq/PRIVATE/AVCHD/STREAM")).unwrap();
+        std::fs::create_dir_all(keep.join("MAG/default-hq/PRIVATE/AVCHD/STREAM")).unwrap();
         std::fs::create_dir_all(keep.join("MAG/default-320p/A")).unwrap();
         std::fs::write(keep.join("MAG/default-320p/A/C1.MP4.mp4"), b"x").unwrap();
-        prune_empty(&keep.join("MAG/hevc-hq/PRIVATE/AVCHD/STREAM"), &keep);
-        assert!(!keep.join("MAG/hevc-hq").exists(), "empty job folders removed");
+        prune_empty(&keep.join("MAG/default-hq/PRIVATE/AVCHD/STREAM"), &keep);
+        assert!(!keep.join("MAG/default-hq").exists(), "empty job folders removed");
         assert!(keep.join("MAG/default-320p/A/C1.MP4.mp4").exists(), "a folder with output stays");
         std::fs::remove_file(keep.join("MAG/default-320p/A/C1.MP4.mp4")).unwrap();
         prune_empty(&keep.join("MAG/default-320p/A"), &keep);

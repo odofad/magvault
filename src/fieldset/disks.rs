@@ -62,6 +62,8 @@ pub(crate) fn lsblk_pairs(line: &str) -> BTreeMap<String, String> {
 pub struct Candidate {
     pub path: String,
     pub disk: std::result::Result<Disk, String>,
+    /// Shown as a field set that waits to be opened, not as a drive.
+    pub unread_set: bool,
 }
 
 const LSBLK_COLUMNS: &str = "NAME,PATH,SIZE,TYPE,RM,HOTPLUG,TRAN,FSTYPE,LABEL,MOUNTPOINT,PKNAME,MODEL";
@@ -124,10 +126,11 @@ pub fn classify_disks(text: &str, allow_loop: bool, is_camera: &dyn Fn(&Path) ->
         if !sigs.is_empty() {
             out.push(Candidate {
                 disk: Err(format!(
-                    "{path} already holds {} data: it is not prepared, so nothing on it is lost. Use another drive",
+                    "{path} already holds {} data. Magvault will not erase it. Use another drive.",
                     sigs.join("/")
                 )),
                 path,
+                unread_set: false,
             });
             continue;
         }
@@ -138,42 +141,70 @@ pub fn classify_disks(text: &str, allow_loop: bool, is_camera: &dyn Fn(&Path) ->
                     esc(&m.display().to_string())
                 )),
                 path,
+                unread_set: false,
             });
             continue;
         }
         let backup = mounts.iter().find_map(|m| BackupFile::load(m).ok().flatten());
         let label = family.iter().filter_map(|c| c.get("LABEL")).find(|l| !l.is_empty()).cloned().unwrap_or_default();
-        // A member of a prepared field set (ext4 labelled `<SET>_M` / `<SET>_S` by Prepare)
-        // whose list cannot be read is never offered for Prepare: unmounted, it is simply a
-        // set that is not mounted; mounted without its list, it needs a look first.
         if backup.is_none() {
-            let member = family
-                .iter()
-                .filter(|c| c.get("FSTYPE").map(String::as_str) == Some("ext4"))
-                .filter_map(|c| c.get("LABEL"))
-                .find_map(|l| set_member_label(l));
-            if let Some((set, role)) = member {
-                let why = if mounts.is_empty() {
-                    format!(
-                        "{path} is the {} of field set {set}: set not mounted. Mount it (both drives for sync and Clean); a set drive is never offered for Prepare",
-                        role.said()
-                    )
-                } else {
-                    format!(
-                        "{path} is labelled as the {} of field set {set} but has no readable {FILE}: it is not prepared, so nothing on it is lost. Ask the admin",
-                        role.said()
-                    )
-                };
-                out.push(Candidate { disk: Err(why), path });
+            if let Some(why) = set_drive(&path, &family, &mounts) {
+                let unread_set = mounts.iter().any(|m| super::unread_member(m).is_some());
+                out.push(Candidate { disk: Err(why), path, unread_set });
                 continue;
             }
         }
         out.push(Candidate {
             disk: Ok(Disk { path: path.clone(), size, label, model: g("MODEL").trim().to_string(), mounts, backup }),
             path,
+            unread_set: false,
         });
     }
     out
+}
+
+/// Why a drive with no list that was read is a field set's all the same, and never offered for
+/// Prepare: Prepare gave it an ext4 label (`<SET>_M`, `<SET>_S`), or there is a list on it.
+/// Unmounted, it is simply a set that is not mounted; mounted, it needs a look first.
+fn set_drive(path: &str, family: &[&BTreeMap<String, String>], mounts: &[PathBuf]) -> Option<String> {
+    let member = family
+        .iter()
+        .filter(|c| c.get("FSTYPE").map(String::as_str) == Some("ext4"))
+        .filter_map(|c| c.get("LABEL"))
+        .find_map(|l| set_member_label(l));
+    let list = mounts.iter().map(|m| std::fs::File::open(m.join(FILE))).find(|f| !gone(f));
+    match (member, list) {
+        (Some((set, role)), None) if mounts.is_empty() => Some(format!(
+            "{path} is the {} of field set {set}: set not mounted. Mount it (both drives for sync and Clean); a set drive is never offered for Prepare",
+            role.said()
+        )),
+        (Some((set, role)), None) => Some(format!(
+            "{path} is labelled as the {} of field set {set} but its list is missing. Magvault will not erase it. Ask an administrator.",
+            role.said()
+        )),
+        // Its top folder is closed, so whether there is a list on it is not known.
+        (None, Some(Err(e))) if closed(&e) && mounts.iter().any(|m| m.join(FILE).metadata().is_err_and(|e| closed(&e))) => {
+            Some(format!("{path} cannot be looked into from this login. Magvault will not erase it. Use another drive."))
+        }
+        (member, Some(Err(e))) if closed(&e) => {
+            let set = member.map_or("a field set".to_string(), |(set, _)| format!("field set {set}"));
+            Some(format!(
+                "{path} belongs to {set}, which was filled under another login and cannot be read from here yet. Magvault will not erase it."
+            ))
+        }
+        (_, Some(_)) => Some(format!(
+            "{path} has a field set's list that is damaged. Magvault will not erase it. Ask an administrator."
+        )),
+        (None, None) => None,
+    }
+}
+
+fn closed(e: &std::io::Error) -> bool {
+    e.kind() == std::io::ErrorKind::PermissionDenied
+}
+
+fn gone(list: &std::io::Result<std::fs::File>) -> bool {
+    list.as_ref().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
 }
 
 /// `FIELD-A_M` → (`FIELD-A`, master): the filesystem label Prepare gives a set drive.
@@ -238,11 +269,11 @@ NAME="loop0" PATH="/dev/loop0" SIZE="67108864" TYPE="loop" RM="0" HOTPLUG="0" TR
         );
         assert_eq!(
             c[0].disk.as_ref().unwrap_err(),
-            "/dev/sda already holds ZFS data: it is not prepared, so nothing on it is lost. Use another drive"
+            "/dev/sda already holds ZFS data. Magvault will not erase it. Use another drive."
         );
         assert_eq!(
             c[1].disk.as_ref().unwrap_err(),
-            "/dev/sdb already holds LVM data: it is not prepared, so nothing on it is lost. Use another drive"
+            "/dev/sdb already holds LVM data. Magvault will not erase it. Use another drive."
         );
         let ok = c[2].disk.as_ref().unwrap();
         assert_eq!((ok.size, ok.label.as_str()), (1000204886016, "SPARE"), "USB drive with RM=0 accepted via TRAN=usb");
@@ -268,12 +299,54 @@ NAME="sdk" PATH="/dev/sdk" SIZE="1000204886016" TYPE="disk" RM="0" HOTPLUG="0" T
             "partition label counts"
         );
         assert!(
-            e(2).contains("labelled as the first drive of field set OLD but has no readable magvault-backup.txt"),
+            e(2).ends_with("is labelled as the first drive of field set OLD but its list is missing. Magvault will not erase it. Ask an administrator."),
             "mounted without its list"
         );
         assert!(c[3].disk.is_ok(), "an ordinary ext4 label stays preparable");
         assert!(c[4].disk.is_ok(), "only ext4 set labels count");
         assert_eq!(set_member_label("FIELD-A_S").map(|(s, r)| (s, r.as_str())), Some(("FIELD-A".into(), "slave")));
         assert_eq!(set_member_label("lower_M"), None);
+    }
+
+    #[test]
+    fn a_drive_whose_top_folder_is_closed_is_refused_and_not_called_a_field_sets() {
+        use std::os::unix::fs::PermissionsExt;
+        if crate::sys::is_root() {
+            return; // nothing is closed to root
+        }
+        let mount = crate::testkit::scratch("disks-closed").join("MOVIES");
+        std::fs::create_dir_all(&mount).unwrap();
+        let mode = |m| std::fs::set_permissions(&mount, std::fs::Permissions::from_mode(m)).unwrap();
+        mode(0o000);
+        let why = set_drive("/dev/sdx", &[], std::slice::from_ref(&mount));
+        mode(0o755);
+        assert_eq!(
+            why.unwrap(),
+            "/dev/sdx cannot be looked into from this login. Magvault will not erase it. Use another drive."
+        );
+        assert_eq!(set_drive("/dev/sdx", &[], std::slice::from_ref(&mount)), None, "open and empty, it is offered");
+    }
+
+    #[test]
+    fn a_drive_with_a_list_that_cannot_be_read_is_refused_by_prepare_whatever_its_label() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = crate::testkit::scratch("disks-unread");
+        for (label, mode, shown_as_set, says) in [
+            ("OLD_M", 0o000, true, "belongs to field set OLD, which was filled under another login"),
+            ("MOVIES", 0o000, false, "belongs to a field set, which was filled under another login"),
+            ("OLD_S", 0o600, false, "a field set's list that is damaged"),
+        ] {
+            if crate::sys::is_root() && mode == 0 {
+                continue; // nothing is closed to root
+            }
+            let mount = dir.join(label);
+            std::fs::create_dir_all(&mount).unwrap();
+            std::fs::write(mount.join(FILE), "not a list").unwrap();
+            std::fs::set_permissions(mount.join(FILE), std::fs::Permissions::from_mode(mode)).unwrap();
+            let list = BTreeMap::from([("FSTYPE".into(), "ext4".into()), ("LABEL".into(), label.to_string())]);
+            let why = set_drive("/dev/sdx", &[&list], std::slice::from_ref(&mount)).unwrap();
+            assert!(why.contains(says) && why.contains("Magvault will not erase it."), "{why}");
+            assert_eq!(super::super::unread_member(&mount).is_some(), shown_as_set, "{label}");
+        }
     }
 }

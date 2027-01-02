@@ -65,6 +65,12 @@ mod cmd;
 #[path = "../../error.rs"]
 #[allow(dead_code, unused_macros, reason = "shared with the main program; used by cmd.rs")]
 mod error;
+#[path = "../../shared/in_the_way.rs"]
+#[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
+mod in_the_way;
+#[path = "../../shared/open_reading.rs"]
+#[allow(dead_code, reason = "shared with the main program; not every function is used here")]
+mod open_reading;
 #[path = "../../shared/reader_access.rs"]
 #[allow(dead_code, reason = "shared with the main program; not every rule is used here")]
 mod reader_access;
@@ -91,6 +97,7 @@ mod access;
 mod docked;
 mod lists;
 mod moved;
+mod open_set;
 mod owners;
 mod pull_rights;
 mod readers;
@@ -162,15 +169,8 @@ fn read(p: &Path) -> String {
 /// Entries of /proc/self/mounts: (source, mount point), octal escapes decoded.
 /// Unreadable is refused: it would say that nothing is mounted.
 fn mounts() -> Vec<(String, String)> {
-    let unesc = rules::unescape_octal;
-    std::fs::read_to_string("/proc/self/mounts")
-        .unwrap_or_else(|e| die(&format!("cannot read what is mounted: {e}")))
-        .lines()
-        .filter_map(|l| {
-            let mut f = l.split(' ');
-            Some((unesc(f.next()?), unesc(f.next()?)))
-        })
-        .collect()
+    let text = std::fs::read_to_string("/proc/self/mounts");
+    rules::mounts(&text.unwrap_or_else(|e| die(&format!("cannot read what is mounted: {e}"))))
 }
 
 /// Nothing is in `dir`, or it is not there. One that cannot be read counts as in use.
@@ -378,18 +378,19 @@ fn usb_format(args: &[String]) {
     println!("{mps}");
 }
 
+/// A field drive as an argument names it: a mount point where drives are mounted.
+fn mounted_drive(arg: &str) -> PathBuf {
+    let p = std::fs::canonicalize(arg).unwrap_or_else(|_| die("mount point not found"));
+    let s = p.to_string_lossy().into_owned();
+    if !under_mount_parents(&s) || !mounts().iter().any(|(_, m)| *m == s) {
+        die(&format!("{s} is not a mounted drive under /media, /run/media or /mnt"));
+    }
+    p
+}
+
 fn usb_clean(args: &[String]) {
     let [master, slave] = args else { die("usage: usb-clean <master-mount> <slave-mount>") };
-    let all = mounts();
-    let check_mount = |arg: &str| -> PathBuf {
-        let p = std::fs::canonicalize(arg).unwrap_or_else(|_| die("mount point not found"));
-        let s = p.to_string_lossy().into_owned();
-        if !under_mount_parents(&s) || !all.iter().any(|(_, m)| *m == s) {
-            die(&format!("{s} is not a mounted drive under /media, /run/media or /mnt"));
-        }
-        p
-    };
-    let (m, s) = (check_mount(master), check_mount(slave));
+    let (m, s) = (mounted_drive(master), mounted_drive(slave));
     if std::fs::metadata(&m).map(|x| x.dev()).ok() == std::fs::metadata(&s).map(|x| x.dev()).ok() {
         die("master and slave are the same drive");
     }
@@ -440,6 +441,7 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("usb-format") => usb_format(&args[1..]),
         Some("usb-clean") => usb_clean(&args[1..]),
+        Some("usb-open") => open_set::usb_open(&args[1..]),
         Some(verb)
             if zmag::dispatch(verb, &args[1..])
                 || readers::dispatch(verb, &args[1..])
@@ -450,10 +452,10 @@ fn main() {
                 || service::dispatch(verb, &args[1..])
                 || upgrade::dispatch(verb, &args[1..]) => {}
         _ => die(
-            "usage: magvault-helper usb-format <device> <fs-label> <blocks> | usb-clean <master-mount> <slave-mount> \
+            "usage: magvault-helper usb-format <device> <fs-label> <blocks> | usb-clean <master-mount> <slave-mount> | usb-open <mount> [<mount>] \
              | zmag-create|zmag-export|zmag-import|zmag-clear|zmag-scrub|zmag-replace|zmag-smart|zmag-selftest|zmag-hold|zmag-release|zmag-destroy … \
              | readers-add|readers-remove|readers-pulls|readers-setup … | access-setup|access-add|access-computer|access-flags|access-logins|access-gone … | snapshots-setup|snapshots-take|snapshots-take-db|snapshots-clear … \
-             | setup-pool … | setup-folders|setup-settings|setup-snapshots|setup-door|setup-admin|setup-start | moved-look | moved-open <pool id> \
+             | setup-look | setup-pool … | setup-folders|setup-settings|setup-snapshots|setup-door|setup-admin|setup-start | moved-look | moved-open <pool id> \
              | upgrade-look|upgrade-database|upgrade-settings|upgrade-move|upgrade-snapshots|upgrade-start|upgrade-proxies",
         ),
     }

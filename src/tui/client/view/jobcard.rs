@@ -24,7 +24,7 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let list = app.projects();
     let mut l = vec![Line::raw("")];
     for (i, p) in list.iter().enumerate() {
-        l.push(Line::raw(format!(" {}{}", sel(i == app.jc_sel), p.label())));
+        l.push(Line::raw(format!(" {}{}", sel(i == app.jc_sel), crate::tui::projects::listed(p))));
     }
     if list.is_empty() {
         l.push(Line::styled("  No open project known yet (connect to the server once).", dim()));
@@ -32,11 +32,11 @@ pub(super) fn draw(f: &mut Frame, area: Rect, app: &App) {
     f.render_widget(Paragraph::new(l).block(pane("Open projects", true)), left);
     let mut d = vec![Line::raw("")];
     if let Some(p) = list.get(app.jc_sel) {
-        d.push(Line::styled(format!("  {}", p.label()), bold()));
+        d.push(Line::styled(format!("  {}", crate::tui::projects::on_screen(&p.id, &p.name)), bold()));
         let kind = match p.lock {
-            crate::client::temps::Lock::Real => "real project",
-            crate::client::temps::Lock::OnServer => "temp project (T) on the server",
-            _ => "local temp project (T): not on the server yet",
+            crate::client::temps::Lock::Real => "an open project",
+            crate::client::temps::Lock::OnServer => "from the field, waiting for a producer",
+            _ => "made here, not on the server yet",
         };
         d.push(Line::styled(format!("  {kind}"), dim()));
         if app.show_tech {

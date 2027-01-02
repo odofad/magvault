@@ -345,7 +345,7 @@ mod tests {
         to_targets_row(&mut app, 0);
         press(&mut app, &[ch('o'), key(KeyCode::Down), key(KeyCode::Down), key(KeyCode::Down)]);
         let s = screen(&app, 150, 42, "prepare-zfs");
-        assert!(s.contains("already holds ZFS data: it is not prepared"), "{s}");
+        assert!(s.contains("already holds ZFS data. Magvault will not erase it."), "{s}");
         assert!(
             press(&mut app, &[key(KeyCode::Enter), key(KeyCode::Enter)]).is_empty(),
             "a refused disk is never prepared"

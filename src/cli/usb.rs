@@ -1,4 +1,4 @@
-//! `magvault usb …` on a client: field backup set status, Prepare and Clean (PLAN.md "USB
+//! `magvault usb …` on a client: field backup set status, Prepare, Clean and Open (PLAN.md "USB
 //! drive diagnostics and prepare").
 
 use super::args::{scan_roots, Cli};
@@ -6,7 +6,7 @@ use crate::config;
 use crate::error::{Error, Result};
 use crate::fieldset::usb;
 
-/// `magvault usb [status|prepare|prepare-master|prepare-slave|clean]`.
+/// `magvault usb [status|prepare|prepare-master|prepare-slave|clean|open]`.
 pub(super) fn command(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
     let roots = scan_roots(cli);
     let sub = cli.positional.first().cloned().unwrap_or_else(|| "status".into());
@@ -14,7 +14,7 @@ pub(super) fn command(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
     match sub.as_str() {
         "status" => {
             cli.reject_unknown(&[])?;
-            usb::status(&roots)?;
+            usb::status(cc, &roots)?;
         }
         "prepare" => {
             cli.reject_unknown(&[])?;
@@ -37,7 +37,12 @@ pub(super) fn command(cc: &config::ClientConfig, cli: &mut Cli) -> Result<()> {
             cli.reject_unknown(&["--yes", "-y"])?;
             usb::clean(cc, set.as_deref(), yes, &roots, crate::fieldset::Sudo::Prompt)?;
         }
-        other => bail!("unknown usb command {other:?} (status, prepare, prepare-master, prepare-slave, clean)"),
+        "open" => {
+            let set = cli.take("--set");
+            cli.reject_unknown(&[])?;
+            usb::open(cc, set.as_deref(), &roots, crate::fieldset::Sudo::Prompt)?;
+        }
+        other => bail!("unknown usb command {other:?} (status, prepare, prepare-master, prepare-slave, clean, open)"),
     }
     Ok(())
 }

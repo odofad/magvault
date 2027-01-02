@@ -12,10 +12,13 @@ pub(super) mod view;
 pub use run::run;
 
 use crate::fieldset::Secret;
+use crate::fieldset::MAY_NOT;
 use crate::setup::moved::Moved;
 use crate::setup::plan::{Before, Plan};
 use crate::setup::steps::{State, Step, Stopped, Way};
 use crate::setup::{Found, Runs};
+use crate::shared::in_the_way::{Early, MAYBE_FOOTAGE};
+use crate::shared::setup_rules::DRIVES_CHANGED;
 use crate::tui::input::TextInput;
 use crate::tui::nav;
 use crate::tui::password::{Pw, PwKey};
@@ -36,6 +39,10 @@ enum Panel {
     Older,
     /// A server without an administrator.
     Unled,
+    /// Something is where the archive has to go: a line for each.
+    InTheWay(Vec<String>),
+    /// There is an archive of Magvault, without its settings.
+    Archive(Vec<String>),
     /// Nothing to set up here, and why.
     Other(String),
     /// The list that ticks.
@@ -46,14 +53,25 @@ enum Panel {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Act {
     Look,
-    /// Look into the closed pool, with this password (none as root).
-    Inside(Option<Pw>),
+    /// A new Magvault on the empty drives, beside the ones that were found.
+    Beside,
+    /// Look into this, with this password (none as root).
+    Looks(At, Option<Pw>),
     /// Run the steps from this one on, with this password (none as root).
     Run(Step, Option<Pw>),
     /// Leave; the steps that are done stay.
     Leave,
     /// Ready: the dashboard.
     Open,
+}
+
+/// What only root can look into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum At {
+    /// The closed pool on the drives.
+    Pool,
+    /// What is where the archive goes.
+    Places,
 }
 
 /// Is a panel's help open?
@@ -139,6 +157,8 @@ impl App {
             Ok(Found::Older) => (Panel::Older, Vec::new()),
             Ok(Found::Unled) => (Panel::Unled, Vec::new()),
             Ok(Found::Begun) => (Panel::Begun, Vec::new()),
+            Ok(Found::InTheWay(lines)) => (Panel::InTheWay(lines), Vec::new()),
+            Ok(Found::Archive(lines)) => (Panel::Archive(lines), Vec::new()),
             Ok(Found::Other(why)) => (Panel::Other(why), Vec::new()),
             Err(e) => (Panel::Other(e.into_msg()), Vec::new()),
         };
@@ -228,9 +248,16 @@ impl App {
             Panel::Moved => self.moved_key(k),
             Panel::Older | Panel::Unled => self.led_key(k),
             Panel::Begun if k.code == KeyCode::Enter => self.go(),
+            Panel::InTheWay(_) if self.looking => None,
+            Panel::InTheWay(_) if k.code == KeyCode::Enter && self.is_unseen() => self.go(),
             _ if k.code == KeyCode::Char('r') => Some(Act::Look),
             _ => None,
         }
+    }
+
+    /// Only root can look into what is in the way.
+    fn is_unseen(&self) -> bool {
+        matches!(&self.panel, Panel::InTheWay(lines) if lines.iter().any(|l| l.contains(MAYBE_FOOTAGE)))
     }
 
     fn moved_key(&mut self, k: KeyEvent) -> Option<Act> {
@@ -239,11 +266,7 @@ impl App {
             KeyCode::Enter if self.moved.as_ref().is_some_and(|m| m.refusal().is_some()) => None,
             KeyCode::Enter => self.go(),
             // The pool is left alone: its drives hold something, so they are never offered.
-            KeyCode::Char('n') => {
-                let raw = self.plan.drives.iter().map(|c| c.drive.clone()).collect();
-                self.found(Ok(crate::setup::of_empty(raw)));
-                None
-            }
+            KeyCode::Char('n') => Some(Act::Beside),
             KeyCode::Char('r') => Some(Act::Look),
             _ => None,
         }
@@ -257,14 +280,34 @@ impl App {
                 self.plan.moved = Some(m.id.clone());
                 self.moved = Some(m);
             }
-            Err(e) => {
-                if e.kind() == crate::error::ErrorKind::Refused {
-                    self.known = None;
-                    self.asking = Some(Pw::empty());
-                }
-                self.note = Some(e.into_msg());
-            }
+            Err(e) => self.not_seen(e),
         }
+    }
+
+    /// What root saw where the archive goes.
+    fn within(&mut self, found: crate::error::Result<Found>) {
+        self.looking = false;
+        match found {
+            Ok(found) => self.found(Ok(found)),
+            Err(e) => self.not_seen(e),
+        }
+    }
+
+    fn not_seen(&mut self, e: crate::error::Error) {
+        if e.kind() == crate::error::ErrorKind::Refused {
+            self.known = None;
+            if e.msg() == MAY_NOT {
+                self.note = Some(self.may_not());
+                return;
+            }
+            self.asking = Some(Pw::empty());
+        }
+        self.note = Some(e.into_msg());
+    }
+
+    /// Of somebody whom no password helps: they do not administer this computer.
+    fn may_not(&self) -> String {
+        if self.runs == Runs::You { MAY_NOT } else { OWN_LOGIN }.to_string()
     }
 
     /// The list of drives and the typed yes share the keys: Space chooses until a word is
@@ -317,7 +360,11 @@ impl App {
     fn begin(&mut self, from: Step, pw: Option<Pw>) -> Act {
         if self.panel == Panel::Moved && self.moved.is_none() {
             (self.looking, self.note) = (true, None);
-            return Act::Inside(pw);
+            return Act::Looks(At::Pool, pw);
+        }
+        if matches!(self.panel, Panel::InTheWay(_)) {
+            (self.looking, self.note) = (true, None);
+            return Act::Looks(At::Places, pw);
         }
         self.panel = Panel::Steps;
         self.note = None;
@@ -359,6 +406,19 @@ impl App {
         }
     }
 
+    /// The steps stopped before a drive was touched, for something that was not there on the
+    /// first screen: `again` is what is found now. What only root sees is said as root said it.
+    fn overtaken(&mut self, why: Early, again: crate::error::Result<Found>) {
+        self.found(again);
+        match why {
+            Early::InTheWay(_) if matches!(self.panel, Panel::InTheWay(_) | Panel::Archive(_)) => {}
+            Early::InTheWay(lines) => self.panel = Panel::InTheWay(lines),
+            Early::OtherDrives => {
+                self.note = Some(format!("{DRIVES_CHANGED}, and nothing was erased: look at them once more"));
+            }
+        }
+    }
+
     /// The steps stopped. A password that sudo did not take is asked for again, and a failing
     /// drive goes out of the plan: in both nothing was changed, so the panel before is back.
     fn stopped(&mut self, s: &Stopped) {
@@ -374,8 +434,7 @@ impl App {
                 _ => {}
             }
             if s.may_not() {
-                let own = self.runs == Runs::You;
-                self.note = Some(if own { s.why.msg() } else { OWN_LOGIN }.to_string());
+                self.note = Some(self.may_not());
                 return;
             }
             self.asking = Some(Pw::empty());

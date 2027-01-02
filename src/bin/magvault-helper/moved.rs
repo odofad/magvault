@@ -12,11 +12,11 @@
 //! settings there (`setup-folders` hands the files over, see `owners.rs`).
 
 use super::server_record::{Record, FILE};
-use super::setup::server_pools;
+use super::setup::{in_places, open_pool, refuse};
 use super::setup_rules::{is_pool_name, mount_refusal, DATASETS, SERVER_VALUE};
 use super::zmag::{capture, importable, search_in, status_untimed};
 use super::zmag_rules::{valid_name, SAFE_PROPS, STEP, TYPE_PROP};
-use super::{die, empty_or_absent, read, run, sys};
+use super::{die, read, run, sys};
 use std::io::Read;
 use std::path::Path;
 
@@ -130,10 +130,10 @@ fn refusal(pool: &str, root: &str) -> Option<String> {
 }
 
 fn open(id: &str) {
-    if let [there] = server_pools().as_slice() {
+    if let Some(there) = open_pool() {
         println!("{STEP}the pool {there} is open already");
         // In use perhaps, so it stays open whatever happens.
-        if !safe(there) {
+        if !safe(&there) {
             die(&format!("the sharing settings of the pool {there} could not be made this server's; try again"));
         }
         return;
@@ -144,9 +144,7 @@ fn open(id: &str) {
     if capture("zpool", &["list", "-H", "-o", "name", &name]).0 == Some(0) {
         die(&format!("another pool with the name {name} is open on this computer; nothing was changed"));
     }
-    if let Some(at) = DATASETS.iter().filter_map(|d| d.mount).find(|m| !empty_or_absent(Path::new(m))) {
-        die(&format!("{at} holds something already; nothing was put over it"));
-    }
+    refuse(&in_places(None));
     if !import(id, &["-f"]) {
         die(&format!("the pool {name} cannot be opened"));
     }

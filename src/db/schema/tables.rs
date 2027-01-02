@@ -55,6 +55,10 @@ CREATE TABLE IF NOT EXISTS mags (
   source_label      TEXT,
   ingested_by       TEXT NOT NULL,
   ingested_at       TEXT NOT NULL,
+  -- The person whose account the mag arrived under and the computer it came from (schema 20,
+  -- D83); no person for a computer of several, and both empty for mags made before.
+  taken_in_by       TEXT NOT NULL DEFAULT '',
+  taken_in_on       TEXT NOT NULL DEFAULT '',
   notes             TEXT,
   updated_at        TEXT NOT NULL,
   -- A card of several cameras the operator accepted (schema 9): `Mixed` in its name, D2.

@@ -10,7 +10,7 @@ Some things have one word on the screen and another in files, folders, settings 
 |---|---|---|
 | A mag's name | `2026_11_27_Lions_At_Home_FX6_Mag03` | the folder keeps `<YYYYMMDD>_<Location>_<Camera>_<Kind>_<uuid>` |
 | The project for mags not sorted yet | Unsorted | `unassigned` (a project's kind) |
-| A project made in the field | the name with `(T)` | `temp` (a project's kind) |
+| A project made in the field | from the field; made here, on the computer that made it, until the server has it | `temp` (a project's kind) |
 | A shooting place | Place | `location` |
 | A mag on the server / only on a zmag | warm / cold | `online` / `cold` |
 | Where projects are managed (server) | Projects | `magvault projects` |
@@ -161,8 +161,8 @@ How every change on the server is asked for: a request file (`magvault-request/1
 **Spool**  
 A folder of card uploads waiting for serve: `mags/.incoming/.clients/<label>/` for each client key. Requests wait in an inbox (on an install without an event folder, in hidden folders beside the spool).
 
-**Temp project**  
-A project a client creates offline (or ingest creates for an unknown name) until it is assigned to a real project. Its mags get their 320p proxies when serve commits them, like every mag.
+**Temp project** (on the screens: a project from the field)  
+A project a client creates offline (or ingest creates for an unknown name) until a producer approves it or merges it into another. Its mags get their 320p proxies when serve commits them, like every mag.
 
 **Job card**  
 A project's requirements as a client sees them; a producer key may change them.

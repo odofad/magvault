@@ -13,7 +13,7 @@ Behaviour source of truth is `PLAN.md` ("Encoder module"). Encoding is mostly au
 ║                                                                                                            ║│                                      │
 ║ ▶ 320p 20250520_a3f9c2  ACME_Campaign_2025  default-320p                                         00:04:12  ║│ Job      custom #3                   │
 ║   ████████████████████████████████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 62%     ║│ Mag      20250412_55d0aa             │
-║ ▶ HQ   20250519_c41d77  ACME_Campaign_2025  hevc-hq                                              00:11:40  ║│ Project  Bamba_Cutaways              │
+║ ▶ HQ   20250519_c41d77  ACME_Campaign_2025  default-hq                                           00:11:40  ║│ Project  Bamba_Cutaways              │
 ║   ███████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 28%     ║│ Files    4 of 11                     │
 ╚════════════════════════════════════════════════════════════════════════════════════════════════════════════╝│ Profile  client-review               │
 ┌─ 2 Waiting ────────────────────────────────────────────────────────────────────────────────────────────────┐│ Output   custom_encode/              │
@@ -21,7 +21,7 @@ Behaviour source of truth is `PLAN.md` ("Encoder module"). Encoding is mostly au
 │ 1  320p  20250519_c41d77   ACME_Campaign_2025            default-320p   norm                               ││            client-review/            │
 │ 2  320p  20250517_0cd8e1   Bamba_Cutaways                default-320p   norm                               ││ Priority high                        │
 │ 3  cust  20250412_55d0aa   Bamba_Cutaways · 4 files      client-review  high                               ││ Queued   18:40                       │
-│ 4  HQ    20250517_0cd8e1   Bamba_Cutaways                hevc-hq        low                                ││ Status   waiting                     │
+│ 4  HQ    20250517_0cd8e1   Bamba_Cutaways                default-hq     low                                ││ Status   waiting                     │
 │                                                                                                            ││                                      │
 │                                                                                                            ││ Not a Magvault proxy.                │
 │                                                                                                            ││ Not logged as an asset.              │
@@ -34,7 +34,7 @@ Behaviour source of truth is `PLAN.md` ("Encoder module"). Encoding is mostly au
 │                                                                                                            │┌─ 5 Profiles ─────────────────────────┐
 │                                                                                                            ││ Active defaults                      │
 │                                                                                                            ││ 320p  default-320p                   │
-│                                                                                                            ││ HQ    hevc-hq                        │
+│                                                                                                            ││ HQ    default-hq                     │
 │                                                                                                            ││                                      │
 │                                                                                                            ││ Rules: aspect kept,                  │
 │                                                                                                            ││ exact fps, no audio                  │
@@ -60,7 +60,7 @@ Behaviour source of truth is `PLAN.md` ("Encoder module"). Encoding is mostly au
 ║                                                                                    ║│                                │
 ║ ▶ 320p 20250520_a3f9c2  default-320p                                     00:04:12  ║│ Job      custom #3             │
 ║   █████████████████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░ 62%     ║│ Mag      20250412_55d0aa       │
-║ ▶ HQ   20250519_c41d77  hevc-hq                                          00:11:40  ║│ Project  Bamba_Cutaways        │
+║ ▶ HQ   20250519_c41d77  default-hq                                       00:11:40  ║│ Project  Bamba_Cutaways        │
 ║   ████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 28%     ║│ Files    4 of 11               │
 ╚════════════════════════════════════════════════════════════════════════════════════╝│ Profile  client-review         │
 ┌─ 2 Waiting ────────────────────────────────────────────────────────────────────────┐│ Output   custom_encode/        │
@@ -68,7 +68,7 @@ Behaviour source of truth is `PLAN.md` ("Encoder module"). Encoding is mostly au
 │ 1  320p  20250519_c41d77   ACME_Campaign_2025            default-320p   norm       ││            client-review/      │
 │ 2  320p  20250517_0cd8e1   Bamba_Cutaways                default-320p   norm       ││ Priority high                  │
 │ 3  cust  20250412_55d0aa   Bamba_Cutaways · 4 files      client-review  high       ││ Queued   18:40                 │
-│ 4  HQ    20250517_0cd8e1   Bamba_Cutaways                hevc-hq        low        ││ Status   waiting               │
+│ 4  HQ    20250517_0cd8e1   Bamba_Cutaways                default-hq     low        ││ Status   waiting               │
 │                                                                                    ││                                │
 │                                                                                    ││ Not a Magvault proxy.          │
 │                                                                                    ││ Not logged as an asset.        │
@@ -77,7 +77,7 @@ Behaviour source of truth is `PLAN.md` ("Encoder module"). Encoding is mostly au
 │                                                                                    │┌─ 5 Profiles ───────────────────┐
 │                                                                                    ││ Active defaults                │
 │                                                                                    ││ 320p  default-320p             │
-│                                                                                    ││ HQ    hevc-hq                  │
+│                                                                                    ││ HQ    default-hq               │
 │                                                                                    ││                                │
 │                                                                                    ││ Rules: aspect kept,            │
 │                                                                                    ││ exact fps, no audio            │
@@ -100,7 +100,7 @@ Behaviour source of truth is `PLAN.md` ("Encoder module"). Encoding is mostly au
 ╔═ 1 Mag ══════════════════════════════════╗┌─ 2 Files ──────────────────────────────────────────────────────┐┌─ 3 Profile ──────────────────────────┐
 ║                                          ║│                                                                ││                                      │
 ║ filter project                           ║│ [x] whole mag   [ ] pick files                                 ││   default-320p                       │
-║  ACME_Campaign_2025                      ║│                                                                ││   hevc-hq                            │
+║  ACME_Campaign_2025                      ║│                                                                ││   default-hq                         │
 ║  Bamba_Cutaways                          ║│ [x] A001_C001_0412.mov                                1.8 GB   ││ ▶ client-review                      │
 ║                                          ║│ [x] A001_C002_0412.mov                                2.1 GB   ││   prores-proxy                       │
 ║ online mags                              ║│ [x] A001_C003_0412.mov                                1.1 GB   ││                                      │
@@ -147,7 +147,7 @@ Behaviour source of truth is `PLAN.md` ("Encoder module"). Encoding is mostly au
 ╔═ 1 Mag ════════════════════════╗┌─ 2 Files ──────────────────────────────────────────┐┌─ 3 Profile ──────────────────┐
 ║                                ║│                                                    ││                              │
 ║ filter project                 ║│ [x] whole mag   [ ] pick files                     ││   default-320p               │
-║  ACME_Campaign_2025            ║│                                                    ││   hevc-hq                    │
+║  ACME_Campaign_2025            ║│                                                    ││   default-hq                 │
 ║  Bamba_Cutaways                ║│ [x] A001_C001_0412.mov                    1.8 GB   ││ ▶ client-review              │
 ║                                ║│ [x] A001_C002_0412.mov                    2.1 GB   ││   prores-proxy               │
 ║ online mags                    ║│ [x] A001_C003_0412.mov                    1.1 GB   ││                              │

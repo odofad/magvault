@@ -3,7 +3,8 @@
 //! closed projects, one row each.
 
 use super::widgets::{dim, sel};
-use crate::projects::store::{Kind, ProjectStatus, UNASSIGNED_ID};
+use crate::client::temps::Known;
+use crate::projects::store::{Kind, ProjectStatus, FROM_FIELD, UNASSIGNED_ID};
 use crate::util::{count, cut};
 use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
@@ -48,9 +49,14 @@ pub fn on_screen(id: &str, name: &str) -> String {
     }
 }
 
-/// The same with its `(T)`, for a question.
-pub fn titled(p: &crate::library::rows::LibProject) -> String {
-    format!("{}{}", on_screen(&p.id, &p.name), p.kind.suffix())
+/// A project of the Library in a sentence: its name alone.
+pub fn named(p: &crate::library::rows::LibProject) -> String {
+    on_screen(&p.id, &p.name)
+}
+
+/// A client's project in a list: its name, and where it is from.
+pub fn listed(p: &Known) -> String {
+    p.listed_as(&on_screen(&p.id, &p.name))
 }
 
 /// A project as the list shows it.
@@ -69,7 +75,7 @@ impl Row {
     fn says(&self) -> Vec<String> {
         let mags = count(usize::try_from(self.mags).unwrap_or(0), "mag");
         let first = match self.kind {
-            Kind::Temp if self.status == ProjectStatus::Open => format!("from the field · {mags}"),
+            Kind::Temp if self.status == ProjectStatus::Open => format!("{FROM_FIELD} · {mags}"),
             Kind::Unassigned => format!("{mags} in no project"),
             _ if self.asks.is_empty() => mags.clone(),
             _ => format!("{mags} · {}", self.asks),
@@ -124,6 +130,7 @@ pub fn draw(f: &mut Frame, area: Rect, block: ratatui::widgets::Block, rows: &[R
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::client::temps::Lock;
 
     fn row(name: &str, kind: Kind, status: ProjectStatus, mags: i64) -> Row {
         Row { name: name.into(), kind, status, mags, asks: String::new() }
@@ -161,6 +168,18 @@ mod tests {
             text(&[row("A Very Long Project Name", Kind::Real, ProjectStatus::Open, 3)], 9, 22)[1].chars().count(),
             21
         );
+    }
+
+    #[test]
+    fn a_clients_list_says_where_a_project_is_from_in_the_servers_words() {
+        let known = |kind, lock| listed(&Known { id: "x".into(), name: "Night_Drive".into(), kind, lock });
+        assert_eq!(known(Kind::Temp, Lock::Free), "Night Drive · made here");
+        assert_eq!(known(Kind::Temp, Lock::Pending(2)), "Night Drive · made here");
+        assert_eq!(known(Kind::Temp, Lock::OnServer), "Night Drive · from the field");
+        assert_eq!(known(Kind::Real, Lock::Real), "Night Drive");
+        let none =
+            Known { id: UNASSIGNED_ID.into(), name: "Unassigned".into(), kind: Kind::Unassigned, lock: Lock::OnServer };
+        assert_eq!(listed(&none), "Unsorted");
     }
 
     #[test]

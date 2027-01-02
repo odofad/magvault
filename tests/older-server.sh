@@ -6,10 +6,16 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 if [ "$(id -u)" != 0 ]; then echo "older server: skipped, it needs root"; exit 0; fi
+mine=$(readlink /proc/self/ns/mnt)
 if [ "${1:-}" != inside ]; then
   cargo build --offline --quiet --manifest-path "$REPO/Cargo.toml" --bin magvault-helper --bin magvault
-  exec unshare --mount --propagation private bash "$0" inside
+  exec unshare --mount --propagation private bash "$0" inside "$mine"
 fi
+# It mounts over /etc, /usr and /srv: never where the computer itself would see it.
+if [ -z "$mine" ] || [ "$mine" = "$(readlink /proc/1/ns/mnt)" ] || [ "$mine" = "${2:-$mine}" ]; then
+  echo "older server: this is not a mount namespace of its own; start it without an argument" >&2; exit 1
+fi
+mount --make-rprivate /
 
 # Nothing below reaches the computer itself: every mount ends with this script.
 T=/mnt; mount -t tmpfs tmpfs "$T"

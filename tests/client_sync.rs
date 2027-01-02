@@ -164,6 +164,65 @@ fn a_mag_waits_while_the_committer_is_down_and_is_committed_once_it_is_back() {
     assert!(on_server(&s), "committed into the database");
 }
 
+/// A field set of two folders that holds the mag, which waits on it.
+fn field_set(s: &Server, mag: &Path) -> PathBuf {
+    use magvault::fieldset::{BackupFile, MagEntry, MagState, Role};
+    let roots = s.root.join("drives");
+    for (role, name) in [(Role::Master, "FIELD-A_M"), (Role::Slave, "FIELD-A_S")] {
+        let folder = magvault::testkit::folder(MAG);
+        copy_tree(mag, &roots.join(name).join(&folder));
+        let list = BackupFile {
+            role,
+            set_id: "11111111-2222-4333-8444-555555555555".into(),
+            set_size: 1 << 30,
+            label: "FIELD-A".into(),
+            created: "2026-12-30T10:00:00Z".into(),
+            host: "field1".into(),
+            mags: vec![MagEntry { folder, state: MagState::Pending, updated: "2026-12-30T10:00:00Z".into() }],
+        };
+        list.save(&roots.join(name)).unwrap();
+    }
+    roots
+}
+
+fn waits_on_drives(roots: &Path) -> bool {
+    let list = |d: &str| magvault::fieldset::BackupFile::load(&roots.join(d)).unwrap().unwrap().pending();
+    list("FIELD-A_M") + list("FIELD-A_S") > 0
+}
+
+#[test]
+fn a_mag_that_another_login_sent_is_marked_after_the_server_compared_its_files() {
+    fake_rsync();
+    let s = server("client-sync-asked");
+    let cc = client(&s, 60);
+    let mag = staged_mag(&s, &cc);
+    let roots = field_set(&s, &mag);
+    let _serve = Serve::start(&s);
+    // Sent from somewhere that cannot write these drives: here, from staging alone.
+    assert_eq!(magvault::client::sync::run(&cc, &[], None).unwrap().synced, 1);
+    std::fs::remove_dir_all(&mag).unwrap();
+    assert!(waits_on_drives(&roots));
+
+    // Another file by that name on the drives: no yes from the server, and it waits.
+    let folder = magvault::testkit::folder(MAG);
+    let card = roots.join("FIELD-A_M").join(&folder).join("magcard.txt");
+    let right = std::fs::read_to_string(&card).unwrap();
+    let hash = magvault::magcard::MagCard::parse(&right).unwrap().manifest[0].sha256.clone();
+    std::fs::write(&card, right.replace(&hash, &"0".repeat(64))).unwrap();
+    let r = magvault::client::sync::run(&cc, std::slice::from_ref(&roots), None).unwrap();
+    assert_eq!((r.synced, r.failed), (0, 1), "the files are not the server's");
+    assert!(waits_on_drives(&roots));
+
+    // The same files: marked, and only the cards went over.
+    std::fs::write(&card, right).unwrap();
+    let clip =
+        magvault::magcard::MagCard::parse(&std::fs::read_to_string(&card).unwrap()).unwrap().manifest[0].rel.clone();
+    std::fs::remove_file(roots.join("FIELD-A_M").join(&folder).join(clip)).unwrap();
+    let r = magvault::client::sync::run(&cc, std::slice::from_ref(&roots), None).unwrap();
+    assert_eq!((r.synced, r.failed), (1, 0));
+    assert!(!waits_on_drives(&roots));
+}
+
 #[test]
 fn a_camera_the_server_refuses_is_not_uploaded_and_stays_pending() {
     fake_rsync();

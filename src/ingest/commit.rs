@@ -38,7 +38,7 @@ pub fn commit_db(
                 &rec.mag_uuid,
                 &rec.folder,
                 proxy_profile,
-                &rec.ingested_by,
+                &rec.by(),
                 now_iso,
                 &clip_ids,
             )?;
@@ -90,7 +90,7 @@ fn committed_fields(
     final_dir: &Path,
 ) -> Vec<(&'static str, String)> {
     let photos = clips.iter().filter(|c| c.photo.is_some()).count();
-    vec![
+    let mut fields = vec![
         ("mag", rec.folder.clone()),
         ("mag_id", rec.mag_uuid.clone()),
         ("mag_path", final_dir.display().to_string()),
@@ -103,10 +103,14 @@ fn committed_fields(
         ("files", entries.len().to_string()),
         ("bytes", entries.iter().map(|e| e.size).sum::<u64>().to_string()),
         ("by", rec.ingested_by.clone()),
-    ]
+    ];
+    if rec.came.is_known() {
+        fields.extend([("taken_in_by", rec.came.person.clone()), ("taken_in_on", rec.came.computer.clone())]);
+    }
+    fields
 }
 
-/// Put the mag's number in each of its projects on the staged card (PLAN.md D2: `MagNew`
+/// Put who took the mag in, and its number in each of its projects, on the staged card (PLAN.md D2: `MagNew`
 /// until serve has committed it), so the card that appears in `mags/` has it. In the
 /// transaction: if the card cannot be written, nothing is committed.
 fn number_card(db: &Db, rec: &MagRecord, staging: &Path) -> Result<()> {
@@ -114,6 +118,7 @@ fn number_card(db: &Db, rec: &MagRecord, staging: &Path) -> Result<()> {
     let text = std::fs::read_to_string(&path).ctx(format!("cannot read {}", path.display()))?;
     let mut card =
         crate::magcard::MagCard::parse(&text).map_err(|e| crate::error::Error::new(format!("magcard.txt: {e}")))?;
+    crate::catalog::name_who(&mut card, &rec.came);
     for p in &mut card.projects {
         if let Some(n) = crate::mag::store::mag_number(db, &rec.mag_uuid, &p.uuid)? {
             p.number = Some(n);
@@ -148,7 +153,7 @@ fn insert_temp_project(db: &Db, rec: &MagRecord, project: &ProjectChoice) -> Res
         approved_by: None,
     };
     store::create(db, &p)?;
-    let msg = format!("Temp project created with mag {} (by {})", rec.folder, rec.ingested_by);
+    let msg = format!("Made in the field, with mag {} (by {})", rec.folder, rec.by());
     store::add_log(db, id, Some(&rec.mag_uuid), Level::Info, &msg, now_iso)
 }
 
@@ -180,6 +185,7 @@ fn mag_row<'a>(rec: &'a MagRecord, entries: &[FileEntry]) -> crate::mag::store::
         file_count: entries.len() as i64,
         source_label: &rec.source_label,
         ingested_by: &rec.ingested_by,
+        came: &rec.came,
         now: rec.ingested_at.as_str(),
         notes: &rec.notes,
         mixed_cameras: rec.mixed_cameras,
@@ -301,14 +307,14 @@ fn insert_files(db: &Db, rec: &MagRecord, entries: &[FileEntry], clip_ids: &[Str
 
 pub(super) fn resolve_320p_profile<'a>(cfg: &Config, encs: &'a [EncoderProfile]) -> Result<&'a EncoderProfile> {
     if let Some(id) = cfg.settings.default_profile_320p.as_deref() {
-        return encs.iter().find(|e| e.id == id && e.kind == "320p").ok_or_else(|| {
+        return encs.iter().find(|e| e.id == id && e.library()).ok_or_else(|| {
             Error::new(format!(
                 "default_profile_320p {id:?} (magvault.conf) is not a valid type: 320p profile in {}",
                 cfg.paths.encoders.display()
             ))
         });
     }
-    let list: Vec<&EncoderProfile> = encs.iter().filter(|e| e.kind == "320p").collect();
+    let list: Vec<&EncoderProfile> = encs.iter().filter(|e| e.library()).collect();
     match list.as_slice() {
         [one] => Ok(one),
         [] => Err(Error::new(format!(
@@ -337,7 +343,7 @@ mod tests {
         let mut s = testkit::server("ingest-320p");
         let encs = profiles::load_encoders(&s.cfg.paths.encoders).profiles;
         assert_eq!(resolve_320p_profile(&s.cfg, &encs).unwrap().id, "default-320p", "init's default_profile_320p");
-        for wrong in ["hevc-hq", "no-such-profile"] {
+        for wrong in ["default-hq", "no-such-profile"] {
             s.cfg.settings.default_profile_320p = Some(wrong.into());
             assert!(resolve_320p_profile(&s.cfg, &encs).is_err(), "{wrong}");
         }

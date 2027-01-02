@@ -130,11 +130,14 @@ fn list_lines(cfg: &config::Config, kind: Option<ProfileKind>) -> Vec<String> {
 
 /// The edit pane and the checks as text.
 fn show_lines(cfg: &config::Config, d: &Draft) -> Vec<String> {
-    let mut out = vec![format!("{} profile {}  ({})", d.kind, d.id(), d.path.display()), String::new()];
-    for r in d.kind.rows() {
+    let mut out = vec![format!("{} profile {}  ({})", d.kind, d.id(), d.path.display())];
+    out.extend(d.group().map(|g| g.about().to_string()));
+    out.push(String::new());
+    for r in d.rows() {
         match r {
             Row::Key(k) => out.push(format!("  {k:<20}{}", d.value(k))),
             Row::Locked(what) => out.push(format!("  {what:<20}{LOCKED}")),
+            Row::Fact(what, value) => out.push(format!("  {what:<20}{value}")),
         }
     }
     out.push(String::new());

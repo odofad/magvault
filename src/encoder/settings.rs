@@ -51,9 +51,10 @@ pub struct Backend {
 pub fn backend(cfg: &Config) -> Result<Backend> {
     let s = settings(cfg)?;
     let encs = crate::profiles::load_encoders(&cfg.paths.encoders).profiles;
-    let find = |id: &str| encs.iter().find(|e| e.id == id).cloned();
+    // Only a proxy's profile: one that makes files for people may be of any format.
+    let find = |id: &str| encs.iter().find(|e| e.id == id && e.library()).cloned();
     let cpu = find(&s.cpu_profile).ok_or_else(|| {
-        Error::new(format!("CPU profile {} not found in {}", s.cpu_profile, cfg.paths.encoders.display()))
+        Error::new(format!("no valid CPU profile {} (type: 320p) in {}", s.cpu_profile, cfg.paths.encoders.display()))
     })?;
     if cpu.vaapi() {
         crate::bail!("default_profile_320p {} is a VAAPI profile; it must be the CPU profile (libx264)", cpu.id);
@@ -62,7 +63,9 @@ pub fn backend(cfg: &Config) -> Result<Backend> {
         return Ok(Backend { cpu, gpu: None, device: s.device, why_cpu: None });
     }
     let why = match find(&s.gpu_profile) {
-        None => Some(format!("GPU profile {} not found in {}", s.gpu_profile, cfg.paths.encoders.display())),
+        None => {
+            Some(format!("no valid GPU profile {} (type: 320p) in {}", s.gpu_profile, cfg.paths.encoders.display()))
+        }
         Some(g) if !g.vaapi() => Some(format!("default_profile_320p_gpu {} is not a VAAPI profile", g.id)),
         Some(_) => device_usable(&s.device).err(),
     };
